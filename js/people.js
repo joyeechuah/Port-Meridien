@@ -1594,8 +1594,8 @@ function boatFoot(x,z,h){const fx=Math.sin(h),fz=Math.cos(h),off=-.19;return{x:x
 const PIER_FOOT={x:(PIER.x0+PIER.x1)/2,z:(PIER.z0+PIER.z1)/2,a:[[1,0,(PIER.x1-PIER.x0)/2],[0,1,(PIER.z1-PIER.z0)/2]]};
 // a harbour boat's: its hull's bounds as drawn (turned to its heading, as js/world.js updateSea turns it), the pointed
 // bow taken as square
-function harbourFoot(b){const g=b.m.geometry;if(!g.boundingBox)g.computeBoundingBox();const bb=g.boundingBox,t=b.yaw+Math.PI,s=Math.sin(t),c=Math.cos(t),
-  lx=(bb.min.x+bb.max.x)/2,lz=(bb.min.z+bb.max.z)/2;
+function harbourFoot(b){let bb=b.bb;if(!bb){if(b.m.geometry){if(!b.m.geometry.boundingBox)b.m.geometry.computeBoundingBox();bb=b.m.geometry.boundingBox}else{const p=b.m.position.clone(),r=b.m.rotation.clone();b.m.position.set(0,0,0);b.m.rotation.set(0,0,0);b.m.updateMatrixWorld(true);bb=new THREE.Box3().setFromObject(b.m);b.m.position.copy(p);b.m.rotation.copy(r);b.m.updateMatrixWorld(true)}b.bb=bb}
+  const t=b.yaw+Math.PI,s=Math.sin(t),c=Math.cos(t),lx=(bb.min.x+bb.max.x)/2,lz=(bb.min.z+bb.max.z)/2;
   return{x:b.x+c*lx+s*lz,z:b.z-s*lx+c*lz,a:[[s,c,(bb.max.z-bb.min.z)/2],[c,-s,(bb.max.x-bb.min.x)/2]]}}
 // how far two footprints overlap (0 apart): the least overlap along any of their four sides' directions
 function footPen(A,B){let pen=Infinity;

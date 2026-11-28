@@ -17,6 +17,7 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".txt": "text/plain; charset=utf-8",
+  ".glb": "model/gltf-binary",
 };
 
 // ?mp=local (js/net.js): playing together without the Realtime Database, on this computer. Each room is an event

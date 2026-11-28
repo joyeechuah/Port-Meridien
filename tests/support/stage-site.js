@@ -8,6 +8,7 @@ const path = require("path");
 const { ROOT, TAG, stampOf } = require("./source");
 
 const SITE = ["index.html", "404.html", "js", "audio", "fonts", "vendor"];
+const OPTIONAL = ["assets"];
 
 // copies src's site into out and stamps it; returns the scripts in load order, or throws on anything wrong
 // It builds in a sibling directory and only then replaces out, so a run that fails (a missing file, a bad tag) leaves
@@ -19,7 +20,7 @@ function stageSite(src = ROOT, out = path.resolve("_site")) {
     const r = path.relative(b, a);
     return r === "" || (!r.startsWith("..") && !path.isAbsolute(r));
   };
-  if (inside(out, src) && SITE.some((f) => inside(out, path.join(src, f)))) throw new Error(`staging into ${out} would write over the site's own files`);
+  if (inside(out, src) && [...SITE, ...OPTIONAL].some((f) => inside(out, path.join(src, f)))) throw new Error(`staging into ${out} would write over the site's own files`);
   if (inside(src, out)) throw new Error(`staging into ${out} would delete the source at ${src}`);
   for (const f of SITE) if (!fs.existsSync(path.join(src, f))) throw new Error(`the site's ${f} isn't in ${src}`);
   const work = fs.mkdtempSync(path.join(path.dirname(out), "." + path.basename(out) + "-"));
@@ -35,6 +36,7 @@ function stageSite(src = ROOT, out = path.resolve("_site")) {
 }
 function stageInto(src, out) {
   for (const f of SITE) fs.cpSync(path.join(src, f), path.join(out, f), { recursive: true });
+  for (const f of OPTIONAL) if (fs.existsSync(path.join(src, f))) fs.cpSync(path.join(src, f), path.join(out, f), { recursive: true });
   const page = path.join(out, "index.html"),
     scripts = [];
   const html = fs.readFileSync(page, "utf8").replace(TAG, (tag, rel) => {
