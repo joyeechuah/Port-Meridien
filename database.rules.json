@@ -50,7 +50,7 @@
               ".validate": "newData.isNumber() && newData.val() >= -200 && newData.val() <= 200"
             },
             "t": {
-              ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 60000"
+              ".validate": "newData.isNumber() && newData.val() >= 0"
             },
             "$other": {
               ".validate": false

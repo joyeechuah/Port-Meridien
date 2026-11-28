@@ -8,12 +8,9 @@ const vm = require("node:vm");
 const ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
-test("1. database.rules.json bounds player timestamp t near server now", () => {
-  const rules = JSON.parse(read("database.rules.json"));
-  const v = rules.rules.rooms["$code"].players["$slot"].t[".validate"];
-  assert.match(v, /now\s*-\s*60000/, "t must have lower bound near now");
-  assert.match(v, /now\s*\+\s*60000/, "t must have upper bound near now");
-});
+// (no bound on a player's t near the server's clock: t is the sender's own Date.now(), and js/net.js only uses it to
+// drop that same sender's out-of-order messages, so a bound guards nothing and would lock out any device whose clock
+// is a minute off)
 
 test("2. firestore.rules requires non-empty save and validates summary map keys/types", () => {
   const rules = read("firestore.rules");
