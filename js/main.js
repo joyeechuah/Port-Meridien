@@ -55,8 +55,8 @@ function resetResolutionSample(){
 }
 function adaptRes(dt){
   if(document.hidden||PR_MIN>=PR_MAX||!(dt>0))return;
-  RES.retry=Math.max(0,RES.retry-dt);RES.raiseWait=Math.max(0,RES.raiseWait-dt);RES.sinceRaise+=dt;
-  RES.frames.push(dt);RES.elapsed+=Math.min(dt,.25);
+  const step=Math.min(dt,.25);RES.retry=Math.max(0,RES.retry-step);RES.raiseWait=Math.max(0,RES.raiseWait-step);RES.sinceRaise+=step;
+  RES.frames.push(dt);RES.elapsed+=step;
   if(RES.elapsed<3||RES.frames.length<8)return;
   RES.frames.sort((a,b)=>a-b);
   const median=RES.frames[Math.floor(RES.frames.length/2)];
@@ -140,7 +140,7 @@ function frame(ts){
   requestAnimationFrame(frame);
   if(tabIdle){prevTs=ts;return}
   pollPad();
-  const raw=(ts-prevTs)/1000||.016,dt=Math.min(.05,raw);prevTs=ts;if(state==="WARDROBE"&&fittingScene){drawFitting(dt);return}resStill(state==="GARAGE"||state==="DEALER");if(!RES.held)adaptRes(raw);const pt0=perfStart();
+  const raw=(ts-prevTs)/1000||.016,dt=Math.min(.05,raw);prevTs=ts;if(state==="WARDROBE"&&fittingScene){drawFitting(dt);return}resStill(state==="GARAGE"||state==="DEALER");if(!RES.held&&state!=="MAP"&&state!=="PAUSE"&&state!=="PHOTO")adaptRes(raw);const pt0=perfStart();
   // automatic time: an hour every 30 s by day, and the night passes about twice as fast
   if(save.todMode===0&&(state==="DRIVE"||state==="GARAGE"||state==="EXIT")){
     const before=Math.floor(save.tod);save.tod=(save.tod+dt/30*(1+1.4*night))%24;
