@@ -1138,32 +1138,50 @@ let doorMesh,aquaLight,selRing,selSpot;const fishes=[],pickers=[];
 let HOUSE_BOX=/** @type {any} */ (null);
 // polished concrete: one 4 m bay of faintly mottled grey with fine aggregate and a saw-cut joint along two edges, so
 // tiling it lays a joint grid across the floor (the floor was one flat teal)
+// honed charcoal-slate architectural concrete: fine terrazzo mineral grain, tonal troweling, crisp saw-cut joints
 function garageFloorTex(){
   const c=document.createElement("canvas");c.width=c.height=512;const x=c.getContext("2d");
   let seed=91;const R=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
-  x.fillStyle="#5a6a73";x.fillRect(0,0,512,512);
-  for(let i=0;i<120;i++){const px=R()*512,py=R()*512,r=30+R()*90,l=R()<.5?255:0,g=x.createRadialGradient(px,py,0,px,py,r);
-    g.addColorStop(0,`rgba(${l},${l},${l},${.012+R()*.022})`);g.addColorStop(1,`rgba(${l},${l},${l},0)`);x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2)}
-  for(let i=0;i<9000;i++){const l=R()<.5?235:20;x.fillStyle=`rgba(${l},${l},${l},${.04+R()*.1})`;x.fillRect(R()*512,R()*512,1,1)}
-  x.fillStyle="rgba(26,32,36,.6)";x.fillRect(0,0,512,3);x.fillRect(0,0,3,512);
-  x.fillStyle="rgba(255,255,255,.08)";x.fillRect(0,3,512,1);x.fillRect(3,0,1,512);
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(46/4,30/4);
+  x.fillStyle="#2e343c";x.fillRect(0,0,512,512);
+  for(let i=0;i<140;i++){const px=R()*512,py=R()*512,r=36+R()*100,l=R()<.5?255:0,g=x.createRadialGradient(px,py,0,px,py,r);
+    g.addColorStop(0,`rgba(${l},${l},${l},${.016+R()*.026})`);g.addColorStop(1,`rgba(${l},${l},${l},0)`);x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2)}
+  for(let i=0;i<10000;i++){const l=R()<.45?220:18;x.fillStyle=`rgba(${l},${l},${l},${.035+R()*.085})`;x.fillRect(R()*512,R()*512,1.2,1.2)}
+  x.fillStyle="rgba(12,15,19,.72)";x.fillRect(0,0,512,3);x.fillRect(0,0,3,512);x.fillRect(0,256,512,1.5);x.fillRect(256,0,1.5,512);
+  x.fillStyle="rgba(255,255,255,.06)";x.fillRect(0,3,512,1);x.fillRect(3,0,1,512);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(46/4,30/4);
   t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
-// a turntable pad under each parking spot: graphite with a fine lathe finish and a bright rim
+// warm architectural limestone plaster wall texture with subtle horizontal reveal bands
+function garageWallTex(){
+  const c=document.createElement("canvas");c.width=c.height=512;const x=c.getContext("2d");
+  let seed=47;const R=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+  const g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,"#8c8982");g.addColorStop(.55,"#a39f97");g.addColorStop(1,"#7a7873");
+  x.fillStyle=g;x.fillRect(0,0,512,512);
+  for(let i=0;i<110;i++){const px=R()*512,py=R()*512,r=28+R()*85,l=R()<.5?255:40,rg=x.createRadialGradient(px,py,0,px,py,r);
+    rg.addColorStop(0,`rgba(${l},${l-3},${l-8},.035)`);rg.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=rg;x.fillRect(px-r,py-r,r*2,r*2)}
+  x.fillStyle="rgba(30,34,38,.28)";for(const y of [128,256,384])x.fillRect(0,y,512,2);
+  x.fillStyle="rgba(255,250,242,.08)";for(const y of [130,258,386])x.fillRect(0,y,512,1);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(6,1);
+  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+}
+// machined dark-graphite turntable pad with brushed titanium bezel and subtle radial index marks
 function garagePadTex(){
   const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");
-  x.fillStyle="#525c62";x.fillRect(0,0,256,256);
-  for(let r=3;r<118;r+=2){const l=r%4?255:0;x.strokeStyle=`rgba(${l},${l},${l},.05)`;x.beginPath();x.arc(128,128,r,0,TAU);x.stroke()}
-  x.lineWidth=2.5;x.strokeStyle="rgba(24,28,32,.7)";x.beginPath();x.arc(128,128,118.5,0,TAU);x.stroke();
-  x.lineWidth=6;x.strokeStyle="#c4ccd1";x.beginPath();x.arc(128,128,123,0,TAU);x.stroke();
-  return new THREE.CanvasTexture(c);
+  const g=x.createRadialGradient(128,128,14,128,128,124);g.addColorStop(0,"#2a3038");g.addColorStop(.78,"#1f242b");g.addColorStop(1,"#171b20");
+  x.fillStyle=g;x.fillRect(0,0,256,256);
+  for(let r=6;r<114;r+=2){const l=r%4?255:0;x.strokeStyle=`rgba(${l},${l},${l},.045)`;x.beginPath();x.arc(128,128,r,0,TAU);x.stroke()}
+  x.strokeStyle="rgba(242,179,61,.26)";x.lineWidth=1.5;
+  for(let i=0;i<24;i++){const a=i/24*TAU;x.beginPath();x.moveTo(128+Math.cos(a)*106,128+Math.sin(a)*106);x.lineTo(128+Math.cos(a)*114,128+Math.sin(a)*114);x.stroke()}
+  x.lineWidth=3;x.strokeStyle="rgba(10,12,15,.85)";x.beginPath();x.arc(128,128,118,0,TAU);x.stroke();
+  x.lineWidth=5;x.strokeStyle="#c9c2b2";x.beginPath();x.arc(128,128,123,0,TAU);x.stroke();
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;
 }
 function buildHouse(){
   gY=PADS[0].h+YO;
-  const wallM=new THREE.MeshPhongMaterial({color:0x86a9c0,shininess:14});
-  const darkM=new THREE.MeshPhongMaterial({color:0x22282f,shininess:20});
-  const floorM=new THREE.MeshPhongMaterial({map:garageFloorTex(),shininess:70,specular:0x3c484f});
+  const wallM=new THREE.MeshPhongMaterial({map:garageWallTex(),shininess:12,specular:0x2b2d30});
+  const darkM=new THREE.MeshPhongMaterial({color:0x1b2026,shininess:36,specular:0x4a525c});
+  const woodM=new THREE.MeshPhongMaterial({color:0x6e4b30,shininess:22,specular:0x362417});
+  const floorM=new THREE.MeshPhongMaterial({map:garageFloorTex(),shininess:115,specular:0x606d78});
   const shellM=new THREE.MeshLambertMaterial({color:0xf4f2ec});
   const put=(g,m,x,y,z,cast,yaw)=>{const q=new THREE.Mesh(g,m);q.position.copy(gW(x,z,y));q.rotation.y=yaw===undefined?gYaw:yaw;q.castShadow=!!cast;q.receiveShadow=true;scene.add(q);HOUSE_MESHES.push(q);return q};
   const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
@@ -1178,55 +1196,69 @@ function buildHouse(){
   put(B(47.2,.6,31.2),shellM,0,10.8,15,true);
   put(B(18,.12,9),new THREE.MeshLambertMaterial({color:0xe9e4d6}),-34,.06,12);
   put(B(13,.08,6),new THREE.MeshPhongMaterial({color:0x3fc1d6,shininess:120}),-34,.12,12);
-  doorMesh=put(B(13.6,6.4,.28),new THREE.MeshPhongMaterial({color:0x8e98a1,shininess:60}),0,3.3,-.1,true);
+  doorMesh=put(B(13.6,6.4,.28),new THREE.MeshPhongMaterial({color:0x3c444d,shininess:75,specular:0x76828e}),0,3.3,-.1,true);
   for(let x=-16;x<=16;x+=8)put(B(1.1,.9,29),darkM,x,9.5,15,true);
-  // mezzanine, railing and stairs (what stands on the mezzanine is yours to choose: js/home.js, js/homeview.js)
+  // mezzanine, architectural glass balustrade, and structural stairs (preserving exact walkable floor & railing bounds)
   put(B(21,.5,11),darkM,11,5,24.5,true);
-  for(let x=1;x<=21;x+=1.5)put(B(.09,1.5,.09),darkM,x,6,19.1);
-  put(B(21,.12,.12),darkM,11,6.75,19.1);
-  for(let s=0;s<10;s++)put(B(3.2,.28,.9),darkM,-1.6,.35+s*.5,19.4+s*.9,true);
-  // twin diagonal steel stringers supporting the stair treads cleanly from floor to mezzanine
-  const stLen=Math.hypot(4.65,8.6),stPitch=-Math.atan2(4.65,8.6);
-  for(const sx of[-2.95,-.25]){const b=put(B(.18,.34,stLen),darkM,sx,2.42,23.5,true);b.rotation.order="YXZ";b.rotation.x=stPitch}
-  // TVs
-  const tvTex=draw=>{const c=document.createElement("canvas");c.width=256;c.height=144;draw(c.getContext("2d"));return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)})};
-  const tvRoad=tvTex(x=>{const g=x.createLinearGradient(0,0,0,144);g.addColorStop(0,"#16314f");g.addColorStop(1,"#79a6d4");x.fillStyle=g;x.fillRect(0,0,256,144);x.fillStyle="#2a2a2e";x.beginPath();x.moveTo(40,144);x.lineTo(118,80);x.lineTo(138,80);x.lineTo(216,144);x.fill();x.fillStyle="#e8821a";x.fillRect(104,112,48,18)});
-  const tvHills=tvTex(x=>{const g=x.createLinearGradient(0,0,0,144);g.addColorStop(0,"#9cc3e0");g.addColorStop(1,"#e8dcc0");x.fillStyle=g;x.fillRect(0,0,256,144);x.fillStyle="#58708a";x.beginPath();x.moveTo(0,110);for(let i=0;i<=256;i+=16)x.lineTo(i,70+Math.sin(i*.05)*24+Math.sin(i*.13)*10);x.lineTo(256,144);x.lineTo(0,144);x.fill()});
-  put(B(.3,4.4,7.6),darkM,-22.6,4.6,11);
-  put(new THREE.PlaneGeometry(7,4),tvRoad,-22.4,4.6,11,false,Math.atan2(-gDir.x,-gDir.z));
-  put(B(6.4,3.6,.3),darkM,-12,4.2,29.6);
-  put(new THREE.PlaneGeometry(6,3.2),tvHills,-12,4.2,29.4,false,gYaw+Math.PI);
-  // aquarium under the mezzanine
-  put(B(18,4.4,.1),new THREE.MeshPhongMaterial({color:0x1270b0,emissive:0x0d5a94}),12,2.2,29.65);
-  for(let k=0;k<7;k++)put(B(.5+rnd(k,40)*.6,4.2,.05),new THREE.MeshBasicMaterial({color:0x9fe4ff,transparent:true,opacity:.18,depthWrite:false}),4.5+k*2.4,2.3,29.2);
-  put(B(18,.45,1.7),new THREE.MeshLambertMaterial({color:0xd9c48f}),12,.22,28.8);
-  [[5,0xff6fa8],[8.5,0xa86bff],[15,0xff8c5a],[18.5,0xff6fa8]].forEach(([x,c])=>put(new THREE.ConeGeometry(.35,1.4,5),new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.25}),x,1.1,29.2));
-  put(B(18,4.5,1.9),new THREE.MeshPhongMaterial({color:0x2ab0f0,transparent:true,opacity:.5,emissive:0x1683c8,shininess:200,depthWrite:false}),12,2.25,28.75);
-  aquaLight=new THREE.PointLight(0x45c4ff,1.3,30);aquaLight.position.copy(gW(12,26,2.6));scene.add(aquaLight);
+  put(B(21,.08,.18),woodM,11,5.28,19.05);
+  for(let x=1;x<=21;x+=2)put(B(.08,1.35,.08),darkM,x,5.95,19.1);
+  put(B(20.6,1.1,.04),new THREE.MeshPhongMaterial({color:0x88a8b8,transparent:true,opacity:.24,shininess:140,depthWrite:false}),11,5.9,19.1);
+  put(B(21,.1,.14),woodM,11,6.65,19.1);
+  for(let s=0;s<10;s++)put(B(3.2,.22,.92),woodM,-1.6,.35+s*.5,19.4+s*.9,true);
+  // twin diagonal steel stringers & outer stair handrail (clear of the walkable tread path)
+  {const stLen=Math.hypot(8.6,4.7),stPitch=-Math.atan2(4.7,8.6);
+   for(const sx of [-2.95,-.25]){const st=put(B(.18,.34,stLen),darkM,sx,2.52,23.5,true);st.rotation.order="YXZ";st.rotation.x=stPitch}
+   const hr=put(B(.07,.07,stLen),darkM,-3.12,3.7,23.5);hr.rotation.order="YXZ";hr.rotation.x=stPitch;
+   for(let s=0;s<10;s+=3)put(B(.06,1.15,.06),darkM,-3.12,.92+s*.5,19.4+s*.9)}
+  // high-craft architectural coastal & harbour gallery displays
+  const tvTex=draw=>{const c=document.createElement("canvas");c.width=512;c.height=288;draw(c.getContext("2d"));const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return new THREE.MeshBasicMaterial({map:t})};
+  const tvRoad=tvTex(x=>{const g=x.createLinearGradient(0,0,0,288);g.addColorStop(0,"#0d1924");g.addColorStop(.55,"#1f4154");g.addColorStop(1,"#e0a25e");x.fillStyle=g;x.fillRect(0,0,512,288);
+    x.fillStyle="#15232d";x.beginPath();x.moveTo(0,220);x.quadraticCurveTo(130,152,265,198);x.quadraticCurveTo(395,144,512,186);x.lineTo(512,288);x.lineTo(0,288);x.fill();
+    x.fillStyle="rgba(8,14,20,.65)";x.fillRect(24,24,230,74);x.strokeStyle="#f2b33d";x.lineWidth=3;x.strokeRect(24,24,230,74);
+    x.fillStyle="#f2b33d";x.font="700 16px Arial";x.fillText("PORT MERIDIEN · WATERFRONT",40,52);x.fillStyle="#f4f6f8";x.font="800 28px Arial";x.fillText("OLD QUAY",40,84);
+    x.strokeStyle="#f2b33d";x.lineWidth=4;x.beginPath();x.moveTo(32,250);x.bezierCurveTo(140,210,240,260,340,192);x.bezierCurveTo(410,156,455,180,488,142);x.stroke()});
+  const tvHills=tvTex(x=>{const g=x.createLinearGradient(0,0,0,288);g.addColorStop(0,"#142436");g.addColorStop(.5,"#4a6e8d");g.addColorStop(.82,"#e8ba82");g.addColorStop(1,"#1e3348");x.fillStyle=g;x.fillRect(0,0,512,288);
+    x.fillStyle="rgba(255,222,158,.82)";x.beginPath();x.arc(385,108,34,0,TAU);x.fill();
+    x.fillStyle="#243547";x.beginPath();x.moveTo(0,210);for(let i=0;i<=512;i+=16)x.lineTo(i,168+Math.sin(i*.022)*30+Math.sin(i*.065)*12);x.lineTo(512,288);x.lineTo(0,288);x.fill();
+    x.fillStyle="rgba(8,14,20,.58)";x.fillRect(0,240,512,48);x.fillStyle="#f4f6f8";x.font="700 18px Arial";x.fillText("EASTBANK HILLS · PRIVATE GARAGE",26,270)});
+  put(B(.26,4.5,7.8),darkM,-22.62,4.6,11);
+  put(new THREE.PlaneGeometry(7.2,4.05),tvRoad,-22.44,4.6,11,false,Math.atan2(-gDir.x,-gDir.z));
+  put(B(6.6,3.7,.26),darkM,-12,4.3,29.62);
+  put(new THREE.PlaneGeometry(6.1,3.3),tvHills,-12,4.3,29.45,false,gYaw+Math.PI);
+  // framed architectural aquarium under the mezzanine
+  put(B(18,4.4,.1),new THREE.MeshPhongMaterial({color:0x0f5f94,emissive:0x094470}),12,2.2,29.65);
+  for(let k=0;k<7;k++)put(B(.5+rnd(k,40)*.6,4.2,.05),new THREE.MeshBasicMaterial({color:0x9fe4ff,transparent:true,opacity:.14,depthWrite:false}),4.5+k*2.4,2.3,29.2);
+  put(B(18,.45,1.7),new THREE.MeshLambertMaterial({color:0xc9b584}),12,.22,28.8);
+  [[5,0xe87b9e],[8.5,0x8d6de0],[15,0xe08558],[18.5,0xe87b9e]].forEach(([x,c])=>put(new THREE.ConeGeometry(.35,1.3,6),new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.2}),x,1.05,29.2));
+  put(B(18,4.5,1.9),new THREE.MeshPhongMaterial({color:0x2299d4,transparent:true,opacity:.42,emissive:0x10669e,shininess:220,depthWrite:false}),12,2.25,28.75);
+  aquaLight=new THREE.PointLight(0x45c4ff,1.0,28);aquaLight.position.copy(gW(12,26,2.6));scene.add(aquaLight);
   const fcol=[0xff8c00,0xffd700,0x00bfff,0xff69b4,0x7fff00,0xff4500,0x00fa9a,0xffd700,0xff8c00];
   const fishYaw=Math.atan2(gDir.z,-gDir.x);
   for(let i=0;i<9;i++){const g=new THREE.Group(),c=new THREE.Mesh(new THREE.ConeGeometry(.16,.5,5),new THREE.MeshBasicMaterial({color:fcol[i]}));c.rotation.z=-Math.PI/2;g.add(c);scene.add(g);fishes.push({g,ph:i*.9,yc:1+(i%3)*1.05,zc:28.4+(i%2)*.6,yaw:fishYaw})}
-  // lights
-  [[-12,9],[3,12],[15,9]].forEach(([x,z])=>{const l=new THREE.PointLight(0xffeec8,.6,44);l.position.copy(gW(x,z,8.6));scene.add(l);put(new THREE.CylinderGeometry(.5,.62,.22,10),new THREE.MeshBasicMaterial({color:0xfff6dd}),x,9.9,z)});
+  // balanced 3-point studio lighting (warm key overheads + cool side architectural rim fill)
+  [[-12,9,0xfff0d4,.62],[2,11,0xfff6e5,.78],[15,10,0xdbe9f8,.52]].forEach(([x,z,col,iv])=>{const l=new THREE.PointLight(col,iv,46);l.position.copy(gW(x,z,8.7));scene.add(l);put(new THREE.CylinderGeometry(.5,.62,.2,12),new THREE.MeshBasicMaterial({color:0xfff6dd}),x,9.9,z)});
   [-16,-8,0,8,16].forEach((x,k)=>{const q=put(new THREE.CylinderGeometry(.2,.28,.6,10),darkM,x,8.75,4+k%2*14);q.rotation.order="YXZ";q.rotation.x=.7});
-  // the finish: the pads, a dark skirting and panel joints on the walls, light bars between the ceiling beams and a
-  // light strip along the top of the walls. Three meshes in all (the room was flat colour)
+  // architectural finish: machined pads, dark skirting, fluted walnut accent slats, pilasters, aquarium bezel & studio ceiling light coffers
   {const pads=[],trim=[],glow=[],box=(L,w,h,d,x,y,z,c)=>L.push({g:GEO.box,m:mat(x,y,z,0,w,h,d),c});
    const pg=new THREE.CircleGeometry(2.85,48).rotateX(-Math.PI/2);
-   for(const [x,z] of SPOTS)pads.push({g:pg,m:new THREE.Matrix4().makeTranslation(x,.012,z),c:0xffffff});
-   const SK=0x2a3036,JN=0x6e8fa3;
-   for(const s of [-1,1]){box(trim,.05,.2,29.5,s*22.725,.1,15,SK);box(trim,15.75,.2,.05,s*14.875,.1,.275,SK);
-     for(let z=3;z<29;z+=3)box(trim,.02,9.8,.04,s*22.74,5.1,z,JN);
+   for(const [x,z] of SPOTS)pads.push({g:pg,m:new THREE.Matrix4().makeTranslation(x,.014,z),c:0xffffff});
+   const SK=0x1e242b,JN=0x39424d,WD=0x7a5436,AQ=0x1a2026;
+   for(const s of [-1,1]){box(trim,.05,.22,29.5,s*22.725,.11,15,SK);box(trim,15.75,.22,.05,s*14.875,.11,.275,SK);
+     for(let z=3;z<29;z+=4)box(trim,.03,9.8,.22,s*22.735,5.1,z,JN);
      box(glow,.05,.05,29.5,s*22.72,9.9,15,0xffffff)}
-   box(trim,45.5,.2,.05,0,.1,29.725,SK);for(let x=-21;x<=21;x+=3)box(trim,.04,9.8,.02,x,5.1,29.74,JN);
+   box(trim,45.5,.22,.05,0,.11,29.725,SK);
+   for(let x=-21;x<=21;x+=4)box(trim,.22,9.8,.03,x,5.1,29.735,JN);
+   for(let x=-21.6;x<=-4.2;x+=.46)box(trim,.14,9.2,.03,x,4.9,29.735,WD);
+   box(trim,18.2,.22,.08,12,4.55,27.82,AQ);box(trim,18.2,.24,.08,12,.12,27.82,AQ);
+   for(const x of [3,9,15,21])box(trim,.16,4.5,.08,x,2.3,27.82,AQ);
    box(glow,45.5,.05,.05,0,9.9,29.72,0xffffff);
-   for(const x of [-11,-4,4,11])box(glow,.3,.04,26,x,9.96,15,0xffffff);
-   put(merge(pads),new THREE.MeshPhongMaterial({map:garagePadTex(),shininess:90,specular:0x46525a}),0,0,0);pg.dispose();
+   for(const x of [-12,-4,4,12])box(glow,1.1,.04,24,x,9.96,15,0xffffff);
+   put(merge(pads),new THREE.MeshPhongMaterial({map:garagePadTex(),shininess:120,specular:0x66727c}),0,0,0);pg.dispose();
    put(merge(trim),new THREE.MeshLambertMaterial({vertexColors:true}),0,0,0);
-   put(merge(glow),new THREE.MeshBasicMaterial({color:0xfff3df}),0,0,0)}
-  selRing=new THREE.Mesh(new THREE.RingGeometry(2.7,3.0,48),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,side:THREE.DoubleSide}));
+   put(merge(glow),new THREE.MeshBasicMaterial({color:0xfff5e4}),0,0,0)}
+  selRing=new THREE.Mesh(new THREE.RingGeometry(2.74,2.98,64),new THREE.MeshBasicMaterial({color:0xf2b33d,transparent:true,opacity:.88,side:THREE.DoubleSide}));
   selRing.rotation.x=-Math.PI/2;scene.add(selRing);
-  selSpot=new THREE.SpotLight(0xfff1d6,1.1,22,.5,.6);scene.add(selSpot);scene.add(selSpot.target);
+  selSpot=new THREE.SpotLight(0xfff1d6,1.35,24,.48,.65);scene.add(selSpot);scene.add(selSpot.target);
   SPOTS.forEach((s,i)=>{const hit=new THREE.Mesh(B(3.4,2.4,5.6),new THREE.MeshBasicMaterial({visible:false}));hit.position.copy(gW(s[0],s[1],1.1));hit.rotation.y=gYaw+Math.PI+s[2];hit.userData.slot=i;scene.add(hit);pickers.push(hit)});
   // palms around the house, collision for the whole building and the pool
   const hPalms=[];
@@ -1281,16 +1313,31 @@ function buildDealer(){
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(18,3.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
   sign.position.set(DEALER.x,y+9.3,DEALER.z-20.35);sign.rotation.y=Math.PI;scene.add(sign);
   addBox(DEALER.x,DEALER.z,20.2,20.2,0);
-  // showroom
+  // circular automotive gallery showroom: ribbed acoustic walls, honed basalt floor, studio oculus ring & tiered turntable
   const S=SHOW;
-  const fl=new THREE.Mesh(new THREE.CircleGeometry(22,48).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:0x17191c,shininess:180,specular:0x666a70}));fl.position.copy(S);fl.receiveShadow=true;scene.add(fl);
-  const wl=new THREE.Mesh(new THREE.CylinderGeometry(22,22,14,48,1,true),new THREE.MeshLambertMaterial({color:0x4d5156,side:THREE.BackSide}));wl.position.set(S.x,S.y+7,S.z);scene.add(wl);
-  const cl=new THREE.Mesh(new THREE.CircleGeometry(22,48).rotateX(Math.PI/2),new THREE.MeshLambertMaterial({color:0x6c7075}));cl.position.set(S.x,S.y+14,S.z);scene.add(cl);
+  const dwc=document.createElement("canvas");dwc.width=1024;dwc.height=256;{const gx=dwc.getContext("2d");
+    const bg=gx.createLinearGradient(0,0,0,256);bg.addColorStop(0,"#14181e");bg.addColorStop(.55,"#242b33");bg.addColorStop(1,"#11151a");
+    gx.fillStyle=bg;gx.fillRect(0,0,1024,256);
+    for(let i=0;i<1024;i+=16){gx.fillStyle="rgba(0,0,0,.28)";gx.fillRect(i,0,4,256);gx.fillStyle="rgba(255,255,255,.04)";gx.fillRect(i+4,0,2,256)}
+    gx.fillStyle="#f2b33d";gx.fillRect(0,226,1024,3);gx.fillStyle="rgba(255,244,224,.75)";gx.fillRect(0,22,1024,6)}
+  const dwTex=new THREE.CanvasTexture(dwc);dwTex.encoding=THREE.sRGBEncoding;dwTex.wrapS=THREE.RepeatWrapping;dwTex.repeat.set(3,1);
+  const dfc=document.createElement("canvas");dfc.width=dfc.height=512;{const gx=dfc.getContext("2d");
+    const rg=gx.createRadialGradient(256,256,48,256,256,256);rg.addColorStop(0,"#222830");rg.addColorStop(.6,"#171c22");rg.addColorStop(1,"#0e1217");
+    gx.fillStyle=rg;gx.fillRect(0,0,512,512);
+    gx.strokeStyle="rgba(255,255,255,.06)";gx.lineWidth=1.5;for(const r of [90,145,200,245]){gx.beginPath();gx.arc(256,256,r,0,TAU);gx.stroke()}
+    for(let i=0;i<16;i++){const a=i/16*TAU;gx.beginPath();gx.moveTo(256+Math.cos(a)*88,256+Math.sin(a)*88);gx.lineTo(256+Math.cos(a)*256,256+Math.sin(a)*256);gx.stroke()}}
+  const dfTex=new THREE.CanvasTexture(dfc);dfTex.encoding=THREE.sRGBEncoding;
+  const fl=new THREE.Mesh(new THREE.CircleGeometry(22,64).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({map:dfTex,shininess:170,specular:0x667380}));fl.position.copy(S);fl.receiveShadow=true;scene.add(fl);
+  const wl=new THREE.Mesh(new THREE.CylinderGeometry(22,22,14,64,1,true),new THREE.MeshLambertMaterial({map:dwTex,side:THREE.BackSide}));wl.position.set(S.x,S.y+7,S.z);scene.add(wl);
+  const cl=new THREE.Mesh(new THREE.CircleGeometry(22,48).rotateX(Math.PI/2),new THREE.MeshLambertMaterial({color:0x1b2026}));cl.position.set(S.x,S.y+14,S.z);scene.add(cl);
+  const oculus=new THREE.Mesh(new THREE.RingGeometry(5.2,6.4,64).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0xfff6e5}));oculus.position.set(S.x,S.y+13.85,S.z);scene.add(oculus);
   podium=new THREE.Group();podium.position.copy(S);scene.add(podium);
-  const pd=new THREE.Mesh(new THREE.CylinderGeometry(4.6,4.8,.3,48),new THREE.MeshPhongMaterial({color:0x2a2c30,shininess:120}));pd.position.y=.15;pd.receiveShadow=true;podium.add(pd);
-  const rg=new THREE.Mesh(new THREE.TorusGeometry(4.7,.05,6,64),new THREE.MeshBasicMaterial({color:0xffffff}));rg.rotation.x=Math.PI/2;rg.position.y=.3;podium.add(rg);
-  const l1=new THREE.PointLight(0xffffff,1.0,45);l1.position.set(S.x+5,S.y+9,S.z+6);scene.add(l1);
-  const l2=new THREE.PointLight(0xdfe8ff,.6,45);l2.position.set(S.x-7,S.y+7,S.z-5);scene.add(l2);
+  const pdBase=new THREE.Mesh(new THREE.CylinderGeometry(5.1,5.4,.14,64),new THREE.MeshPhongMaterial({color:0x161a20,shininess:110}));pdBase.position.y=.07;pdBase.receiveShadow=true;podium.add(pdBase);
+  const pd=new THREE.Mesh(new THREE.CylinderGeometry(4.65,4.85,.28,64),new THREE.MeshPhongMaterial({map:garagePadTex(),shininess:150,specular:0x76828e}));pd.position.y=.16;pd.receiveShadow=true;podium.add(pd);
+  const rg=new THREE.Mesh(new THREE.TorusGeometry(4.75,.045,8,64),new THREE.MeshBasicMaterial({color:0xf2b33d}));rg.rotation.x=Math.PI/2;rg.position.y=.305;podium.add(rg);
+  const l1=new THREE.PointLight(0xfff3de,1.15,48);l1.position.set(S.x+6,S.y+9.5,S.z+6);scene.add(l1);
+  const l2=new THREE.PointLight(0xcfe0f8,.72,48);l2.position.set(S.x-7.5,S.y+7,S.z-5.5);scene.add(l2);
+  const l3=new THREE.PointLight(0xffe8c2,.45,40);l3.position.set(S.x,S.y+12.5,S.z);scene.add(l3);
 }
 
 /* ================================================================ MARKERS (rings on the ground, light beams for events) */

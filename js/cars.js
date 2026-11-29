@@ -100,12 +100,13 @@ const STUDIO_ENV={tex:null,on:false};
 function studioEnvTex(){
   if(STUDIO_ENV.tex)return STUDIO_ENV.tex;
   const s=new THREE.Scene(),basic=(c,side)=>new THREE.MeshBasicMaterial({color:c,side,fog:false});
-  const room=new THREE.Mesh(new THREE.BoxGeometry(44,16,44),basic(0x3c4349,THREE.BackSide));room.position.y=5;s.add(room);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(44,44),basic(0x5a6268,THREE.FrontSide));floor.rotation.x=-Math.PI/2;floor.position.y=-1.5;s.add(floor);
-  const panel=(w,h,k,x,y,z,rx,ry)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),basic(new THREE.Color(k,k,k*.96),THREE.DoubleSide));m.position.set(x,y,z);m.rotation.set(rx,ry,0);s.add(m)};
-  for(const x of [-7.5,-2.5,2.5,7.5])panel(1.2,30,5,x,12,0,Math.PI/2,0);
-  for(const sd of [-1,1])panel(16,4.5,2.2,sd*21.5,4.5,0,0,sd*Math.PI/2);
-  panel(20,4,1.6,0,4.5,21.5,0,Math.PI);panel(20,4,1.6,0,4.5,-21.5,0,0);
+  const room=new THREE.Mesh(new THREE.BoxGeometry(44,16,44),basic(0x1e232a,THREE.BackSide));room.position.y=5;s.add(room);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(44,44),basic(0x282f38,THREE.FrontSide));floor.rotation.x=-Math.PI/2;floor.position.y=-1.5;s.add(floor);
+  const panel=(w,h,k,x,y,z,rx,ry,tint)=>{const col=tint?new THREE.Color(tint).multiplyScalar(k):new THREE.Color(k,k*.98,k*.93);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),basic(col,THREE.DoubleSide));m.position.set(x,y,z);m.rotation.set(rx,ry,0);s.add(m)};
+  for(const x of [-8,-2.7,2.7,8])panel(1.3,30,5.2,x,12,0,Math.PI/2,0);
+  for(const sd of [-1,1])panel(18,3.6,2.4,sd*21.5,4.6,0,0,sd*Math.PI/2,sd>0?0xffe8c8:0xd2e4fa);
+  panel(22,3.4,1.9,0,4.6,21.5,0,Math.PI);panel(22,3.4,1.9,0,4.6,-21.5,0,0);
   if(!CAR_ENV.pm){CAR_ENV.pm=new THREE.PMREMGenerator(renderer);CAR_ENV.scene=carEnvScene()}
   STUDIO_ENV.tex=CAR_ENV.pm.fromScene(s,0,.1,100).texture;
   s.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
@@ -117,6 +118,7 @@ function carIndoors(on){
   if(STUDIO_ENV.on===on)return;STUDIO_ENV.on=on;
   const tex=curCarEnv();if(!tex)return;
   for(const m of CAR_ENV.mats){m.envMap=tex;m.needsUpdate=true}
+  for(const c of builtCars())if(c&&c.headM)c.headM.color.setHex(on?0x8a7d68:0xfff4e0);
 }
 /* ================================================================ CAR LOOKS
    A body is a smooth loft: cross-sections along the car whose top and bottom follow the side profile (PROF), whose
