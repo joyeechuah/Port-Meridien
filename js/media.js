@@ -375,6 +375,9 @@ function photoEnter(){
   clearInput();
   if(PH.prev==="PAUSE")show("pause",false);else audioOn(false);
   setState("PHOTO");hudOn(false);show("photo",true);show("phShot",false);$("phMsg").classList.add("hide");
+  const subj=typeof BOAT!=="undefined"&&BOAT.on?"the boat":typeof FOOT!=="undefined"&&FOOT.on?"your character":"the car";
+  $("phHint").textContent=isTouch?`Drag to move around ${subj}, pinch to move closer.`:`Drag or use the arrow keys to move around ${subj}. Scroll or press + and − to move closer. Enter takes the picture, Esc closes.`;
+  $("phDist").setAttribute("aria-label",`Distance from ${subj}`);
   pc.inside.visible=false;pc.glass.visible=true;pc.shell.visible=true;
   // start from where the camera is, so nothing jumps
   const t=phTarget(),d=camera.position.clone().sub(t),L=d.length()||1;

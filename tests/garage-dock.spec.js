@@ -27,7 +27,8 @@ for (const [name, w, h] of [["small phone", 360, 640], ["640 landscape", 640, 36
       await expect(page.locator("#gGun")).toHaveText("PISTOL: TAKING IT");
       await expect(more).toHaveAttribute("aria-expanded", "true");
       // a tap elsewhere closes it
-      await page.mouse.click(w / 2, h * 0.55);
+      const menu = await page.locator("#gUtil").boundingBox();
+      await page.mouse.click(menu.x / 2, menu.y + menu.height / 2);
       await expect(more).toHaveAttribute("aria-expanded", "false");
       await expect(page.locator("#gMus")).toBeHidden();
       // and Escape

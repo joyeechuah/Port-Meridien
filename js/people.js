@@ -600,6 +600,7 @@ function footHud(on){
   show("speedo",!on);show("streak",!on);show("chFoot",!on);show("chRear",!on);show("chCam",!on);
   $("bG").textContent=on?"WALK":"GAS";$("bH").innerHTML=on?"RUN":"HAND<br>BRAKE";
   const b=$("bB");if(on){b.textContent="BACK";b.classList.remove("rev")}
+  show("bH",true);
 }
 // the prompt for whichever car is within reach: "Get in" for yours and those left standing, "Take this car" for traffic
 function footPrompt(){const tg=TALK.p?null:footTarget();promptAct=tg?tg.a:null;show("prompt",!!tg);if(tg)$("promptTxt").textContent=tg.t}
@@ -1526,6 +1527,9 @@ function buildHarbour(){
   for(let x=PIER.x0+4;x<PIER.x1;x+=9)for(const z of[PIER.z0+.4,PIER.z1-.4])add(new THREE.CylinderGeometry(.22,.22,9,8),dark,x,PIER.y-4.6,z);
   // bollards across the landward end: people walk between them, cars don't fit
   for(const z of[-3,-1.5,0,1.5,3]){add(new THREE.CylinderGeometry(.14,.16,.9,10),metal,PIER.x0+1,PIER.y+.45,z);addCircle(PIER.x0+1,z,.14)}
+  // timber quay apron bridging the 16 m beach gap from the harbour lane end (x=1160) up to the pier's deck
+  for(let i=0;i<8;i++){const x0=1159.5+i*2.08,x1=x0+2.12,xm=(x0+x1)/2,y0=Math.max(meshH(x0,0),1.55),y1=i===7?PIER.y-.04:Math.max(meshH(x1,0),1.55);
+    const plank=add(new THREE.BoxGeometry(x1-x0+.06,.14,Wd-.4),wood,xm,(y0+y1)/2-.02,0);plank.rotation.z=Math.atan2(y1-y0,x1-x0)}
   // a mast with a marker at the far end, to find the pier from the road
   add(new THREE.CylinderGeometry(.09,.12,7,8),metal,PIER.x1-1,PIER.y+3.5,0);add(new THREE.BoxGeometry(.9,.9,.9),new THREE.MeshBasicMaterial({color:0xe2483d}),PIER.x1-1,PIER.y+7.3,0);
   scene.add(G);
@@ -1560,6 +1564,19 @@ function buildHarbour(){
   BOAT.wake.renderOrder=10;BOAT.wake.position.y=.1;B.add(BOAT.wake);
   scene.add(B);BOAT.m=B;boatPlace(0);
 }
+const BOAT_HELM=new THREE.Vector3();
+function boatSeatPose(){
+  const m=FOOT.m;if(!m||!BOAT.m)return;
+  if(!BOAT.on){if(!FOOT.on)m.G.visible=false;return}
+  // seat the player avatar at the helm bench in world space (without adding to BOAT.m.children)
+  BOAT.m.updateMatrixWorld();
+  BOAT_HELM.set(0,.22,-.82).applyMatrix4(BOAT.m.matrixWorld);
+  m.G.position.copy(BOAT_HELM);m.G.quaternion.copy(BOAT.m.quaternion);m.G.visible=true;
+  m.legs[0].rotation.x=m.legs[1].rotation.x=-1.42;m.knees[0].rotation.x=m.knees[1].rotation.x=1.42;
+  const st=BOAT.steer*.22;
+  m.arms[0].rotation.x=-.88-st;m.arms[1].rotation.x=-.88+st;
+  m.elbows[0].rotation.x=m.elbows[1].rotation.x=-.42;
+}
 function boatPlace(dt){
   const m=BOAT.m,sp=Math.abs(BOAT.v);
   BOAT.y=.12+Math.sin(seaT*.9)*.07+Math.min(.18,sp*.012);
@@ -1567,6 +1584,7 @@ function boatPlace(dt){
   // the wake lies flat on the water whatever the hull does: tilted with the bow up, its far end was 2 m under the sea
   BOAT.wake.rotation.set(pitch,0,roll,"ZXY");
   BOAT.wake.material.opacity=Math.min(.22,sp*.016);BOAT.wake.visible=sp>.6&&BOAT.v>0;
+  boatSeatPose();
 }
 // what keeps the boat from floating with its middle at (x,z) facing h, or "" if nothing: "edge" (out past the edge of
 // the map), "pier", "shallow" (not deep enough somewhere from bow to stern) or "boat" (within 9 m of another, and nearer
@@ -1612,11 +1630,12 @@ function boatLandSpot(){
   const x=clamp(BOAT.x,PIER.x0+2.2,PIER.x1-1),z=BOAT.z<0?PIER.z0+.75:PIER.z1-.75;
   return Math.hypot(BOAT.x-x,BOAT.z-z)<=BOAT_V.land?[x,z]:null;
 }
-function boatHud(){footHud(true);keysShown="";$("keys").innerHTML="<kbd>W</kbd><kbd>S</kbd> power / reverse &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>E</kbd> land";$("bG").textContent="POWER";$("bB").textContent="REVERSE";$("bH").innerHTML=""}
+function boatHud(){footHud(true);keysShown="";$("keys").innerHTML="<kbd>W</kbd><kbd>S</kbd> power / reverse &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>E</kbd> land";$("bG").textContent="POWER";$("bB").textContent="REVERSE";$("bH").innerHTML="";show("bH",false)}
 function boatBoard(){
   if(!FOOT.on||BOAT.on||!BOAT.m)return false;
   workCancel();
-  FOOT.on=false;FOOT.m.G.visible=false;BOAT.on=true;BOAT.v=0;BOAT.steer=0;BOAT.car=[P.x,P.z];BOAT.cy=BOAT.h;
+  FOOT.on=false;BOAT.on=true;BOAT.v=0;BOAT.steer=0;BOAT.car=[P.x,P.z];BOAT.cy=BOAT.h;
+  boatPlace(0);
   promptAct=null;show("prompt",false);boatHud();boatCam(0,true);
   toast("ABOARD",isTouch?"POWER to sail, REVERSE to back up. Come back beside the pier to step off.":"W sails, S reverses, A and D steer. Come back beside the pier to step off.");
   return true;
@@ -1625,7 +1644,7 @@ function boatBoard(){
 function boatLand(){
   const sp=BOAT.on?boatLandSpot():null;if(!sp)return false;
   BOAT.on=false;BOAT.v=0;BOAT.steer=0;boatPlace(0);
-  const m=footModel();FOOT.on=true;FOOT.x=sp[0];FOOT.z=sp[1];FOOT.y=PIER.y;FOOT.h=BOAT.z<0?0:Math.PI;FOOT.v=0;FOOT.ph=0;FOOT.cy=FOOT.h;FOOT.car=[P.x,P.z];
+  const m=footModel();m.G.rotation.set(0,0,0);FOOT.on=true;FOOT.x=sp[0];FOOT.z=sp[1];FOOT.y=PIER.y;FOOT.h=BOAT.z<0?0:Math.PI;FOOT.v=0;FOOT.ph=0;FOOT.cy=FOOT.h;FOOT.car=[P.x,P.z];
   m.G.visible=true;footPlace(0);footHud(true);footCam(0,true);footPrompt();
   return true;
 }
@@ -1633,6 +1652,7 @@ function boatLand(){
 // back to its mooring
 function boatEnd(){
   if(!BOAT.on)return;BOAT.on=false;BOAT.v=0;BOAT.steer=0;[BOAT.x,BOAT.z,BOAT.h]=BOAT.home;boatPlace(0);
+  if(FOOT.m){FOOT.m.G.visible=false;FOOT.m.G.rotation.set(0,0,0)}
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
 function boatCam(dt,snap){

@@ -205,9 +205,8 @@ test.describe("talking to people", () => {
       T.talkOpen(T.PEDS[i]);
       return { cr: T.save.cr, xp: T.save.skills.charisma, shown: !b.classList.contains("hide"), off: b.disabled, text: b.textContent };
     }, i);
-    // (the price kept together on one line)
-    expect(before).toMatchObject({ shown: true, off: false, text: "Give a gift 9" });
-    await game.key("9");
+    expect(before).toMatchObject({ shown: true, off: false, text: "Give a gift 7" });
+    await game.key("7");
     expect(await game.eval(() => __T.save.cr)).toBe(before.cr);
     await game.key("1");
     const after = await game.eval((i) => {

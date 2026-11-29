@@ -76,18 +76,17 @@ body.touch #lhint{display:none}
 #arrivalSkip{position:absolute;right:max(5vw,calc(12px + var(--sr)));top:max(8vh,calc(12px + var(--st)));min-height:44px;pointer-events:auto;background:var(--panel2);border-color:rgba(255,255,255,.4)}
 /* garage */
 #gui{position:fixed;inset:0;z-index:30;pointer-events:none}
-#gtitle{position:absolute;top:calc(18px + var(--st));left:calc(22px + var(--sl))}
-#gtitle .k,#dTitle .k{font-size:9px;letter-spacing:.5em;color:#c9ced3;font-weight:700;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.8)}
+#gtitle{position:absolute;top:calc(18px + var(--st));left:calc(22px + var(--sl));padding:6px 12px 8px;border-radius:8px;background:linear-gradient(135deg,rgba(8,14,18,.68),rgba(8,14,18,.26) 72%,transparent)}
+#gtitle .k,#dTitle .k{font-size:9px;letter-spacing:.5em;color:#e0e5ea;font-weight:700;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.85)}
 #gtitle .t,#dTitle .t{font-family:var(--f-num);font-size:28px;font-weight:800;letter-spacing:.06em;text-shadow:0 2px 14px #000}
 .pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12px;backdrop-filter:blur(8px)}
 .pill b{color:var(--acc);font-family:var(--f-num);font-size:16px;margin-left:4px}
 #gcr,#gcr2{position:absolute;top:calc(20px + var(--st));right:calc(22px + var(--sr))}
-#gMus{position:absolute;top:calc(64px + var(--st));right:calc(22px + var(--sr));pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
-#gMus:hover{border-color:#fff}
-#gCloud{position:absolute;top:calc(104px + var(--st));right:calc(22px + var(--sr));pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink);max-width:260px;text-align:right}
-#gCloud:hover{border-color:#fff}
-#gGun{position:absolute;top:calc(144px + var(--st));right:calc(22px + var(--sr));pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
-#gGun:hover{border-color:#fff}
+#garageOptions{position:absolute;top:calc(64px + var(--st));right:calc(22px + var(--sr));display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+#gMoreWrap{display:contents}
+#gMus,#gCloud,#gGun{pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
+#gCloud{max-width:260px;text-align:right}
+#gMus:hover,#gCloud:hover,#gGun:hover{border-color:#fff}
 /* On a phone, MUSIC, SAVE MY PROGRESS and the pistol go under one OPTIONS pill, opened over the others: down the right
    they were eight pills, and the car arrows had to be moved about to stay clear of them. A wider screen shows them all */
 #gMore{display:none;pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
@@ -100,8 +99,6 @@ body.touch #lhint{display:none}
 #hd{position:absolute;left:max(14px,var(--sl));right:max(14px,var(--sr));bottom:calc(14px + var(--sb));max-width:980px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;backdrop-filter:blur(8px);pointer-events:auto;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"h a" "g g" "l l"}
 .hdh{grid-area:h}.hdg{grid-area:g}.hdl{grid-area:l}.hda{grid-area:a}
 @media(max-width:640px){#hd{grid-template-columns:minmax(0,1fr);grid-template-areas:"h" "g" "l" "a"}}
-/* on a phone BUY has a row of its own above TURN, SELL and DONE (four in a row ran off the screen) */
-@media(max-width:640px){.hda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#hdBuy{grid-column:1/-1}.hda .btn{min-width:0}}
 #hd.hide{display:none}
 .hdh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.hdh b{font-size:12px;letter-spacing:.18em}#hdMsg{font-size:12px;color:var(--mute)}
 .hdg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
@@ -115,15 +112,16 @@ body.touch #lhint{display:none}
 .hdf i{width:18px;height:18px;border-radius:4px;border:1px solid var(--line)}
 .hdk{flex:none;align-self:center;font-size:11px;color:var(--mute);letter-spacing:.14em;text-transform:uppercase;padding:0 2px 0 6px}
 .hda{display:flex;gap:8px;justify-content:flex-end}.hda .btn{min-height:44px;min-width:96px;border-radius:6px}
+/* on a phone BUY has a row of its own above TURN, SELL and DONE (four in a row ran off the screen) */
+@media(max-width:640px){.hda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#hdBuy{grid-column:1/-1}.hda .btn{min-width:0}}
 #hdDone{background:var(--acc);color:#171108}
-#gSnack,#gPlay{position:absolute;right:calc(22px + var(--sr));pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
+#gSnack,#gPlay{pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
 #gSnack:hover:not(:disabled),#gPlay:hover:not(:disabled){border-color:#fff}#gSnack:disabled,#gPlay:disabled{opacity:.55;cursor:default}
-#gSnack{top:calc(224px + var(--st))}#gPlay{top:calc(264px + var(--st))}
-#gGuest,#gParty{position:absolute;top:calc(304px + var(--st));right:calc(22px + var(--sr));pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;border-color:var(--acc);color:var(--acc)}
+#gGuest,#gParty{pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;border-color:var(--acc);color:var(--acc)}
 #gParty:disabled{opacity:.55;cursor:default;border-color:var(--line);color:var(--ink)}
 #sleepNotice{position:fixed;z-index:95;top:50%;left:50%;transform:translate(-50%,-50%);max-width:85vw;width:max-content;padding:10px 16px;background:var(--panel);color:var(--ink);border-radius:8px;pointer-events:none;text-align:center}
 #sleepNotice:empty{display:none}
-#gBedActions{position:absolute;display:flex;align-items:center;gap:6px;top:calc(184px + var(--st));right:calc(22px + var(--sr))}
+#gBedActions{display:flex;align-items:center;gap:6px}
 #gSleep,#gRest{pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
 #gRest:hover:not(:disabled){border-color:#fff}#gRest:disabled{opacity:.55;cursor:default}#gGun[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}#gCloud.warn{border-color:var(--acc);color:var(--acc)}
 .clp{font-size:13px;line-height:1.5;color:var(--mute);margin:10px 0 0}.clp b{color:var(--ink)}
@@ -220,7 +218,8 @@ body.touch #lhint{display:none}
 #count{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-family:var(--f-num);font-size:120px;font-weight:800;text-shadow:0 6px 30px rgba(0,0,0,.6)}
 /* (on the page itself, not in the HUD: hidden with it on the garage screen, the dealership and the menus, the messages
    given there were never seen; Gemini's audit) */
-#toasts{position:fixed;z-index:85;pointer-events:none;top:calc(64px + var(--st));right:calc(14px + var(--sr));display:flex;flex-direction:column;gap:6px;align-items:flex-end;width:min(300px,70vw)}
+#toasts{position:fixed;z-index:85;pointer-events:none;top:calc(64px + var(--st) + var(--tsx,0px));right:calc(14px + var(--sr));display:flex;flex-direction:column;gap:6px;align-items:flex-end;width:min(300px,70vw)}
+@media (min-width:561px){body.walking:has(#hud>#prompt:not(.hide)) #toasts{top:calc(122px + var(--st) + var(--tsx,0px))}}
 .toast{background:var(--panel2);border-left:3px solid #fff;padding:8px 14px;font-size:12px;transition:opacity .35s,transform .35s;max-width:100%}
 .toast b{display:block;font-size:12px;letter-spacing:.18em}
 .toast span{color:var(--mute);font-size:12px}
@@ -259,6 +258,7 @@ body.talking #pads,body.talking #keys{visibility:hidden}
 #keys{position:absolute;left:50%;bottom:calc(18px + var(--sb));transform:translateX(-50%);font-size:11px;color:rgba(255,255,255,.55);white-space:nowrap;transition:opacity 1s;text-shadow:0 1px 4px #000}
 #chips{position:fixed;top:calc(14px + var(--st));right:calc(14px + var(--sr));z-index:26;display:flex;gap:6px}
 .chip{background:var(--panel);border:1px solid var(--line);padding:8px 12px;font-size:10px;letter-spacing:.18em;border-radius:3px;cursor:pointer;font-weight:700;backdrop-filter:blur(8px)}
+body.touch #chips .chip{min-height:42px;display:inline-flex;align-items:center;justify-content:center}
 .chip:hover{border-color:#fff}
 #chRear[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
 #damageHud{align-self:flex-start;pointer-events:auto;cursor:pointer;min-height:42px;background:rgba(10,22,31,.88);color:#f2b33d;border:1px solid rgba(242,179,61,.55);border-radius:4px;padding:7px 12px;font-size:11px;font-weight:800;letter-spacing:.08em;white-space:nowrap;text-align:left;touch-action:manipulation}
@@ -273,16 +273,16 @@ body.walking #hud>#prompt{left:auto;right:calc(14px + var(--sr));top:calc(62px +
 #saveHud,#gSave{pointer-events:auto;cursor:pointer;border-radius:3px;padding:3px 7px;margin-left:2px;font:inherit;font-size:9.5px;font-weight:800;letter-spacing:.06em;white-space:nowrap;vertical-align:middle}
 #gSave{margin-left:10px}#tl>#saveHud{align-self:flex-start;margin:0}
 /* a narrow phone has no room beside the credits: there it goes under them, and the pills below move down to make room */
-@media (max-width:560px){#gSave{position:absolute;top:calc(100% + 6px);right:0;margin:0}#gui:has(#gSave:not(.hide)) #garageOptions .pill{margin-top:30px}
-  /* seven pills down the right (HANG OUT, with a friend over, the seventh) fit above the car arrows: 34 px apart */
-  #gMore{display:block;position:absolute;top:calc(64px + var(--st));right:calc(22px + var(--sr))}
-  #gUtil{display:none;position:absolute;top:calc(98px + var(--st));right:calc(22px + var(--sr));z-index:4;flex-direction:column;align-items:flex-end;gap:6px;
-    padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+@media (max-width:560px){#gSave{position:absolute;top:calc(100% + 6px);right:0;margin:0}
+  #garageOptions{top:calc(64px + var(--st));right:calc(22px + var(--sr));gap:6px}
+  #gui:has(#gSave:not(.hide)) #garageOptions{top:calc(94px + var(--st))}
+  #gMoreWrap{position:relative;display:inline-flex;flex-direction:column;align-items:flex-end}
+  #gMore{display:block}
+  #gUtil{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:12;flex-direction:column;align-items:flex-end;gap:6px;
+    padding:8px;background:rgba(13,26,34,.96);border:1px solid rgba(255,255,255,.32);border-radius:18px;box-shadow:0 10px 28px rgba(0,0,0,.65)}
   #gMore[aria-expanded="true"]+#gUtil{display:flex}
-  #gui:has(#gSave:not(.hide)) #gUtil{margin-top:30px}
   #gui #gUtil>.pill{position:static;margin:0}
-  /* under OPTIONS, the needs and company pills, 34 px apart */
-  #gBedActions{top:calc(98px + var(--st))}#gSnack{top:calc(132px + var(--st))}#gPlay{top:calc(166px + var(--st))}#gGuest,#gParty{top:calc(200px + var(--st))}}
+  #garageOptions .pill{padding:5px 12px}}
 .saveWarn{background:rgba(10,22,31,.88);color:#ff8f82;border:1px solid #e2483d}.saveWarn.acct{color:#f2b33d;border-color:rgba(242,179,61,.55)}
 #damageHud.high{color:#f2b33d}
 #damageHud.critical{color:#ff8f82;border-color:#e2483d}
@@ -397,9 +397,9 @@ body:has(#hud.hide) #toasts{top:calc(38% + var(--st));right:auto;left:calc(14px 
 }
 /* and where a car's six buttons reach the money even so (under 670 px), under the buttons, left of the dial */
 @media (max-height:520px) and (min-width:561px) and (max-width:669px){
-  body.touch:not(.outsideCar) #tl>#saveHud{top:36px;left:calc(100vw - 230px - var(--sl) - var(--sr))}
+  body.touch:not(.outsideCar) #tl>#saveHud{top:48px;left:calc(100vw - 230px - var(--sl) - var(--sr))}
   /* and the free-ride score, there too, goes under it */
-  body.touch:not(.outsideCar) #hud:has(#saveHud:not(.hide)) #streak{top:calc(72px + var(--st))}
+  body.touch:not(.outsideCar) #hud:has(#saveHud:not(.hide)) #streak{top:calc(84px + var(--st))}
 }
 body.touch #prompt{bottom:calc(150px + var(--sb))}
 body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
@@ -484,7 +484,7 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 .swb{width:19px;height:19px;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;padding:0;flex:none}
 /* larger on touch screens, the ten colours still on one row (at 30 px they took two, and on a phone the car's name rose
    into the garage's arrows) */
-@media (pointer:coarse){.sw{gap:7px;max-width:320px}.swb{width:25px;height:25px}.co,#cuViews .co{min-height:36px;padding:8px 11px}}
+@media (pointer:coarse){.sw{gap:7px;max-width:320px}.swb{width:25px;height:25px}#cuMin{width:42px;height:42px}.co,#cuViews .co{min-height:36px;padding:8px 11px}}
 .swb:hover{border-color:rgba(255,255,255,.7)}
 .swb.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 0 4px rgba(255,255,255,.9)}
 #mapZoom{position:absolute;right:calc(16px + var(--sr));bottom:calc(16px + var(--sb));display:flex;flex-direction:column;gap:6px}
@@ -518,6 +518,7 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
      you're talking to (Codex's audit) */
   #talk .tkRel{margin:4px 0 2px}
   #tkActs .btn{min-height:40px;padding:5px 8px;line-height:1.2}
+  #hd{padding:8px 10px;gap:6px}.hdt{min-height:30px;padding:0 10px}.hdc{min-height:48px;padding:6px 8px}.hda .btn{min-height:36px;padding:6px 14px}
 }
 @media (max-width:900px),(max-height:520px){
   #gpick{top:45%;left:0;right:0;transform:translateY(-50%);background:none;border:0;backdrop-filter:none;justify-content:space-between;padding:0 max(12px,var(--sr)) 0 max(12px,var(--sl));pointer-events:none}
@@ -534,12 +535,13 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 @media (min-width:561px) and (max-height:520px){
   /* REST (your needs, js/life.js) goes on a second line when the row would reach the garage's name */
   /* (clear of the car arrows at the sides: with every pill on, the third row ran under the right one) */
-  #garageOptions{position:absolute;top:calc(60px + var(--st));right:calc(74px + var(--sr));display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:min(480px,calc(100vw - 148px - var(--sl) - var(--sr)))}
+  #garageOptions{position:absolute;top:calc(60px + var(--st));right:calc(74px + var(--sr));display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:min(480px,calc(100vw - 148px - var(--sl) - var(--sr)))}
+  #gMoreWrap{position:relative;display:inline-flex;align-items:center}
   #gBedActions{position:static}#garageOptions .pill{position:static;min-height:36px}
-  /* OPTIONS in the row, its three under it */
+  /* OPTIONS in the row, its three directly under OPTIONS */
   #gMore{display:block}
-  #gUtil{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:4;flex-direction:column;align-items:flex-end;gap:6px;
-    padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+  #gUtil{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:12;flex-direction:column;align-items:flex-end;gap:6px;
+    padding:8px;background:rgba(13,26,34,.96);border:1px solid rgba(255,255,255,.32);border-radius:18px;box-shadow:0 10px 28px rgba(0,0,0,.65)}
   #gMore[aria-expanded="true"]+#gUtil{display:flex}
 }
 /* photo mode: a gesture layer over the whole screen, the controls along the top and bottom edges */
@@ -736,20 +738,22 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="gtitle"><div class="k">HOME · EASTBANK HILLS · <span id="gcount"></span><span id="gcups"></span></div><div class="t">MY GARAGE</div><div id="ghint">Click a car to select it, click it again to drive</div></div>
   <div id="gcr" class="pill">Credits<b class="num" id="gcrv">0</b><button type="button" id="gSave" class="hide saveWarn" aria-live="polite">NOT SAVED</button></div>
   <div id="garageOptions">
-    <button id="gMore" class="pill" aria-expanded="false" aria-controls="gUtil">OPTIONS</button>
-    <div id="gUtil" role="group" aria-label="Garage options">
-      <button id="gMus" class="pill">MUSIC: ON</button>
-      <button id="gCloud" class="pill">SAVE MY PROGRESS</button>
-      <button id="gGun" class="pill" aria-pressed="false">PISTOL: LEFT HERE</button>
+    <div id="gMoreWrap">
+      <button id="gMore" class="pill" aria-expanded="false" aria-controls="gUtil">OPTIONS</button>
+      <div id="gUtil" role="group" aria-label="Garage options">
+        <button id="gMus" class="pill">MUSIC: ON</button>
+        <button id="gCloud" class="pill">SAVE MY PROGRESS</button>
+        <button id="gGun" class="pill" aria-pressed="false">PISTOL: LEFT HERE</button>
+      </div>
+    </div>
+    <div id="gBedActions">
+      <button id="gRest" class="pill">REST · ENERGY 80</button>
+      <button id="gSleep" class="pill hide" title="Sleep until 07:00 (N or RB)">SLEEP</button>
     </div>
     <button id="gSnack" class="pill hide">SNACK</button>
     <button id="gPlay" class="pill hide">PLAY</button>
     <button id="gGuest" class="pill hide">HANG OUT</button>
     <button id="gParty" class="pill hide">THROW A PARTY</button>
-    <div id="gBedActions">
-      <button id="gRest" class="pill">REST · ENERGY 80</button>
-      <button id="gSleep" class="pill hide" title="Sleep until 07:00 (N or RB)">SLEEP</button>
-    </div>
   </div>
   <div id="hd" class="hide" role="region" aria-label="Design your home">
     <div class="hdh"><b>DESIGN YOUR HOME</b><span id="hdMsg" aria-live="polite"></span></div>
@@ -889,6 +893,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     <div class="lg"><i style="background:#7fd1c7;border-radius:2px;transform:rotate(45deg) scale(.8)"></i>Landmarks you've found</div>
     <div class="lg"><i style="background:#e8846b"></i>Market Kitchen: a free meal</div>
     <div class="lg"><i style="background:#8fc7e8"></i>Benches: sit down to rest</div>
+    <div class="lg"><i style="background:#46c4b8"></i>Harbour Pier: board the boat</div>
     <button class="mbtn" id="mapPass">EXPLORER PASSPORT</button>
     <p>Drag to move. Scroll, pinch or use + and − to zoom. Select a marker for directions or fast travel. Select a road to drop a waypoint.</p>
   </div>

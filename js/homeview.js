@@ -130,8 +130,8 @@ const hvCam=()=>{
   // steeply down over the room (66°), far enough back for it to fit the part of the screen above the panel, and aimed
   // so it sits there. On a wide screen from the railing side, the room's 21 m across; held upright, from its end, the
   // 21 m up the screen (from the railing side a phone saw it a third the size). camera.zoom widens the view when upright
-  const asp=W/H,t=Math.tan(25*Math.PI/180)/camera.zoom,ph=Math.min(.6,($("hd").offsetHeight+28)/H),tall=asp<.9,
-    across=tall?6.8:12.5,up=tall?10.8:6.5,L=Math.max(across/(t*asp),up/(t*(1-ph))),s=ph*L*t*1.1;
+  const asp=W/H,t=Math.tan(25*Math.PI/180)/camera.zoom,ph=Math.min(.58,($("hd").offsetHeight+24)/H),tall=asp<.9,
+    across=tall?7.2:12.8,up=tall?11.2:7.2,L=Math.max(across/(t*asp),up/(t*(1-ph))),s=ph*L*t*.92;
   const look=tall?gW(HOME_ORIGIN.x+10.5+s,HOME_ORIGIN.z+5.5,HOME_ORIGIN.y):gW(HOME_ORIGIN.x+10.5,HOME_ORIGIN.z+5.5-s,HOME_ORIGIN.y),
     dir=(tall?gW(Math.cos(1.15),0,Math.sin(1.15)):gW(0,-Math.cos(1.15),Math.sin(1.15))).sub(gW(0,0,0));
   return{pos:look.clone().addScaledVector(dir,L),look};
@@ -145,6 +145,8 @@ function hvOpen(){
   HV.roofs=HOUSE_MESHES.filter(m=>{if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();return m.visible&&m.position.y+m.geometry.boundingBox.min.y>gY+8.3});
   for(const m of HV.roofs)m.visible=false;
   HV.grid.visible=true;$("gui").classList.add("designing");show("hd",true);hvPanel();hvMarks();
+  // snap directly over the mezzanine so the first frame frames the room instead of the garage floor
+  const g=hvCam();camP.copy(g.pos);camL.copy(g.look);camera.position.copy(camP);camera.lookAt(camL);camera.fov=50;camera.updateProjectionMatrix();
   try{$("hdg_"+HV.group).focus({preventScroll:true})}catch(e){}
 }
 function hvClose(){
