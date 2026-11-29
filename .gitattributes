@@ -1,0 +1,2 @@
+# Preserve exact vendored script bytes on checkout so Subresource Integrity hashes match when core.autocrlf=true on Windows.
+vendor/*.js -text
