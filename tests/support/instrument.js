@@ -95,7 +95,7 @@ function instrumentedPage() {
 
 // every script in js/ with the hooks added: {"js/core.js": text, ...}
 function instrumentedScripts() {
-  const files = scriptFiles();
+  const files = scriptFiles().map((f) => ({ ...f, text: f.text.replace(/\r\n/g, "\n") }));
   for (const e of EDITS) {
     const where = files.filter((f) => count(f.text, e.find) > 0), n = files.reduce((a, f) => a + count(f.text, e.find), 0);
     if (n !== 1)
