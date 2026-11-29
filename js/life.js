@@ -633,11 +633,13 @@ function sitTick(dt){
   if((SIT.t+=dt)>=5){SIT.t-=5;if(VISIT.got<15)VISIT.got+=needsAdd("energy",Math.min(3,15-VISIT.got))}
 }
 const sitText=()=>"Stand up · energy "+needOf("energy")+(VISIT.got>=15?" · rested":"");
-// sitting: thighs forward along the seat, shins down, hands in your lap
+// sitting: natural relaxed seated posture with thighs along the bench, slight asymmetry & hands resting in lap
 function sitPose(){
-  const m=FOOT.m;m.G.position.set(FOOT.x,SIT.b.y-.84,FOOT.z);m.G.rotation.set(0,FOOT.h,0);
-  for(const l of m.legs)l.rotation.x=-1.5;for(const k of m.knees)k.rotation.x=1.42;
-  m.arms[0].rotation.x=m.arms[1].rotation.x=-.3;m.elbows[0].rotation.x=m.elbows[1].rotation.x=-.75;
+  const m=FOOT.m;m.G.position.set(FOOT.x,SIT.b.y-.84,FOOT.z);m.G.rotation.set(-.04,FOOT.h,0);
+  m.legs[0].rotation.x=-1.46;m.legs[1].rotation.x=-1.52;
+  m.knees[0].rotation.x=1.38;m.knees[1].rotation.x=1.45;
+  m.arms[0].rotation.x=-.28;m.arms[1].rotation.x=-.34;
+  m.elbows[0].rotation.x=-.72;m.elbows[1].rotation.x=-.82;
 }
 
 /* ---------- the Needs screen, from the pause menu ---------- */
