@@ -920,7 +920,7 @@ function guestDrop(){if(!GUEST.m)return;scene.remove(GUEST.m.G);GUEST.m.face.m.d
 // hanging out: social +30 and fun +10 (more in a comfortable home, and for a Homebody), Charisma XP, and friendship +4,
 // up to +8 in a comfortable home; then they go
 function guestHangOut(){
-  const who=GUEST.who;if(!who||GUEST.done||!(state==="GARAGE"||typeof homeOnFoot==="function"&&homeOnFoot())||tabIdle)return false;
+  const who=GUEST.who;if(!who||GUEST.done||!(state==="GARAGE"||typeof homeOnFoot==="function"&&homeOnFoot())||tabIdle||(typeof CL!=="undefined"&&CL.applying))return false;
   if(rel(who.id).f<RIDE_AT){guestCancel();return false}
   const r=rel(who.id),comfy=typeof homeComfort==="function"?homeComfort(save.home):0,gain=4+Math.floor(comfy/25);
   const lift=typeof homeComfort==="function"?homeLift():1;

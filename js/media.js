@@ -247,7 +247,7 @@ function songStop(n,now){const S=SONGS[n],P=S.p;if(!P||P.end)return;P.want=0;P.b
 function songTick(n,now){const S=SONGS[n],P=S.p;if(!P)return;
   if(P.end&&now>P.end){P.srcs.forEach(o=>{try{o.src.stop()}catch(e){}o.g.disconnect()});P.bus.disconnect();P.tone.disconnect();S.p=null;S.idle=now;return}
   // the next repeat, a second before it is due
-  if(P.next<now+1){
+  if(!P.end&&P.next<now+1){
     if(P.next<now){P.next=now+.05}   // came back from a suspended tab: just carry on
     const src=AC.createBufferSource(),g=AC.createGain(),prev=P.srcs[P.srcs.length-1];src.buffer=S.buf;src.connect(g);g.connect(P.bus);
     // each piece plays to the end of the file, which is exactly where the next fade-in finishes, so nothing is stopped

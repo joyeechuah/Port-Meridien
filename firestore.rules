@@ -15,9 +15,11 @@ service cloud.firestore {
       // the save's size in bytes (UTF-8), not characters; and the version and summary the game sends, of their types
       allow create, update: if isSignedInOwner()
         && request.resource.data.keys().hasOnly(['save', 'v', 'summary', 'rev', 'at'])
-        && request.resource.data.save is string && request.resource.data.save.toUtf8().size() < 900000
+        && request.resource.data.save is string && request.resource.data.save.toUtf8().size() > 0 && request.resource.data.save.toUtf8().size() < 900000
         && request.resource.data.v is int && request.resource.data.v >= 1 && request.resource.data.v <= 10
-        && request.resource.data.summary is map && request.resource.data.summary.keys().size() <= 12
+        && request.resource.data.summary is map && request.resource.data.summary.keys().hasOnly(['cr', 'cars', 'lvl', 'found', 'cups', 'mods'])
+        && request.resource.data.summary.cr is number && request.resource.data.summary.cars is int && request.resource.data.summary.lvl is int
+        && request.resource.data.summary.found is int && request.resource.data.summary.cups is int && request.resource.data.summary.mods is int
         && request.resource.data.rev is int
         && request.resource.data.rev == (resource == null ? 1 : resource.data.rev + 1)
         && request.resource.data.at == request.time;
