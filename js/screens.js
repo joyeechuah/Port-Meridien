@@ -900,12 +900,12 @@ $("pSnd").onclick=()=>{save.sound=!save.sound;if(save.sound)audioInit();syncPaus
 $("pMus").onclick=$("gMus").onclick=()=>{save.music=!save.music;audioInit();musicInit();syncPause();persist()};
 const mapKey=$("mapKey");
 mapKey.onclick=()=>{mapKey.setAttribute("aria-expanded",String(mapKey.getAttribute("aria-expanded")!=="true"));show("mapPop",false)};
-function openMap(){if(state!=="DRIVE")return;mapKey.setAttribute("aria-expanded","false");setState("MAP");clearInput();audioOn(false);show("map",true);show("mapPop",false);MV.z=1;MV.cx=0;MV.cz=0}
+function openMap(){if(state!=="DRIVE")return;mapKey.setAttribute("aria-expanded","false");setState("MAP");clearInput();audioOn(false);hudOn(false);show("map",true);show("mapPop",false);MV.z=1;MV.cx=0;MV.cz=0}
 function closeMap(){if(state!=="MAP")return;
   // A release after reopening belongs to the old visit and must not set a waypoint.
   for(const id of mptr.keys()){if(mapc.hasPointerCapture(id))mapc.releasePointerCapture(id)}
   mptr.clear();mDrag=mPinch=null;
-  show("map",false);setState("DRIVE");audioOn(true)
+  show("map",false);setState("DRIVE");hudOn(true);audioOn(true)
 }
 $("mapClose").onclick=closeMap;$("chMap").onclick=openMap;$("chCam").onclick=cycleCam;$("chFoot").onclick=()=>footExit();$("chPause").onclick=pauseOn;
 const rearButton=$("chRear");
