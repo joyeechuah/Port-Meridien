@@ -1606,7 +1606,7 @@ function boatSkin(g){
 }
 function boatPlace(dt){
   const m=BOAT.m,sp=Math.abs(BOAT.v);
-  BOAT.y=.12+Math.sin(seaT*.9)*.07+Math.min(.18,sp*.012);
+  BOAT.y=.05+Math.sin(seaT*.9)*.06+Math.min(.07,sp*.006);
   m.position.set(BOAT.x,BOAT.y,BOAT.z);const pitch=Math.min(.1,sp*.007),roll=BOAT.steer*Math.min(.16,sp*.012);m.rotation.set(-pitch,BOAT.h,-roll,"YXZ");
   // the wake lies flat on the water whatever the hull does: tilted with the bow up, its far end was 2 m under the sea
   BOAT.wake.rotation.set(pitch,0,roll,"ZXY");

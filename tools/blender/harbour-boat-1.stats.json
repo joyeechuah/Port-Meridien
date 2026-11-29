@@ -1,13 +1,13 @@
 {
   "file": "harbour-boat-1.glb",
-  "bytes": 196912,
-  "sha256": "40c8c7a122f98b12560a011ba906d4a65eaab6e50ce364e22f5847d022d0f0f6",
+  "bytes": 199088,
+  "sha256": "7523378d5d09668e6b8a4840308fced14579a3bdc704ac596febab086a1dc40b",
   "blender": "5.3.0",
   "triangles": {
-    "Boat": 3939,
+    "Boat": 3979,
     "Windscreen": 36
   },
-  "triangles_total": 3975,
+  "triangles_total": 4015,
   "mesh_nodes": 2,
   "materials": [
     "Boat (vertex colour, palette metallicRoughness + emissive)",

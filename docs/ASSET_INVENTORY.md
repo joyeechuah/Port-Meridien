@@ -65,7 +65,7 @@ Each file records what made it, so it can be made again and checked. `tests/mode
 
 | File | Generator and command | Blender | SHA-256 | Size | Triangles | Draw calls |
 | --- | --- | --- | --- | --- | --- | --- |
-| `assets/models/harbour-boat-1.glb` | `tools/blender/harbour_boat.py`: `blender --background --factory-startup --python tools/blender/harbour_boat.py -- --out assets/models/harbour-boat-1.glb --stats tools/blender/harbour-boat-1.stats.json` (`tools/blender/README.md`) | 5.3.0 | `40c8c7a122f98b12560a011ba906d4a65eaab6e50ce364e22f5847d022d0f0f6` | 196,912 bytes | 3,975 (hull and fittings 3,939, windscreen 36) | 2 meshes, plus the game's own wake: 3 |
+| `assets/models/harbour-boat-1.glb` | `tools/blender/harbour_boat.py`: `blender --background --factory-startup --python tools/blender/harbour_boat.py -- --out assets/models/harbour-boat-1.glb --stats tools/blender/harbour-boat-1.stats.json` (`tools/blender/README.md`) | 5.3.0 | `7523378d5d09668e6b8a4840308fced14579a3bdc704ac596febab086a1dc40b` | 199,088 bytes | 4,015 (hull and fittings 3,979, windscreen 36) | 2 meshes, plus the game's own wake: 3 |
 
 **What is not implemented as a shipped asset:** no separate walking footstep recording, imported human GLB/FBX, recorded outboard motor, NPC voice/dialogue or police/weapon asset as of this revision. The separate city world is still proposed. `docs/CHARACTER_ASSET_OPTIONS.md` describes potential licensed/CC0 sources and must not be read as an inventory of loaded assets.
 

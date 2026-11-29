@@ -112,16 +112,16 @@ ZS, ZB = -3.05, 3.20
 def sheer_w(z):
     if z <= -0.2:
         return lerp(1.09, 1.15, smooth01(ZS, -1.4, z))
-    t = min(0.995, (z + 0.2) / (ZB + 0.2))  # 0 at -0.2 .. 1 at the stem
+    t = min(0.9985, (z + 0.2) / (ZB + 0.2))  # 0 at -0.2 .. 1 at the stem
     return 1.15 * (1 - t ** 1.7) ** 0.72   # a fine entry: full amidships, sharp at the stem
 
 def sheer_y(z):
     return 0.60 + 0.25 * smooth01(-0.8, ZB, z) ** 1.2
 
 def keel_y(z):
-    # flat aft, then a circular forefoot sweeping up into the stem (an S-curve here read as a scooped bow)
-    t = min(1.0, max(0.0, (z - 0.2) / (ZB - 0.2)))
-    return -0.45 + 0.68 * (1 - math.sqrt(max(0.0, 1 - t ** 2.2)))
+    # flat aft and midship, carrying the forefoot deeper forward before sweeping smoothly into the stem
+    t = min(1.0, max(0.0, (z - 0.75) / (ZB - 0.75)))
+    return -0.45 + 0.58 * (1 - math.sqrt(max(0.0, 1 - t ** 2.6)))
 
 def chine(z):
     w = sheer_w(z)
@@ -135,13 +135,17 @@ def hull_ring(z):
     w, sy, ky = sheer_w(z), sheer_y(z), keel_y(z)
     cw, cy = chine(z)
     crown = 0.05 * smooth01(0.3, 1.0, z)
+    # taper rub-rail overhang smoothly toward the stem so it wraps cleanly without pinching or exceeding 1.18 m half-beam
+    rub_t = smooth01(ZB, ZB - 0.55, z)
+    rub_hi = 0.024 * rub_t + 0.004
+    rub_lo = 0.021 * rub_t + 0.003
     half = [
         (0.55 * w, sy + crown * 0.75),
         (0.92 * w, sy + 0.012),
         (w, sy - 0.015),                         # sheer edge
-        (w + 0.028, sy - 0.05),                  # rub rail
-        (w + 0.024, sy - 0.10),
-        (lerp(w + 0.01, cw, 0.45), lerp(sy - 0.10, cy, 0.5)),  # topside (flares out above the chine)
+        (w + rub_hi, sy - 0.05),                 # rub rail
+        (w + rub_lo, sy - 0.10),
+        (lerp(w + rub_lo * 0.4, cw, 0.45), lerp(sy - 0.10, cy, 0.5)),  # topside (flares out above the chine)
         (cw, cy),                                # chine
         (cw - min(0.07, cw * 0.3), cy - 0.025),  # chine flat / spray rail, narrower where the bow is
         (cw * 0.52, lerp(cy - 0.025, ky, 0.58)),  # bottom panel
@@ -183,17 +187,29 @@ def hull_part():
                 p.tag([f], C["rub"], "rubber")
             elif seg == "upper":
                 p.tag([f], C["accent"], "gel")
-            elif seg == "chine" or (seg == "bottom" and cy > -0.13):
+            elif seg == "chine" or (seg == "bottom" and (cy > -0.13 or cz > 1.5)):
                 p.tag([f], C["hull"], "gel")
             elif seg == "lower":
                 p.tag([f], C["hull"], "gel")
             else:
                 p.tag([f], C["bottom"], "gel")
-    # transom and stem caps
+    # transom cap, and a watertight colour-matched stem strip closing the narrow bow without a blunt white crease
     stern = bm.faces.new(list(reversed(vr[0])))
     p.tag([stern], C["hull"], "gel")
-    bow = bm.faces.new(vr[-1])
-    p.tag([bow], C["hull"], "gel")
+    last = vr[-1]
+    def tag_seg(f, k):
+        seg = HALF_SEG[min(k, 10)]
+        cy = sum(v.co.z for v in f.verts) / len(f.verts)
+        if seg == "deck": p.tag([f], C["deck"], "gel")
+        elif seg == "rub": p.tag([f], C["rub"], "rubber")
+        elif seg == "upper": p.tag([f], C["accent"], "gel")
+        elif seg == "chine" or seg == "lower" or (seg == "bottom" and cy > -0.13): p.tag([f], C["hull"], "gel")
+        else: p.tag([f], C["bottom"], "gel")
+    # bridge port (1..10) to starboard (21..12) across the narrow bow tip, keeping the mesh 100% closed and manifold
+    tag_seg(bm.faces.new((last[0], last[1], last[npts - 1])), 0)
+    for k in range(1, 10):
+        tag_seg(bm.faces.new((last[k], last[k + 1], last[npts - k - 1], last[npts - k])), k)
+    tag_seg(bm.faces.new((last[10], last[11], last[12])), 10)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return p
 
@@ -530,11 +546,17 @@ for s, hex_, kind in ((1, C["red"], "red"), (-1, C["green"], "green")):
 cylinder(fit, (0.85, sheer_y(-2.9), -2.92), (0.85, sheer_y(-2.9) + 0.80, -2.92), 0.014, C["steel"], "steel", seg=6)
 rounded_box(fit, 0.85, sheer_y(-2.9) + 0.84, -2.92, 0.05, 0.07, 0.05, C["white"], "white", bevel=0.015)
 
-# swim ladder on the starboard platform
+# swim ladder mounted cleanly aft of the starboard swim platform (platform ends at z=-3.36, teak top at y=0.024)
 for dx in (-0.08, 0.08):
-    tube(fit, [(-0.70 + dx, 0.06, -3.10), (-0.70 + dx, 0.10, -3.30), (-0.70 + dx, -0.40, -3.33)], 0.011, C["steel"], "steel", seg=5)
+    tube(fit, [
+        (-0.70 + dx, 0.024, -3.18),
+        (-0.70 + dx, 0.105, -3.20),
+        (-0.70 + dx, 0.105, -3.38),
+        (-0.70 + dx, 0.03,  -3.41),
+        (-0.70 + dx, -0.40, -3.41),
+    ], 0.011, C["steel"], "steel", seg=5)
 for y in (-0.10, -0.30):
-    cylinder(fit, (-0.78, y, -3.325), (-0.62, y, -3.325), 0.012, C["steel"], "steel", seg=5)
+    cylinder(fit, (-0.78, y, -3.41), (-0.62, y, -3.41), 0.012, C["steel"], "steel", seg=5)
 
 # outboard: bracket, rounded cowling with a silver band, leg, cavitation plate, gearcase and a three-blade prop
 rounded_box(fit, 0, 0.36, -3.10, 0.28, 0.40, 0.10, C["steel"], "steel", bevel=0.015)
