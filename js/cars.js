@@ -58,6 +58,7 @@ function carShared(){
   for(const t of Object.values(PLATE_TEX))T.add(t);
   for(const k in WHEEL_CACHE)for(const g of Object.values(WHEEL_CACHE[k]))G.add(g);
   for(const k in LOOKM){for(const m of Object.values(LOOKM[k]))if(m.isMaterial){M.add(m);if(m.map)T.add(m.map)}LOOKM[k].rims.forEach(m=>M.add(m))}
+  for(const g of CAR_GLB.geos)G.add(g);for(const m of CAR_GLB.mats)M.add(m);for(const t of CAR_GLB.texs)T.add(t);
   return{G,M,T};
 }
 function disposeHeroCar(c){
@@ -702,6 +703,77 @@ function rebuildCarModels(){
   for(const id in showMeshes){const o=showMeshes[id];if(o.q===q)continue;disposeHeroCar(o);delete showMeshes[id]}
   if(state==="DEALER")dPick(dSel);
 }
+const HERO_COUPE_URL="assets/models/hero-coupe-1.glb";
+const CAR_GLB={ready:false,parts:null,warm:null,geos:new Set(),mats:new Set(),texs:new Set()};
+// Stand-in materials warmed up during boot so runtime GLB swap compiles zero new WebGL shader programs
+function carGlbWarm(){
+  if(!MODELS.on||CAR_GLB.warm)return null;
+  const env=carEnvTex(),px=new Uint8Array([255,128,128,255]);
+  const dLin=new THREE.DataTexture(px,1,1,THREE.RGBAFormat);dLin.encoding=THREE.LinearEncoding;dLin.needsUpdate=true;
+  const dCol=new THREE.DataTexture(px,1,1,THREE.RGBAFormat);dCol.encoding=THREE.sRGBEncoding;dCol.needsUpdate=true;
+  const paintBase=envMat(new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:1,roughnessMap:dLin,metalnessMap:dLin,envMap:env,envMapIntensity:1.15}));
+  const trimMat=envMat(new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:1,roughnessMap:dLin,metalnessMap:dLin,emissive:0xffffff,emissiveMap:dCol,emissiveIntensity:1,envMap:env,envMapIntensity:.85}));
+  const glassMat=envMat(new THREE.MeshStandardMaterial({color:0x101820,roughness:.06,metalness:.2,transparent:true,opacity:.52,envMap:env,envMapIntensity:1.1}));
+  CAR_GLB.mats.add(paintBase);CAR_GLB.mats.add(trimMat);CAR_GLB.mats.add(glassMat);CAR_GLB.texs.add(dLin);CAR_GLB.texs.add(dCol);
+  const tg=new THREE.BufferGeometry();tg.setAttribute("position",new THREE.Float32BufferAttribute([0,0,0,.001,0,0,0,.001,0],3));
+  tg.setAttribute("normal",new THREE.Float32BufferAttribute([0,1,0,0,1,0,0,1,0],3));
+  tg.setAttribute("uv",new THREE.Float32BufferAttribute([0,0,1,0,0,1],2));
+  tg.setAttribute("color",new THREE.Float32BufferAttribute([1,1,1,1,1,1,1,1,1],3));
+  const grp=new THREE.Group();grp.position.set(0,-999,0);
+  for(const m of [paintBase,trimMat,glassMat]){const o=new THREE.Mesh(tg,m);o.frustumCulled=false;grp.add(o)}
+  scene.add(grp);
+  CAR_GLB.warm={paintBase,trimMat,glassMat,grp,tg,dLin,dCol};
+  return grp;
+}
+function carGlbApply(car){
+  if(!CAR_GLB.ready||!CAR_GLB.parts||!car||car.shape!=="gt"||car.glbActive)return false;
+  const P=CAR_GLB.parts,sh=carShared(),oldPaint=car.bodyM.color.clone();
+  // Dispose per-car procedural shell meshes/materials without touching shared SHAPE_CACHE buffers
+  const killG=new Set(),killM=new Set();
+  car.shell.traverse(o=>{if(o.isMesh){if(!sh.G.has(o.geometry))killG.add(o.geometry);for(const m of [].concat(o.material))if(!sh.M.has(m)&&m!==car.headM&&m!==car.tailM)killM.add(m)}});
+  car.shell.clear();
+  for(const g of killG)g.dispose();
+  for(const m of killM){CAR_ENV.mats.delete(m);m.dispose()}
+  const paintMat=envMat(P.paintBase.clone());
+  paintMat.color.copy(oldPaint);paintMat.envMap=curCarEnv();
+  const bodyMesh=new THREE.Mesh(P.bodyGeo,paintMat);bodyMesh.castShadow=bodyMesh.receiveShadow=true;
+  const trimMesh=new THREE.Mesh(P.trimGeo,P.trimMat);trimMesh.castShadow=trimMesh.receiveShadow=true;
+  car.shell.add(bodyMesh,trimMesh);
+  if(car.glass){car.glass.geometry=P.glassGeo;car.glass.material=P.glassMat}
+  car.bodyM=paintMat;car.glbActive=true;
+  car.paint=c=>{paintMat.color.setHex(c)};
+  return true;
+}
+// Reuses the shared ?models=glb loader in js/core.js (MODELS / loadModel / modelsReady / modelFree / modelFailed)
+function carGlbInit(){
+  if(!MODELS.on)return;
+  return loadModel(HERO_COUPE_URL).then(g=>modelsReady().then(()=>{
+    const f=MODELS.files.get(HERO_COUPE_URL);
+    if(!g||!g.scene||!f||f.state!=="loaded")return;
+    try{
+      /** @type {any} */ let bodyMesh=null, /** @type {any} */ trimMesh=null, /** @type {any} */ glassMesh=null;
+      g.scene.traverse(o=>{if(!o.isMesh)return;
+        if(o.name==="BodyPaint")bodyMesh=o;else if(o.name==="TrimDetails")trimMesh=o;else if(o.name==="Glass")glassMesh=o});
+      if(!bodyMesh||!trimMesh||!glassMesh)throw new Error("expected BodyPaint, TrimDetails, and Glass meshes");
+      const W=CAR_GLB.warm||(carGlbWarm(),CAR_GLB.warm);
+      const mrMap=bodyMesh.material.roughnessMap||trimMesh.material.roughnessMap;
+      const emMap=trimMesh.material.emissiveMap;
+      if(mrMap){W.paintBase.roughnessMap=W.paintBase.metalnessMap=mrMap;W.trimMat.roughnessMap=W.trimMat.metalnessMap=mrMap;CAR_GLB.texs.add(mrMap);
+        if(W.dLin){CAR_GLB.texs.delete(W.dLin);W.dLin.dispose();W.dLin=null}}
+      if(emMap){W.trimMat.emissiveMap=emMap;CAR_GLB.texs.add(emMap);
+        if(W.dCol){CAR_GLB.texs.delete(W.dCol);W.dCol.dispose();W.dCol=null}}
+      // Dispose raw GLTFLoader materials now that we moved their textures onto the warmed stand-in materials
+      for(const m of [bodyMesh.material,trimMesh.material,glassMesh.material])if(m&&m.dispose)m.dispose();
+      CAR_GLB.geos.add(bodyMesh.geometry);CAR_GLB.geos.add(trimMesh.geometry);CAR_GLB.geos.add(glassMesh.geometry);
+      CAR_GLB.parts={bodyGeo:bodyMesh.geometry,trimGeo:trimMesh.geometry,glassGeo:glassMesh.geometry,
+        paintBase:W.paintBase,trimMat:W.trimMat,glassMat:W.glassMat};
+      CAR_GLB.ready=true;
+      f.state="ready";
+      for(const id in carMeshes)carGlbApply(carMeshes[id]);
+      for(const id in showMeshes)carGlbApply(showMeshes[id]);
+    }catch(err){modelFree(g.scene);modelFailed(HERO_COUPE_URL,err)}
+  }));
+}
 const PLATE_Z=new WeakMap();   // where the plates sit, by body shape (see buildLook)
 function buildHeroCar(cd,color,mods){
   const pr=PROF[cd.shape];
@@ -732,8 +804,10 @@ function buildHeroCar(cd,color,mods){
   });
   if(!pr.open){add(B(cw-.08,.04,1.5),headlinerM,0,pr.roof-.04,pr.roofF-.7,0,0,inside);add(B(.24,.07,.03),darkInM,0,pr.roof-.12,pr.roofF-.12,0,0,inside)}
   else add(B(cw-.2,.05,.05),darkInM,0,pr.roof-.02,pr.roofF+.05,0,0,inside);
-  return{G,damageSmoke:createDamageSmoke(G),id:cd.id,wheels:w.wheels,front:w.front,tailM,headM,glass,shell,inside,steerWheel:sw,bodyM:body,wr:pr.wr,wb:pr.wb,tr:pr.tr,
-    eye:new V3(dx,Math.max(pr.eye+.03,wy+.24),ez),front_z:pr.front,shape:cd.shape,paint:L.paint,q,mods:L.mods,refs:L.refs};
+  const car={G,damageSmoke:createDamageSmoke(G),id:cd.id,wheels:w.wheels,front:w.front,tailM,headM,glass,shell,inside,steerWheel:sw,bodyM:body,wr:pr.wr,wb:pr.wb,tr:pr.tr,
+    eye:new V3(dx,Math.max(pr.eye+.03,wy+.24),ez),front_z:pr.front,shape:cd.shape,paint:L.paint,q,mods:L.mods,refs:L.refs,glbActive:false};
+  if(CAR_GLB.ready&&cd.shape==="gt")carGlbApply(car);
+  return car;
 }
 
 const TPROF={

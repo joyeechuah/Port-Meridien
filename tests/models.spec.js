@@ -213,7 +213,7 @@ test.describe("the harbour boat drawn from a Blender model (?models=glb)", () =>
     test(`when ${name}, the boat stays as built in code and the game carries on`, async ({ game, page }) => {
       game.allowErrors.push(/Failed to load resource/);
       const warned = [];
-      page.on("console", (m) => m.type() === "warning" && /^Model .* not used/.test(m.text()) && warned.push(m.text()));
+      page.on("console", (m) => m.type() === "warning" && /^Model assets\/models\/harbour-boat-1\.glb not used/.test(m.text()) && warned.push(m.text()));
       if (block === "glb") await page.route((u) => u.pathname === GLB, (r) => r.abort("internetdisconnected"));
       else if (block === "loader") await page.route((u) => u.pathname === LOADER, (r) => r.fulfill({ status: 404, body: "" }));
       else await page.route((u) => u.pathname === GLB, (r) => r.fulfill(answer));

@@ -71,3 +71,38 @@ Change the script, regenerate with the command above, and give the file a new na
 model under the same name could be served stale beside new code. Update the stats file, the hash in
 `docs/ASSET_INVENTORY.md`, and run
 `npx playwright test tests/models.spec.js tests/models-asset.spec.js tests/models-render.spec.js`.
+
+## The hero GT coupé (`hero-coupe-1.glb`)
+
+`hero_coupe.py` makes `assets/models/hero-coupe-1.glb`: an original Mediterranean grand-tourer sports coupé matching the `gt` car class footprint (`PROF.gt`: wheelbase `2.80 m`, half-width `0.95 m`, wheel radius `0.36 m`, Y-up, nose toward `+Z`, road at `y = 0`). It reuses the same `?models=glb` loader in `js/core.js` (`MODELS`, `loadModel`, `modelsReady`, `modelFree`, `modelFailed`, `vendor/GLTFLoader.js`) as the harbour boat above.
+
+Reproduce it (Blender 5.3, from the repository root):
+
+```sh
+blender --background --factory-startup --python tools/blender/hero_coupe.py -- \
+  --out assets/models/hero-coupe-1.glb --stats tools/blender/hero-coupe-1.stats.json
+```
+
+Repeated runs produce identical bytes (verified SHA-256 `5578a6c3992b8b896074f53f88347181a29e51fffa0ae2e2a224d2d04ddfc583`).
+
+### Vehicle budget & runtime integration
+
+| Metric | Budget | Measured (`hero-coupe-1.glb`) |
+| --- | --- | --- |
+| File size (plain GLB, no Draco/WASM) | `<= 200 KB` | `70,052 B` (`68.4 KB`) |
+| Triangle count | `<= 5,000` | `1,248` |
+| Meshes / draw calls | `<= 3` | `3` (`BodyPaint`, `TrimDetails`, `Glass`) |
+| Dynamic paint & wheels | Preserved | `BodyPaint` dynamically tinted via `car.paint(hex)`; procedural animated wheels & brake calipers retained |
+| Shader warm-up | Zero runtime compile stutter | `carGlbWarm()` compiles matching stand-in materials inside `warmUp()` when `?models=glb` is active |
+
+Benchmark on a hardware GPU (Windows D3D11):
+
+```sh
+node tools/blender/measure-vehicle.cjs
+```
+
+Run verification tests:
+
+```sh
+npx playwright test tests/vehicle-glb-asset.spec.js tests/vehicle-glb.spec.js
+```

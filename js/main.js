@@ -197,7 +197,7 @@ const STEPS=[
     // (Codex's audit)
     if(wantsTidy())persist()}],
   ["Filling the roads",()=>{initTraffic();initCops();buildMapImage()}],
-  ["Parking your cars",()=>{parkAll(null);carLights()}],
+  ["Parking your cars",()=>{parkAll(null);carLights();if(MODELS.on)carGlbInit()}],
   // The first time a surface is drawn, its picture is sent to the graphics card and its program is built. Left
   // alone, that all lands on the frame the garage door opens. Done here, it is part of the loading bar instead
   ["Warming up",warmUp],
@@ -206,8 +206,10 @@ const STEPS=[
 const WARM={textures:0,failed:0,ms:0};
 function warmUp(){
   const seen=new Set(),t0=performance.now();
+  const glbWarm=carGlbWarm();
   scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image&&!seen.has(t)){seen.add(t);try{renderer.initTexture(t)}catch(e){WARM.failed++}}}});
   try{renderer.compile(scene,camera)}catch(e){WARM.failed++}
+  if(glbWarm){scene.remove(glbWarm);CAR_GLB.warm.tg.dispose()}
   WARM.textures=seen.size;WARM.ms=Math.round(performance.now()-t0);
   // a failure here is not fatal (the surface is prepared when first drawn instead) but it should not pass unseen
   if(WARM.failed)console.warn("Warm-up: "+WARM.failed+" step(s) failed; the first drive may stutter");
