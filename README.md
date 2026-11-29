@@ -89,6 +89,10 @@ A pier stands on the east coast, straight out from the town past the end of its 
 
 Walk along the pier to the motorboat and board it. The driving controls sail it: gas for power, brake for reverse, steering to turn (a boat only turns while it's moving). You hear its motor and the water along the hull. It stays in deep water and turns back at the open sea. To get off, come back beside the pier, slow to a stop, and step off. The boat stays where you leave it.
 
+### Experimental 3D models (`?models=glb`)
+
+By default, every vehicle and boat is built in code and no `.glb` model files or loader scripts are downloaded. Adding `?models=glb` to the URL opts into experimental Blender-generated GLB models — currently the harbour motorboat (`assets/models/harbour-boat-1.glb`), loaded lazily with an SRI-verified copy of `vendor/GLTFLoader.js` while keeping identical physics, collisions, wake and procedural fallback on error. See [tools/blender/README.md](tools/blender/README.md) for reproduction steps and budgets.
+
 ## Old Quay
 
 The port town on the east side has six blocks between its streets:
@@ -183,7 +187,7 @@ npm ci
 npm start
 ```
 
-Open [the local game](http://127.0.0.1:4173/index.html). The page loads Three.js from a CDN, so the first load needs an internet connection.
+Open [the local game](http://127.0.0.1:4173/index.html). Three.js (`vendor/three.min.js`), the Barlow fonts (`fonts/`) and the soundtrack (`audio/`) are bundled with the repository, so local play works offline (only optional Google sign-in, cloud backup and online Play Together require an internet connection).
 
 ```
 npm run lint                                  # must be 0 errors, 0 warnings; it also type-checks js/ with TypeScript
@@ -193,11 +197,11 @@ npx playwright test --project=webgl           # drawn tests, slow with a softwar
 npm run test:physics                          # the driving assist scenarios in Node: about 10 s, no browser
 ```
 
-GitHub Actions runs lint and both test projects on every pull request, in six shards at once, balanced by each test's measured time (`tests/support/ci-shards.js`; refresh the times with `tests/support/ci-weights.js`). The game is published to GitHub Pages by the **Pages** workflow, which copies index.html, 404.html, js/ and audio/ and stamps each script tag from its file (see [docs/SCRIPT_RELEASES.md](docs/SCRIPT_RELEASES.md)). The drawn tests can also be run on their own: Actions → **Drawn browser tests (WebGL)** → Run workflow.
+GitHub Actions runs lint and both test projects on every pull request, in six shards at once, balanced by each test's measured time (`tests/support/ci-shards.js`; refresh the times with `tests/support/ci-weights.js`). The game is published to GitHub Pages by the **Pages** workflow, which copies `index.html`, `404.html`, `js/`, `audio/`, `fonts/`, `vendor/` and `assets/` via `tests/support/stage-site.js` and stamps each script tag from its file (see [docs/SCRIPT_RELEASES.md](docs/SCRIPT_RELEASES.md)). The drawn tests can also be run on their own: Actions → **Drawn browser tests (WebGL)** → Run workflow.
 
 Run one Playwright instance at a time: the test server uses port 4173 and reads `index.html` and `js/` from disk on each page load, so don't edit them during a run.
 
-- The game is `index.html` and the scripts in `js/`, which share one global scope; [docs/CODE_LAYOUT.md](docs/CODE_LAYOUT.md) says what's where. Script tags in `index.html` keep `?v=dev`: the Pages workflow stamps the copy it publishes. The five recorded tracks live in `audio/`. `package.json` holds only test tooling.
+- The game is `index.html` and the scripts in `js/`, which share one global scope; [docs/CODE_LAYOUT.md](docs/CODE_LAYOUT.md) says what's where. Script tags in `index.html` keep `?v=dev`: the Pages workflow stamps the copy it publishes. Bundled runtime assets live in `vendor/` (Three.js r128 and its lazy-loaded `GLTFLoader.js`), `fonts/`, `audio/` and opt-in `assets/` (`?models=glb`). `package.json` holds only test tooling.
 - Every fix or feature comes with a test that fails without it.
 - Tests reach the game's internals through `window.__T`; add a name to the list in `tests/support/instrument.js` when a test needs one.
 - In tests the police ignore crimes unless a test opens the game with `game.open({ police: true })`, so a crash in an unrelated test never starts a chase.
@@ -210,6 +214,8 @@ Run one Playwright instance at a time: the test server uses port 4173 and reads 
 | --- | --- |
 | [ROADMAP.md](ROADMAP.md) | Steps, decisions, and the list of things to check before selling the game |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is laid out: game states, movement modes, the frame loop, tests |
+| [docs/CODE_LAYOUT.md](docs/CODE_LAYOUT.md) | Where each system lives across the 14 classic scripts in `js/` |
+| [tools/blender/README.md](tools/blender/README.md) | Deterministic Blender GLB pipeline, budgets and `?models=glb` usage |
 | [docs/OLD_QUAY_PLAN.md](docs/OLD_QUAY_PLAN.md) | The Old Quay district plan and what it had to keep working |
 | [docs/PIER_ROAD_CONNECTION_PLAN.md](docs/PIER_ROAD_CONNECTION_PLAN.md) | How the harbour lane joins the roads |
 | [docs/PEDESTRIAN_DESIGN.md](docs/PEDESTRIAN_DESIGN.md) | The full design for people in the city |
