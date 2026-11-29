@@ -1541,11 +1541,14 @@ function buildHarbour(){
   for(const z of[PIER.z0+.1,PIER.z1-.1])add(new THREE.BoxGeometry(L,.2,.2),dark,cx,PIER.y+.1,z);
   add(new THREE.BoxGeometry(.2,.2,Wd),dark,PIER.x1-.1,PIER.y+.1,0);
   for(let x=PIER.x0+4;x<PIER.x1;x+=9)for(const z of[PIER.z0+.4,PIER.z1-.4])add(new THREE.CylinderGeometry(.22,.22,9,8),dark,x,PIER.y-4.6,z);
-  // bollards across the landward end: people walk between them, cars don't fit
-  for(const z of[-3,-1.5,0,1.5,3]){add(new THREE.CylinderGeometry(.14,.16,.9,10),metal,PIER.x0+1,PIER.y+.45,z);addCircle(PIER.x0+1,z,.14)}
+  // bollards across the landward end: people walk between them, cars don't fit (with warm solar cap rings)
+  const capM=new THREE.MeshBasicMaterial({color:0xffd996});
+  for(const z of[-3,-1.5,0,1.5,3]){add(new THREE.CylinderGeometry(.14,.16,.9,10),metal,PIER.x0+1,PIER.y+.45,z);add(new THREE.CylinderGeometry(.15,.15,.08,10),capM,PIER.x0+1,PIER.y+.92,z);addCircle(PIER.x0+1,z,.14)}
   // timber quay apron bridging the 16 m beach gap from the harbour lane end (x=1160) up to the pier's deck
   for(let i=0;i<8;i++){const x0=1159.5+i*2.08,x1=x0+2.12,xm=(x0+x1)/2,y0=Math.max(meshH(x0,0),1.55),y1=i===7?PIER.y-.04:Math.max(meshH(x1,0),1.55);
     const plank=add(new THREE.BoxGeometry(x1-x0+.06,.14,Wd-.4),wood,xm,(y0+y1)/2-.02,0);plank.rotation.z=Math.atan2(y1-y0,x1-x0)}
+  // mooring cleats along the pier edges
+  for(let x=PIER.x0+8;x<PIER.x1-4;x+=14)for(const z of[PIER.z0+.28,PIER.z1-.28])add(new THREE.BoxGeometry(.55,.1,.14),metal,x,PIER.y+.24,z);
   // a mast with a marker at the far end, to find the pier from the road
   add(new THREE.CylinderGeometry(.09,.12,7,8),metal,PIER.x1-1,PIER.y+3.5,0);add(new THREE.BoxGeometry(.9,.9,.9),new THREE.MeshBasicMaterial({color:0xe2483d}),PIER.x1-1,PIER.y+7.3,0);
   scene.add(G);

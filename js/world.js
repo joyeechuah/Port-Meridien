@@ -513,21 +513,23 @@ function resample(path,step){
 function asphaltTex(){
   const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");
   // One tile spans 3.75 m across the carriageway. Feather the two wheel paths
-  // into the aggregate and keep the broad colour variation continuous across tile edges.
+  // into sun-baked Mediterranean aggregate with fine limestone mineral flecks.
   const pixels=x.createImageData(256,256),wear=new Float32Array(256);
   for(let u=0;u<256;u++){
     const d=Math.min(Math.abs(u-70),Math.abs(u-186))/18;
-    wear[u]=Math.exp(-d*d)*8;
+    wear[u]=Math.exp(-d*d)*9.5;
   }
   let seed=7349;
   for(let v=0;v<256;v++){
     const drift=Math.round(2*Math.sin(TAU*v/256));
+    const seam=(v===128||v===129)?-5:0;
     for(let u=0;u<256;u++){
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      const grain=(seed/4294967296-.5)*21;
-      const stone=72+grain+2.5*Math.sin(TAU*(u+v)/256)+2*Math.cos(TAU*(2*u-v)/256)-wear[(u+drift+256)%256];
+      const r0=seed/4294967296;
+      const grain=(r0-.5)*24+(r0>.965?14:0);
+      const stone=74+grain+seam+2.8*Math.sin(TAU*(u+v)/256)+2.2*Math.cos(TAU*(2*u-v)/256)-wear[(u+drift+256)%256];
       const i=(v*256+u)*4;
-      pixels.data[i]=stone;pixels.data[i+1]=stone+1;pixels.data[i+2]=stone+3;pixels.data[i+3]=255;
+      pixels.data[i]=clamp(stone+1,0,255);pixels.data[i+1]=clamp(stone+1.5,0,255);pixels.data[i+2]=clamp(stone+3,0,255);pixels.data[i+3]=255;
     }
   }
   x.putImageData(pixels,0,0);
@@ -756,27 +758,38 @@ function windowTex(lit){
   // drawn in 256 units on a 512 canvas: 32 texels per metre keeps walls sharp when you drive right alongside them
   const c=document.createElement("canvas");c.width=c.height=512;const x=c.getContext("2d");x.scale(2,2);
   let sd=FACADE_SEED;const R=()=>{sd=(sd*16807+11)%2147483647;return sd/2147483647};
-  x.fillStyle=lit?"#000":"#f4f1ea";x.fillRect(0,0,256,256);
-  if(!lit){for(let i=0;i<260;i++){const v=225+R()*25|0;x.fillStyle=`rgba(${v},${v-3},${v-10},.35)`;x.fillRect(R()*256,R()*256,6+R()*30,4+R()*20)}
-    const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.75,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(120,100,80,.18)");x.fillStyle=g;x.fillRect(0,0,256,256)}
+  x.fillStyle=lit?"#000":"#f4f0e7";x.fillRect(0,0,256,256);
+  if(!lit){
+    for(let i=0;i<320;i++){const v=222+R()*28|0;x.fillStyle=`rgba(${v},${v-4},${v-11},.36)`;x.fillRect(R()*256,R()*256,5+R()*28,3+R()*18)}
+    const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,"rgba(80,68,54,.08)");g.addColorStop(.12,"rgba(0,0,0,0)");g.addColorStop(.78,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(105,88,68,.22)");x.fillStyle=g;x.fillRect(0,0,256,256);
+    x.fillStyle="rgba(165,152,134,.35)";x.fillRect(0,63,256,2);x.fillRect(0,127,256,2);x.fillRect(0,190,256,3);
+  }
   const SH=["#2f6b4f","#2b5d87","#7a5232","#3d7f8a","#2f6b4f"];
   // upper floors: rows 0-2
   for(let r=0;r<3;r++)for(let k=0;k<4;k++){
-    const X=k*64+19,Y=r*64+14,sh=SH[(k+r*2)%SH.length],open=R()<.55;
-    if(lit){if(R()<.38){x.fillStyle=R()<.7?"#ffd49a":"#fff0d0";x.fillRect(X+2,Y+2,22,30)}continue}
-    x.fillStyle="#2a3238";x.fillRect(X,Y,26,34);
-    x.fillStyle="rgba(150,180,200,.25)";x.fillRect(X+3,Y+3,9,12);
+    const X=k*64+19,Y=r*64+14,sh=SH[(k+r*2)%SH.length],open=R()<.58;
+    if(lit){if(R()<.42){const wg=x.createLinearGradient(X,Y,X,Y+32);wg.addColorStop(0,R()<.65?"#ffd89e":"#fff1d2");wg.addColorStop(1,"#e09a54");x.fillStyle=wg;x.fillRect(X+2,Y+2,22,30)}continue}
+    x.fillStyle="#ded6c6";x.fillRect(X-3,Y-4,32,4);
+    x.fillStyle="rgba(22,26,30,.28)";x.fillRect(X-2,Y,30,36);
+    const gl=x.createLinearGradient(X,Y,X,Y+34);gl.addColorStop(0,"#445c6c");gl.addColorStop(.55,"#26343e");gl.addColorStop(1,"#1b232a");
+    x.fillStyle=gl;x.fillRect(X,Y,26,34);
+    x.fillStyle="rgba(186,214,232,.26)";x.fillRect(X+2,Y+2,10,13);x.fillRect(X+14,Y+2,10,13);
+    x.fillStyle="#d8d2c6";x.fillRect(X+12,Y,2,34);x.fillRect(X,Y+16,26,1.8);
     x.fillStyle=sh;
-    if(open){x.fillRect(X-12,Y,11,34);x.fillRect(X+27,Y,11,34)}else{x.fillRect(X,Y,13,34);x.fillRect(X+13,Y,13,34);x.fillStyle="rgba(0,0,0,.25)";x.fillRect(X+12.5,Y,1,34)}
+    if(open){x.fillRect(X-12,Y,11,34);x.fillRect(X+27,Y,11,34);x.fillStyle="rgba(0,0,0,.16)";x.fillRect(X-13,Y+2,1,32);x.fillRect(X+38,Y+2,1,32)}
+    else{x.fillRect(X,Y,13,34);x.fillRect(X+13,Y,13,34);x.fillStyle="rgba(0,0,0,.28)";x.fillRect(X+12.5,Y,1,34)}
     x.fillStyle="rgba(0,0,0,.18)";for(let q=0;q<34;q+=4)x.fillRect(open?X-12:X,Y+q,open?50:26,1);
-    x.fillStyle="#e6e1d6";x.fillRect(X-4,Y+34,34,4);
+    x.fillStyle="#e8e2d5";x.fillRect(X-4,Y+34,34,4);
     // (balconies are built on the houses now, not painted: see buildOldQuay)
   }
   // ground floor: row 3
   for(let k=0;k<2;k++){const X=k*128+10,Y=192+8;
-    if(lit){x.fillStyle="#ffcf8a";x.fillRect(X+4,Y+22,100,30);x.fillStyle="#fff2d6";x.fillRect(X+10,Y+26,30,10);continue}
-    x.fillStyle="#1f262b";x.fillRect(X+4,Y+20,100,34);x.fillStyle="rgba(170,200,215,.22)";x.fillRect(X+8,Y+24,40,14);
-    x.fillStyle="#6b4a2e";x.fillRect(X+82,Y+22,18,32);
+    if(lit){const sg=x.createLinearGradient(X,Y+22,X,Y+52);sg.addColorStop(0,"#ffe3ad");sg.addColorStop(1,"#e5a155");x.fillStyle=sg;x.fillRect(X+4,Y+22,100,30);x.fillStyle="#fff6e0";x.fillRect(X+10,Y+26,34,11);continue}
+    const swg=x.createLinearGradient(X,Y+20,X,Y+54);swg.addColorStop(0,"#354856");swg.addColorStop(.5,"#202b33");swg.addColorStop(1,"#161d22");
+    x.fillStyle=swg;x.fillRect(X+4,Y+20,100,34);
+    x.fillStyle="rgba(182,216,232,.26)";x.fillRect(X+8,Y+23,36,14);x.fillRect(X+48,Y+23,28,14);
+    x.fillStyle="#cfc6b6";x.fillRect(X+44,Y+20,2,34);x.fillRect(X+4,Y+36,76,1.6);
+    x.fillStyle="#6b4a2e";x.fillRect(X+82,Y+22,18,32);x.fillStyle="#9fb4bf";x.fillRect(X+85,Y+25,12,14);
     // (the awnings over the shopfronts, and the shade under them, are built on the street side: see buildOldQuay.
     // Painted here, the shade showed on walls with no awning)
   }
@@ -925,14 +938,19 @@ function buildOldQuay(){
       else for(const[cxx,cc]of[[-.3,0xd9662e],[.25,0x7fa63a],[.0,0xd8b23a]])box(x+cxx,y+1.14,z+(cc===0xd8b23a?1:cc===0x7fa63a?0:-1),.5,.18,.7,cc);
       addBox(x,z,.8,1.7,0)}
   }
-  // 3. the workshops, north-east: four old warehouses with wide doors, and lanes between them you can walk or drive
+  // 3. the workshops, north-east: four port warehouses with stone plinths, pilasters, framed clerestory windows and wide ribbed doors
   {const BR=[0x9c5b45,0x8a6f5c,0x6f7f86,0xa8674a],RF=[0x4f565c,0x8c4a36,0x5a6065,0x7a4234],SG=[0xe0b23c,0x3d8f8a,0xd9662e,0xe9e2d2];
     for(let i=0;i<4;i++){const cx=725,cz=-97+i*36,w=48,d=28,h=7.5,y=gy(cx,cz);
-      box(cx,y+h/2-.5,cz,w,h+1,d,BR[i]);box(cx,y+h+.05,cz,w+.5,.24,d+.5,0x3a3f44);box(cx,y+h+.15,cz,d+.8,4.4,w+.8,RF[i],Math.PI/2,ROOF_GEO);
+      box(cx,y+h/2-.5,cz,w,h+1,d,BR[i]);box(cx,y+.55,cz,w+.24,1.1,d+.24,0x8a8274);
+      box(cx,y+h+.05,cz,w+.5,.24,d+.5,0x3a3f44);box(cx,y+h+.15,cz,d+.8,4.4,w+.8,RF[i],Math.PI/2,ROOF_GEO);
       for(const sx of[-1,1]){const fx=cx+sx*(w/2+.06);
-        box(fx,y+2.3,cz,.14,4.6,6,0x2e3438);box(fx+sx*.03,y+2.3,cz,.1,4.6,.16,0x555c62);box(fx,y+5.5,cz,.16,1,7.4,SG[i]);
-        for(const oz of[-10,10])box(fx,y+4.6,cz+oz,.12,1.5,2.6,0x1f262b)}
-      for(const sz of[-1,1])for(let q=-18;q<=18;q+=9)box(cx+q,y+5.2,cz+sz*(d/2+.05),2.8,1.3,.12,0x1f262b);
+        box(fx,y+2.3,cz,.16,4.6,6.3,0x3a4046);box(fx+sx*.04,y+2.3,cz,.12,4.5,5.9,0x2a3136);
+        for(let ry=y+.7;ry<y+4.4;ry+=.65)box(fx+sx*.09,ry,cz,.05,.08,5.8,0x495259);
+        box(fx+sx*.05,y+2.3,cz,.1,4.6,.16,0x555c62);box(fx,y+5.5,cz,.18,1,7.6,SG[i]);
+        for(const oz of[-10,10]){box(fx,y+4.6,cz+oz,.14,1.6,2.8,0xcdc5b4);box(fx+sx*.04,y+4.6,cz+oz,.12,1.35,2.45,0x273640);box(fx+sx*.08,y+4.6,cz+oz,.05,1.35,.08,0xcdc5b4)}}
+      for(const sz of[-1,1]){
+        for(let q=-21;q<=21;q+=7)box(cx+q,y+h/2,cz+sz*(d/2+.1),.55,h,.22,0xc8bfb0);
+        for(let q=-17.5;q<=17.5;q+=7){box(cx+q,y+5.2,cz+sz*(d/2+.05),3.1,1.5,.14,0xcdc5b4);box(cx+q,y+5.2,cz+sz*(d/2+.09),2.7,1.22,.1,0x273640);box(cx+q,y+5.2,cz+sz*(d/2+.12),.08,1.22,.05,0xcdc5b4)}}
       if(i%2===0){box(cx+14,y+h+3.2,cz-6,1.5,7,1.5,0x7a4a3a);box(cx+14,y+h+6.8,cz-6,1.8,.3,1.8,0x3a3f44)}
       addBox(cx,cz,w/2,d/2,0);QUAY.sheds.push([cx,cz,w,d]);
       // crates and drums against the wall in the lane to the south
@@ -1298,18 +1316,31 @@ function buildDealer(){
   for(let i=0;i<uv.count;i++)if(Math.abs(normals.getY(i))>.5||normals.getZ(i)<-.5)uv.setXY(i,.5,.95);
   const add=(g,m,x,yy,z)=>{const q=new THREE.Mesh(g,m);q.position.set(x,yy,z);q.castShadow=true;q.receiveShadow=true;scene.add(q);return q};
   add(walls,wallM,DEALER.x,y+5.5,DEALER.z);
-  // tinted reflective showroom glazing with vertical mullions so the frontage reads as glass rather than a black void
-  const showGlassM=envMat(new THREE.MeshStandardMaterial({color:0x325268,roughness:.12,metalness:.72,envMap:carEnvTex(),envMapIntensity:1.15}));
+  // Illuminated architectural glass curtain wall with reflective mullions & cantilevered entrance canopy
+  const gc=document.createElement("canvas");gc.width=512;gc.height=256;
+  {const gx=gc.getContext("2d"),bg=gx.createLinearGradient(0,0,0,256);
+   bg.addColorStop(0,"#7da3b8");bg.addColorStop(.38,"#446273");bg.addColorStop(.68,"#2b3d48");bg.addColorStop(1,"#3a3836");
+   gx.fillStyle=bg;gx.fillRect(0,0,512,256);
+   for(let i=0;i<6;i++){const lg=gx.createRadialGradient(48+i*84,48,4,48+i*84,48,54);lg.addColorStop(0,"rgba(255,232,196,.48)");lg.addColorStop(1,"rgba(255,232,196,0)");gx.fillStyle=lg;gx.fillRect(i*84,0,96,120)}
+   gx.fillStyle="rgba(218,236,248,.16)";gx.beginPath();gx.moveTo(0,0);gx.lineTo(190,0);gx.lineTo(75,256);gx.lineTo(0,256);gx.fill();
+   gx.fillStyle="rgba(218,236,248,.1)";gx.beginPath();gx.moveTo(270,0);gx.lineTo(350,0);gx.lineTo(240,256);gx.lineTo(160,256);gx.fill();
+   gx.fillStyle="#aeb6bc";for(let i=0;i<=8;i++)gx.fillRect(i*64-2,0,4,256);
+   gx.fillRect(0,0,512,7);gx.fillRect(0,84,512,4);gx.fillRect(0,248,512,8);
+   gx.fillStyle="#222a30";gx.fillRect(216,112,80,144);gx.fillStyle="#5f8296";gx.fillRect(222,118,32,130);gx.fillRect(258,118,32,130);
+   gx.fillStyle="#d9b46c";gx.fillRect(250,174,3,22);gx.fillRect(259,174,3,22)}
+  const glassMap=new THREE.CanvasTexture(gc);glassMap.encoding=THREE.sRGBEncoding;glassMap.anisotropy=4;
+  const showGlassM=envMat(new THREE.MeshStandardMaterial({map:glassMap,roughness:.14,metalness:.55,envMap:carEnvTex(),envMapIntensity:1.05}));
   add(new THREE.BoxGeometry(34,7.5,.4),showGlassM,DEALER.x,y+4,DEALER.z-20.1);
   const mulM=new THREE.MeshLambertMaterial({color:0x22282f});
   for(let dx=-15;dx<=15;dx+=5)add(new THREE.BoxGeometry(.16,7.5,.48),mulM,DEALER.x+dx,y+4,DEALER.z-20.12);
+  add(new THREE.BoxGeometry(35,.32,2.8),new THREE.MeshLambertMaterial({color:0x2b3238}),DEALER.x,y+7.85,DEALER.z-21.4);
   // the forecourt: paving (it was so pale it read as white in the sun), with display bays painted either side of the
   // way in to the doors
   add(new THREE.BoxGeometry(46,.16,16),new THREE.MeshLambertMaterial({color:0x9c988f}),DEALER.x,y+.2,DEALER.z-28);
   const bayM=new THREE.MeshLambertMaterial({color:0xe9e6df});
   for(const dx of[-21,-16,-11,-6,6,11,16,21])add(new THREE.BoxGeometry(.14,.02,6),bayM,DEALER.x+dx,y+.29,DEALER.z-23.4);
   const c=document.createElement("canvas");c.width=512;c.height=96;const x=c.getContext("2d");
-  x.fillStyle="#111";x.fillRect(0,0,512,96);x.fillStyle="#fff";x.font="700 54px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("AUTO GALLERY",256,50);
+  x.fillStyle="#14191e";x.fillRect(0,0,512,96);x.fillStyle="#d8a852";x.fillRect(24,82,464,4);x.fillStyle="#f6f4ef";x.font="700 50px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("AUTO GALLERY",256,46);
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(18,3.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
   sign.position.set(DEALER.x,y+9.3,DEALER.z-20.35);sign.rotation.y=Math.PI;scene.add(sign);
   addBox(DEALER.x,DEALER.z,20.2,20.2,0);
@@ -1526,10 +1557,11 @@ const seaU={wO1:{value:new THREE.Vector2()},wO2:{value:new THREE.Vector2()}};
 let foam=null,seaT=0;const BOATS=[];
 function waveNormalTex(){
   const N=256,img=new ImageData(N,N),W=[];
-  for(let k=0;k<14;k++){const fx=Math.round((rnd(k,1)-.5)*14),fy=Math.round((rnd(k,2)-.5)*14)||1;const f=Math.hypot(fx,fy);W.push([fx,fy,1/Math.pow(f,1.2),rnd(k,3)*TAU])}
+  // 22 multi-scale directional wave harmonics (swell + finer wind ripples)
+  for(let k=0;k<22;k++){const span=k<14?14:26,fx=Math.round((rnd(k,1)-.5)*span),fy=Math.round((rnd(k,2)-.5)*span)||1;const f=Math.hypot(fx,fy);W.push([fx,fy,1/Math.pow(f,1.25),rnd(k,3)*TAU])}
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){let dx=0,dy=0;
     for(const[fx,fy,a,ph]of W){const ang=TAU*(fx*x+fy*y)/N+ph,c=Math.cos(ang)*a*TAU/N;dx+=c*fx;dy+=c*fy}
-    const s=22,nx=-dx*s,ny=-dy*s,l=Math.hypot(nx,ny,1),i=(y*N+x)*4;
+    const s=24,nx=-dx*s,ny=-dy*s,l=Math.hypot(nx,ny,1),i=(y*N+x)*4;
     img.data[i]=(nx/l*.5+.5)*255;img.data[i+1]=(ny/l*.5+.5)*255;img.data[i+2]=(1/l*.5+.5)*255;img.data[i+3]=255}
   const c=document.createElement("canvas");c.width=c.height=N;c.getContext("2d").putImageData(img,0,0);
   const t=new THREE.CanvasTexture(c);t.encoding=THREE.LinearEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;
@@ -1539,12 +1571,12 @@ function waveNormalTex(){
 }
 function buildSea(){
   const SZ=9000,SEG=180,g=new THREE.PlaneGeometry(SZ,SZ,SEG,SEG).rotateX(-Math.PI/2),p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color();
-  const sh=new THREE.Color(0x52c4bc),mid=new THREE.Color(0x1f97b0),dp=new THREE.Color(0x0e5f8c),deep=new THREE.Color(0x0a4473);
+  const sh=new THREE.Color(0x4ec8c0),mid=new THREE.Color(0x1b96b2),dp=new THREE.Color(0x0d5c8b),deep=new THREE.Color(0x093e6c);
   for(let i=0;i<p.count;i++){const d=-Hf(p.getX(i),p.getZ(i));
     if(d<4)c.copy(sh).lerp(mid,smooth(.5,4,d));else if(d<9)c.copy(mid).lerp(dp,smooth(4,9,d));else c.copy(dp).lerp(deep,smooth(9,11,d)+smooth(1200,2600,Math.hypot(p.getX(i),p.getZ(i)))*.5);
     col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b}
   g.setAttribute("color",new THREE.BufferAttribute(col,3));
-  const m=new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.86,shininess:115,specular:0xcde3ee,normalMap:waveNormalTex(),normalScale:new THREE.Vector2(.3,.3)});
+  const m=new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.87,shininess:140,specular:0xd8ecf5,normalMap:waveNormalTex(),normalScale:new THREE.Vector2(.34,.34)});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,seaU);
     // Three r128 expands shader includes after onBeforeCompile. Edit the normal-map
     // chunk itself so both scrolling samples reach the compiled fragment shader.
