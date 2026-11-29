@@ -617,10 +617,11 @@ $("wardTurn").onclick=()=>{backView=!backView};
 $("wardWear").onclick=wearOutfit;
 
 /* ================================================================ DEALERSHIP */
-let dSel=0,dAng=0,dPaint=0;
+let dSel=0,dAng=0,dPaint=0,dPitch=0,dZoom=1,dDragId=null,dDragX=0,dDragY=0,dIdle=0;
 function openDealer(selId){
   if(WANTED.lvl){wantedBlock();return}
   setState("DEALER");hudOn(false);show("dealer",true);audioOn(false);
+  dPitch=0;dZoom=1;dDragId=null;dIdle=0;
   dSel=selId?CARS.findIndex(c=>c.id===selId):CARS.findIndex(c=>!save.owned.includes(c.id));if(dSel<0)dSel=0;
   const list=$("dList");list.innerHTML="";
   CARS.forEach((c,i)=>{const b=document.createElement("button");b.className="di";b.innerHTML=`<span class="cls">${c.cls}</span><span class="nm"></span><span class="pr num"></span>`;
@@ -646,11 +647,15 @@ function dPick(i){
   [...$("dList").children][dSel].scrollIntoView({block:"nearest",inline:"nearest"});
 }
 function dealerCam(dt){
-  dAng+=dt*.18;podium.rotation.y+=dt*.25;
-  const big=CARS[dSel].shape==="suv"?1.12:1;
-  camera.position.set(SHOW.x+Math.sin(dAng)*8.6*big,SHOW.y+2.3*big,SHOW.z+Math.cos(dAng)*8.6*big);camera.lookAt(SHOW.x,SHOW.y+.8,SHOW.z);
-  camera.fov+=(48-camera.fov)*.1;camera.updateProjectionMatrix();
+  if(dDragId===null){dIdle+=dt;if(dIdle>1.8)dAng+=dt*.14;podium.rotation.y+=dt*.18}
+  const big=CARS[dSel].shape==="suv"?1.12:1,dist=8.4*big*dZoom;
+  camera.position.set(SHOW.x+Math.sin(dAng)*dist,SHOW.y+Math.max(.85,(2.15+dPitch)*big*dZoom),SHOW.z+Math.cos(dAng)*dist);camera.lookAt(SHOW.x,SHOW.y+.82,SHOW.z);
+  camera.fov+=(46-camera.fov)*.1;camera.updateProjectionMatrix();
 }
+$("c").addEventListener("pointerdown",e=>{if(state!=="DEALER"||e.button!==0)return;dDragId=e.pointerId;dDragX=e.clientX;dDragY=e.clientY;dIdle=0;try{$("c").setPointerCapture(e.pointerId)}catch(_){}});
+$("c").addEventListener("pointermove",e=>{if(state!=="DEALER"||e.pointerId!==dDragId)return;dAng-=(e.clientX-dDragX)*.0085;dPitch=clamp(dPitch+(e.clientY-dDragY)*.008,-1.1,2.2);dDragX=e.clientX;dDragY=e.clientY;dIdle=0});
+["pointerup","pointercancel","lostpointercapture"].forEach(t=>$("c").addEventListener(t,e=>{if(e.pointerId===dDragId)dDragId=null}));
+$("c").addEventListener("wheel",e=>{if(state!=="DEALER")return;e.preventDefault();dZoom=clamp(dZoom*(e.deltaY>0?1.08:.92),.62,1.35);dIdle=0},{passive:false});
 $("dBuy").onclick=()=>{const c=CARS[dSel];if(save.cr<c.price||save.owned.includes(c.id)||save.owned.length>=GARAGE_CAP)return;
   if(typeof CAR_DMG!=="undefined")CAR_DMG.delete(c.id);save.owned.push(c.id);save.paint[c.id]=dPaint;earn(-c.price);getCar(c.id).paint(dPaint);parkAll(curId);
   toast("PURCHASED",c.mk+" "+c.md+" is in your garage","gold");dPick(dSel)};
