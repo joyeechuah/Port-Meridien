@@ -1512,7 +1512,7 @@ function pedRespawn(p,me){
 // DRIVE state, as on foot: while BOAT.on, driveUpdate runs boatUpdate.
 const PIER={x0:1176,x1:1252,z0:-4,z1:4,y:1.95};   // the deck stands a step above the beach at the lane's end (1.8 m there)
 const onPier=(x,z)=>x>=PIER.x0&&x<=PIER.x1&&z>=PIER.z0&&z<=PIER.z1;
-const BOAT={on:false,x:1236,z:-5.6,y:0,h:Math.PI/2,v:0,steer:0,m:null,wake:null,cy:0,cp:new THREE.Vector3(),cl:new THREE.Vector3(),car:[0,0],home:[1236,-5.6,Math.PI/2],hudT:0};
+const BOAT={on:false,x:1236,z:-5.6,y:0,h:Math.PI/2,v:0,steer:0,m:null,wake:null,skin:/** @type {any} */(null),warm:/** @type {any} */(null),cy:0,cp:new THREE.Vector3(),cl:new THREE.Vector3(),car:[0,0],home:[1236,-5.6,Math.PI/2],hudT:0};
 // top speed 17 m/s (33 knots); it needs 1.3 m of water under it; 2.7 km from the island's middle the open sea turns it back
 const BOAT_V={top:17,rev:4,acc:5.5,turn:.85,r:1.25,half:2.6,depth:-1.3,land:4.4,edge:2700};
 function buildHarbour(){
@@ -1563,6 +1563,50 @@ function buildHarbour(){
   BOAT.wake=new THREE.Mesh(wk,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,alphaMap:new THREE.CanvasTexture(fade)}));// just above the water and drawn after it, or the sea's surface hides it
   BOAT.wake.renderOrder=10;BOAT.wake.position.y=.1;B.add(BOAT.wake);
   scene.add(B);BOAT.m=B;boatPlace(0);
+  if(MODELS.on){boatWarm();boatModel()}
+}
+// ?models=glb: the boat drawn from the Blender model (tools/blender/harbour_boat.py). Only its look changes: BOAT.m
+// stays the same group, placed by boatPlace, with the same wake, footprint and physics. It arrives whenever it
+// arrives (while you sail it, too); until then, and for good if it fails, the boat keeps the shapes built above
+const BOAT_MODEL="assets/models/harbour-boat-1.glb";
+function boatModel(){
+  return loadModel(BOAT_MODEL).then(g=>modelsReady().then(()=>{if(MODELS.files.get(BOAT_MODEL).state==="loaded")boatSkin(g)}))
+    .catch(e=>modelFailed(BOAT_MODEL,e)).then(boatWarmEnd)}
+// Nothing else in the game is drawn with the shader program the model's hull needs, and building it took 0.4 to 0.7 s
+// on a laptop's GPU: a freeze, if the model arrives while you sail. So stand-ins for its hull and its windscreen, never
+// drawn, are in the scene when warmUp (js/main.js) builds the programs behind the loading bar. What decides the program
+// must be as in the model: the kinds of pictures, colours of three parts (no alpha), and glass seen from both sides.
+// The model then takes the stand-ins' materials, programs and all. (Freed instead, they would take their programs with
+// them: r128 deletes one when the last material using it goes, and the model's hadn't been drawn yet)
+function boatWarm(){
+  const tex=()=>new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1),mr=tex(),em=tex(),G=new THREE.Group();em.encoding=THREE.sRGBEncoding;
+  const g=new THREE.BufferGeometry();g.setAttribute("color",new THREE.Float32BufferAttribute([1,1,1],3));
+  G.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughnessMap:mr,metalnessMap:mr,emissive:0xffffff,emissiveMap:em})),
+    new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({transparent:true,side:THREE.DoubleSide})));
+  G.name="boat model warm-up";G.visible=false;scene.add(G);BOAT.warm=G;
+}
+// no model is coming: the stand-ins go (boatSkin has already used them up if one came)
+function boatWarmEnd(){const G=BOAT.warm;if(!G)return;BOAT.warm=null;scene.remove(G);modelFree(G)}
+// the model takes the place of the shapes built in code. Everything that could be wrong with it is checked first, so
+// it goes in whole or not at all
+function boatSkin(g){
+  const hull=g.scene.getObjectByName("Boat"),glass=g.scene.getObjectByName("Windscreen");
+  if(!hull||!hull.isMesh||!glass||!glass.isMesh){modelFree(g.scene);throw new Error("there are no Boat and Windscreen meshes in it")}
+  const t0=performance.now(),B=BOAT.m,warm=BOAT.warm,old=B.children.filter(c=>c!==BOAT.wake);
+  [hull,glass].forEach((o,i)=>{
+    const s=warm.children[i],m=s.material,blank=matPictures(m);
+    m.copy(o.material);o.material.dispose();o.material=m;
+    for(const t of blank)t.dispose();s.geometry.dispose()});
+  scene.remove(warm);BOAT.warm=null;
+  hull.castShadow=true;glass.castShadow=false;
+  B.remove(...old);B.add(hull,glass);
+  BOAT.skin={hull,glass,at:t0,ms:0};MODELS.files.get(BOAT_MODEL).state="ready";
+  // friends' copies of the boat change with it, so nothing draws the old shapes now. They are freed, with the
+  // materials only they used: the boat shares its wood and its metal with the pier
+  netBoatChanged();
+  const used=new Set();scene.traverse(o=>{const d=/** @type {any} */(o);used.add(d.geometry);for(const m of [].concat(d.material))used.add(m)});
+  for(const r of new Set(old.flatMap(o=>[o.geometry,o.material])))if(!used.has(r))r.dispose();
+  BOAT.skin.ms=Math.round(performance.now()-t0);
 }
 const BOAT_HELM=new THREE.Vector3();
 function boatSeatPose(){
@@ -1579,7 +1623,7 @@ function boatSeatPose(){
 }
 function boatPlace(dt){
   const m=BOAT.m,sp=Math.abs(BOAT.v);
-  BOAT.y=.12+Math.sin(seaT*.9)*.07+Math.min(.18,sp*.012);
+  BOAT.y=.05+Math.sin(seaT*.9)*.06+Math.min(.07,sp*.006);
   m.position.set(BOAT.x,BOAT.y,BOAT.z);const pitch=Math.min(.1,sp*.007),roll=BOAT.steer*Math.min(.16,sp*.012);m.rotation.set(-pitch,BOAT.h,-roll,"YXZ");
   // the wake lies flat on the water whatever the hull does: tilted with the bow up, its far end was 2 m under the sea
   BOAT.wake.rotation.set(pitch,0,roll,"ZXY");

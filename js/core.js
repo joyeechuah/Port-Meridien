@@ -486,6 +486,81 @@ scene.fog=new THREE.Fog(0xcfe0ea,260,1700);
 const camera=new THREE.PerspectiveCamera(60,W/H,.25,4400);
 // fov is vertical, so a tall portrait screen would see only a narrow slice of the road; widen it there
 const fitZoom=()=>{camera.zoom=W<H?Math.sqrt(W/H):1};fitZoom();
+/* ================================================================ MODEL FILES (?models=glb, experimental) */
+// With ?models=glb some things are drawn from a model file made in Blender (tools/blender) instead of being built in
+// code: so far only the harbour boat (js/people.js boatModel). Without the switch nothing here is fetched. A model
+// is loaded once; one that fails (offline, a broken file, no loader) or takes longer than MODELS.wait ms is given up,
+// the thing keeps the look it was built with, and an answer that comes after that is thrown away (and freed).
+// Plain GLB only: the page's security policy allows no blob: workers or WebAssembly, so no Draco or meshopt.
+// The download starts while the island is still being built, but the time limit only runs once it is (modelsStart,
+// from boot() in js/main.js): the loading steps are long tasks that hold the loader's callbacks back, and on a slow
+// device a clock started earlier gave up on a model that had already arrived
+const MODELS={on:/[?&]models=glb\b/.test(location.search),wait:window.__modelWait||20000,files:new Map(),loader:null,
+  started:false,startedAt:0,pending:/** @type {(() => void)[]} */([])};
+function modelsStart(){if(MODELS.started)return;MODELS.started=true;MODELS.startedAt=performance.now();for(const go of MODELS.pending.splice(0))go()}
+// once the game has loaded: a model is put in only then. The island's lights aren't all there before (js/screens.js
+// carLights), and how many there are is part of every lit shader program
+const modelsReady=()=>new Promise(go=>{if(MODELS.started)go();else MODELS.pending.push(()=>go())});
+// three.js r128's own GLTFLoader (vendor/, from the same npm package as three.min.js), checked against its hash
+const MODEL_LOADER={src:"vendor/GLTFLoader.js",sri:"sha512-7ceL/jbmqBN0LhulOMl+WpzZrUN0FJMpU74JPAnD34pXpP8ZcFwG07TAAS7t9UzYzqEJR0rFGVcc4ptwceXslA=="};
+/** @returns {Promise<any>} the GLTFLoader class, its script added to the page the first time it's asked for */
+function modelLoader(){
+  if(MODELS.loader)return MODELS.loader;
+  return MODELS.loader=new Promise((ok,no)=>{
+    if(THREE.GLTFLoader)return ok(THREE.GLTFLoader);
+    const s=document.createElement("script");s.src=MODEL_LOADER.src;s.integrity=MODEL_LOADER.sri;
+    s.onload=()=>THREE.GLTFLoader?ok(THREE.GLTFLoader):no(new Error("the loader script has no GLTFLoader"));
+    s.onerror=()=>no(new Error("couldn't load "+MODEL_LOADER.src));
+    document.head.appendChild(s)});
+}
+// a GLTFLoader whose pictures come through an <img> (THREE.TextureLoader). r128 otherwise uses ImageBitmapLoader in
+// Chrome, which fetch()es each picture from a blob: address, and the page's connect-src (rightly) refuses those: the
+// pictures never arrived and the load hung. An image from a blob: address is allowed (img-src blob:), so the policy
+// stays as it is
+function modelReader(L){
+  const ld=new L();
+  ld.register(p=>({name:"pm_img_textures",loadTexture:i=>{const t=p.json.textures[i];
+    return p.loadTextureImage(i,p.json.images[t.source],new THREE.TextureLoader(p.options.manager))}}));
+  return ld}
+// the pictures a material uses, each once (one can be both the roughness and the metalness)
+const matPictures=m=>new Set(Object.values(m).filter(t=>t&&t.isTexture));
+// frees a model nothing draws: its shapes, materials and pictures. Says how many there were
+function modelFree(root){
+  const own=new Set();
+  if(root)root.traverse(o=>{if(o.isMesh){own.add(o.geometry);for(const m of [].concat(o.material)){own.add(m);for(const t of matPictures(m))own.add(t)}}});
+  for(const r of own)r.dispose();
+  return own.size}
+// why a model didn't load: an error's message, or what a failed request (r128 passes on its event) says
+const modelWhy=e=>e&&e.message||(e&&e.target&&e.target.status?"HTTP "+e.target.status:"it couldn't be fetched");
+const modelWarn=(url,f)=>console.warn("Model "+url+" not used ("+f.state+"): "+f.error+". Keeping the look built in code.");
+/** one model file, loaded once: the parsed glTF, or null if it failed or came too late. Its state goes from "loading"
+ * to "loaded", "failed" or "timeout"; whoever puts a loaded one in makes it "ready", or calls modelFailed
+ * @param {string} url @returns {Promise<any>} */
+function loadModel(url){
+  let f=MODELS.files.get(url);if(f)return f.p;
+  f={state:"loading",error:"",late:false,freed:0,ms:0,t0:0,at:0,p:/** @type {Promise<any>|null} */(null)};MODELS.files.set(url,f);
+  const F=f,t0=F.t0=performance.now();
+  F.p=new Promise(done=>{
+    let timer=0;
+    const give=(state,why,g)=>{if(F.state!=="loading")return;clearTimeout(timer);F.state=state;F.error=why;F.at=performance.now();F.ms=Math.round(F.at-t0);
+      if(why)modelWarn(url,F);done(g)};
+    const arm=()=>{if(F.state==="loading")timer=setTimeout(()=>give("timeout","no answer in "+MODELS.wait+" ms after loading",null),MODELS.wait)};
+    if(MODELS.started)arm();else MODELS.pending.push(arm);
+    const fail=e=>give("failed",modelWhy(e),null);
+    modelLoader().then(L=>{
+      // given up on while its loader was on the way: there is no use in downloading it
+      if(F.state!=="loading")return;
+      modelReader(L).load(url,g=>{
+        // too late: the thing has carried on without it, so what was parsed is let go
+        if(F.state!=="loading"){F.late=true;F.freed=modelFree(g.scene);return}
+        if(g.scene)give("loaded","",g);else fail(new Error("there is no scene in it"))},undefined,fail)}).catch(fail)});
+  return F.p;
+}
+// a model that loaded but couldn't be put in
+function modelFailed(url,e){
+  const f=MODELS.files.get(url);
+  if(!f||f.state!=="loaded"){console.error(e);return}
+  f.state="failed";f.error=modelWhy(e);modelWarn(url,f)}
 addEventListener("resize",()=>{
   W=innerWidth;H=innerHeight;
   // Browser zoom and moving the window between screens can change the pixel density during play.
