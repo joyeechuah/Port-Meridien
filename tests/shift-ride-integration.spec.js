@@ -40,10 +40,10 @@ test("a follower can stay at the kitchen through an automatic pause and a comple
     footClear:(x,z)=>[x,z], clamp:(x,a,b)=>Math.max(a,Math.min(x,b)), wrapA:x=>x,
     faceBlink:noop,emoteTick:noop,P:{vx:0,vz:0}, FOOT:{on:true,x:0,z:0}, BOAT:{on:false}, QUAY:{kitchen:{x:0,z:0}},
     FOOT_V:{reach:3.4}, TALK:{}, SIT:{}, ev:null, job:null,testDrive:null,WANTED:{lvl:0},HEALTH:{hp:100},
-    show:noop,clearInput:noop,talkClose:noop,carIndoors:noop,promptAct:null,
+    show:noop,clearInput:noop,talkClose:noop,carIndoors:noop,promptAct:null,repairConfirm:false,
     $:()=>({style:{},focus:noop}), earn:v=>payouts.push(v),toast:noop};
   const g=vm.runInNewContext(source("work",'"use strict";','$("wkEat").onclick')+
-    source("screens","function setState(","function show(")+source("life","function rideTick(","function emoteTick(")+
+    source("screens","function hideRepair(","function show(")+source("life","function rideTick(","function emoteTick(")+
     "\n({workOpen,workStart,workServe,workTick,rideTick,WORK,setState})",globals);
   g.workOpen();g.workStart();g.workServe(0);
   g.setState("PAUSE");g.workTick(60);g.rideTick(60);

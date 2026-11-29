@@ -397,9 +397,9 @@ body:has(#hud.hide) #toasts{top:calc(38% + var(--st));right:auto;left:calc(14px 
 }
 /* and where a car's six buttons reach the money even so (under 670 px), under the buttons, left of the dial */
 @media (max-height:520px) and (min-width:561px) and (max-width:669px){
-  body.touch:not(.outsideCar) #tl>#saveHud{top:36px;left:calc(100vw - 230px - var(--sl) - var(--sr))}
+  body.touch:not(.outsideCar) #tl>#saveHud{top:48px;left:calc(100vw - 230px - var(--sl) - var(--sr))}
   /* and the free-ride score, there too, goes under it */
-  body.touch:not(.outsideCar) #hud:has(#saveHud:not(.hide)) #streak{top:calc(72px + var(--st))}
+  body.touch:not(.outsideCar) #hud:has(#saveHud:not(.hide)) #streak{top:calc(84px + var(--st))}
 }
 body.touch #prompt{bottom:calc(150px + var(--sb))}
 body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}

@@ -10,6 +10,8 @@ function game(){
   const node=()=>({children:[],style:{},querySelectorAll(){return this.children},setAttribute(){},append(...v){this.children.push(...v)},appendChild(v){this.children.push(v)},replaceChildren(){this.children=[]},
     focus(){document.activeElement=this},classList:{contains:()=>false,add(){},remove(){}}});
   const $=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
+  const skillsCard={scrollTop:0};
+  $("skills").querySelector=selector=>selector===".card"?skillsCard:null;
   const g={needsMood:()=>"Okay", wantEvent:()=>false,save:{cr:10000},document,$,state:"PAUSE",tabIdle:false,ev:null,testDrive:null,pc:null,
     toast:(...args)=>alerts.push(args),persist(){},show:(id,on)=>{$(id).visible=on},clamp:(x,a,b)=>Math.min(b,Math.max(a,x)),
     fmtCr:String,earn(x){g.save.cr+=x},Date:{now:()=>86400000*20000}};
@@ -113,7 +115,9 @@ test("a roadside quote and charge agree; garage and roadside XP require damage",
 });
 test("pause skills panel shows six level bars and restores focus through Escape and controller B",()=>{
   const {g,run,$}=game();run(part("screens","const SKILL_TEXT=","function pauseOff("));
+  const card=$("skills").querySelector(".card");card.scrollTop=120;
   $("pSkills").onclick();expect($("pause").inert).toBe(true);expect(g.document.activeElement).toBe($("skClose"));
+  expect(card.scrollTop).toBe(0);
   expect($("skRows").children.length).toBe(6);
   const note=i=>$("skRows").children[i].children[3].textContent;
   expect(note(0)).toBe("Clean road driving and races · 50 XP to level 1");

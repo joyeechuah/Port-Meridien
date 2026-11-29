@@ -110,6 +110,8 @@ test("the officer under the room: no arrest for the first seconds, while they're
 
 test("furniture between you and the chase camera brings the lens in front of it", async ({ game }) => {
   await upstairs(game, [{ id: "fridge", x: 20, z: 12, r: 0 }]);
+  // Leaving the garage hides the furniture until the next nearby scene update.
+  await game.page.waitForFunction(() => HV.root.visible);
   const r = await game.eval(() => {
     const q = homeRect("fridge", 20, 12, 0), mid = __cell(q.x + q.w / 2, q.z + q.d / 2);
     // stand in front of the fridge, facing away from it: the lens behind you is where the fridge is

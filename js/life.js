@@ -316,8 +316,7 @@ function talkKey(k){
   }
   if(k==="escape"||k==="e"||k==="backspace"){talkClose();return true}
   const i="123456".indexOf(k);if(k.length===1&&i>=0){talkPick(TALKS[i].id);return true}
-  const rideOn=!$("tkRide").classList.contains("hide");
-  if(k==="7"){if(rideOn)talkRide();else if(!$("tkGift").disabled)giftMenu(true);return true}
+  if(k==="7"){if(!$("tkRide").classList.contains("hide"))talkRide();else if(!$("tkGift").disabled)giftMenu(true);return true}
   if(k==="8"&&!$("tkInvite").classList.contains("hide")){talkInvite();return true}
   if(k==="9"){if(!$("tkGift").disabled)giftMenu(true);return true}
   return false;
