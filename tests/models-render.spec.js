@@ -30,6 +30,8 @@ function shot(game, { yaw = 35, dist = 9, up = 3.2, tod = 13, only = false, wake
     const a = B.h + (yaw * Math.PI) / 180;
     cam.position.set(B.x + Math.sin(a) * dist, B.y + up, B.z + Math.cos(a) * dist);
     cam.lookAt(B.x, B.y + 0.6, B.z); cam.updateProjectionMatrix();
+    // Apply the chosen sun direction and camera before drawing this frame.
+    syncRenderView();
     // "only": the boat and its wake alone (the lights stay), to count what the boat itself costs
     const hidden = [];
     if (only) for (const o of T.scene.children) if (o !== B.m && !o.isLight && o.visible) { o.visible = false; hidden.push(o); }
@@ -70,6 +72,7 @@ function surface(game, texel, { yaw = 35, dist = 9, up = 3.2, tod = 13, glow = 1
     B.m.add(only);
     const a = B.h + (yaw * Math.PI) / 180, clear = R.getClearColor(new THREE.Color()), alpha = R.getClearAlpha(), bg = T.scene.background, glowed = hull.material.emissiveIntensity;
     cam.position.set(B.x + Math.sin(a) * dist, B.y + up, B.z + Math.cos(a) * dist); cam.lookAt(B.x, B.y + 0.6, B.z); cam.updateProjectionMatrix();
+    syncRenderView();
     T.scene.background = null; R.setClearColor(onGreen ? new THREE.Color(0, 1, 0) : new THREE.Color(1, 0, 1), 1);
     hull.material.emissiveIntensity = glow;
     R.render(T.scene, cam);
@@ -166,7 +169,11 @@ test.describe("the Blender boat drawn @webgl", () => {
   test("the model is drawn by day and by night, its navigation lights glow, and it looks the same at every GRAPHICS setting @webgl", async ({ game }) => {
     await game.open({ render: true, path: "/index.html?scale=1&models=glb" });
     await ready(game);
+    await game.noRender();
     await harbour(game);
+    // Hold the scene between manual captures so every preset sees the same boat pose.
+    await game.eval(() => { tabIdle = true; });
+    await game.withRender();
     const day = await shot(game, { yaw: 35 }), night = await shot(game, { yaw: 35, tod: 22.5 }), sunset = await shot(game, { yaw: 35, tod: 17.75 });
     keep("model-front-quarter-night", night);
     keep("model-front-quarter-sunset", sunset);
