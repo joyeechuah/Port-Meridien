@@ -251,6 +251,8 @@ function netModel(p,d){
   else if(d.m===1){const o=OUTFITS.find(x=>x.id===d.o)||OUTFITS[0],m=pedModel(0,1,netLook(o));p.model={kind:"foot",G:m.G,legs:m.legs,arms:m.arms,face:m.face}}
   else if(d.m===2&&BOAT.m){const G=BOAT.m.clone();G.traverse(o=>{if(o===BOAT.wake||o.material===BOAT.wake.material)o.visible=false});scene.add(G);p.model={kind:"boat",G}}
 }
+// the boat's look changed (?models=glb, js/people.js boatSkin): each friend's copy is made again from it on the next tick
+function netBoatChanged(){for(const p of NET.peers.values())if(p.model&&p.model.kind==="boat")p.key=""}
 // where a friend is now: between the two messages either side of a fifth of a second ago, or a little past the
 // last one if the next is late (then holding still)
 function netAt(p,t){

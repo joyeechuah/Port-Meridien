@@ -221,7 +221,7 @@ function boot(){
     return;
   }
   // (and the progress of the save as loaded and tidied: js/screens.js clReconcile)
-  saveTrim();SAVE.bootProg=clProg(save);layoutHUD();updateMoney();syncPause();applyDayNight();
+  saveTrim();SAVE.bootProg=clProg(save);layoutHUD();updateMoney();syncPause();applyDayNight();modelsStart();
   gSel=Math.max(0,save.owned.indexOf(save.cur));buildGarageUI();gPick(gSel);
   const g=garageWant();camP.copy(g.pos).add(new V3(0,2,0));camL.copy(g.look);
   $("chCam").textContent="CAM: "+CAMS[camMode];

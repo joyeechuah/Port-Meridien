@@ -1511,7 +1511,7 @@ function pedRespawn(p,me){
 // DRIVE state, as on foot: while BOAT.on, driveUpdate runs boatUpdate.
 const PIER={x0:1176,x1:1252,z0:-4,z1:4,y:1.95};   // the deck stands a step above the beach at the lane's end (1.8 m there)
 const onPier=(x,z)=>x>=PIER.x0&&x<=PIER.x1&&z>=PIER.z0&&z<=PIER.z1;
-const BOAT={on:false,x:1236,z:-5.6,y:0,h:Math.PI/2,v:0,steer:0,m:null,wake:null,cy:0,cp:new THREE.Vector3(),cl:new THREE.Vector3(),car:[0,0],home:[1236,-5.6,Math.PI/2],hudT:0};
+const BOAT={on:false,x:1236,z:-5.6,y:0,h:Math.PI/2,v:0,steer:0,m:null,wake:null,skin:/** @type {any} */(null),proc:/** @type {any} */(null),warm:/** @type {any} */(null),cy:0,cp:new THREE.Vector3(),cl:new THREE.Vector3(),car:[0,0],home:[1236,-5.6,Math.PI/2],hudT:0};
 // top speed 17 m/s (33 knots); it needs 1.3 m of water under it; 2.7 km from the island's middle the open sea turns it back
 const BOAT_V={top:17,rev:4,acc:5.5,turn:.85,r:1.25,half:2.6,depth:-1.3,land:4.4,edge:2700};
 function buildHarbour(){
@@ -1559,6 +1559,43 @@ function buildHarbour(){
   BOAT.wake=new THREE.Mesh(wk,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,alphaMap:new THREE.CanvasTexture(fade)}));// just above the water and drawn after it, or the sea's surface hides it
   BOAT.wake.renderOrder=10;BOAT.wake.position.y=.1;B.add(BOAT.wake);
   scene.add(B);BOAT.m=B;boatPlace(0);
+  if(MODELS.on){boatWarm();boatModel()}
+}
+// ?models=glb: the boat drawn from the Blender model (tools/blender/harbour_boat.py). Only its look changes: BOAT.m
+// stays the same group, placed by boatPlace, with the same wake, footprint and physics. It arrives whenever it
+// arrives (while you sail it, too); until then, and for good if it fails, the boat keeps the shapes built above
+const BOAT_MODEL="assets/models/harbour-boat-1.glb";
+function boatModel(){return loadModel(BOAT_MODEL).then(g=>{if(g)boatSkin(g);boatWarmEnd()})}
+// Nothing else in the game is drawn with the program the model's hull needs, and building it took 0.4 to 0.7 s on a
+// laptop's GPU: a freeze, if the model arrives while you sail. So a stand-in that is never drawn, with the same kinds
+// of colours (three parts each, no alpha) and pictures, which decide the program, is in the scene when warmUp (js/main.js) builds the programs
+// behind the loading bar, and the hull finds its program ready. It goes once the model is in, or isn't coming
+function boatWarm(){
+  const tex=()=>new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1),mr=tex(),em=tex();em.encoding=THREE.sRGBEncoding;
+  const g=new THREE.BufferGeometry();g.setAttribute("color",new THREE.Float32BufferAttribute([1,1,1],3));
+  const o=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughnessMap:mr,metalnessMap:mr,emissive:0xffffff,emissiveMap:em}));
+  o.name="boat model warm-up";o.visible=false;scene.add(o);BOAT.warm=o;
+}
+function boatWarmEnd(){const o=BOAT.warm;if(!o)return;BOAT.warm=null;scene.remove(o);modelFree(o)}
+function boatSkin(g){
+  if(BOAT.skin)return;
+  const hull=g.scene.getObjectByName("Boat"),glass=g.scene.getObjectByName("Windscreen");
+  if(!hull||!hull.isMesh||!glass||!glass.isMesh){
+    const f=MODELS.files.get(BOAT_MODEL);if(f){f.state="failed";f.error="no Boat and Windscreen meshes in it";f.freed=modelFree(g.scene)}
+    console.warn("Model "+BOAT_MODEL+" not used: no Boat and Windscreen meshes in it. Keeping the look built in code.");return}
+  const t0=performance.now(),B=BOAT.m;
+  // the shapes built in code are set aside, not freed: a friend's copy of the boat (js/net.js netModel) may still be
+  // drawing them until it is made again in the new look
+  const proc=new THREE.Group();proc.name="boat built in code";
+  for(const c of B.children.slice())if(c!==BOAT.wake)proc.add(c);
+  hull.castShadow=true;glass.castShadow=false;
+  for(const m of [hull,glass]){m.parent.remove(m);B.add(m)}
+  BOAT.proc=proc;BOAT.skin={hull,glass};
+  // its pictures sent to the graphics card and its programs built now, not on the frame it is first seen
+  for(const m of [hull.material,glass.material])for(const k in m){const t=m[k];if(t&&t.isTexture)renderer.initTexture(t)}
+  try{renderer.compile(scene,camera)}catch(e){console.warn("Boat model warm-up failed; the first frame may stutter",e)}
+  BOAT.skin.ms=Math.round(performance.now()-t0);
+  if(typeof netBoatChanged==="function")netBoatChanged();
 }
 function boatPlace(dt){
   const m=BOAT.m,sp=Math.abs(BOAT.v);

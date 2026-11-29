@@ -6,7 +6,7 @@ Port Meridien is still a static page with no build step: `index.html` holds the 
 
 | File | What's in it |
 | --- | --- |
-| `js/core.js` | Shared helpers, the car list, the save, the renderer, the sky and the day and night. It also checks that three.js and WebGL are there; if either is missing it shows why and stops the game |
+| `js/core.js` | Shared helpers, the car list, the save, the renderer, the sky and the day and night. It also checks that three.js and WebGL are there; if either is missing it shows why and stops the game. And model files (`?models=glb`, experimental): the GLTFLoader added only when one is asked for, each file loaded once, with a time limit |
 | `js/world.js` | The island: terrain, the road network, scenery, the house, the dealership, plants, the sea and the roadside |
 | `js/cars.js` | Car models and their looks, input, the player's car physics and traffic |
 | `js/play.js` | Free-ride streaks, races and time trials, speed radars, the GPS, money and messages, the HUD canvases and the full map |
