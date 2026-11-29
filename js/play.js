@@ -479,8 +479,17 @@ function toastFit(){
   const box=$("toasts"),r=document.documentElement,kids=[...box.children];
   for(const c of kids)c.style.display="";
   // (the column under the speedometer only while the HUD is up: on the garage screen and the menus they keep their place)
-  if(!kids.length||$("hud").classList.contains("hide")||!matchMedia("(max-width:560px)").matches){r.style.setProperty("--tsx","0px");return}
+  if(!kids.length||$("hud").classList.contains("hide")){r.style.setProperty("--tsx","0px");return}
   const on=e=>!e.classList.contains("hide")&&!e.classList.contains("off")&&e.getClientRects().length>0;
+  if(!matchMedia("(max-width:560px)").matches){
+    // on desktop/landscape while walking, keep toasts cleanly below the top-right interaction prompt
+    const pr=$("prompt");
+    if(document.body.classList.contains("walking")&&on(pr)){
+      const pb=pr.getBoundingClientRect(),base=box.getBoundingClientRect().top-(parseFloat(r.style.getPropertyValue("--tsx"))||0);
+      r.style.setProperty("--tsx",Math.max(0,Math.ceil(pb.bottom+8-base))+"px");
+    }else r.style.setProperty("--tsx","0px");
+    return;
+  }
   const base=box.getBoundingClientRect().top-(parseFloat(r.style.getPropertyValue("--tsx"))||0);
   const col=box.getBoundingClientRect(),need=kids[0].getBoundingClientRect().height;
   // what reaches into the column, top to bottom: the messages go under anything that starts above them (or too close
@@ -494,7 +503,7 @@ function toastFit(){
 }
 addEventListener("resize",toastFit);
 if(window.MutationObserver){const mo=new MutationObserver(toastFit);for(const id of ["streak","evhud","jobhud","tdPill","prompt"])mo.observe($(id),{attributes:true,attributeFilter:["class"]})}
-const ZONES=[{n:"OLD QUAY",x:680,z:40},{n:"WESTHAVEN",x:-650,z:80,lz:150},{n:"CROWN RIDGE",x:-260,z:-160},{n:"NORTH POINT",x:0,z:-800},
+const ZONES=[{n:"OLD QUAY",x:680,z:40,lz:-65},{n:"WESTHAVEN",x:-650,z:80,lz:150},{n:"CROWN RIDGE",x:-260,z:-160},{n:"NORTH POINT",x:0,z:-800},
   {n:"EASTBANK",x:450,z:-500},{n:"SOUTH BLUFF",x:60,z:680},{n:"CEDAR HEIGHTS",x:-480,z:470,lz:545},{n:"NORTH COMMON",x:-250,z:-650},{n:"CENTRAL GROVE",x:150,z:-250},{n:"EAST COVE",x:850,z:-420}];
 const zoneAt=(x,z)=>{let b=ZONES[0],bd=1e18;for(const Z of ZONES){const d=(Z.x-x)**2+(Z.z-z)**2;if(d<bd){bd=d;b=Z}}return b.n};
 
@@ -591,6 +600,7 @@ function icon(c,kind,x,z,scale,big){
   // your needs (js/life.js): the Market Kitchen, a bowl; the benches round the fountain, a bench
   else if(kind==="kitchen"){c.fillStyle="#e8846b";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#fff";c.beginPath();c.arc(0,-.5,4.6,0,Math.PI);c.closePath();c.fill();c.fillRect(-2.2,3.6,4.4,1.3)}
   else if(kind==="rest"){c.fillStyle="#8fc7e8";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.fillRect(-4.6,-1.4,9.2,2);c.fillRect(-3.8,.6,1.4,3.2);c.fillRect(2.4,.6,1.4,3.2)}
+  else if(kind==="pier"){c.fillStyle="#46c4b8";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.beginPath();c.moveTo(-4.8,1);c.lineTo(4.8,1);c.lineTo(3,4.2);c.lineTo(-3,4.2);c.closePath();c.fill();c.beginPath();c.moveTo(0,-4.8);c.lineTo(3.4,.2);c.lineTo(0,.2);c.closePath();c.fill()}
   else if(kind==="flag"){c.fillStyle="#f2b33d";c.beginPath();c.moveTo(0,0);c.lineTo(0,-14);c.lineTo(9,-10);c.lineTo(0,-6);c.stroke();c.fill();c.fillRect(-1,-14,2,14)}
   c.restore();
 }
@@ -656,6 +666,7 @@ function mapMarkers(){
   // where your needs are seen to (js/life.js)
   if(QUAY.kitchen)list.push({x:QUAY.kitchen.sx,z:QUAY.kitchen.sz,name:"Market Kitchen",desc:"A free meal · hunger +35",kind:"kitchen"});
   list.push({x:QUAY.fountain[0],z:QUAY.fountain[1],name:"Benches by the fountain",desc:"Sit down to rest · energy up to +15",kind:"rest"});
+  if(typeof PIER!=="undefined")list.push({x:PIER.x0+20,z:0,name:"Harbour Pier",desc:"Walk onto the pier to board the harbour boat",kind:"pier"});
   // landmarks show once found (the passport keeps the rest a secret)
   for(const L of LANDMARKS)if(save.found[L.id])list.push({x:L.x,z:L.z,name:L.name,desc:"Landmark · found",kind:"landmark"});
   return list;

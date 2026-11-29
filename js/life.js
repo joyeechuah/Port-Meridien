@@ -294,18 +294,19 @@ function talkShow(line){
   bar.style.width=Math.abs(f)/2+"%";bar.style.left=(f<0?50-Math.abs(f)/2:50)+"%";bar.classList.toggle("neg",f<0);
   if(line!==undefined)$("tkLine").textContent=line;
   // friends can be asked along for a ride (40 or more: Friend and up)
-  show("tkRide",f>=RIDE_AT);show("tkInvite",f>=RIDE_AT);
+  const friend=f>=RIDE_AT;
+  show("tkRide",friend);show("tkInvite",friend);
   const asked=GUEST.who===who&&!GUEST.done,inv=$("tkInvite");inv.disabled=asked;
   inv.innerHTML=asked?"Coming over to your place":"Come over to my place <kbd>8</kbd>";
-  const gift=$("tkGift"),given=giftGiven(who.id);gift.disabled=given||GIFTS.every(g=>save.cr<g.price);
-  gift.innerHTML=given?"Gift given today":"Give a gift <kbd>9</kbd>";
+  const gift=$("tkGift"),given=giftGiven(who.id),giftKey=friend?"9":"7";gift.disabled=given||GIFTS.every(g=>save.cr<g.price);
+  gift.innerHTML=given?"Gift given today":`Give a gift <kbd>${giftKey}</kbd>`;
   // the line picked for a controller stays the same line when others come or go, or the nearest one when it goes
   // itself: asking a friend over turned its button off, the outline stayed on it, and A then gave a gift instead
   {const bs=tkButtons(),i=bs.indexOf(picked);talkSel(i>=0?i:Math.min(TALK.sel,bs.length-1))}
   show("talk",true);document.body.classList.add("talking");if(f>=RIDE_AT)hint("friends");
 }
-// keys while talking: 1 to 6 say the lines, 7 and 8 ask a friend along or over, 9 gives a gift, and Escape, E or
-// Backspace says goodbye. True when the key was used
+// keys while talking: 1 to 6 say the lines, 7 and 8 ask a friend along or over (otherwise 7 gives a gift), 9 gives a
+// gift, and Escape, E or Backspace says goodbye. True when the key was used
 function talkKey(k){
   if(!TALK.p)return false;
   if($("tkActs").classList.contains("giving")){
@@ -315,7 +316,8 @@ function talkKey(k){
   }
   if(k==="escape"||k==="e"||k==="backspace"){talkClose();return true}
   const i="123456".indexOf(k);if(k.length===1&&i>=0){talkPick(TALKS[i].id);return true}
-  if(k==="7"&&!$("tkRide").classList.contains("hide")){talkRide();return true}
+  const rideOn=!$("tkRide").classList.contains("hide");
+  if(k==="7"){if(rideOn)talkRide();else if(!$("tkGift").disabled)giftMenu(true);return true}
   if(k==="8"&&!$("tkInvite").classList.contains("hide")){talkInvite();return true}
   if(k==="9"){if(!$("tkGift").disabled)giftMenu(true);return true}
   return false;
@@ -413,7 +415,7 @@ const NEED_HINT={energy:"Sit on a bench by the fountain, or go home and rest",hu
   fun:"Finish a race, or drive at 80 km/h or more",social:"Stop and talk to someone in Old Quay"};
 const NEED_TIP={energy:"Sit on a bench by the fountain in Old Quay's civic square, or go home and choose REST in the garage.",
   hunger:"The Market Kitchen, the yellow and white stall in Old Quay's market, serves a free meal.",
-  fun:"Finish a race or a time trial, or drive at 80 km/h or more (3 m/s on the boat) for a while.",
+  fun:"Finish a race or a time trial, or drive at 80 km/h or more (6 kn on the boat) for a while.",
   social:"Walk up to someone in Old Quay and talk: a friendly word goes a long way."};
 // the needs as they are now, fractions and all (the save keeps whole numbers: needsCommit)
 /** @type {{energy:number,hunger:number,fun:number,social:number}} */

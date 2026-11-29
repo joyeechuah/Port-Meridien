@@ -53,7 +53,7 @@ const headlinerM=new THREE.MeshLambertMaterial({color:0x2c2e31});
 // what every car shares and no car may free: wheel and body shapes, their textures, the common materials
 function carShared(){
   const G=new Set(Object.values(wheelGeo)),M=new Set([tireM,rimM,spokeM,blurM,gaugeM,darkInM,seatM,headlinerM,shadowM,trafficWheelM]),T=new Set([gaugeTex,blurM.map,shadowM&&shadowM.map]);
-  for(const k in SHAPE_CACHE){const p=SHAPE_CACHE[k];G.add(p.body);G.add(p.cabin);G.add(p.bodyR);G.add(p.bodyL);for(const t of [p.bt,p.ct])for(const x of Object.values(t))T.add(x);
+  for(const k in SHAPE_CACHE){const p=SHAPE_CACHE[k];G.add(p.body);G.add(p.cabin);G.add(p.bodyR);G.add(p.bodyL);if(p.headGeo)G.add(p.headGeo);if(p.tailGeo)G.add(p.tailGeo);for(const t of [p.bt,p.ct])for(const x of Object.values(t))T.add(x);
     for(const l of Object.values(p.liv))for(const x of [l.R,l.L,l.cab])if(x)T.add(x);for(const m of Object.values(p.glass))M.add(m)}
   for(const t of Object.values(PLATE_TEX))T.add(t);
   for(const k in WHEEL_CACHE)for(const g of Object.values(WHEEL_CACHE[k]))G.add(g);
@@ -334,8 +334,8 @@ function cabinPaint(K){
     // edge, behind its rear edge), not by how steep they are: the raked screens of the GT, muscle car and supercar
     // face the sky as much as the roof does, and were painted body colour (no front or rear window from above)
     const sd=Math.abs(nx)>.5&&Math.abs(nz)<.5,mid=Math.abs(nx)<.55;
-    if(sd){if(Math.abs(z-zB)<.045){o.c=.015;o.r=.15;o.m=0;return}
-      if(y>T-.035||z<K.cz0+.25){o.c=1;o.r=.36;o.m=.35;return}glass();return}
+    if(sd){if(y>T-.035||z<K.cz0+.25){o.c=1;o.r=.36;o.m=.35;return}
+      if(Math.abs(z-zB)<.045){o.c=.015;o.r=.15;o.m=0;return}glass();return}
     if(z<=zRF-.03&&z>=zRR+.03&&ny>.5){o.c=1;o.r=.36;o.m=.35;return}       // roof
     if(mid&&z>zRF+.03){glass();return}                                     // windscreen
     // rear window: glass in the middle, framed in body colour (a strip under the roof's end, the pillars either side
@@ -355,8 +355,23 @@ function carParts(pr,shape,q,openCockpit){
   const zs=body.userData.zs,M=body.userData.M,cut=(zz)=>{let i=0;while(i<zs.length-1&&zs[i]<zz)i++;return i};
   const iR=cut(K.z0+.6),iF=cut(K.z1-.62);
   const ranges={tail:[0,iR*M*6],head:[iF*M*6,(NS-iF)*M*6]};
+  // Offset light shells slightly outward along vertex normals so additive lamp overlays never Z-fight the body mesh.
+  const lightSlice=(rng,lift)=>{
+    const[start,count]=rng;
+    const idx=body.index.array,srcP=body.attributes.position,srcN=body.attributes.normal,srcU=body.attributes.uv;
+    const map=new Map(),pos=[],nrm=[],uv=[],out=[];
+    for(let k=start;k<start+count;k++){const v=idx[k];let nv=map.get(v);
+      if(nv===undefined){nv=map.size;map.set(v,nv);
+        const nx=srcN.getX(v),ny=srcN.getY(v),nz=srcN.getZ(v);
+        pos.push(srcP.getX(v)+nx*lift,srcP.getY(v)+ny*lift,srcP.getZ(v)+nz*lift);
+        nrm.push(nx,ny,nz);uv.push(srcU.getX(v),srcU.getY(v))}
+      out.push(nv)}
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute("normal",new THREE.Float32BufferAttribute(nrm,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(out);return g};
+  const headGeo=lightSlice(ranges.head,.004),tailGeo=lightSlice(ranges.tail,.004);
   const half=ix=>{const g=new THREE.BufferGeometry();for(const n of ["position","normal","uv"])g.setAttribute(n,body.attributes[n]);g.setIndex(ix);return g};
-  return SHAPE_CACHE[key]={K,body,cabin,bt,ct,ranges,bodyR:half(body.userData.idxR),bodyL:half(body.userData.idxL),liv:{},glass:{},q};
+  return SHAPE_CACHE[key]={K,body,cabin,bt,ct,ranges,headGeo,tailGeo,bodyR:half(body.userData.idxR),bodyL:half(body.userData.idxL),liv:{},glass:{},q};
 }
 /* ---------- wheels ---------- */
 const WHEEL_CACHE={};
@@ -547,27 +562,25 @@ function buildLook(cd,color,env,q,mods){
     const lb=lm(mk.R,parts.bt.rm);
     if(mk.L)shell.add(new THREE.Mesh(parts.bodyR,lb),new THREE.Mesh(parts.bodyL,lm(mk.L,parts.bt.rm)));else shell.add(new THREE.Mesh(parts.body,lb));
     if(mk.cab)glass.add(new THREE.Mesh(parts.cabin,lm(mk.cab,parts.ct.rm)))}
-  // lights glow from copies of the front and rear of the body, added on top
-  const lightMat=c=>new THREE.MeshBasicMaterial({color:c,map:parts.bt.lit,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
+  // lights glow from outward-offset front and rear shells, avoiding depth fighting against curved bodywork
+  const lightMat=c=>new THREE.MeshBasicMaterial({color:c,map:parts.bt.lit,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
   const headM=lightMat(0xfff4e0),tailM=lightMat(0x9a0e00);
-  const hl=new THREE.Mesh(parts.body,headM),tl=new THREE.Mesh(parts.body,tailM);
-  hl.onBeforeRender=(r,s,c,g)=>g.setDrawRange(parts.ranges.head[0],parts.ranges.head[1]);hl.onAfterRender=(r,s,c,g)=>g.setDrawRange(0,Infinity);
-  tl.onBeforeRender=(r,s,c,g)=>g.setDrawRange(parts.ranges.tail[0],parts.ranges.tail[1]);tl.onAfterRender=(r,s,c,g)=>g.setDrawRange(0,Infinity);
+  const hl=new THREE.Mesh(parts.headGeo,headM),tl=new THREE.Mesh(parts.tailGeo,tailM);
   shell.add(hl,tl);
   const add=(g,m,x,y,z,par)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;(par||shell).add(o);return o};
   // mirrors on the doors, just behind the windscreen base
   const mz=pr.ws[0]-.18,my=pr.ws[1]+.07;
-  // the mirror sits on the door top, just outside the glass, on a short black arm
+  // the mirror sits on the door top, just outside the glass, on a short black arm anchored into the door/A-pillar
   // The cap uses the same paint and finish as the body. Sample bare bonnet paint
   // at its centreline; wrapping the whole body atlas around a cap put grille and lamp marks on it.
   const capGeo=new THREE.SphereGeometry(.1,16,10),capUv=capGeo.attributes.uv;
   const bonnetZ=(pr.ws[0]+K.z1)/2;
   const paintU=Math.acos(1-2*(bonnetZ-K.z0)/(K.z1-K.z0))/Math.PI;
   for(let i=0;i<capUv.count;i++)capUv.setXY(i,paintU,1);
-  for(const s of [-1,1]){const hw=K.halfW(mz),xs=hw-S.tuck*1.7;
-    const cap=add(capGeo,bodyM,s*(hw+.02),my+.07,mz);cap.scale.set(.8,.55,1.1);
-    const gl=add(new THREE.CircleGeometry(.075,16),Mt.chrome,s*(hw+.02),my+.07,mz-.105);gl.rotation.y=Math.PI;gl.scale.set(1.05,.68,1);
-    add(new THREE.BoxGeometry(hw+.02-xs,.03,.07),Mt.black,s*(xs+hw+.02)/2,my+.03,mz+.02)}
+  for(const s of [-1,1]){const hw=K.halfW(mz),xs=Math.max(.42,hw-S.tuck*2.1-.06),cx=hw+.015;
+    const cap=add(capGeo,bodyM,s*cx,my+.055,mz);cap.scale.set(.8,.55,1.1);
+    const gl=add(new THREE.CircleGeometry(.075,16),Mt.chrome,s*cx,my+.055,mz-.105);gl.rotation.y=Math.PI;gl.scale.set(1.05,.68,1);
+    add(new THREE.BoxGeometry(cx-xs,.042,.075),Mt.black,s*(xs+cx)/2,my+.046,mz+.012)}
   // number plates
   const pyF=K.bp.bot(K.z1-.1)+.13,pyR=K.bp.bot(K.z0+.1)+.2;
   const pm=plateMat(M.plate);

@@ -1185,6 +1185,9 @@ function buildHouse(){
   for(let x=1;x<=21;x+=1.5)put(B(.09,1.5,.09),darkM,x,6,19.1);
   put(B(21,.12,.12),darkM,11,6.75,19.1);
   for(let s=0;s<10;s++)put(B(3.2,.28,.9),darkM,-1.6,.35+s*.5,19.4+s*.9,true);
+  // twin diagonal steel stringers supporting the stair treads cleanly from floor to mezzanine
+  const stLen=Math.hypot(4.65,8.6),stPitch=-Math.atan2(4.65,8.6);
+  for(const sx of[-2.95,-.25]){const b=put(B(.18,.34,stLen),darkM,sx,2.42,23.5,true);b.rotation.order="YXZ";b.rotation.x=stPitch}
   // TVs
   const tvTex=draw=>{const c=document.createElement("canvas");c.width=256;c.height=144;draw(c.getContext("2d"));return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)})};
   const tvRoad=tvTex(x=>{const g=x.createLinearGradient(0,0,0,144);g.addColorStop(0,"#16314f");g.addColorStop(1,"#79a6d4");x.fillStyle=g;x.fillRect(0,0,256,144);x.fillStyle="#2a2a2e";x.beginPath();x.moveTo(40,144);x.lineTo(118,80);x.lineTo(138,80);x.lineTo(216,144);x.fill();x.fillStyle="#e8821a";x.fillRect(104,112,48,18)});
@@ -1263,7 +1266,11 @@ function buildDealer(){
   for(let i=0;i<uv.count;i++)if(Math.abs(normals.getY(i))>.5||normals.getZ(i)<-.5)uv.setXY(i,.5,.95);
   const add=(g,m,x,yy,z)=>{const q=new THREE.Mesh(g,m);q.position.set(x,yy,z);q.castShadow=true;q.receiveShadow=true;scene.add(q);return q};
   add(walls,wallM,DEALER.x,y+5.5,DEALER.z);
-  add(new THREE.BoxGeometry(34,7.5,.4),new THREE.MeshPhongMaterial({color:0x1b252d,shininess:160,specular:0xbfd3e0}),DEALER.x,y+4,DEALER.z-20.1);
+  // tinted reflective showroom glazing with vertical mullions so the frontage reads as glass rather than a black void
+  const showGlassM=envMat(new THREE.MeshStandardMaterial({color:0x325268,roughness:.12,metalness:.72,envMap:carEnvTex(),envMapIntensity:1.15}));
+  add(new THREE.BoxGeometry(34,7.5,.4),showGlassM,DEALER.x,y+4,DEALER.z-20.1);
+  const mulM=new THREE.MeshLambertMaterial({color:0x22282f});
+  for(let dx=-15;dx<=15;dx+=5)add(new THREE.BoxGeometry(.16,7.5,.48),mulM,DEALER.x+dx,y+4,DEALER.z-20.12);
   // the forecourt: paving (it was so pale it read as white in the sun), with display bays painted either side of the
   // way in to the doors
   add(new THREE.BoxGeometry(46,.16,16),new THREE.MeshLambertMaterial({color:0x9c988f}),DEALER.x,y+.2,DEALER.z-28);
@@ -1478,7 +1485,10 @@ function waveNormalTex(){
     const s=22,nx=-dx*s,ny=-dy*s,l=Math.hypot(nx,ny,1),i=(y*N+x)*4;
     img.data[i]=(nx/l*.5+.5)*255;img.data[i+1]=(ny/l*.5+.5)*255;img.data[i+2]=(1/l*.5+.5)*255;img.data[i+3]=255}
   const c=document.createElement("canvas");c.width=c.height=N;c.getContext("2d").putImageData(img,0,0);
-  const t=new THREE.CanvasTexture(c);t.encoding=THREE.LinearEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.LinearEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;
+  if(typeof renderer!=="undefined"&&renderer.capabilities)t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return t;
 }
 function buildSea(){
   const SZ=9000,SEG=180,g=new THREE.PlaneGeometry(SZ,SZ,SEG,SEG).rotateX(-Math.PI/2),p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color();
@@ -1487,7 +1497,7 @@ function buildSea(){
     if(d<4)c.copy(sh).lerp(mid,smooth(.5,4,d));else if(d<9)c.copy(mid).lerp(dp,smooth(4,9,d));else c.copy(dp).lerp(deep,smooth(9,11,d)+smooth(1200,2600,Math.hypot(p.getX(i),p.getZ(i)))*.5);
     col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b}
   g.setAttribute("color",new THREE.BufferAttribute(col,3));
-  const m=new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.86,shininess:240,specular:0xdfeef5,normalMap:waveNormalTex(),normalScale:new THREE.Vector2(.42,.42)});
+  const m=new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.86,shininess:115,specular:0xcde3ee,normalMap:waveNormalTex(),normalScale:new THREE.Vector2(.3,.3)});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,seaU);
     // Three r128 expands shader includes after onBeforeCompile. Edit the normal-map
     // chunk itself so both scrolling samples reach the compiled fragment shader.

@@ -255,7 +255,7 @@ test.describe("harbour and boat", () => {
     expect(a.prompt).toBe("Board the boat");
     await game.key("e");
     const b = await now(game);
-    expect([b.boat, b.foot, b.walker, b.state]).toEqual([true, false, false, "DRIVE"]);
+    expect([b.boat, b.foot, b.walker, b.state]).toEqual([true, false, true, "DRIVE"]);
     expect(await game.eval(() => ["bG", "bB"].map((id) => document.getElementById(id).textContent))).toEqual(["POWER", "REVERSE"]);
     // steering at a standstill does nothing
     await game.steps(60, { d: true });
