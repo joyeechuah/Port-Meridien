@@ -87,6 +87,13 @@ async function draw(browser, model) {
 // swap look five to ten times quicker (about 75 ms, not 400 to 700)
 async function swap() {
   const browser = await launch();
+  try {
+    return await swapIn(browser);
+  } finally {
+    await browser.close();
+  }
+}
+async function swapIn(browser) {
   const { page, release } = await open(browser, true, true);
   await page.keyboard.press("f");
   await page.evaluate(() => {
@@ -110,9 +117,8 @@ async function swap() {
   release();
   await page.waitForFunction(() => BOAT.skin&&BOAT.skin.ms!==undefined, null, { timeout: 60000 });
   await page.waitForTimeout(5000);
-  const r = await page.evaluate(() => ({ t: window.__t, at: MODELS.files.get(BOAT_MODEL).at, swapMs: BOAT.skin.ms, sailing: BOAT.on, speed: BOAT.v }));
+  const r = await page.evaluate(() => ({ t: window.__t, at: BOAT.skin.at, swapMs: BOAT.skin.ms, sailing: BOAT.on, speed: BOAT.v }));
   await page.keyboard.up("w");
-  await browser.close();
   const d = r.t.slice(1).map((t, i) => ({ t, ms: t - r.t[i] }));
   const part = (f) => {
     const a = d.filter(f).map((x) => x.ms);
@@ -120,7 +126,8 @@ async function swap() {
   };
   return {
     before: part((x) => x.t < r.at - 500),
-    across: part((x) => x.t >= r.at - 100 && x.t <= r.at + 1000),
+    // from half a second before the look changes, so that receiving and reading the model is in it too
+    across: part((x) => x.t >= r.at - 500 && x.t <= r.at + 1000),
     after: part((x) => x.t > r.at + 1000),
     swapMs: r.swapMs,
     stillSailing: r.sailing,

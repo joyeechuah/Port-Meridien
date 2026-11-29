@@ -67,6 +67,11 @@ test("the model's numbers are recorded with it and in the asset inventory", () =
   const inv = fs.readFileSync(path.join(ROOT, "docs", "ASSET_INVENTORY.md"), "utf8");
   expect(inv).toContain(st.sha256);
   expect(inv).toContain("tools/blender/harbour_boat.py");
+  // every number in the inventory's row, and the counts the generator writes without measuring them
+  const row = inv.split("\n").find((l) => l.startsWith("| `assets/models/harbour-boat-1.glb` |"));
+  for (const cell of [st.blender, buf.length.toLocaleString("en-US") + " bytes", tris.toLocaleString("en-US") + " (hull"]) expect(row).toContain("| " + cell);
+  const prims = j.meshes.flatMap((m) => m.primitives).length;
+  expect([st.mesh_nodes, st.draw_calls_with_wake]).toEqual([prims, prims + 1]);
 });
 
 test("the loader is three.js r128's own, unchanged, and the page checks it against its hash", () => {

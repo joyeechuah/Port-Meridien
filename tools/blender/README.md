@@ -32,8 +32,9 @@ match it. Add `--renders <dir>` for four EEVEE renders of it.
   keel at y -0.45 under the group's origin. It stays inside the boat's collision footprint (`boatFoot`: z -3.61 to
   +3.23, x within 1.18), which doesn't change.
 - **Only the look changes.** `boatSkin` puts the model's two meshes into the same `BOAT.m` group and keeps the
-  game's own wake; physics, camera, pier, the save and play-together messages are as before. The shapes built in code
-  are set aside (`BOAT.proc`), not freed, because a friend's copy of the boat may still be drawing them.
+  game's own wake; physics, camera, pier, the save and play-together messages are as before. Friends' copies of
+  the boat change with it. The shapes built in code are then freed, with the materials nothing else uses (the pier
+  shares two of them).
 - **Budget**: about 5,000 triangles (3,975), two meshes so the boat and its wake are three draw calls, a plain GLB
   under 200 KB (196,912 bytes). No Draco or meshopt: the page's security policy allows no `blob:` workers or
   WebAssembly, and three.js r128 has no meshopt or WebP support anyway.
@@ -46,10 +47,11 @@ match it. Add `--renders <dir>` for four EEVEE renders of it.
   against its hash. `js/core.js` modelReader loads pictures through an `<img>`: r128's default in Chrome fetch()es
   them from `blob:` addresses, which the page's `connect-src` refuses.
 
-- **A smooth change of look**: the hull's shader program is built with the others during the game's warm-up, from a
-  stand-in (`js/people.js` boatWarm) whose settings must match the hull material's. If the hull's material changes
-  (a new kind of picture, colours with alpha, two-sided), change the stand-in too. `tests/models-render.spec.js` fails
-  if the swap has to build a program.
+- **A smooth change of look**: the shader programs of the hull and the windscreen are built with the others during
+  the game's warm-up, for stand-ins (`js/people.js` boatWarm) whose settings must match the model's materials; the
+  model then takes over the stand-ins' materials. If one of the model's materials changes (a new kind of picture,
+  colours with alpha, one side or two), change its stand-in too. `tests/models-render.spec.js` fails if changing
+  the look builds any program, or if the model is drawn with one its stand-in didn't have.
 
 ### Measuring it
 

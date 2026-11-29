@@ -249,10 +249,15 @@ function netModel(p,d){
   netDropModel(p);p.key=key;
   if(d.m===0){const cd=carById(d.c)||CARS[0],col=Number.isInteger(d.p)&&d.p>=0&&d.p<=0xffffff?d.p:cd.body;p.model={kind:"car",G:buildHeroCar(cd,col,Object.assign({},MOD_STOCK)).G};scene.add(p.model.G)}
   else if(d.m===1){const o=OUTFITS.find(x=>x.id===d.o)||OUTFITS[0],m=pedModel(0,1,netLook(o));p.model={kind:"foot",G:m.G,legs:m.legs,arms:m.arms,face:m.face}}
-  else if(d.m===2&&BOAT.m){const G=BOAT.m.clone();G.traverse(o=>{if(o===BOAT.wake||o.material===BOAT.wake.material)o.visible=false});scene.add(G);p.model={kind:"boat",G}}
+  else if(d.m===2&&BOAT.m)p.model={kind:"boat",G:netBoat()}
 }
-// the boat's look changed (?models=glb, js/people.js boatSkin): each friend's copy is made again from it on the next tick
-function netBoatChanged(){for(const p of NET.peers.values())if(p.model&&p.model.kind==="boat")p.key=""}
+// a copy of the boat for a friend, without your wake. It shares the boat's shapes and materials, so it is never freed
+function netBoat(){const G=BOAT.m.clone();G.traverse(o=>{if(o===BOAT.wake||o.material===BOAT.wake.material)o.visible=false});scene.add(G);return G}
+// the boat's look changed (?models=glb, js/people.js boatSkin): every friend's copy is made again now, where it is and
+// as visible as it is. Not on the next netTick: that passes over friends who are away, and stops in Photo Mode, and
+// what the old copies share with the old boat is about to be freed
+function netBoatChanged(){for(const p of NET.peers.values())if(p.model&&p.model.kind==="boat"){
+  const o=p.model.G,G=netBoat();G.position.copy(o.position);G.quaternion.copy(o.quaternion);G.visible=o.visible;scene.remove(o);p.model.G=G}}
 // where a friend is now: between the two messages either side of a fifth of a second ago, or a little past the
 // last one if the next is late (then holding still)
 function netAt(p,t){

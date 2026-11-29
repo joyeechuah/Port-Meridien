@@ -49,11 +49,48 @@ function shot(game, { yaw = 35, dist = 9, up = 3.2, tod = 13, only = false, wake
     const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
     const x = c.getContext("2d"); x.drawImage(img, 0, 0);
     const d = x.getImageData(0, 0, c.width, c.height).data;
-    let n = 0, s = 0, s2 = 0, red = 0;
-    for (let i = 0; i < d.length; i += 4 * 7) { const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; s += l; s2 += l * l; n++; if (d[i] > 150 && d[i + 1] < 90 && d[i + 2] < 90) red++; }
+    let n = 0, s = 0, s2 = 0;
+    for (let i = 0; i < d.length; i += 4 * 7) { const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; s += l; s2 += l * l; n++; }
     const mean = s / n;
-    return { url, size: [img.width, img.height], cost, mean, sd: Math.sqrt(Math.max(0, s2 / n - mean * mean)), red };
+    return { url, size: [img.width, img.height], cost, mean, sd: Math.sqrt(Math.max(0, s2 / n - mean * mean)) };
   }, { yaw, dist, up, tod, only, wake });
+}
+// one kind of surface on the boat (its texel of the 16 in the model's palette), drawn alone by the game's renderer with
+// its own lights: the average colour of its pixels. The background is one the surface isn't (green behind red, magenta
+// behind the rest), so every other pixel is the surface. glow: how strongly it gives off light of its own
+function surface(game, texel, { yaw = 35, dist = 9, up = 3.2, tod = 13, glow = 1 } = {}) {
+  return game.eval(async ({ texel, yaw, dist, up, tod, glow }) => {
+    const T = __T, B = T.BOAT, R = T.renderer, cam = T.camera, hull = B.skin.hull, g = hull.geometry, onGreen = texel === 8;
+    T.save.todMode = tod > 20 ? 4 : 2; T.save.tod = tod; T.applyDayNight(); T.boatPlace(0);
+    const uv = g.attributes.uv, ix = g.index, keep = [];
+    for (let i = 0; i < ix.count; i += 3) if (Math.floor(uv.getX(ix.getX(i)) * 16) === texel) keep.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2));
+    const part = g.clone(); part.setIndex(keep);
+    const only = new THREE.Mesh(part, hull.material), was = [];
+    for (const o of [...T.scene.children, ...B.m.children]) if (o !== B.m && !o.isLight && o.visible) { o.visible = false; was.push(o); }
+    B.m.add(only);
+    const a = B.h + (yaw * Math.PI) / 180, clear = R.getClearColor(new THREE.Color()), alpha = R.getClearAlpha(), bg = T.scene.background, glowed = hull.material.emissiveIntensity;
+    cam.position.set(B.x + Math.sin(a) * dist, B.y + up, B.z + Math.cos(a) * dist); cam.lookAt(B.x, B.y + 0.6, B.z); cam.updateProjectionMatrix();
+    T.scene.background = null; R.setClearColor(onGreen ? new THREE.Color(0, 1, 0) : new THREE.Color(1, 0, 1), 1);
+    hull.material.emissiveIntensity = glow;
+    R.render(T.scene, cam);
+    const url = R.domElement.toDataURL("image/png");
+    hull.material.emissiveIntensity = glowed;
+    B.m.remove(only); part.dispose(); for (const o of was) o.visible = true;
+    T.scene.background = bg; R.setClearColor(clear, alpha);
+    const img = new Image(); img.src = url; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data, rgb = [0, 0, 0];
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      // skip the background, and the edges smoothed into it
+      if ((onGreen ? d[i + 1] - Math.max(d[i], d[i + 2]) : Math.min(d[i], d[i + 2]) - d[i + 1]) > 25) continue;
+      for (let k = 0; k < 3; k++) rgb[k] += d[i + k];
+      n++;
+    }
+    const [r, gr, b] = rgb.map((v) => (n ? v / n : 0));
+    return { triangles: keep.length / 3, pixels: n, rgb: [r, gr, b].map((v) => Math.round(v)), mean: 0.3 * r + 0.59 * gr + 0.11 * b };
+  }, { texel, yaw, dist, up, tod, glow });
 }
 function keep(name, s) {
   const png = Buffer.from(s.url.split(",")[1], "base64");
@@ -83,60 +120,50 @@ test.describe("the Blender boat drawn @webgl", () => {
     expect(results.model.boatAlone.main.calls).toBe(3);
     expect(results.model.boatAlone.main.triangles).toBeLessThanOrEqual(5001);
     expect(results.model.harbourView.main.calls).toBeLessThan(results.code.harbourView.main.calls);
+    // and what each adds to the shadow map: its 16 parts, or the model's hull (its windscreen casts none)
+    expect(results.code.boatAlone.withShadows.calls - results.code.boatAlone.main.calls).toBe(16);
+    expect(results.model.boatAlone.withShadows.calls - results.model.boatAlone.main.calls).toBe(1);
   });
 
-  test("the model uses only programs built while the game loaded, so changing the boat's look builds none @webgl", async ({ game, page }) => {
-    let release;
-    const held = new Promise((r) => (release = r));
-    // held back on purpose while the car drives out, which takes longer than the game's 20 s limit on a software GPU
-    await page.addInitScript(() => (window.__modelWait = 600000));
-    await page.route((u) => u.pathname === GLB, async (r) => { await held; return r.continue().catch(() => {}); });
-    await game.open({ render: true, path: "/index.html?scale=1&models=glb" });
-    await harbour(game);
-    // note the boat's programs the moment compile() returns, in the same task, before any frame can draw it; and
-    // count how often it is drawn after that. (r128 keeps every program a material has used in "programs")
-    await game.eval(() => {
-      const T = __T, R = T.renderer, compile = R.compile;
-      window.__programs = () => [T.BOAT.skin.hull, T.BOAT.skin.glass].map((m) => [...(R.properties.get(m.material).programs || new Map()).values()].map((p) => p.id));
-      window.__drawn = [0, 0];
-      // every program there is before the model arrives
-      window.__known = R.info.programs.map((p) => p.id);
-      R.compile = function (...a) {
-        // building a program waits for the frames already queued, and a software GPU can be many seconds behind (9 s
-        // once, 70 s another time, when the build itself took under 0.1 s): wait for those first, and time them apart
-        const gl = R.getContext(), q0 = performance.now();
-        if (T.BOAT.skin && !window.__atCompile) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-        const queued = performance.now() - q0;
-        const r = compile.apply(this, a);
-        if (T.BOAT.skin && !window.__atCompile) {
-          window.__atCompile = { programs: window.__programs(), drawn: window.__drawn.slice(), queued };
-          [T.BOAT.skin.hull, T.BOAT.skin.glass].forEach((m, i) => (m.onBeforeRender = () => window.__drawn[i]++));
-        }
-        return r;
-      };
+  // Building the hull's program took 0.4 to 0.7 s on a laptop's GPU in a browser that hadn't drawn it before: a freeze,
+  // if it happens while you sail. The loading screen's warm-up builds it, and the windscreen's, for two stand-ins that
+  // are never drawn (js/people.js boatWarm), and the model takes them over. How smooth that is: tools/blender/measure.cjs
+  for (const [name, extra] of [["", ""], [", with shadows off", "&shadows=off"]])
+    test(`changing the boat's look builds no shader program: loading has built the model's${name} @webgl`, async ({ game, page }) => {
+      let release;
+      const held = new Promise((r) => (release = r));
+      // held back on purpose while the car drives out, which takes longer than the game's 20 s limit on a software GPU
+      await page.addInitScript(() => (window.__modelWait = 600000));
+      await page.route((u) => u.pathname === GLB, async (r) => { await held; return r.continue().catch(() => {}); });
+      await game.open({ render: true, path: "/index.html?scale=1&models=glb" + extra });
+      // the programs the stand-ins have: never drawn, they can only have got them from the warm-up
+      const ids = (which) => game.eval((which) => {
+        const T = __T, of = which === "stand-ins" ? T.BOAT.warm.children : [T.BOAT.skin.hull, T.BOAT.skin.glass];
+        return of.map((m) => [...(T.renderer.properties.get(m.material).programs || new Map()).values()].map((p) => p.id));
+      }, which);
+      const all = () => game.eval(() => __T.renderer.info.programs.map((p) => p.id));
+      const built = await ids("stand-ins");
+      expect(built.map((p) => p.length)).toEqual([1, 1]);
+      await harbour(game);
+      // with nothing drawn meanwhile, any new program would be the swap's doing: there is none, of any kind
+      await game.noRender();
+      const before = await all();
+      release();
+      await ready(game);
+      expect(await all()).toEqual(before);
+      expect(await ids("model")).toEqual(built);
+      const ms = await game.eval(() => __T.BOAT.skin.ms);
+      test.info().annotations.push({ type: "swap (SwiftShader, ms)", description: String(ms) });
+      expect(ms).toBeLessThan(500);
+      // and once it is drawn for certain, those are still the programs it uses
+      await game.withRender();
+      await game.eval(() => { window.__drawn = [0, 0]; [__T.BOAT.skin.hull, __T.BOAT.skin.glass].forEach((m, i) => (m.onBeforeRender = () => window.__drawn[i]++)); });
+      await shot(game, { yaw: 35 });
+      expect(Math.min(...(await game.eval(() => window.__drawn)))).toBeGreaterThan(0);
+      expect(await ids("model")).toEqual(built);
     });
-    release();
-    await ready(game);
-    const right = await game.eval(() => ({ ms: __T.BOAT.skin.ms, at: window.__atCompile }));
-    // one program each, built before any frame drew the boat
-    expect(right.at.drawn).toEqual([0, 0]);
-    expect(right.at.programs.map((p) => p.length)).toEqual([1, 1]);
-    // and both were there already: building the hull's took 0.4 to 0.7 s on a laptop's GPU in a browser that hadn't
-    // drawn it before, a freeze if it happens while you sail. The loading screen's warm-up builds it instead
-    const known = await game.eval(() => window.__known);
-    expect(right.at.programs.flat().filter((id) => !known.includes(id)), "programs built by the swap").toEqual([]);
-    // the swap itself, without that wait. How smooth it is on a real GPU: tools/blender/measure.cjs
-    const own = Math.round(right.ms - right.at.queued);
-    test.info().annotations.push({ type: "swap (SwiftShader, ms)", description: JSON.stringify({ swap: own, queuedFramesFirst: Math.round(right.at.queued) }) });
-    expect(own).toBeLessThan(2000);
-    // drawn for certain (from a camera beside it), and still with only the programs built ahead
-    await shot(game, { yaw: 35 });
-    const later = await game.eval(() => ({ drawn: window.__drawn, programs: window.__programs() }));
-    expect(Math.min(...later.drawn)).toBeGreaterThan(0);
-    expect(later.programs).toEqual(right.at.programs);
-  });
 
-  test("the model is drawn by day and by night (its navigation lights lit), with its shadow @webgl", async ({ game }) => {
+  test("the model is drawn by day and by night, its navigation lights glow, and it looks the same at every GRAPHICS setting @webgl", async ({ game }) => {
     await game.open({ render: true, path: "/index.html?scale=1&models=glb" });
     await ready(game);
     await harbour(game);
@@ -145,12 +172,33 @@ test.describe("the Blender boat drawn @webgl", () => {
     keep("model-front-quarter-sunset", sunset);
     expect(day.sd).toBeGreaterThan(10);
     expect(night.mean).toBeLessThan(day.mean - 20);
-    // the port light (red, emissive) still shows at night
-    expect(night.red).toBeGreaterThan(0);
-    // and the GRAPHICS settings change only the picture's sharpness, not what the boat is drawn with
-    for (const gfx of [0, 1, 2]) {
-      const r = await game.eval((g) => { __T.save.gfx = g; return [__T.BOAT.skin.hull.material.type, __T.BOAT.m.children.length]; }, gfx);
-      expect(r).toEqual(["MeshStandardMaterial", 3]);
+    // the red light to port (texel 8) and the green to starboard (9), up close at night. They give off light of their
+    // own: without it each is at least a tenth darker (a red thing is red without it, so its colour alone proves nothing)
+    const lights = {};
+    for (const [name, texel, yaw, channel] of [["red", 8, 35, 0], ["green", 9, -35, 1]]) {
+      const at = { yaw, dist: 3, up: 1.6, tod: 22.5 };
+      const on = await surface(game, texel, { ...at, glow: 1 }), off = await surface(game, texel, { ...at, glow: 0 });
+      lights[name] = { on: on.rgb, off: off.rgb, pixels: on.pixels };
+      expect(on.pixels, name).toBeGreaterThan(20);
+      expect(on.mean, name).toBeGreaterThan(off.mean * 1.1);
+      // and it is the colour it should be
+      expect(on.rgb[channel], name).toBe(Math.max(...on.rgb));
+    }
+    test.info().annotations.push({ type: "navigation lights at 22:30, glowing and not", description: JSON.stringify(lights) });
+    // the pause menu's GRAPHICS button itself, three times round to where it started: the boat alone is drawn with the
+    // same calls and triangles, and looks the same (?scale=1 keeps the picture's size, the rest of what it changes)
+    const looks = [];
+    for (let k = 0; k < 3; k++) {
+      const gfx = await game.eval(() => { document.getElementById("pGfx").onclick(); return __T.save.gfx; });
+      const s = await shot(game, { yaw: 35, only: true });
+      looks.push({ gfx, mean: s.mean, main: s.cost.main });
+    }
+    test.info().annotations.push({ type: "the boat alone at each GRAPHICS setting", description: JSON.stringify(looks) });
+    expect(looks.map((l) => l.gfx).sort()).toEqual([0, 1, 2]);
+    expect(looks[0].mean).toBeGreaterThan(1);
+    for (const l of looks.slice(1)) {
+      expect(l.main).toEqual(looks[0].main);
+      expect(Math.abs(l.mean - looks[0].mean)).toBeLessThan(0.5);
     }
     expect(await game.eval(() => __T.renderer.getContext().getError())).toBe(0);
   });
@@ -159,37 +207,9 @@ test.describe("the Blender boat drawn @webgl", () => {
     await game.open({ render: true, path: "/index.html?scale=1&models=glb" });
     await ready(game);
     await harbour(game);
-    // only the steel parts (rails, cleats, bezels: texel 4 of the 16 in the palette), drawn by the game's renderer with
-    // its own lights at 13:00 over magenta, so every other pixel is steel. A full metal shows only what it reflects,
-    // and the game gives this material nothing to reflect: the rails came out black, though not in Blender
-    const steel = await game.eval(async () => {
-      const T = __T, B = T.BOAT, R = T.renderer, cam = T.camera, hull = B.skin.hull, g = hull.geometry;
-      T.save.todMode = 2; T.save.tod = 13; T.applyDayNight(); T.boatPlace(0);
-      const uv = g.attributes.uv, ix = g.index, keep = [];
-      for (let i = 0; i < ix.count; i += 3) if (Math.floor(uv.getX(ix.getX(i)) * 16) === 4) keep.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2));
-      const part = g.clone(); part.setIndex(keep);
-      const only = new THREE.Mesh(part, hull.material), was = [];
-      for (const o of [...T.scene.children, ...B.m.children]) if (o !== B.m && !o.isLight && o.visible) { o.visible = false; was.push(o); }
-      B.m.add(only);
-      const a = B.h + (35 * Math.PI) / 180, clear = R.getClearColor(new THREE.Color()), alpha = R.getClearAlpha(), bg = T.scene.background;
-      cam.position.set(B.x + Math.sin(a) * 9, B.y + 3.2, B.z + Math.cos(a) * 9); cam.lookAt(B.x, B.y + 0.6, B.z); cam.updateProjectionMatrix();
-      T.scene.background = null; R.setClearColor(new THREE.Color(1, 0, 1), 1);
-      R.render(T.scene, cam);
-      const url = R.domElement.toDataURL("image/png");
-      B.m.remove(only); part.dispose(); for (const o of was) o.visible = true;
-      T.scene.background = bg; R.setClearColor(clear, alpha);
-      const img = new Image(); img.src = url; await img.decode();
-      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
-      const x = c.getContext("2d"); x.drawImage(img, 0, 0);
-      const d = x.getImageData(0, 0, c.width, c.height).data;
-      let n = 0, s = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        // skip the magenta, and the edges smoothed into it
-        if (Math.min(d[i], d[i + 2]) - d[i + 1] > 25) continue;
-        s += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; n++;
-      }
-      return { triangles: keep.length / 3, pixels: n, mean: n ? s / n : 0 };
-    });
+    // the rails, cleats and bezels (texel 4) at 13:00. A full metal shows only what it reflects, and the game gives this
+    // material nothing to reflect: the rails came out black, though not in Blender
+    const steel = await surface(game, 4);
     test.info().annotations.push({ type: "steel at 13:00", description: JSON.stringify(steel) });
     expect(steel.triangles).toBeGreaterThan(100);
     expect(steel.pixels).toBeGreaterThan(50);
@@ -205,6 +225,10 @@ test.describe("the Blender boat drawn @webgl", () => {
     keep("model-front-quarter-day-no-shadows", s);
     expect(s.sd).toBeGreaterThan(10);
     expect(await game.eval(() => __T.renderer.shadowMap.enabled)).toBe(false);
+    // nothing is drawn into a shadow map
+    const alone = await shot(game, { only: true, wake: true });
+    expect(alone.cost.main.calls).toBe(3);
+    expect(alone.cost.withShadows).toEqual(alone.cost.main);
     const n = await shot(game, { yaw: 35, tod: 22.5 });
     keep("model-front-quarter-night-no-shadows", n);
     expect(await game.eval(() => __T.renderer.getContext().getError())).toBe(0);
