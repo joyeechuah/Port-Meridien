@@ -61,20 +61,31 @@ kbd{font-family:var(--f-num);font-size:12px;border:1px solid rgba(255,255,255,.3
 #lcloud{width:min(280px,100%);margin-top:6px}#lcl{font-size:12px;color:var(--mute);letter-spacing:.04em;text-align:center;max-width:320px;line-height:1.5;text-shadow:0 1px 6px rgba(0,0,0,.9)}#lcl:empty{display:none}
 body.touch #lhint{display:none}
 
-#wardrobe{position:fixed;inset:0;z-index:34;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);color:#fff6ec}
-#fitting{display:flex;align-items:flex-end;justify-content:center;padding:12px;min-height:0}
-#wardPanel{align-self:center;margin:10px max(5vw,var(--sr)) 10px 0;padding:clamp(16px,3vw,38px);background:#14282dee;border-top:3px solid #f5a995;max-height:94vh;overflow:auto;box-shadow:0 14px 48px #10202755}
-#wardPanel small{font:700 12px var(--f-num);letter-spacing:.16em;color:#acd9d0}
-#wardPanel h2{font:italic 500 clamp(28px,4vw,52px)/1.04 Georgia,serif;margin:7px 0 16px}
-#wardLooks{display:grid;gap:5px}
-#wardLooks button{display:flex;gap:12px;align-items:center;text-align:left;background:#20383c;color:#fff;border:1px solid #546b69;padding:8px 12px;min-height:44px;font:inherit;cursor:pointer}
-#wardLooks button[aria-pressed=true]{border-color:#ffb29c;background:#374442}
-#wardLooks i{width:14px;height:26px;border-radius:7px;background:var(--sw);flex:none}
-#wardLooks span{display:grid;gap:2px}#wardLooks em{font-size:12px;color:#d2dbd6;font-style:normal}
-#wardWear{margin-top:14px;width:100%;background:#ffc1aa;color:#202e2d;min-height:44px}
-#wardTurn{background:#193034;color:#fff;border:1px solid #9db6ac;min-height:44px}
-@media(max-aspect-ratio:4/5){#wardrobe{grid-template-columns:1fr;grid-template-rows:minmax(145px,1fr) auto}#wardPanel{margin:0;padding:12px max(18px,var(--sl)) max(12px,var(--sb));max-height:56vh}#wardPanel h2{font-size:29px;margin:4px 0 8px}}
-@media(max-height:440px) and (min-aspect-ratio:4/5){#wardPanel{padding:12px 16px;margin:4px max(12px,var(--sr)) 4px 0}#wardPanel h2{font-size:26px;margin:4px 0 7px}#wardWear{margin-top:7px}}
+#wardrobe{position:fixed;inset:0;z-index:34;display:grid;grid-template-columns:minmax(0,1.28fr) minmax(290px,.72fr);color:#fff6ec}
+#fitting{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;padding:12px 12px max(14px,var(--sb));min-height:0;cursor:grab;touch-action:none;user-select:none}
+#fitting.drag{cursor:grabbing}
+#wardCtrls{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;z-index:2}
+#wardCtrls .btn{background:rgba(16,34,38,.86);color:#f4f0e8;border:1px solid rgba(182,208,200,.42);min-height:44px;padding:8px 13px;font-size:11px;letter-spacing:.12em;border-radius:6px;backdrop-filter:blur(8px)}
+#wardCtrls .btn[aria-pressed="true"]{background:#ffc1aa;color:#182426;border-color:#ffc1aa}
+#wardHint{font-size:11px;letter-spacing:.1em;color:rgba(20,38,42,.78);background:rgba(255,248,238,.62);padding:4px 10px;border-radius:999px;font-weight:700;pointer-events:none}
+#wardPanel{align-self:center;margin:10px max(4.5vw,var(--sr)) 10px 0;padding:clamp(16px,2.8vw,34px);background:rgba(15,32,37,.94);border:1px solid rgba(255,255,255,.12);border-top:3px solid #f5a995;border-radius:10px;max-height:94dvh;overflow:auto;box-shadow:0 18px 54px rgba(8,18,22,.52);backdrop-filter:blur(12px)}
+#wardPanel small{font:700 11px var(--f-num);letter-spacing:.2em;color:#acd9d0;text-transform:uppercase}
+#wardPanel h2{font:italic 500 clamp(26px,3.6vw,46px)/1.06 Georgia,serif;margin:6px 0 14px}
+#wardLooks{display:grid;gap:7px}
+#wardLooks button{display:flex;gap:12px;align-items:center;text-align:left;background:rgba(32,56,60,.82);color:#fff;border:1px solid rgba(145,176,172,.3);border-radius:7px;padding:10px 12px;min-height:48px;font:inherit;cursor:pointer}
+#wardLooks button:hover{border-color:rgba(255,193,170,.65);background:rgba(44,72,76,.9)}
+#wardLooks button[aria-pressed=true]{border-color:#ffb29c;background:rgba(62,78,76,.95);box-shadow:0 0 0 1px rgba(255,178,156,.35)}
+#wardLooks .wsw{display:flex;flex-direction:column;gap:3px;flex:none}
+#wardLooks .wsw i{width:16px;height:14px;border-radius:4px;background:var(--sw);display:block;border:1px solid rgba(255,255,255,.22)}
+#wardLooks .wsw b{width:16px;height:10px;border-radius:3px;background:var(--pw);display:block;border:1px solid rgba(255,255,255,.18)}
+#wardLooks .wmeta{display:grid;gap:2px;flex:1;min-width:0}
+#wardLooks .wtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#wardLooks .wtag{font-size:9.5px;font-weight:800;letter-spacing:.14em;color:#acd9d0;background:rgba(172,217,208,.14);padding:2px 6px;border-radius:3px}
+#wardLooks em{font-size:12px;color:#d2dbd6;font-style:normal}
+#wardWear{margin-top:14px;width:100%;background:#ffc1aa;color:#182426;min-height:46px;border-radius:7px;font-weight:800}
+#wardTurn{background:rgba(16,34,38,.86);color:#fff;border:1px solid rgba(182,208,200,.42);min-height:44px}
+@media(max-aspect-ratio:4/5){#wardrobe{grid-template-columns:1fr;grid-template-rows:minmax(160px,1fr) auto}#wardHint{display:none}#wardCtrls{flex-wrap:nowrap;gap:4px}#wardCtrls .btn{padding:6px 8px;font-size:10px;letter-spacing:.06em;white-space:nowrap}#wardPanel{margin:0;border-radius:12px 12px 0 0;padding:12px max(16px,var(--sl)) max(12px,var(--sb));max-height:54dvh}#wardPanel h2{font-size:26px;margin:4px 0 8px}}
+@media(max-height:440px) and (min-aspect-ratio:4/5){#wardHint{display:none}#wardPanel{padding:10px 14px;margin:4px max(12px,var(--sr)) 4px 0}#wardPanel h2{font-size:24px;margin:4px 0 6px}#wardWear{margin-top:7px}}
 /* Old Quay arrival, drawn over the live harbour and street cameras. */
 #arrival{position:fixed;inset:0;z-index:34;pointer-events:none;display:flex;align-items:flex-end;padding:0 max(6vw,var(--sr)) max(11vh,calc(24px + var(--sb))) max(6vw,var(--sl));background:linear-gradient(0deg,rgba(4,9,12,.74),transparent 35%),linear-gradient(#07090c 0 5%,transparent 5% 95%,#07090c 95%)}
 #arrivalPlace{margin:0;color:#fff5dc;font:800 clamp(40px,8vw,96px)/.96 var(--f-num);letter-spacing:-.025em;text-shadow:0 2px 12px #101417}
@@ -737,8 +748,16 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 </div>
 
 <section id="wardrobe" class="hide" aria-labelledby="wardTitle">
-  <div id="fitting"><button class="btn ghost" id="wardTurn">Turn around</button></div>
-  <div id="wardPanel"><small>OLD QUAY</small><h2 id="wardTitle">Choose your outfit</h2>
+  <div id="fitting">
+    <div id="wardHint">Drag to rotate 360° · Scroll to zoom</div>
+    <div id="wardCtrls" role="group" aria-label="Wardrobe camera controls">
+      <button class="btn ghost" id="wardTurn">Turn around</button>
+      <button class="btn ghost" id="wardZoomFull" data-zoom="full" aria-pressed="true">Full</button>
+      <button class="btn ghost" id="wardZoomUpper" data-zoom="upper" aria-pressed="false">Upper</button>
+      <button class="btn ghost" id="wardZoomFace" data-zoom="face" aria-pressed="false">Portrait</button>
+    </div>
+  </div>
+  <div id="wardPanel"><small>OLD QUAY · WARDROBE</small><h2 id="wardTitle">Choose your outfit</h2>
     <div id="wardLooks" role="group" aria-label="Outfits"></div>
     <button class="btn" id="wardWear">Wear outfit &amp; drive</button>
   </div>

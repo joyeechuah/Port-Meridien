@@ -58,39 +58,43 @@ function faceTex(skin,hair,iris,big){
     const cx=W*.25,ey=H*.462,dx=W*.06,E=15.5*k;
     const glow=(x,y,r,col,a)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col.replace("A",a));g.addColorStop(1,col.replace("A",0));c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)};
     const shade="rgba(70,35,20,A)";
-    // soft shading: a little under each brow, a warm blush on the cheeks, the jaw's underside
-    for(const s of[-1,1]){glow(cx+s*dx,ey-6*k,18*k,shade,.1);glow(cx+s*W*.09,H*.565,20*k,"rgba(215,95,85,A)",.16)}
-    glow(cx,H*.72,26*k,shade,.05);
-    // the nose is mostly in the head's shape (faceGeometry); paint only a faint shadow beside the bridge and under the
-    // tip, two small nostrils and a highlight on the tip. Darker paint here read as a smudge under the nose at phone size
-    glow(cx+5*k,H*.52,7*k,shade,.08);glow(cx,H*.568,7*k,shade,.1);
-    c.fillStyle="rgba(70,32,22,.2)";for(const s of[-1,1]){c.beginPath();c.ellipse(cx+s*3.4*k,H*.567,1.9*k,1.1*k,0,0,7);c.fill()}
-    glow(cx-k,H*.545,5*k,"rgba(255,240,225,A)",.22);
-    // eyebrows: an arch, thicker inside, in the hair's colour
+    // soft shading: brow socket depth, warm cheek blush, subtle nasal contour and jaw underside
+    for(const s of[-1,1]){glow(cx+s*dx,ey-5*k,20*k,shade,.13);glow(cx+s*W*.09,H*.568,22*k,"rgba(218,98,86,A)",.18);glow(cx+s*dx,ey+E*.85,12*k,shade,.06)}
+    glow(cx,H*.73,28*k,shade,.07);glow(cx,H*.39,24*k,"rgba(255,244,232,A)",.1);
+    // the nose is mostly in the head's shape (faceGeometry); paint soft bridge depth, nostrils and a warm tip highlight
+    glow(cx+4.5*k,H*.515,7.5*k,shade,.09);glow(cx-4.5*k,H*.515,7.5*k,shade,.06);glow(cx,H*.568,7.5*k,shade,.11);
+    c.fillStyle="rgba(70,32,22,.22)";for(const s of[-1,1]){c.beginPath();c.ellipse(cx+s*3.4*k,H*.567,1.9*k,1.1*k,0,0,7);c.fill()}
+    glow(cx-k,H*.545,5.5*k,"rgba(255,242,228,A)",.26);
+    // eyebrows: natural tapered arch in the hair's colour
     c.lineCap="round";
-    for(const s of[-1,1]){c.fillStyle=hex(mix(hair,skin,.15));c.beginPath();c.moveTo(cx+s*(dx-E*.85),ey-E*.98);c.quadraticCurveTo(cx+s*dx,ey-E*1.3,cx+s*(dx+E*1.05),ey-E*1.02);c.quadraticCurveTo(cx+s*dx,ey-E*1.6,cx+s*(dx-E*.82),ey-E*1.22);c.closePath();c.fill()}
+    for(const s of[-1,1]){c.fillStyle=hex(mix(hair,skin,.12));c.beginPath();c.moveTo(cx+s*(dx-E*.88),ey-E*.96);c.quadraticCurveTo(cx+s*(dx+E*.08),ey-E*1.34,cx+s*(dx+E*1.08),ey-E*1.0);c.quadraticCurveTo(cx+s*(dx+E*.06),ey-E*1.62,cx+s*(dx-E*.84),ey-E*1.24);c.closePath();c.fill()}
     for(const s of[-1,1]){const x=cx+s*dx;
-      if(closed){c.strokeStyle=hex(mix(skin,0x2a1810,.6));c.lineWidth=2.6*k;c.beginPath();c.moveTo(x+s*E,ey);c.quadraticCurveTo(x,ey+E*.45,x-s*E,ey);c.stroke();continue}
-      // an almond eye, the inner corner a little lower: the white, the iris, the pupil and a catchlight
-      const lid=()=>{c.beginPath();c.moveTo(x-s*E,ey+E*.1);c.quadraticCurveTo(x,ey-E*1.02,x+s*E,ey-E*.06)};
+      if(closed){c.strokeStyle=hex(mix(skin,0x2a1810,.62));c.lineWidth=2.6*k;c.beginPath();c.moveTo(x+s*E,ey);c.quadraticCurveTo(x,ey+E*.45,x-s*E,ey);c.stroke();continue}
+      // an almond eye, the inner corner a little lower: warm sclera, layered radial iris, pupil and dual catchlights
+      const lid=()=>{c.beginPath();c.moveTo(x-s*E,ey+E*.1);c.quadraticCurveTo(x,ey-E*1.04,x+s*E,ey-E*.06)};
       c.save();lid();c.quadraticCurveTo(x,ey+E*.78,x-s*E,ey+E*.1);c.closePath();c.clip();
-      c.fillStyle="#f4efe9";c.fillRect(x-E,ey-E,2*E,2*E);
-      c.fillStyle=hex(iris);c.beginPath();c.arc(x,ey+E*.02,E*.5,0,7);c.fill();
-      c.strokeStyle=hex(mix(iris,0,.5));c.lineWidth=1.3*k;c.stroke();
-      c.fillStyle="#1a110d";c.beginPath();c.arc(x,ey+E*.02,E*.24,0,7);c.fill();
-      c.fillStyle="#fff";c.beginPath();c.arc(x-E*.17,ey-E*.17,E*.13,0,7);c.fill();
+      c.fillStyle="#f5f0ea";c.fillRect(x-E,ey-E,2*E,2*E);
+      const ig=c.createRadialGradient(x,ey+E*.14,E*.08,x,ey+E*.02,E*.52);
+      ig.addColorStop(0,hex(mix(iris,0xffffff,.22)));ig.addColorStop(.68,hex(iris));ig.addColorStop(1,hex(mix(iris,0,.55)));
+      c.fillStyle=ig;c.beginPath();c.arc(x,ey+E*.02,E*.51,0,7);c.fill();
+      c.strokeStyle=hex(mix(iris,0,.62));c.lineWidth=1.4*k;c.stroke();
+      c.fillStyle="#160e0a";c.beginPath();c.arc(x,ey+E*.02,E*.23,0,7);c.fill();
+      c.fillStyle="#fff";c.beginPath();c.arc(x-E*.18,ey-E*.17,E*.13,0,7);c.fill();
+      c.fillStyle="rgba(255,255,255,.65)";c.beginPath();c.arc(x+E*.16,ey+E*.14,E*.06,0,7);c.fill();
       // the upper lid's shadow on the eyeball
-      const g=c.createLinearGradient(0,ey-E*.6,0,ey);g.addColorStop(0,"rgba(60,30,20,.3)");g.addColorStop(1,"rgba(60,30,20,0)");c.fillStyle=g;c.fillRect(x-E,ey-E,2*E,E);
+      const g=c.createLinearGradient(0,ey-E*.62,0,ey);g.addColorStop(0,"rgba(55,28,18,.34)");g.addColorStop(1,"rgba(55,28,18,0)");c.fillStyle=g;c.fillRect(x-E,ey-E,2*E,E);
       c.restore();
-      // the upper lid line, darker and heavier toward the outer corner, a lash flick, and a faint lower lid
-      c.strokeStyle="#2b1a12";c.lineWidth=2.4*k;lid();c.stroke();
+      // upper crease, defined lash line with subtle flick, and gentle lower lash contour
+      c.strokeStyle="rgba(75,38,24,.28)";c.lineWidth=1.3*k;c.beginPath();c.moveTo(x-s*E*.82,ey-E*.38);c.quadraticCurveTo(x,ey-E*1.28,x+s*E*.88,ey-E*.42);c.stroke();
+      c.strokeStyle="#261610";c.lineWidth=2.5*k;lid();c.stroke();
       c.lineWidth=1.6*k;c.beginPath();c.moveTo(x+s*E*.9,ey-E*.12);c.quadraticCurveTo(x+s*E*1.08,ey-E*.2,x+s*E*1.16,ey-E*.32);c.stroke();
-      c.strokeStyle="rgba(90,46,35,.32)";c.lineWidth=k;c.beginPath();c.moveTo(x+s*E*.95,ey-E*.02);c.quadraticCurveTo(x,ey+E*.5,x-s*E*.8,ey+E*.12);c.stroke()}
-    // lips: a darker upper lip, a fuller lighter lower one, a mouth line that lifts a touch at the corners
-    const ly=H*.635,lw=15*k,lip=mix(skin,0x9a4a44,.5);
-    c.fillStyle=hex(mix(lip,0x3a1a14,.2));c.beginPath();c.moveTo(cx-lw,ly);c.quadraticCurveTo(cx-lw*.4,ly-4.5*k,cx,ly-2.2*k);c.quadraticCurveTo(cx+lw*.4,ly-4.5*k,cx+lw,ly);c.closePath();c.fill();
-    c.fillStyle=hex(lip);c.beginPath();c.moveTo(cx-lw*.88,ly);c.quadraticCurveTo(cx,ly+5.5*k,cx+lw*.88,ly);c.closePath();c.fill();
-    c.strokeStyle="rgba(60,22,18,.5)";c.lineWidth=1.2*k;c.beginPath();c.moveTo(cx-lw*1.04,ly-.8*k);c.quadraticCurveTo(cx,ly+2*k,cx+lw*1.04,ly-.8*k);c.stroke();
+      c.strokeStyle="rgba(90,46,35,.34)";c.lineWidth=k;c.beginPath();c.moveTo(x+s*E*.95,ey-E*.02);c.quadraticCurveTo(x,ey+E*.5,x-s*E*.8,ey+E*.12);c.stroke()}
+    // lips: sculpted cupid's bow upper lip, warm fuller lower lip with soft highlight
+    const ly=H*.635,lw=15*k,lip=mix(skin,0x9c4b45,.52);
+    c.fillStyle=hex(mix(lip,0x3a1a14,.22));c.beginPath();c.moveTo(cx-lw,ly);c.quadraticCurveTo(cx-lw*.4,ly-4.6*k,cx,ly-2.1*k);c.quadraticCurveTo(cx+lw*.4,ly-4.6*k,cx+lw,ly);c.closePath();c.fill();
+    c.fillStyle=hex(lip);c.beginPath();c.moveTo(cx-lw*.88,ly);c.quadraticCurveTo(cx,ly+5.8*k,cx+lw*.88,ly);c.closePath();c.fill();
+    glow(cx,ly+2.8*k,4.2*k,"rgba(255,232,224,A)",.22);
+    c.strokeStyle="rgba(60,22,18,.52)";c.lineWidth=1.2*k;c.beginPath();c.moveTo(cx-lw*1.04,ly-.8*k);c.quadraticCurveTo(cx,ly+2*k,cx+lw*1.04,ly-.8*k);c.stroke();
     const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t};
   const f={open:draw(false),closed:draw(true)};FACES.set(key,f);return f;
 }
@@ -119,40 +123,40 @@ function tailoredShape(rows,segments=16){
   }
   return g;
 }
-// The shirt's profile from the hem up (height, half-width, half-depth, forward offset): the shirt and its collar
-const SHIRT_ROWS=[[.902,0,0],[.902,.193,.141],[.92,.194,.14],[1.02,.18,.12],[1.12,.165,.107],[1.24,.179,.116,.005],[1.355,.206,.122,.006],[1.407,.21,.106],[1.447,.159,.084],[1.482,.065,.061]];
+// The shirt's profile from the hem up (height, half-width, half-depth, forward offset): refined athletic taper & collarbone slope
+const SHIRT_ROWS=[[.902,0,0],[.902,.189,.137],[.92,.19,.136],[1.02,.175,.117],[1.12,.161,.106],[1.24,.178,.117,.006],[1.355,.203,.122,.007],[1.407,.204,.104],[1.448,.154,.082],[1.484,.064,.06]];
 // The knee: the shin's top is as wide as the thigh's end and reaches a few centimetres up inside it, and the thigh
 // tapers gently into the shin. A thigh wider than the shin, ending in a short cap, left a hard ring at every knee
 function figureShapes(crowd){
   const profile=(rows,segments=16)=>tailoredShape(rows,crowd?8:segments);
   return {
   shirt:profile(SHIRT_ROWS,32),
-  thigh:profile([[-.475,.058,.062],[-.445,.068,.075,.004],[-.38,.073,.08],[-.23,.085,.094],[-.09,.091,.1,-.004],[.026,.087,.095,-.005],[.047,.067,.071]]),
-  shin:profile([[-.413,0,0],[-.413,.054,.061],[-.396,.058,.064],[-.33,.052,.058],[-.185,.065,.082,-.012],[-.1,.069,.082,-.012],[-.04,.066,.074,-.004],[0,.069,.077,.004],[.03,.067,.074,.004],[.05,.05,.052]]),
-  shoe:profile([[-.475,0,0,.043],[-.475,.059,.129,.046],[-.461,.063,.133,.047],[-.434,.063,.131,.048],[-.409,.057,.108,.033],[-.385,.05,.068,.004],[-.38,.047,.061]],20),
-  sleeve:profile([[-.19,0,0],[-.19,.06,.064],[-.173,.062,.067],[-.085,.065,.072],[-.018,.071,.075],[.014,.061,.067],[.036,.038,.049],[.043,0,0]]),
-  upperArm:profile([[-.287,.04,.043],[-.256,.046,.049],[-.197,.05,.055],[-.124,.056,.061],[-.095,.049,.054]]),
-  forearm:profile([[-.245,.026,.033],[-.215,.029,.036],[-.113,.038,.046],[-.061,.048,.052],[-.016,.044,.047],[.019,.037,.04]]),
-  cuff:profile([[-.242,.034,.04],[-.224,.037,.042],[-.202,.04,.044],[-.192,.044,.05],[-.11,.05,.058],[-.025,.056,.061],[.023,.047,.05]]),
-  jacketArm:profile([[-.294,.05,.053],[-.266,.054,.061],[-.18,.06,.065],[-.07,.069,.075],[-.015,.072,.077],[.021,.058,.063],[.043,0,0]])
+  thigh:profile([[-.478,.059,.063],[-.445,.067,.074,.003],[-.38,.072,.079],[-.23,.084,.093],[-.09,.09,.099,-.004],[.026,.086,.094,-.005],[.047,.067,.071]]),
+  shin:profile([[-.413,0,0],[-.413,.053,.06],[-.396,.057,.063],[-.33,.051,.057],[-.185,.064,.08,-.011],[-.1,.068,.08,-.011],[-.04,.065,.073,-.004],[0,.068,.076,.004],[.032,.066,.073,.004],[.052,.05,.052]]),
+  shoe:profile([[-.475,0,0,.044],[-.475,.058,.132,.047],[-.462,.062,.136,.049],[-.436,.061,.132,.048],[-.41,.055,.106,.032],[-.386,.049,.067,.004],[-.38,.046,.06]],20),
+  sleeve:profile([[-.19,0,0],[-.19,.058,.062],[-.173,.06,.065],[-.085,.063,.07],[-.018,.066,.071],[.014,.056,.062],[.035,.036,.045],[.042,0,0]]),
+  upperArm:profile([[-.289,.041,.044],[-.256,.046,.049],[-.197,.049,.054],[-.124,.055,.06],[-.095,.049,.054]]),
+  forearm:profile([[-.245,.026,.033],[-.215,.029,.036],[-.113,.038,.046],[-.061,.047,.051],[-.016,.044,.047],[.022,.038,.041]]),
+  cuff:profile([[-.242,.034,.04],[-.224,.037,.042],[-.202,.04,.044],[-.192,.044,.05],[-.11,.05,.058],[-.025,.055,.06],[.024,.047,.05]]),
+  jacketArm:profile([[-.294,.049,.052],[-.266,.053,.059],[-.18,.058,.063],[-.07,.066,.072],[-.015,.067,.072],[.02,.054,.059],[.042,0,0]]),
+  // sculpted articulated hand (wrist -> palm -> tapered fingers), replacing bulbous spheres
+  hand:profile([[-.332,0,0,.014],[-.33,.014,.022,.015],[-.312,.018,.027,.014],[-.288,.021,.031,.011],[-.26,.023,.033,.007],[-.238,.021,.028,.003],[-.232,0,0,.002]],12)
   };
 }
 const figureShape=figureShapes(false),crowdShape=figureShapes(true);
 // Keep the sphere's UVs for the painted eyelids. Shape the lower jaw and give
-// the bridge, nose tip, cheekbones and chin a silhouette even in side view.
+// the bridge, nose tip, cheekbones, subtle brow ridge and chin a clean silhouette.
 function faceGeometry(segments,rings){
   const geo=new THREE.SphereGeometry(1,segments,rings),p=geo.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),front=Math.max(0,z);
     const mound=(cx,cy,w,h)=>Math.exp(-(((x-cx)/w)**2+((y-cy)/h)**2));
-    // a small nose (a low bridge and a rounded tip), soft cheekbones, shallow eye sockets and a little chin. All kept
-    // low and fading toward the sides (front squared), so the head stays one smooth shape: stronger mounds made a
-    // beak and a muzzle on this many vertices
-    const nose=.045*mound(0,.0,.085,.2)+.085*mound(0,-.165,.11,.085);
-    const cheeks=.035*mound(Math.sign(x)*.45,-.12,.25,.2);
-    const sockets=.035*mound(Math.sign(x)*.36,.11,.16,.09);
-    const chin=.06*mound(0,-.8,.32,.14);
-    p.setXYZ(i,x*(1-.15*Math.max(0,-y)**1.5),y,z+front*front*(nose+cheeks-sockets+chin));
+    const nose=.048*mound(0,.0,.082,.2)+.09*mound(0,-.165,.108,.082);
+    const brow=.024*mound(Math.sign(x)*.32,.28,.24,.09);
+    const cheeks=.038*mound(Math.sign(x)*.45,-.12,.25,.2);
+    const sockets=.038*mound(Math.sign(x)*.36,.11,.16,.09);
+    const chin=.064*mound(0,-.8,.3,.14);
+    p.setXYZ(i,x*(1-.14*Math.max(0,-y)**1.45),y,z+front*front*(nose+brow+cheeks-sockets+chin));
   }
   geo.computeVertexNormals();return geo;
 }
@@ -245,12 +249,16 @@ function footModel(){
   part(G,faceHeadGeo,faceM,0,1.655,.005,.098,.118,.108);
   for(const s of [-1,1])part(G,ball,skin,s*.094,1.65,-.005,.016,.028,.017);
   part(G,sweptHair,hair,0,1.655,.003,.101,.12,.113);
+  const beltM=mat(0x3a2c22,.65),buckleM=new THREE.MeshStandardMaterial({color:0xc8b896,roughness:.3,metalness:.85});
+  const belt=part(G,new THREE.CylinderGeometry(.188,.192,.028,24),beltM,0,.908,0,1,1,.72);
+  part(G,new THREE.BoxGeometry(.044,.032,.014),buckleM,0,.908,.138);
   const collarM=mat(0x327e76);collarM.side=THREE.DoubleSide;
   const collars=[0,1].map(i=>part(G,COLLARS[0][i],collarM,0,0,0));
   const legs=[],knees=[],arms=[],elbows=[],sleeves=[],lowerArms=[];
   function dress(o){
     const bomber=o.id==="club",c=cloth.getContext("2d"),hex=n=>"#"+n.toString(16).padStart(6,"0");
     jacket.color.setHex(o.shirt);collarM.color.setHex(o.shirt);trousers.color.setHex(o.pants);
+    belt.visible=!bomber;beltM.color.setHex(o.id==="stripe"?0x4d433c:0x523b2b);
     collars.forEach((m,i)=>{m.visible=o.id!=="stripe";m.geometry=COLLARS[bomber?1:0][i]});shoe.color.setHex(bomber?0x302f36:o.id==="stripe"?0x504b48:0x624b39);
     c.fillStyle=hex(o.shirt);c.fillRect(0,0,512,256);
     const path=(color,points)=>{c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()};
@@ -292,9 +300,9 @@ function footModel(){
     const sh=pivot(G,s*.181,1.407,0);sh.rotation.z=s*.105;
     sleeves.push(part(sh,figureShape.sleeve,jacket,0,0,0));part(sh,figureShape.upperArm,skin,0,0,0);
     const el=pivot(sh,0,-.278,0);el.rotation.x=-.18;lowerArms.push(part(el,figureShape.forearm,skin,0,0,0));
-    part(el,ball,skin,s*.002,-.266,.005,.025,.049,.034);
-    part(el,ball,skin,s*.003,-.305,.012,.022,.036,.029).rotation.x=-.15;
-    part(el,ball,skin,-s*.014,-.269,.031,.013,.03,.014).rotation.x=-.36;
+    // sculpted palm + fingers + opposable thumb
+    const hand=part(el,figureShape.hand,skin,s*.002,0,0);hand.rotation.x=-.08;
+    const thumb=part(el,new THREE.CylinderGeometry(.0085,.011,.046,8),skin,-s*.017,-.264,.028);thumb.rotation.set(-.45,0,s*.22);
     arms.push(sh);elbows.push(el);
   }
   G.visible=false;scene.add(G);dress(OUTFITS.find(o=>o.id===save.outfit));
@@ -604,17 +612,25 @@ function footHud(on){
 }
 // the prompt for whichever car is within reach: "Get in" for yours and those left standing, "Take this car" for traffic
 function footPrompt(){const tg=TALK.p?null:footTarget();promptAct=tg?tg.a:null;show("prompt",!!tg);if(tg)$("promptTxt").textContent=tg.t}
+let footIdleT=0;
 function footPlace(dt,speed=Math.abs(FOOT.v)){
-  const m=FOOT.m,sw=Math.sin(FOOT.ph)*Math.min(.95,speed*.34);
+  const m=FOOT.m,move=clamp(speed/.55,0,1),sw=Math.sin(FOOT.ph)*Math.min(.95,speed*.34);
+  footIdleT+=dt;
+  const breath=Math.sin(footIdleT*2.1)*(1-move);
   m.G.position.set(FOOT.x,FOOT.y,FOOT.z);m.G.rotation.y=FOOT.h;
-  m.legs[0].rotation.x=sw;m.legs[1].rotation.x=-sw;m.arms[0].rotation.x=-sw*.8;m.arms[1].rotation.x=sw*.8;
+  // keep soles planted flat on the paving when idle; breathe smoothly through the arms & elbows
+  m.legs[0].rotation.x=sw;m.legs[1].rotation.x=-sw;
+  m.arms[0].rotation.x=-sw*.82+(1-move)*(.05+breath*.022);m.arms[1].rotation.x=sw*.82-(1-move)*(.04-breath*.022);
+  m.arms[0].rotation.z=-.105-(1-move)*breath*.015;m.arms[1].rotation.z=.105+(1-move)*breath*.015;
   // each knee bends as its leg swings through, and the elbows bend more the faster you go
   const amp=Math.min(1,speed*.3),c=Math.cos(FOOT.ph);
-  m.knees[0].rotation.x=amp*(.06+Math.max(0,-c)*1.15);m.knees[1].rotation.x=amp*(.06+Math.max(0,c)*1.15);
-  m.elbows[0].rotation.x=m.elbows[1].rotation.x=-(.18+amp*.75);
-  // a slight bob with each step
+  m.knees[0].rotation.x=amp*(.06+Math.max(0,-c)*1.15);
+  m.knees[1].rotation.x=amp*(.06+Math.max(0,c)*1.15);
+  m.elbows[0].rotation.x=-(.18+amp*.75)+(1-move)*(-.05+breath*.02);
+  m.elbows[1].rotation.x=-(.18+amp*.75)+(1-move)*(-.09-breath*.02);
+  // a slight bob with each step (feet stay grounded when stopped)
   m.G.rotation.z=Math.sin(FOOT.ph)*amp*.028;
-  m.G.rotation.x=amp*.06;
+  m.G.rotation.x=amp*.065;
   m.G.position.y+=Math.abs(Math.cos(FOOT.ph))*Math.min(.05,speed*.012);
 }
 // the lowest the on-foot camera may be at (x,z) to stay clear of the cars standing there (yours, the ones you left,

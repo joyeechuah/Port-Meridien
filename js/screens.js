@@ -555,31 +555,50 @@ function finishArrival(){
   show("arrival",false);clearInput();setState("WARDROBE");show("wardrobe",true);
   openFitting();
 }
-let fittingScene,fittingCamera,lookIndex=0,backView=false;
+let fittingScene,fittingCamera,lookIndex=0,backView=false,wardYaw=.24,wardTargetYaw=.24,wardZoom=1,wardTargetZoom=1,wardFocusY=.87,wardTargetFocusY=.87,wardBreathT=0;
+const WARD_VIEWS={full:{z:1,y:.87},upper:{z:1.68,y:1.28},face:{z:2.55,y:1.56}};
+const WARD_TAGS={palms:"RESORT",stripe:"COASTAL",club:"EVENING"};
+function setWardView(mode){
+  const v=WARD_VIEWS[mode]||WARD_VIEWS.full;
+  wardTargetZoom=v.z;wardTargetFocusY=v.y;
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches){wardZoom=wardTargetZoom;wardFocusY=wardTargetFocusY}
+  for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))b.setAttribute("aria-pressed",String(b.getAttribute("data-zoom")===mode));
+}
 function openFitting(){
   const m=footModel();
-  fittingScene=new THREE.Scene();fittingScene.background=new THREE.Color(0xb2c9bd);
+  fittingScene=new THREE.Scene();fittingScene.background=new THREE.Color(0xaec6bb);
   fittingCamera=new THREE.OrthographicCamera(-2,2,2,-2,.1,30);
-  fittingScene.add(new THREE.HemisphereLight(0xfff4df,0xb99d97,1.15));
-  const key=new THREE.DirectionalLight(0xffe1ca,1.15);key.position.set(-3,5,4);fittingScene.add(key);
-  const floor=new THREE.Mesh(new THREE.CylinderGeometry(1,1,.08,48),new THREE.MeshStandardMaterial({color:0x738f89}));
-  floor.position.y=-.045;fittingScene.add(floor);
+  // 3-point portrait studio lighting: warm key, cool coastal sky rim, gentle front fill
+  fittingScene.add(new THREE.HemisphereLight(0xfff5e4,0x8ea39e,1.05));
+  const key=new THREE.DirectionalLight(0xffe4cc,1.15);key.position.set(-2.8,4.6,4.2);fittingScene.add(key);
+  const rim=new THREE.DirectionalLight(0xd9f0ff,.58);rim.position.set(3.4,3.2,-3.2);fittingScene.add(rim);
+  const fill=new THREE.DirectionalLight(0xfff3ea,.35);fill.position.set(2.2,1.6,3.4);fittingScene.add(fill);
+  // Architectural display plinth with warm brass trim ring
+  const floor=new THREE.Mesh(new THREE.CylinderGeometry(1.02,1.08,.09,48),new THREE.MeshStandardMaterial({color:0x66807b,roughness:.72,metalness:.06}));
+  floor.position.y=-.048;fittingScene.add(floor);
+  const trim=new THREE.Mesh(new THREE.TorusGeometry(1.02,.012,10,48),new THREE.MeshStandardMaterial({color:0xd8b18a,roughness:.35,metalness:.65}));
+  trim.rotation.x=Math.PI/2;trim.position.y=-.002;fittingScene.add(trim);
   // Sunset disc with horizontal bands behind the fitting platform.
   const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(1.48,64),new THREE.MeshBasicMaterial({color:0xffccaa}));
   sunDisc.position.set(-.32,1.42,-2.5);fittingScene.add(sunDisc);
   for(let i=0;i<5;i++){
-    const slat=new THREE.Mesh(new THREE.BoxGeometry(4,.016+i*.014,.02),new THREE.MeshBasicMaterial({color:0xb2c9bd}));
+    const slat=new THREE.Mesh(new THREE.BoxGeometry(4,.016+i*.014,.02),new THREE.MeshBasicMaterial({color:0xaec6bb}));
     slat.position.set(-.32,.82-i*.13,-2.47);fittingScene.add(slat);
   }
-  const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x586e68}));
-  shadow.rotation.x=-Math.PI/2;shadow.scale.set(.28,.15,1);shadow.position.y=.001;fittingScene.add(shadow);
-  fittingScene.add(m.G);m.G.position.set(0,0,0);m.G.visible=true;backView=false;
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x4b625d,transparent:true,opacity:.65}));
+  shadow.rotation.x=-Math.PI/2;shadow.scale.set(.29,.16,1);shadow.position.y=.001;fittingScene.add(shadow);
+  fittingScene.add(m.G);m.G.position.set(0,0,0);m.G.visible=true;
+  backView=false;wardYaw=wardTargetYaw=.24;wardZoom=wardTargetZoom=1;wardFocusY=wardTargetFocusY=.87;wardBreathT=0;
+  setWardView("full");
   const list=$("wardLooks");list.replaceChildren();
   OUTFITS.forEach((o,i)=>{
     const b=document.createElement("button");
-    b.innerHTML='<i aria-hidden="true"></i><span><strong></strong><em></em></span>';
+    b.innerHTML='<span class="wsw" aria-hidden="true"><i></i><b></b></span><span class="wmeta"><span class="wtop"><strong></strong><span class="wtag"></span></span><em></em></span>';
     b.style.setProperty("--sw","#"+o.shirt.toString(16).padStart(6,"0"));
-    b.querySelector("strong").textContent=o.name;b.querySelector("em").textContent=o.detail;
+    b.style.setProperty("--pw","#"+o.pants.toString(16).padStart(6,"0"));
+    b.querySelector("strong").textContent=o.name;
+    b.querySelector(".wtag").textContent=WARD_TAGS[o.id]||"STYLE";
+    b.querySelector("em").textContent=o.detail;
     b.onclick=()=>selectLook(i);list.appendChild(b);
   });
   // Let one knee relax and one shoulder fall back in the mirror. Walking sets
@@ -599,22 +618,56 @@ function selectLook(i){
 function moveLook(step){selectLook(lookIndex+step);$("wardLooks").children[lookIndex].focus({preventScroll:true})}
 function drawFitting(dt){
   if(FOOT.m.face)faceBlink(FOOT.m.face,dt);
-  const r=$("fitting").getBoundingClientRect(),button=$("wardTurn").getBoundingClientRect();
-  const h=Math.max(80,button.top-r.top),unit=2.04/h,x=r.left+r.width/2,y=r.top+h/2;
+  wardBreathT+=dt;
+  const k=Math.min(1,dt*10);
+  wardYaw+=(wardTargetYaw-wardYaw)*k;
+  wardZoom+=(wardTargetZoom-wardZoom)*k;
+  wardFocusY+=(wardTargetFocusY-wardFocusY)*k;
+  const r=$("fitting").getBoundingClientRect(),ctrls=$("wardCtrls").getBoundingClientRect();
+  const h=Math.max(80,ctrls.top-r.top),unit=(2.04/wardZoom)/h,x=r.left+r.width/2,y=r.top+h/2;
   const c=fittingCamera;c.left=-x*unit;c.right=(innerWidth-x)*unit;c.top=y*unit;c.bottom=-(innerHeight-y)*unit;
-  c.position.set(.25,1.15,4);c.lookAt(0,.87,0);c.updateProjectionMatrix();
-  FOOT.m.G.rotation.y=backView?Math.PI+.24:.24;renderer.render(fittingScene,c);
+  c.position.set(.25,wardFocusY+.28,4);c.lookAt(0,wardFocusY,0);c.updateProjectionMatrix();
+  FOOT.m.G.rotation.y=wardYaw;
+  FOOT.m.G.position.y=Math.sin(wardBreathT*2.0)*.004;
+  renderer.render(fittingScene,c);
 }
 function wearOutfit(){
   if(state!=="WARDROBE"||tabIdle||clOverlayOpen())return;
   save.outfit=OUTFITS[lookIndex].id;persist();
-  const m=FOOT.m;m.G.visible=false;scene.add(m.G);
+  const m=FOOT.m;m.G.position.set(0,0,0);m.G.visible=false;scene.add(m.G);
   fittingScene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
   fittingScene=fittingCamera=null;show("wardrobe",false);clearInput();snapCam();updateCam(1);beginFreeRide();
 }
 $("arrivalSkip").onclick=finishArrival;
-$("wardTurn").onclick=()=>{backView=!backView};
+$("wardTurn").onclick=()=>{backView=!backView;wardTargetYaw+=Math.PI;if(matchMedia("(prefers-reduced-motion:reduce)").matches)wardYaw=wardTargetYaw};
 $("wardWear").onclick=wearOutfit;
+for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))/** @type {HTMLButtonElement} */(b).onclick=()=>setWardView(b.getAttribute("data-zoom"));
+// Smooth 360-degree drag rotation and scroll zoom directly on the fitting canvas
+{
+  const fit=$("fitting");let dragId=null,dragX=0;
+  fit.addEventListener("pointerdown",e=>{
+    const t=/** @type {HTMLElement|null} */(e.target);
+    if(state!=="WARDROBE"||(t&&t.closest("button")))return;
+    dragId=e.pointerId;dragX=e.clientX;fit.classList.add("drag");
+    try{fit.setPointerCapture(dragId)}catch(_){}
+  });
+  fit.addEventListener("pointermove",e=>{
+    if(dragId===null||e.pointerId!==dragId)return;
+    const dx=e.clientX-dragX;dragX=e.clientX;
+    wardTargetYaw+=dx*.012;wardYaw=wardTargetYaw;
+  });
+  const endDrag=e=>{if(dragId!==null&&e.pointerId===dragId){dragId=null;fit.classList.remove("drag")}};
+  fit.addEventListener("pointerup",endDrag);fit.addEventListener("pointercancel",endDrag);
+  fit.addEventListener("wheel",e=>{
+    if(state!=="WARDROBE")return;
+    e.preventDefault();
+    wardTargetZoom=clamp(wardTargetZoom+(e.deltaY>0?-.22:.22),1,2.6);
+    const t=(wardTargetZoom-1)/1.6;
+    wardTargetFocusY=.87+t*.69;
+    const mode=wardTargetZoom<1.3?"full":wardTargetZoom<2.1?"upper":"face";
+    for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))b.setAttribute("aria-pressed",String(b.getAttribute("data-zoom")===mode));
+  },{passive:false});
+}
 
 /* ================================================================ DEALERSHIP */
 let dSel=0,dAng=0,dPaint=0,dPitch=0,dZoom=1,dDragId=null,dDragX=0,dDragY=0,dIdle=0;
