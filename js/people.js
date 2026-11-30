@@ -578,7 +578,7 @@ function footExit(){
   FOOT.on=true;FOOT.x=spot[0];FOOT.z=spot[1];FOOT.y=footGround(FOOT.x,FOOT.z);FOOT.h=P.h;FOOT.v=0;FOOT.ph=0;FOOT.cy=P.h;FOOT.car=[P.x,P.z];
   if(RIDE.st==="ride")rideEnd("out");
   m.G.visible=true;footPlace(0);
-  if(GUN.m&&GUN.hand){GUN.m.visible=!!save.armed;if(save.armed){m.G.updateMatrixWorld(true);GUN.hand.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale)}}
+  if(typeof GUN!=="undefined"&&GUN.m&&GUN.hand){GUN.m.visible=!!save.armed;if(save.armed){m.G.updateMatrixWorld(true);GUN.hand.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale)}}
   pc.inside.visible=false;pc.glass.visible=pc.shell.visible=true;
   placeCarMesh(0);footCam(0,true);footHud(true);
   footPrompt();   // at once, not on the next frame: E pressed straight after getting out did nothing until then
@@ -591,7 +591,7 @@ function footEnter(){
 }
 // back in the driving seat (also when the car is moved from under you: map travel, back to road, the garage)
 function footEnd(){
-  if(!FOOT.on)return;workCancel();talkClose();sitEnd();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;
+  if(!FOOT.on)return;workCancel();talkClose();sitEnd();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(typeof GUN!=="undefined"&&GUN.m)GUN.m.visible=false;
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
 // what the screen shows on foot: no speedometer or streak, and the pads say what they do now
