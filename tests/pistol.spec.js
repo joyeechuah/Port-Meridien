@@ -89,6 +89,15 @@ test.describe("pistol", () => {
     const onFoot = await game.eval(() => ({ gun: __T.GUN.m.visible, hud: !document.getElementById("gunHud").classList.contains("hide"), txt: document.getElementById("gunTxt").textContent }));
     // on a computer the pill also names the key that fires (fire-key.spec.js)
     expect(onFoot).toEqual({ gun: true, hud: true, txt: "PISTOL 48 · G TO FIRE" });
+    // getting back in and straight back out updates pistol visibility synchronously, with no 1-frame lag
+    const sync = await game.eval(() => {
+      __T.footEnd();
+      const afterEnd = __T.GUN.m.visible;
+      __T.footExit();
+      const afterExit = __T.GUN.m.visible;
+      return { afterEnd, afterExit };
+    });
+    expect(sync).toEqual({ afterEnd: false, afterExit: true });
   });
 
   test("G fires at the car in front of you: 12 damage a hit, it stops at 100; not at one behind you", async ({ game }) => {

@@ -14,7 +14,7 @@ function kitchen(stored) {
     $: id=>{if(!nodes.has(id))nodes.set(id,{focus(){}});return nodes.get(id);},
     earn: amount=>{g.save.cr+=amount;payments.push({...g.save.work});}, payments, stored };
   const core=read("core"),screens=read("screens");
-  Object.assign(g,{P:{x:0,z:0},pc:null,autoHold:false,promptAct:null,
+  Object.assign(g,{P:{x:0,z:0},pc:null,autoHold:false,promptAct:null,GUN:{m:{visible:true}},
     OFFICER:{on:false},COP_V:{fine:200},fadeThen(){},closeMap(){},updateMoney(){},
     talkClose(){},sitEnd(){},footHud(){},copClear(){g.WANTED.lvl=0;}});
   const people=read("people");
@@ -75,7 +75,7 @@ test("work migration, completed shifts fingerprint and monotonic cooldown",()=>{
 
 test("travel, arrest, home, injury, knockout and entering the parked car cancel before payout",()=>{
   for(const stop of [g=>g.fastTravel({}),g=>g.goGarage(false),g=>g.hurt(1),g=>g.hurt(110),
-    g=>{g.save.armed=true;g.WANTED.lvl=1;g.copCaught()},g=>g.footEnter()]){
+    g=>{g.save.armed=true;g.WANTED.lvl=1;g.copCaught()},g=>{g.footEnter();expect(g.GUN.m.visible).toBe(false)}]){
     const g=kitchen();begin(g);g.workServe(0);stop(g);
     expect(g.WORK.active).toBe(false);expect(g.WORK.panel).toBe(false);
     expect(g.save.work.completed).toBe(0);expect(g.payments).toEqual([]);

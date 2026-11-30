@@ -473,7 +473,7 @@ function streetFree(id){const c=carMeshes[id];if(c){disposeHeroCar(c);delete car
 // puts you in the driving seat of a car standing at (x,z), facing h
 function driveCar(id,x,z,h,damage){
   workCancel();
-  FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;promptAct=null;show("prompt",false);footHud(false);
+  FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;promptAct=null;show("prompt",false);footHud(false);
   attachCar(id,isStreet(id));
   P.x=x;P.z=z;P.h=h;P.vx=P.vz=P.vy=0;P.r=0;P.steer=P.steerS=0;P.thr=0;P.brkHold=false;P.air=false;P.y=P.ty=surfH(x,z);
   P.damage=damage||0;repairWarnLevel=damageWarnTier(P.damage);showDamageSmoke(pc,P.damage);
@@ -487,8 +487,13 @@ function takeTraffic(t){
   // there somehow isn't, nothing is taken rather than a car being made under no id
   let id=null;for(let i=0;i<=LEFT_MAX+1;i++)if(!STREET.has("st"+i)){id="st"+i;break}
   if(!id){LEFT.pop();return false}
-  const pool=STREET_BASE[t.shape]||STREET_BASE.sedan,base=pool[TRAFFIC.indexOf(t)%pool.length];
-  STREET.set(id,{base,paint:t.col,car:Object.assign({},CARS.find(c=>c.id===base),{id})});
+  if(t.c&&t.c.glbKind==="van"){
+    const paint=t.c.glbPaint!==undefined?t.c.glbPaint:0xedece6;
+    STREET.set(id,{base:"van",paint,car:Object.assign({},STREET_EXTRA.get("van"),{id,body:paint})});
+  }else{
+    const pool=STREET_BASE[t.shape]||STREET_BASE.sedan,base=pool[TRAFFIC.indexOf(t)%pool.length];
+    STREET.set(id,{base,paint:t.col,car:Object.assign({},CARS.find(c=>c.id===base),{id})});
+  }
   const x=t.wx,z=t.wz,h=t.yaw,dmg=t.damage||0;
   showDamageSmoke(t.c,0);t.damage=t.damageT=0;t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.v=0;t.lost=true;
   driveCar(id,x,z,h,dmg);
@@ -578,6 +583,7 @@ function footExit(){
   FOOT.on=true;FOOT.x=spot[0];FOOT.z=spot[1];FOOT.y=footGround(FOOT.x,FOOT.z);FOOT.h=P.h;FOOT.v=0;FOOT.ph=0;FOOT.cy=P.h;FOOT.car=[P.x,P.z];
   if(RIDE.st==="ride")rideEnd("out");
   m.G.visible=true;footPlace(0);
+  if(GUN.m&&GUN.hand){GUN.m.visible=!!save.armed;if(save.armed){m.G.updateMatrixWorld(true);GUN.hand.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale)}}
   pc.inside.visible=false;pc.glass.visible=pc.shell.visible=true;
   placeCarMesh(0);footCam(0,true);footHud(true);
   footPrompt();   // at once, not on the next frame: E pressed straight after getting out did nothing until then
@@ -590,7 +596,7 @@ function footEnter(){
 }
 // back in the driving seat (also when the car is moved from under you: map travel, back to road, the garage)
 function footEnd(){
-  if(!FOOT.on)return;workCancel();talkClose();sitEnd();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;
+  if(!FOOT.on)return;workCancel();talkClose();sitEnd();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
 // what the screen shows on foot: no speedometer or streak, and the pads say what they do now
@@ -746,10 +752,12 @@ function initCops(){
     const c=buildTrafficCar(0xf1f2f4,"sedan"),G=c.G,y=TPROF.sedan.b.reduce((m,q)=>Math.max(m,q[1]),0);
     // a blue band along each side and a light bar on the roof (red on the left, blue on the right)
     const band=new THREE.MeshLambertMaterial({color:0x1d4fa8}),red=new THREE.MeshBasicMaterial({color:0x4a1010}),blue=new THREE.MeshBasicMaterial({color:0x10204a});
+    const copDecor=[],copBeacons=[];
     // (along the doors only: the body narrows towards the bonnet and the boot, where a band stood out from it)
-    for(const sx of[-1,1]){const b=new THREE.Mesh(GEO.box,band);b.scale.set(.04,.18,2.3);b.position.set(sx*.9,.7,.05);G.add(b)}
-    const bar=new THREE.Mesh(GEO.box,new THREE.MeshLambertMaterial({color:0x22262b}));bar.scale.set(1.15,.1,.3);bar.position.set(0,y+.05,-.25);G.add(bar);
-    for(const[sx,m]of[[-.3,red],[.3,blue]]){const l=new THREE.Mesh(GEO.box,m);l.scale.set(.5,.13,.24);l.position.set(sx,y+.15,-.25);G.add(l)}
+    for(const sx of[-1,1]){const b=new THREE.Mesh(GEO.box,band);b.scale.set(.04,.18,2.3);b.position.set(sx*.9,.7,.05);G.add(b);copDecor.push(b)}
+    const bar=new THREE.Mesh(GEO.box,new THREE.MeshLambertMaterial({color:0x22262b}));bar.scale.set(1.15,.1,.3);bar.position.set(0,y+.05,-.25);G.add(bar);copDecor.push(bar);
+    for(const[sx,m]of[[-.3,red],[.3,blue]]){const l=new THREE.Mesh(GEO.box,m);l.scale.set(.5,.13,.24);l.position.set(sx,y+.15,-.25);G.add(l);copBeacons.push(l)}
+    c.copDecor=copDecor;c.copBeacons=copBeacons;
     G.visible=false;scene.add(G);
     if(!OFFICER.m)OFFICER.m=pedModel(0,1,figureLook(0x1f2f4f,0x1a2233,0xc49a7a,0x151c2a,true));
     TRAFFIC.push({c,col:0xf1f2f4,shape:"sedan",e:null,lost:true,dir:1,s:0,lane:0,off:0,offCur:0,base:0,v:0,stopT:0,hitT:0,waitT:0,passT:0,pa:null,
