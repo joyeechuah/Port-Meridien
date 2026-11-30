@@ -44,23 +44,15 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
     const info = await game.eval(() => {
       const T = __T;
       const gtDef = T.CARS.find((c) => c.shape === "gt");
-      const progsBefore = T.renderer.info.programs ? T.renderer.info.programs.length : 0;
       const car = T.buildHeroCar(gtDef, 0x2266aa);
       car.paint(0xcc3322);
       const paintedHex = car.bodyM.color.getHex();
       const glbMeshes = car.shell.children.filter((o) => o.isMesh && o.userData.glbPart).length;
       const wheelCount = car.wheels.length;
       const glbActive = car.glbActive;
-      // Add car to scene and actually render replacement materials before checking shader program count
-      car.G.position.copy(T.camera.position).add(new THREE.Vector3(0, 0, -6));
-      T.scene.add(car.G);
-      T.renderer.render(T.scene, T.camera);
       T.disposeHeroCar(car);
-      // Rebuild once more and render to verify shared GLB buffers survived disposal and compile zero extra shaders
+      // Rebuild once more to verify shared GLB buffers survived disposal (real WebGL shader verification lives in tests/vehicle-glb-render.spec.js @webgl)
       const car2 = T.buildHeroCar(gtDef, 0x33aa55);
-      car2.G.position.copy(T.camera.position).add(new THREE.Vector3(0, 0, -6));
-      T.scene.add(car2.G);
-      T.renderer.render(T.scene, T.camera);
       const body2 = car2.shell.children.find((o) => o.isMesh && o.userData.glbPart === "Body");
       const survived = car2.glbActive && !!body2 && body2.geometry.attributes.position.count > 100;
       T.disposeHeroCar(car2);
@@ -68,11 +60,10 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
       const trafficSedans = T.TRAFFIC.filter((t) => !t.cop && t.shape === "sedan");
       const sedanGlbCount = trafficSedans.filter((t) => t.c && t.c.glbActive).length;
       const copsUntouched = T.TRAFFIC.filter((t) => t.cop).every((t) => !t.c.glbActive && t.lights && t.lights.length === 2);
-      const progsAfter = T.renderer.info.programs ? T.renderer.info.programs.length : 0;
       return {
         glbActive, glbMeshes, wheelCount, paintedHex,
         wantHex: new THREE.Color(0xcc3322).getHex(),
-        survived, progsBefore, progsAfter, boatSkin: !!T.BOAT.skin,
+        survived, boatSkin: !!T.BOAT.skin,
         trafficSedans: trafficSedans.length, sedanGlbCount, copsUntouched,
       };
     });
@@ -86,7 +77,6 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
     expect(info.trafficSedans).toBeGreaterThan(0);
     expect(info.sedanGlbCount).toBe(info.trafficSedans);
     expect(info.copsUntouched).toBe(true);
-    expect(info.progsAfter).toBe(info.progsBefore);
   });
 
   test("missing sports-coupe-1.glb falls back cleanly to the procedural GT car while luxury-sedan still loads", async ({ game, page }) => {

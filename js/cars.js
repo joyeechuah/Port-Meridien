@@ -814,8 +814,11 @@ function carGlbApply(car){
     car.glass.geometry=P.glassGeo;car.glass.material=glassMat;car.glass.userData.glbPart="Glass";
     if(oldCabM&&!sh.M.has(oldCabM)){CAR_ENV.mats.delete(oldCabM);oldCabM.dispose()}
   }
-  // Retint lip wing if it was using the old procedural bodyM
-  for(const o of car.shell.children)if(o.isMesh&&o.material===car.bodyM&&o!==bodyMesh)o.material=paintMat;
+  // Retint lip wing if it was using the old procedural bodyM (add white vertex colors so it shares the warmed-up GLB body shader)
+  for(const o of car.shell.children)if(o.isMesh&&o.material===car.bodyM&&o!==bodyMesh){
+    if(!o.geometry.attributes.color){const n=o.geometry.attributes.position.count,c=new Float32Array(n*3).fill(1);o.geometry.setAttribute("color",new THREE.BufferAttribute(c,3))}
+    o.material=paintMat;
+  }
   car.bodyM=paintMat;car.glbActive=true;
   car.paint=c=>{paintMat.color.setHex(c)};
   return true;
