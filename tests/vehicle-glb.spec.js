@@ -8,6 +8,8 @@ const { test, expect } = require("./support/game");
 
 const COUPE = "assets/models/vehicles/sports-coupe-1.glb";
 const SEDAN = "assets/models/vehicles/luxury-sedan-1.glb";
+const SUV = "assets/models/vehicles/suv-1.glb";
+const SUPER = "assets/models/vehicles/supercar-1.glb";
 const BOAT = "assets/models/harbour-boat-1.glb";
 
 test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
@@ -30,12 +32,12 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
     });
     await game.open({ path: "/index.html?models=glb" });
     await game.waitState("GARAGE");
-    await page.waitForFunction(([coupe, sedan, boat]) => {
-      const c = __T.MODELS.files.get(coupe);
-      const s = __T.MODELS.files.get(sedan);
-      const b = __T.MODELS.files.get(boat);
-      return c && c.state === "ready" && s && s.state === "ready" && b && b.state === "ready";
-    }, [COUPE, SEDAN, BOAT], { timeout: 25000 });
+    await page.waitForFunction(([coupe, sedan, suv, sup, boat]) => {
+      return [coupe, sedan, suv, sup, boat].every((u) => {
+        const f = __T.MODELS.files.get(u);
+        return f && f.state === "ready";
+      });
+    }, [COUPE, SEDAN, SUV, SUPER, BOAT], { timeout: 25000 });
 
     expect(loaderReqs.length).toBe(1);
 

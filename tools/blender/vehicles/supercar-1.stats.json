@@ -1,0 +1,76 @@
+{
+  "asset": "supercar-1.glb",
+  "blender_version": "5.3.0",
+  "bytes": 171636,
+  "sha256": "46135348efacefe16137affdca66fd04c8a7a0d0e5efa77e27b7b8418ea397d3",
+  "meshes": 3,
+  "triangles": 3720,
+  "triangles_by_mesh": {
+    "Body": 1616,
+    "Trim": 1944,
+    "Glass": 160
+  },
+  "vertices": 2058,
+  "bounds_gltf_m": {
+    "x": [
+      -1.05,
+      1.05
+    ],
+    "y": [
+      0.185,
+      1.297
+    ],
+    "z": [
+      -2.395,
+      2.311
+    ]
+  },
+  "budgets": {
+    "max_bytes": 200000,
+    "max_triangles": 5000,
+    "max_meshes": 3
+  },
+  "meta": {
+    "archetype": "supercar",
+    "game_shape": "super",
+    "wheelbase_half": 1.42,
+    "wheel_radius": 0.36,
+    "track_half": 0.93,
+    "anchors": {
+      "front_plate": [
+        0.0,
+        0.31,
+        2.302
+      ],
+      "rear_plate": [
+        0.0,
+        0.54,
+        -2.375
+      ],
+      "headlights": [
+        [
+          0.64,
+          0.58,
+          2.18
+        ],
+        [
+          -0.64,
+          0.58,
+          2.18
+        ]
+      ],
+      "taillights": [
+        [
+          0.66,
+          0.84,
+          -2.375
+        ],
+        [
+          -0.66,
+          0.84,
+          -2.375
+        ]
+      ]
+    }
+  }
+}

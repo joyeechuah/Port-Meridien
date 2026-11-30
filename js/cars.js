@@ -711,7 +711,15 @@ const CAR_GLB_SPECS={
   sedan:{url:"assets/models/vehicles/luxury-sedan-1.glb",
     plates:[[0,.33,2.362],[0,.62,-2.378]],
     head:[[.60,.65,2.28],[-.60,.65,2.28]],headSize:[.28,.08],
-    tail:[[.58,.81,-2.375],[-.58,.81,-2.375]],tailSize:[.36,.075]}
+    tail:[[.58,.81,-2.375],[-.58,.81,-2.375]],tailSize:[.36,.075]},
+  suv:{url:"assets/models/vehicles/suv-1.glb",
+    plates:[[0,.49,2.452],[0,.74,-2.478]],
+    head:[[.70,.85,2.38],[-.70,.85,2.38]],headSize:[.34,.09],
+    tail:[[.68,1.05,-2.478],[-.68,1.05,-2.478]],tailSize:[.40,.08]},
+  super:{url:"assets/models/vehicles/supercar-1.glb",
+    plates:[[0,.31,2.302],[0,.54,-2.375]],
+    head:[[.64,.58,2.18],[-.64,.58,2.18]],headSize:[.32,.07],
+    tail:[[.66,.84,-2.375],[-.66,.84,-2.375]],tailSize:[.38,.07]}
 };
 const CAR_GLB={ready:false,models:/** @type {Record<string, any>} */({}),warm:null,lightTex:null,lampGeo:null,geos:new Set(),mats:new Set(),texs:new Set()};
 const GLB_TINT_OP=[.36,.56,.78];
