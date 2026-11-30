@@ -51,9 +51,16 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
       const glbMeshes = car.shell.children.filter((o) => o.isMesh && o.userData.glbPart).length;
       const wheelCount = car.wheels.length;
       const glbActive = car.glbActive;
+      // Add car to scene and actually render replacement materials before checking shader program count
+      car.G.position.copy(T.camera.position).add(new THREE.Vector3(0, 0, -6));
+      T.scene.add(car.G);
+      T.renderer.render(T.scene, T.camera);
       T.disposeHeroCar(car);
-      // Rebuild once more to verify shared GLB buffers survived disposal
+      // Rebuild once more and render to verify shared GLB buffers survived disposal and compile zero extra shaders
       const car2 = T.buildHeroCar(gtDef, 0x33aa55);
+      car2.G.position.copy(T.camera.position).add(new THREE.Vector3(0, 0, -6));
+      T.scene.add(car2.G);
+      T.renderer.render(T.scene, T.camera);
       const body2 = car2.shell.children.find((o) => o.isMesh && o.userData.glbPart === "Body");
       const survived = car2.glbActive && !!body2 && body2.geometry.attributes.position.count > 100;
       T.disposeHeroCar(car2);

@@ -54,18 +54,139 @@ test.describe("GLB car models keep the hero car's parts", () => {
       const a = T.buildHeroCar(cd, 0x2266aa), b = T.buildHeroCar(cd, 0x2266aa);
       const beforeCol = b.glass.material.color.getHex();
       const beforeOp = b.glass.material.opacity;
-      T.modsInPlace(a, Object.assign({}, T.MOD_STOCK, { roof: 2, tint: 2 }));
+      const inPlaceTint = T.modsInPlace(a, Object.assign({}, T.MOD_STOCK, { tint: 2 }));
       const afterCol = b.glass.material.color.getHex();
       const afterOp = b.glass.material.opacity;
       const aOp = a.glass.material.opacity;
       const shared = a.glass.material === b.glass.material;
+      // Requesting a contrast roof on a GLB car must signal rebuild rather than silently discarding roof customization
+      const inPlaceRoof = T.modsInPlace(a, Object.assign({}, T.MOD_STOCK, { roof: 2, tint: 2 }));
       T.disposeHeroCar(a); T.disposeHeroCar(b);
-      return { beforeCol, afterCol, beforeOp, afterOp, aOp, shared };
+      return { beforeCol, afterCol, beforeOp, afterOp, aOp, shared, inPlaceTint, inPlaceRoof };
     });
+    expect(r.inPlaceTint).toBe(true);
+    expect(r.inPlaceRoof).toBe(false);
     expect(r.shared).toBe(false);
     expect(r.afterCol).toBe(r.beforeCol);
     expect(r.afterOp).toBe(r.beforeOp);
     expect(r.aOp).toBeGreaterThan(r.beforeOp);
+  });
+
+  test("GLB-R04: liveries, race numbers, contrast roofs, and all supported GLB customizations are preserved visibly", async ({ game, page }) => {
+    await openGlb(game, page);
+    const r = await game.eval(() => {
+      const T = __T, cd = T.CARS.find((c) => c.shape === "gt");
+      // 1. Supported GLB customizations stay on GLB body (paint, finish, tint, rims, calipers, exhausts, wing, plate)
+      const styled = T.buildHeroCar(cd, 0x2266aa, Object.assign({}, T.MOD_STOCK, {
+        fin: 2, tint: 2, rim: 2, rimC: 1, cal: 2, wing: 3, exh: 2, exhC: 1, plate: "PM 2026"
+      }));
+      const styledOk = styled.glbActive && styled.mods.fin === 2 && styled.mods.plate === "PM 2026"
+        && styled.refs.tips.length === 4 && styled.refs.plates.length === 2;
+      T.disposeHeroCar(styled);
+
+      // 2. Livery (liv: 1 Twin Stripes) keeps procedural body with visible livery overlay meshes (never silently stripped)
+      const striped = T.buildHeroCar(cd, 0x2266aa, Object.assign({}, T.MOD_STOCK, { liv: 1, livC: 1 }));
+      const stripedLivMeshes = [];
+      striped.G.traverse((o) => { if (o.isMesh && striped.refs.livMats.includes(o.material)) stripedLivMeshes.push(o); });
+      const stripedOk = !striped.glbActive && stripedLivMeshes.length > 0 && striped.mods.liv === 1;
+      T.disposeHeroCar(striped);
+
+      // 3. Race number (liv: 3, num: 42) renders livery meshes on both sides
+      const racer = T.buildHeroCar(cd, 0xcc2222, Object.assign({}, T.MOD_STOCK, { liv: 3, livC: 0, num: 42 }));
+      const racerLivMeshes = [];
+      racer.G.traverse((o) => { if (o.isMesh && racer.refs.livMats.includes(o.material)) racerLivMeshes.push(o); });
+      const racerOk = !racer.glbActive && racerLivMeshes.length >= 2 && racer.mods.num === 42;
+      T.disposeHeroCar(racer);
+
+      // 4. Contrast roof (roof: 2) renders distinct roof color instead of silently dropping it
+      const roofed = T.buildHeroCar(cd, 0x2266aa, Object.assign({}, T.MOD_STOCK, { roof: 2 }));
+      const roofOk = !roofed.glbActive && roofed.glass.material.color.getHex() !== roofed.bodyM.color.getHex();
+      T.disposeHeroCar(roofed);
+
+      // 5. Reverting liv/roof to stock via rebuildCar restores GLB body cleanly
+      T.save.owned = Array.from(new Set([...T.save.owned, cd.id]));
+      T.save.mods[cd.id] = { liv: 1, livC: 1 };
+      const rebuiltLiv = T.rebuildCar(cd.id, Object.assign({}, T.MOD_STOCK, { liv: 1, livC: 1 }));
+      const wasProcWithLiv = !rebuiltLiv.glbActive;
+      delete T.save.mods[cd.id];
+      const rebuiltStock = T.rebuildCar(cd.id, Object.assign({}, T.MOD_STOCK));
+      const restoredGlb = rebuiltStock.glbActive;
+
+      return { styledOk, stripedOk, racerOk, roofOk, wasProcWithLiv, restoredGlb };
+    });
+    expect(r).toEqual({
+      styledOk: true, stripedOk: true, racerOk: true, roofOk: true,
+      wasProcWithLiv: true, restoredGlb: true,
+    });
+  });
+
+  test("GLB-R08: rendering GLB replacement materials compiles zero extra shaders and leaks zero GPU memory across repeated rebuilds", async ({ game, page }) => {
+    await openGlb(game, page);
+    const r = await game.eval(() => {
+      const T = __T, cd = T.CARS.find((c) => c.shape === "gt");
+      // Place a rendered GLB car in view of the camera so all replacement materials are actually drawn
+      const warmProbe = T.buildHeroCar(cd, 0x2266aa);
+      warmProbe.G.position.copy(T.camera.position).add(new THREE.Vector3(0, 0, -6));
+      T.scene.add(warmProbe.G);
+      T.renderer.render(T.scene, T.camera);
+      const progsAfterFirstRender = T.renderer.info.programs ? T.renderer.info.programs.length : 0;
+      const memBefore = { g: T.renderer.info.memory.geometries, t: T.renderer.info.memory.textures };
+      T.disposeHeroCar(warmProbe);
+
+      // Repeated build -> add to scene -> render -> dispose cycles must compile zero new programs & leak zero geometries/textures
+      for (let i = 0; i < 6; i++) {
+        const c = T.buildHeroCar(cd, 0x114488 + i * 0x111111);
+        c.G.position.copy(T.camera.position).add(new THREE.Vector3(0, 0, -6));
+        T.scene.add(c.G);
+        T.renderer.render(T.scene, T.camera);
+        T.disposeHeroCar(c);
+      }
+      const progsAfterCycles = T.renderer.info.programs ? T.renderer.info.programs.length : 0;
+      const memAfter = { g: T.renderer.info.memory.geometries, t: T.renderer.info.memory.textures };
+      return { progsAfterFirstRender, progsAfterCycles, memBefore, memAfter };
+    });
+    expect(r.progsAfterCycles).toBe(r.progsAfterFirstRender);
+    expect(r.memAfter.g).toBeLessThanOrEqual(r.memBefore.g);
+    expect(r.memAfter.t).toBeLessThanOrEqual(r.memBefore.t);
+  });
+
+  test("GLB-R10: delayed GLB loading upgrades already-spawned multiplayer peer cars", async ({ game, page }) => {
+    let releaseGlb;
+    const gate = new Promise((res) => { releaseGlb = res; });
+    await page.route("**/assets/models/vehicles/sports-coupe-1.glb", async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await game.open({ path: "/index.html?models=glb" });
+    await game.waitState("GARAGE");
+    await game.driveOut();
+
+    // Spawn a remote peer driving a GT coupe BEFORE sports-coupe-1.glb resolves
+    const before = await game.eval(() => {
+      const T = __T;
+      const gt = T.CARS.find((c) => c.shape === "gt");
+      const peer = { uid: "p-glb", buf: [], model: null, key: "", tag: null, name: "Peer", phase: 0, seen: 0, shown: true };
+      T.NET.peers.set(peer.uid, peer);
+      T.netModel(peer, { m: 0, c: gt.id, p: 0x336699 });
+      return { hasModel: !!peer.model, hasCar: !!(peer.model && peer.model.car), glbBefore: !!(peer.model && peer.model.car && peer.model.car.glbActive) };
+    });
+    expect(before.hasModel).toBe(true);
+    expect(before.glbBefore).toBe(false);
+
+    // Release delayed GLB and confirm the live peer car upgrades cleanly in place
+    releaseGlb();
+    await page.waitForFunction((u) => {
+      const f = __T.MODELS.files.get(u);
+      return f && f.state === "ready";
+    }, GT, { timeout: 25000 });
+
+    const after = await game.eval(() => {
+      const peer = __T.NET.peers.get("p-glb");
+      const ok = !!(peer && peer.model && peer.model.car && peer.model.car.glbActive);
+      if (peer) { __T.netDropModel(peer); __T.NET.peers.delete("p-glb"); }
+      return ok;
+    });
+    expect(after).toBe(true);
   });
 
   test("sports-coupe and luxury-sedan wheel arches align over the game's wheels", async ({ game, page }) => {

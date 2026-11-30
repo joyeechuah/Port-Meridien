@@ -533,9 +533,11 @@ function trimCache(map,n,inUse,free){
 // options that only change a colour, a material or a texture are changed on the car where it is; the others (a rim style,
 // spoiler, exhaust layout or livery) build the model again
 const MOD_REBUILD=["rim","wing","exh","liv"];
+function carGlbSupports(mods){return !mods||(!mods.liv&&!mods.roof)}
 function modsInPlace(c,to){
   const M=c.mods,R=c.refs;if(!R)return false;
   if(MOD_REBUILD.some(k=>M[k]!==to[k])||(to.liv===3&&M.num!==to.num))return false;
+  if(CAR_GLB.models[c.glbShape||c.shape]&&carGlbSupports(M)!==carGlbSupports(to))return false;
   if(M.fin!==to.fin)(c.glbActive?[c.bodyM]:[c.bodyM,c.glass.material,...R.livMats]).forEach(m=>applyFinish(m,to.fin));
   if(M.roof!==to.roof&&!c.glbActive){const r=MOD_ROOF[to.roof];c.glass.material.color.copy(r===null?c.bodyM.color:new THREE.Color(r))}
   if(M.rimC!==to.rimC)R.rimMeshes.forEach(m=>m.material=R.Mt.rims[to.rimC]||R.Mt.rim);
@@ -757,14 +759,16 @@ function carGlbWarm(){
   tg.setAttribute("uv",new THREE.Float32BufferAttribute([0,0,1,0,0,1],2));
   tg.setAttribute("color",new THREE.Float32BufferAttribute([1,1,1,1,1,1,1,1,1],3));
   const grp=new THREE.Group();grp.position.set(0,-999,0);
-  for(const m of [paintBase,trimMat,glassMat]){const o=new THREE.Mesh(tg,m);o.frustumCulled=false;grp.add(o)}
+  for(const m of [paintBase,trimMat,glassMat]){const o=new THREE.Mesh(tg,m);o.castShadow=o.receiveShadow=m!==glassMat;o.frustumCulled=false;grp.add(o)}
+  const lampWarmM=new THREE.MeshBasicMaterial({color:0xffffff,map:carGlbLightTex(),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
+  const lampO=new THREE.Mesh(CAR_GLB.lampGeo,lampWarmM);lampO.frustumCulled=false;grp.add(lampO);
   scene.add(grp);
-  CAR_GLB.warm={paintBase,trimMat,glassMat,grp,tg,dLin,dCol,hasPalette:false};
+  CAR_GLB.warm={paintBase,trimMat,glassMat,lampWarmM,grp,tg,dLin,dCol,hasPalette:false};
   return grp;
 }
 function carGlbApply(car){
-  const P=car&&CAR_GLB.models[car.shape];
-  if(!P||car.glbActive)return false;
+  const P=car&&CAR_GLB.models[car.glbShape||car.shape];
+  if(!P||car.glbActive||!carGlbSupports(car.mods))return false;
   const sh=carShared(),oldPaint=car.bodyM.color.clone(),R=car.refs,parts=R&&R.parts,Mt=R&&R.Mt;
   const keepPlate=new Set((R&&R.plates)||[]),keepTip=new Set((R&&R.tips)||[]);
   // Remove only procedural body/livery/light-slice/mirror meshes so plates, exhaust tips and rear wings stay intact
@@ -877,6 +881,7 @@ function carGlbInit(){
       f.state="ready";
       for(const id in carMeshes)carGlbApply(carMeshes[id]);
       for(const id in showMeshes)carGlbApply(showMeshes[id]);
+      if(typeof netCarChanged==="function")netCarChanged(shape);
       if(shape==="police"){for(const t of TRAFFIC)if(t.cop)trafficGlbApply(t,"police")}
       else if(shape==="van"){TRAFFIC.forEach((t,i)=>{if(!t.cop&&t.shape==="sedan"&&i%4===1)trafficGlbApply(t,"van")})}
       else if(shape==="sedan"){TRAFFIC.forEach((t,i)=>{if(!t.cop&&t.shape==="sedan"&&i%4!==1)trafficGlbApply(t,"sedan")})}
@@ -914,8 +919,8 @@ function buildHeroCar(cd,color,mods){
   if(!pr.open){add(B(cw-.08,.04,1.5),headlinerM,0,pr.roof-.04,pr.roofF-.7,0,0,inside);add(B(.24,.07,.03),darkInM,0,pr.roof-.12,pr.roofF-.12,0,0,inside)}
   else add(B(cw-.2,.05,.05),darkInM,0,pr.roof-.02,pr.roofF+.05,0,0,inside);
   const car={G,damageSmoke:createDamageSmoke(G),id:cd.id,wheels:w.wheels,front:w.front,tailM,headM,glass,shell,inside,steerWheel:sw,bodyM:body,wr:pr.wr,wb:pr.wb,tr:pr.tr,
-    eye:new V3(dx,Math.max(pr.eye+.03,wy+.24),ez),front_z:pr.front,shape:cd.shape,paint:L.paint,q,mods:L.mods,refs:L.refs,glbActive:false};
-  if(CAR_GLB.models[cd.shape])carGlbApply(car);
+    eye:new V3(dx,Math.max(pr.eye+.03,wy+.24),ez),front_z:pr.front,shape:cd.shape,glbShape:cd.glbShape||cd.shape,paint:L.paint,q,mods:L.mods,refs:L.refs,glbActive:false};
+  if(CAR_GLB.models[car.glbShape])carGlbApply(car);
   return car;
 }
 
