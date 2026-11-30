@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const { test } = require("node:test");
 const { createDrivingSim } = require("./support/sim");
 const { measureBends, measureJunctions } = require("./support/drive-scenarios");
@@ -34,4 +35,21 @@ test("country T-junctions at nodes 1 and 2 from 180 and 200 km/h", () => {
     assert.deepEqual(turns.map(turn => turn.n), [1, 1, 2, 2]);
     for (const turn of turns) assert.ok(turn.made, JSON.stringify({speed, ...turn}));
   }
+});
+
+test("physics simulator loads and executes identically on Windows CRLF checkouts", () => {
+  const origRead = fs.readFileSync;
+  fs.readFileSync = function (filePath, opts) {
+    const out = origRead.call(this, filePath, opts);
+    return typeof out === "string" ? out.replace(/\r?\n/g, "\r\n") : out;
+  };
+  let sim;
+  try {
+    sim = createDrivingSim();
+  } finally {
+    fs.readFileSync = origRead;
+  }
+  const turns = measureJunctions(sim, 180);
+  assert.deepEqual(turns.map(turn => turn.n), [1, 1, 2, 2]);
+  for (const turn of turns) assert.ok(turn.made, JSON.stringify(turn));
 });
