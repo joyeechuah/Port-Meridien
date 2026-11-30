@@ -305,8 +305,65 @@ function footModel(){
     const thumb=part(el,new THREE.CylinderGeometry(.0085,.011,.046,8),skin,-s*.017,-.264,.028);thumb.rotation.set(-.45,0,s*.22);
     arms.push(sh);elbows.push(el);
   }
-  G.visible=false;scene.add(G);dress(OUTFITS.find(o=>o.id===save.outfit));
-  return FOOT.m={G,legs,arms,knees,elbows,dress,face:{m:faceM,tex:faceT,t:2+Math.random()*3,shut:false}};
+  G.visible=false;scene.add(G);
+  const dressAll=o=>{dress(o);charGlbDress(o)};
+  dressAll(OUTFITS.find(o=>o.id===save.outfit));
+  const out=FOOT.m={G,legs,arms,knees,elbows,dress:dressAll,face:{m:faceM,tex:faceT,t:2+Math.random()*3,shut:false}};
+  if(CHAR_GLB.on)charGlbInit();
+  return out;
+}
+/* ---------- experimental rigged humanoid GLB prototype (?models=glb&char=glb, off by default) ---------- */
+const CHAR_MODEL="assets/models/characters/humanoid-proto-1.glb";
+const CHAR_GLB={on:MODELS.on&&/[?&]char=glb\b/.test(location.search),ready:false,root:null,mixer:null,
+  actions:/** @type {Record<string, any>} */({}),active:"",topM:null,botM:null,clips:/** @type {string[]} */([])};
+function charGlbDress(o){
+  if(!o||!CHAR_GLB.ready)return;
+  if(CHAR_GLB.topM)CHAR_GLB.topM.color.setHex(o.shirt);
+  if(CHAR_GLB.botM)CHAR_GLB.botM.color.setHex(o.pants);
+}
+function charGlbPlay(name,fade=.18){
+  if(!CHAR_GLB.ready||!CHAR_GLB.actions[name]||CHAR_GLB.active===name)return;
+  const next=CHAR_GLB.actions[name],prev=CHAR_GLB.actions[CHAR_GLB.active];
+  next.reset().play();
+  if(prev&&fade>0)prev.crossFadeTo(next,fade,false);
+  else if(prev)prev.stop();
+  CHAR_GLB.active=name;
+}
+function charGlbUpdate(dt,speed){
+  if(!CHAR_GLB.ready||!CHAR_GLB.mixer)return;
+  const want=SIT.on?"Sit":speed>=3.4?"Run":speed>=.35?"Walk":"Idle";
+  charGlbPlay(want,.18);
+  CHAR_GLB.mixer.update(Math.min(.05,Math.max(0,dt)));
+}
+function charGlbInit(){
+  if(!CHAR_GLB.on||CHAR_GLB.ready)return;
+  return loadModel(CHAR_MODEL).then(g=>modelsReady().then(()=>{
+    const f=MODELS.files.get(CHAR_MODEL);
+    if(!g||!g.scene||!f||f.state!=="loaded")return;
+    try{
+      const names=new Set();
+      g.scene.traverse(o=>{
+        if(!o.isMesh)return;
+        o.castShadow=o.receiveShadow=true;
+        o.frustumCulled=false;
+        names.add(o.name);
+        if(o.name==="TopGarment")CHAR_GLB.topM=o.material;
+        else if(o.name==="BottomGarment")CHAR_GLB.botM=o.material;
+      });
+      if(!names.has("SkinBody")||!names.has("TopGarment"))throw new Error("expected SkinBody and TopGarment skinned meshes");
+      const mixer=new THREE.AnimationMixer(g.scene);
+      const actions={};const clips=[];
+      for(const clip of (g.animations||[])){actions[clip.name]=mixer.clipAction(clip);clips.push(clip.name)}
+      for(const req of ["Idle","Walk","Run","Sit"])if(!actions[req])throw new Error("missing animation clip: "+req);
+      const m=FOOT.m||footModel();
+      for(const ch of m.G.children)ch.visible=false;
+      m.G.add(g.scene);
+      CHAR_GLB.root=g.scene;CHAR_GLB.mixer=mixer;CHAR_GLB.actions=actions;CHAR_GLB.clips=clips;CHAR_GLB.ready=true;
+      charGlbDress(OUTFITS.find(o=>o.id===save.outfit));
+      charGlbPlay("Idle",0);
+      f.state="ready";
+    }catch(err){modelFree(g.scene);modelFailed(CHAR_MODEL,err)}
+  }));
 }
 /* ---------- the house on foot: in through the garage door, round your cars, up the stairs to the room ----------
    In the garage's own frame (js/world.js buildHouse: x across, z from the door into the room, y up from its floor).
@@ -629,9 +686,8 @@ function footPlace(dt,speed=Math.abs(FOOT.v)){
   m.elbows[0].rotation.x=-(.18+amp*.75)+(1-move)*(-.05+breath*.02);
   m.elbows[1].rotation.x=-(.18+amp*.75)+(1-move)*(-.09-breath*.02);
   // a slight bob with each step (feet stay grounded when stopped)
-  m.G.rotation.z=Math.sin(FOOT.ph)*amp*.028;
-  m.G.rotation.x=amp*.065;
-  m.G.position.y+=Math.abs(Math.cos(FOOT.ph))*Math.min(.05,speed*.012);
+  if(CHAR_GLB.ready){m.G.rotation.z=0;m.G.rotation.x=0;charGlbUpdate(dt,speed)}
+  else{m.G.rotation.z=Math.sin(FOOT.ph)*amp*.028;m.G.rotation.x=amp*.065;m.G.position.y+=Math.abs(Math.cos(FOOT.ph))*Math.min(.05,speed*.012)}
 }
 // the lowest the on-foot camera may be at (x,z) to stay clear of the cars standing there (yours, the ones you left,
 // traffic): over a car, or within a metre of one, it rises above the roof. It used to swing down through your parked

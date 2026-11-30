@@ -106,3 +106,19 @@ Run verification tests:
 ```sh
 npx playwright test tests/vehicle-glb-asset.spec.js tests/vehicle-glb.spec.js
 ```
+
+## Experimental Rigged Humanoid Prototype (`humanoid-proto-1.glb`)
+
+`humanoid_proto.py` generates `assets/models/characters/humanoid-proto-1.glb`: an original 1.76 m rigged Mediterranean humanoid with a 19-bone reusable Armature, 5 modular skinned meshes (`SkinBody` with 3D facial geometry, `Hair`, `TopGarment`, `BottomGarment`, `Footwear`), and 4 embedded looping animations (`Idle`, `Walk`, `Run`, `Sit`). See [docs/CHARACTER_GLB_ARCHITECTURE.md](../../docs/CHARACTER_GLB_ARCHITECTURE.md) for modular clothing and reusable NPC architecture details.
+
+Reproduce and verify determinism (Blender 5.3, from repository root):
+
+```sh
+blender --background --factory-startup --python tools/blender/humanoid_proto.py -- --verify-deterministic
+```
+
+Add `--renders <dir>` to render `Idle`, `Walk`, `Run`, and `Sit` studio poses.
+
+- **Opt-in experimental flag:** `?models=glb&char=glb` (off by default; neither default gameplay nor plain `?models=glb` requests it).
+- **Budget:** `155,940 B` (`152.3 KB <= 200 KB`), `2,002` triangles (`<= 5,000`), `19` bones, `5` modular skinned meshes, plain glTF 2.0 (no Draco/meshopt/WASM), SHA-256 `bcd5656d5361f29192d710cbf1892d207f69985f4fe99c49396f74c27762433c`.
+- **Verification tests:** `npx playwright test tests/character-glb.spec.js`.
