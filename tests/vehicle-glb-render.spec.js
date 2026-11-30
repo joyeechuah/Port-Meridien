@@ -13,12 +13,8 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
     await page.route((u) => u.pathname === GT, async (r) => { await held; return r.continue().catch(() => {}); });
 
     await game.open({ render: true, path: "/index.html?scale=1&models=glb" });
-    await game.driveOut();
-    await game.noRender();
-    await game.park();
-
-    // Capture all WebGL program IDs present after boot warm-up and initial procedural drive frames
-    const before = await game.eval(() => {
+    // Capture the true boot warm-up program snapshot BEFORE any procedural driving frames run
+    const boot = await game.eval(() => {
       const T = __T;
       const matProgs = (m) => [...(T.renderer.properties.get(m).programs || new Map()).values()].map((p) => p.id);
       const W = T.CAR_GLB.warm;
@@ -31,6 +27,14 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
         } : null,
       };
     });
+    expect(boot.warm).not.toBeNull();
+    expect(boot.warm.paint.length).toBeGreaterThan(0);
+    expect(boot.warm.trim.length).toBeGreaterThan(0);
+    expect(boot.warm.glass.length).toBeGreaterThan(0);
+
+    await game.driveOut();
+    await game.noRender();
+    await game.park();
 
     // Release delayed GT GLB so it swaps onto the live GT car in the scene
     release();
@@ -86,7 +90,7 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
 
     test.info().annotations.push({
       type: "shader-probe",
-      description: JSON.stringify({ beforeWarm: before.warm, beforeCount: before.all.length, after }),
+      description: JSON.stringify({ bootWarm: boot.warm, bootCount: boot.all.length, after }),
     });
     expect(after.glErr).toBe(0);
     expect(after.drawn.body).toBeGreaterThan(0);
@@ -94,10 +98,11 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
     expect(after.drawn.glass).toBeGreaterThan(0);
     expect(after.drawn.head).toBeGreaterThan(0);
     expect(after.drawn.tail).toBeGreaterThan(0);
-    const beforeSet = new Set(before.all.map((p) => p.id));
-    expect(after.partProgs.body.every((id) => beforeSet.has(id)), "GT body program must be warmed up at boot").toBe(true);
-    expect(after.partProgs.trim.every((id) => beforeSet.has(id)), "GT trim program must be warmed up at boot").toBe(true);
-    expect(after.partProgs.glass.every((id) => beforeSet.has(id)), "GT glass program must be warmed up at boot").toBe(true);
+    const bootSet = new Set(boot.all.map((p) => p.id));
+    for (const part of ["body", "trim", "glass", "head", "tail"]) {
+      expect(after.partProgs[part].length, `GT ${part} must report active WebGL programs`).toBeGreaterThan(0);
+      expect(after.partProgs[part].every((id) => bootSet.has(id)), `GT ${part} program must be warmed up at boot`).toBe(true);
+    }
     expect(after.added).toEqual([]);
   });
 });
