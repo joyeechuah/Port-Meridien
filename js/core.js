@@ -65,12 +65,12 @@ const CARS=[
 ];
 // Cars taken from traffic aren't yours: each stands in under a made-up id ("st0"...) that borrows a model and its
 // figures from one of the game's cars, in the traffic car's colour. They never reach the save or the garage.
-const STREET_EXTRA={
-  van:{id:"van",mk:"Meridien",md:"Cargo Van",yr:2022,cls:"C1",price:0,top:176,acc:.42,grip:.64,body:0xedece6,shape:"sedan",glbShape:"van",wing:null}
-};
+const STREET_EXTRA=new Map([
+  ["van",{id:"van",mk:"Meridien",md:"Cargo Van",yr:2022,cls:"C1",price:0,top:176,acc:.42,grip:.64,body:0xedece6,shape:"sedan",glbShape:"van",wing:null}]
+]);
 const LEFT=[];           // cars standing in the world that nobody is driving (see ON FOOT, taking cars)
 const STREET=new Map();   // made-up id -> {base: the car it borrows from, paint, car: that car's data under the made-up id}
-const carById=id=>{const st=STREET.get(id);return st?st.car:STREET_EXTRA[id]||CARS.find(c=>c.id===id)||CARS[0]};
+const carById=id=>{const st=STREET.get(id);return st?st.car:STREET_EXTRA.get(id)||CARS.find(c=>c.id===id)||CARS[0]};
 /* car customisation: every option is an index into its list; a car's save keeps only what differs from stock */
 const MOD_OPTS={
   fin:{n:"FINISH",p:4000,o:["METALLIC","GLOSS","MATTE","PEARL"]},

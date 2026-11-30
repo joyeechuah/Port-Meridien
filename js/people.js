@@ -574,7 +574,7 @@ function takeTraffic(t){
   if(!id){LEFT.pop();return false}
   if(t.c&&t.c.glbKind==="van"){
     const paint=t.c.glbPaint!==undefined?t.c.glbPaint:0xedece6;
-    STREET.set(id,{base:"van",paint,car:Object.assign({},STREET_EXTRA.van,{id,body:paint})});
+    STREET.set(id,{base:"van",paint,car:Object.assign({},STREET_EXTRA.get("van"),{id,body:paint})});
   }else{
     const pool=STREET_BASE[t.shape]||STREET_BASE.sedan,base=pool[TRAFFIC.indexOf(t)%pool.length];
     STREET.set(id,{base,paint:t.col,car:Object.assign({},CARS.find(c=>c.id===base),{id})});

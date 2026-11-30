@@ -65,3 +65,37 @@ test("peer receiving a Cargo Van packet without ?models=glb uses the sedan proce
   });
   expect(r).toEqual({ id: "van", shape: "sedan", glbShape: "van", glbActive: false });
 });
+
+test("unknown and Object.prototype vehicle IDs safely fall back to the default car in carById() and netModel()", async ({ game }) => {
+  await game.open();
+  await game.driveOut();
+  const r = await game.eval(() => {
+    const T = __T;
+    const badIds = [
+      "constructor", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf",
+      "propertyIsEnumerable", "toLocaleString", "__proto__", "__defineGetter__",
+      "__defineSetter__", "__lookupGetter__", "__lookupSetter__", "unknown-car-id", "",
+    ];
+    const fallbackId = T.CARS[0].id;
+    const badLookup = [];
+    const badPeer = [];
+    for (const id of badIds) {
+      const cd = T.carById(id);
+      if (!cd || cd.id !== fallbackId || !cd.shape) badLookup.push({ id, got: typeof cd, shape: cd && cd.shape });
+      const peer = { key: "", model: null };
+      try {
+        T.netModel(peer, { m: 0, c: id, p: 0x336699 });
+        if (!peer.model || !peer.model.car || peer.model.car.id !== fallbackId || !peer.model.car.shape) {
+          badPeer.push({ id, gotId: peer.model?.car?.id, shape: peer.model?.car?.shape });
+        }
+      } catch (e) {
+        badPeer.push({ id, err: String(e) });
+      } finally {
+        T.netDropModel(peer);
+      }
+    }
+    return { badLookup, badPeer };
+  });
+  expect(r.badLookup).toEqual([]);
+  expect(r.badPeer).toEqual([]);
+});
