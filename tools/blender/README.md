@@ -72,28 +72,28 @@ model under the same name could be served stale beside new code. Update the stat
 `docs/ASSET_INVENTORY.md`, and run
 `npx playwright test tests/models.spec.js tests/models-asset.spec.js tests/models-render.spec.js`.
 
-## The hero GT coupé (`hero-coupe-1.glb`)
+## Reusable Vehicle Asset Pipeline (`tools/blender/vehicle_kit.py` & `build_vehicles.py`)
 
-`hero_coupe.py` makes `assets/models/hero-coupe-1.glb`: an original Mediterranean grand-tourer sports coupé matching the `gt` car class footprint (`PROF.gt`: wheelbase `2.80 m`, half-width `0.95 m`, wheel radius `0.36 m`, Y-up, nose toward `+Z`, road at `y = 0`). It reuses the same `?models=glb` loader in `js/core.js` (`MODELS`, `loadModel`, `modelsReady`, `modelFree`, `modelFailed`, `vendor/GLTFLoader.js`) as the harbour boat above.
+All experimental vehicle GLBs under `assets/models/vehicles/` are built by a single deterministic Blender 5.3 pipeline (`vehicle_kit.py` + `vehicles/*.py` specs + `build_vehicles.py` CLI). They reuse the shared `?models=glb` loader in `js/core.js` (`MODELS`, `loadModel`, `modelsReady`, `modelFree`, `modelFailed`, `vendor/GLTFLoader.js`) and share one 16×1 `metallicRoughness` + 16×1 `emissive` palette texture layout across all archetypes so swapping in multiple vehicle models compiles **zero extra WebGL shader programs**.
 
-Reproduce it (Blender 5.3, from the repository root):
+Reproduce all vehicles and verify byte-for-byte determinism (Blender 5.3, from the repository root):
 
 ```sh
-blender --background --factory-startup --python tools/blender/hero_coupe.py -- \
-  --out assets/models/hero-coupe-1.glb --stats tools/blender/hero-coupe-1.stats.json
+blender --background --factory-startup --python tools/blender/build_vehicles.py -- --all --verify-deterministic
 ```
 
-Repeated runs produce identical bytes (verified SHA-256 `5578a6c3992b8b896074f53f88347181a29e51fffa0ae2e2a224d2d04ddfc583`).
+Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `rear_3q`, `side`, `top_3q`), or `--vehicle <name>` to build a single archetype.
 
-### Vehicle budget & runtime integration
+### Vehicle budgets & runtime integration
 
-| Metric | Budget | Measured (`hero-coupe-1.glb`) |
-| --- | --- | --- |
-| File size (plain GLB, no Draco/WASM) | `<= 200 KB` | `70,052 B` (`68.4 KB`) |
-| Triangle count | `<= 5,000` | `1,248` |
-| Meshes / draw calls | `<= 3` | `3` (`BodyPaint`, `TrimDetails`, `Glass`) |
-| Dynamic paint & wheels | Preserved | `BodyPaint` dynamically tinted via `car.paint(hex)`; procedural animated wheels & brake calipers retained |
-| Shader warm-up | Zero runtime compile stutter | `carGlbWarm()` compiles matching stand-in materials inside `warmUp()` when `?models=glb` is active |
+| Vehicle (`assets/models/vehicles/`) | Game class | Size (`<= 200 KB`) | Triangles (`<= 5,000`) | Meshes (`<= 3`) | SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `sports-coupe-1.glb` | `gt` (hero coupé) | `173,684 B` (`169.6 KB`) | `3,884` (`Body` 1,632, `Trim` 2,092, `Glass` 160) | `3` | `c0cec514b557bb72caafdf6d1f1846e97fba0ce76a84787b1d946947365499d6` |
+| `luxury-sedan-1.glb` | `sedan` (hero & traffic) | `175,740 B` (`171.6 KB`) | `4,152` (`Body` 1,704, `Trim` 2,288, `Glass` 160) | `3` | `686b8b4e5b0781a07b0fb83544aa5c8a45693909ee3bdacf3e4e9d8ce14b9a43` |
+
+- **Preserved gameplay & customization**: exact `PROF` wheelbases/wheel-arch alignment, procedural animated wheels & brake calipers, customizable plates, exhaust tips, rear wings, dynamic paint + finish + per-car window tint, dynamic night headlights & brake lights (`headM`/`tailM`), Play Together multiplayer sync, and clean procedural fallbacks.
+- **Shader warm-up**: `carGlbWarm()` compiles matching stand-in materials inside `warmUp()` when `?models=glb` is active, and subsequent vehicle GLBs reuse the shared palette textures.
+- **Versioning**: when changing a vehicle's geometry, bump its filename version (`-2.glb`) and update `CAR_GLB_SPECS` in `js/cars.js` so browsers never pair a cached GLB with updated script anchors.
 
 Benchmark on a hardware GPU (Windows D3D11):
 
@@ -104,5 +104,5 @@ node tools/blender/measure-vehicle.cjs
 Run verification tests:
 
 ```sh
-npx playwright test tests/vehicle-glb-asset.spec.js tests/vehicle-glb.spec.js
+npx playwright test tests/vehicle-glb-asset.spec.js tests/vehicle-glb.spec.js tests/vehicle-glb-integration.spec.js
 ```
