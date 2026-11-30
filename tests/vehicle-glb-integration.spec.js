@@ -4,15 +4,16 @@ const { test, expect } = require("./support/game");
 
 const GT = "assets/models/vehicles/sports-coupe-1.glb";
 const SEDAN = "assets/models/vehicles/luxury-sedan-1.glb";
+const SUV = "assets/models/vehicles/suv-1.glb";
+const SUPER = "assets/models/vehicles/supercar-1.glb";
 
 async function openGlb(game, page) {
   await game.open({ path: "/index.html?models=glb" });
   await game.waitState("GARAGE");
-  await page.waitForFunction(([g, s]) => {
-    const fg = __T.MODELS.files.get(g);
-    const fs = __T.MODELS.files.get(s);
-    return fg && fg.state === "ready" && fs && fs.state === "ready";
-  }, [GT, SEDAN], { timeout: 25000 });
+  await page.waitForFunction((urls) => urls.every((u) => {
+    const f = __T.MODELS.files.get(u);
+    return f && f.state === "ready";
+  }), [GT, SEDAN, SUV, SUPER], { timeout: 25000 });
 }
 
 test.describe("GLB car models keep the hero car's parts", () => {
@@ -196,9 +197,9 @@ test.describe("GLB car models keep the hero car's parts", () => {
         };
         return { wr: pr.wr, front: archTop(pr.wb), rear: archTop(-pr.wb) };
       };
-      return { gt: checkShape("gt"), sedan: checkShape("sedan") };
+      return { gt: checkShape("gt"), sedan: checkShape("sedan"), suv: checkShape("suv"), super: checkShape("super") };
     });
-    for (const s of [r.gt, r.sedan]) {
+    for (const s of [r.gt, r.sedan, r.suv, r.super]) {
       for (const y of [s.front, s.rear]) {
         expect(y).toBeGreaterThan(2 * s.wr + 0.02);
         expect(y).toBeLessThan(2 * s.wr + 0.14);

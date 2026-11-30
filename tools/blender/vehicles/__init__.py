@@ -1,6 +1,6 @@
 """Registry of deterministic Port Meridien Blender vehicle specifications."""
 
-from vehicles import sports_coupe, luxury_sedan
+from vehicles import sports_coupe, luxury_sedan, suv, supercar
 
 VEHICLES = {
     "sports-coupe": {
@@ -16,5 +16,19 @@ VEHICLES = {
         "builder": luxury_sedan.build,
         "preview_paint": 0x3D4956,
         "shape": "sedan",
+    },
+    "suv": {
+        "out": "assets/models/vehicles/suv-1.glb",
+        "stats": "tools/blender/vehicles/suv-1.stats.json",
+        "builder": suv.build,
+        "preview_paint": 0x2F5241,
+        "shape": "suv",
+    },
+    "supercar": {
+        "out": "assets/models/vehicles/supercar-1.glb",
+        "stats": "tools/blender/vehicles/supercar-1.stats.json",
+        "builder": supercar.build,
+        "preview_paint": 0xD94E14,
+        "shape": "super",
     },
 }
