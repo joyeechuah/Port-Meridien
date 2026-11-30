@@ -92,6 +92,8 @@ Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `
 | `luxury-sedan-1.glb` | `sedan` (hero & traffic) | `175,740 B` (`171.6 KB`) | `4,152` (`Body` 1,704, `Trim` 2,288, `Glass` 160) | `3` | `686b8b4e5b0781a07b0fb83544aa5c8a45693909ee3bdacf3e4e9d8ce14b9a43` |
 | `suv-1.glb` | `suv` (hero SUV) | `185,424 B` (`181.1 KB`) | `4,228` (`Body` 1,580, `Trim` 2,488, `Glass` 160) | `3` | `240d7b06d46f8065177330aa8d4cb75ec0f879a51eaa0c567b721d1492763e39` |
 | `supercar-1.glb` | `super` (hero supercar) | `171,636 B` (`167.6 KB`) | `3,720` (`Body` 1,616, `Trim` 1,944, `Glass` 160) | `3` | `46135348efacefe16137affdca66fd04c8a7a0d0e5efa77e27b7b8418ea397d3` |
+| `police-cruiser-1.glb` | `police` (patrol cruiser) | `174,588 B` (`170.5 KB`) | `3,768` (`Body` 1,584, `Trim` 2,024, `Glass` 160) | `3` | `abe61a3a8a0b82a970e359a5718e92ac6097da79c6224c1df10669f96447cdc4` |
+| `delivery-van-1.glb` | `van` (traffic commercial van) | `146,492 B` (`143.1 KB`) | `3,444` (`Body` 1,672, `Trim` 1,676, `Glass` 96) | `3` | `28699ed2aff0d6fbce34e69ed3975d36c58807d3221f3ca972931eb677b1009b` |
 
 - **Preserved gameplay & customization**: exact `PROF` wheelbases/wheel-arch alignment, procedural animated wheels & brake calipers, customizable plates, exhaust tips, rear wings, dynamic paint + finish + per-car window tint, dynamic night headlights & brake lights (`headM`/`tailM`), Play Together multiplayer sync, and clean procedural fallbacks.
 - **Shader warm-up**: `carGlbWarm()` compiles matching stand-in materials inside `warmUp()` when `?models=glb` is active, and subsequent vehicle GLBs reuse the shared palette textures.

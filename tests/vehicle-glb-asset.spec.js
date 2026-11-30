@@ -31,6 +31,18 @@ const VEHICLES = [
     stats: path.join(ROOT, "tools", "blender", "vehicles", "supercar-1.stats.json"),
     script: "tools/blender/build_vehicles.py",
   },
+  {
+    name: "police-cruiser-1",
+    glb: path.join(ROOT, "assets", "models", "vehicles", "police-cruiser-1.glb"),
+    stats: path.join(ROOT, "tools", "blender", "vehicles", "police-cruiser-1.stats.json"),
+    script: "tools/blender/build_vehicles.py",
+  },
+  {
+    name: "delivery-van-1",
+    glb: path.join(ROOT, "assets", "models", "vehicles", "delivery-van-1.glb"),
+    stats: path.join(ROOT, "tools", "blender", "vehicles", "delivery-van-1.stats.json"),
+    script: "tools/blender/build_vehicles.py",
+  },
 ];
 
 for (const v of VEHICLES) {

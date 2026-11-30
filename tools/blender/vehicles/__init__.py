@@ -1,6 +1,6 @@
 """Registry of deterministic Port Meridien Blender vehicle specifications."""
 
-from vehicles import sports_coupe, luxury_sedan, suv, supercar
+from vehicles import sports_coupe, luxury_sedan, suv, supercar, police_cruiser, delivery_van
 
 VEHICLES = {
     "sports-coupe": {
@@ -30,5 +30,19 @@ VEHICLES = {
         "builder": supercar.build,
         "preview_paint": 0xD94E14,
         "shape": "super",
+    },
+    "police-cruiser": {
+        "out": "assets/models/vehicles/police-cruiser-1.glb",
+        "stats": "tools/blender/vehicles/police-cruiser-1.stats.json",
+        "builder": police_cruiser.build,
+        "preview_paint": 0xF1F2F4,
+        "shape": "police",
+    },
+    "delivery-van": {
+        "out": "assets/models/vehicles/delivery-van-1.glb",
+        "stats": "tools/blender/vehicles/delivery-van-1.stats.json",
+        "builder": delivery_van.build,
+        "preview_paint": 0xECECE8,
+        "shape": "van",
     },
 }

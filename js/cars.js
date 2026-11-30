@@ -719,7 +719,10 @@ const CAR_GLB_SPECS={
   super:{url:"assets/models/vehicles/supercar-1.glb",
     plates:[[0,.31,2.302],[0,.54,-2.375]],
     head:[[.64,.58,2.18],[-.64,.58,2.18]],headSize:[.32,.07],
-    tail:[[.66,.84,-2.375],[-.66,.84,-2.375]],tailSize:[.38,.07]}
+    tail:[[.66,.84,-2.375],[-.66,.84,-2.375]],tailSize:[.38,.07]},
+  police:{url:"assets/models/vehicles/police-cruiser-1.glb",
+    beacons:[[-.28,1.48,-.30],[.28,1.48,-.30]],beaconScale:[.40,.068,.18]},
+  van:{url:"assets/models/vehicles/delivery-van-1.glb"}
 };
 const CAR_GLB={ready:false,models:/** @type {Record<string, any>} */({}),warm:null,lightTex:null,lampGeo:null,geos:new Set(),mats:new Set(),texs:new Set()};
 const GLB_TINT_OP=[.36,.56,.78];
@@ -816,18 +819,27 @@ function carGlbApply(car){
   car.paint=c=>{paintMat.color.setHex(c)};
   return true;
 }
-function trafficGlbApply(t){
-  if(!t||t.cop||!t.c||t.c.glbActive)return false;
-  const P=CAR_GLB.models[t.shape];if(!P)return false;
+function trafficGlbApply(t,modelKey){
+  if(!t||!t.c||t.c.glbActive)return false;
+  const key=modelKey||(t.cop?"police":t.shape);
+  const P=CAR_GLB.models[key];if(!P)return false;
   const c=t.c,paintMat=envMat(P.paintBase.clone());
-  paintMat.color.setHex(t.col);paintMat.envMap=curCarEnv();
+  paintMat.color.setHex(key==="van"?(t.col&0x808080?0xedece6:0xd8dde2):t.col);paintMat.envMap=curCarEnv();
   const bodyMesh=new THREE.Mesh(P.bodyGeo,paintMat);bodyMesh.castShadow=bodyMesh.receiveShadow=true;bodyMesh.userData.glbPart="Body";
   const trimMesh=new THREE.Mesh(P.trimGeo,P.trimMat);trimMesh.castShadow=trimMesh.receiveShadow=true;trimMesh.userData.glbPart="Trim";
   const glassMesh=new THREE.Mesh(P.glassGeo,P.glassMat);glassMesh.userData.glbPart="Glass";
   if(c.bodyMesh){c.G.remove(c.bodyMesh);if(c.bodyM){TRAFFIC_MATS.delete(c.bodyM);CAR_ENV.mats.delete(c.bodyM);c.bodyM.dispose()}}
   if(c.cabMesh){c.G.remove(c.cabMesh);if(c.cabM){CAR_ENV.mats.delete(c.cabM);c.cabM.dispose()}}
+  if(t.cop&&c.copDecor){
+    const seenM=new Set();
+    for(const o of c.copDecor){c.G.remove(o);if(o.material&&!seenM.has(o.material)){seenM.add(o.material);o.material.dispose()}}
+    c.copDecor=[];
+    if(c.copBeacons&&P.spec.beacons){
+      c.copBeacons.forEach((b,i)=>{const pos=P.spec.beacons[i];if(pos){b.position.set(...pos);b.scale.set(...P.spec.beaconScale)}});
+    }
+  }
   c.G.add(bodyMesh,trimMesh,glassMesh);
-  c.bodyMesh=bodyMesh;c.cabMesh=glassMesh;c.bodyM=paintMat;c.cabM=P.glassMat;c.glbActive=true;
+  c.bodyMesh=bodyMesh;c.cabMesh=glassMesh;c.bodyM=paintMat;c.cabM=P.glassMat;c.glbActive=true;c.glbKind=key;
   return true;
 }
 // Reuses the shared ?models=glb loader in js/core.js (MODELS / loadModel / modelsReady / modelFree / modelFailed)
@@ -865,7 +877,9 @@ function carGlbInit(){
       f.state="ready";
       for(const id in carMeshes)carGlbApply(carMeshes[id]);
       for(const id in showMeshes)carGlbApply(showMeshes[id]);
-      for(const t of TRAFFIC)if(!t.cop&&t.shape===shape)trafficGlbApply(t);
+      if(shape==="police"){for(const t of TRAFFIC)if(t.cop)trafficGlbApply(t,"police")}
+      else if(shape==="van"){TRAFFIC.forEach((t,i)=>{if(!t.cop&&t.shape==="sedan"&&i%4===1)trafficGlbApply(t,"van")})}
+      else if(shape==="sedan"){TRAFFIC.forEach((t,i)=>{if(!t.cop&&t.shape==="sedan"&&i%4!==1)trafficGlbApply(t,"sedan")})}
     }catch(err){modelFree(g.scene);modelFailed(spec.url,err)}
   }))));
 }

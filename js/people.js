@@ -746,10 +746,12 @@ function initCops(){
     const c=buildTrafficCar(0xf1f2f4,"sedan"),G=c.G,y=TPROF.sedan.b.reduce((m,q)=>Math.max(m,q[1]),0);
     // a blue band along each side and a light bar on the roof (red on the left, blue on the right)
     const band=new THREE.MeshLambertMaterial({color:0x1d4fa8}),red=new THREE.MeshBasicMaterial({color:0x4a1010}),blue=new THREE.MeshBasicMaterial({color:0x10204a});
+    const copDecor=[],copBeacons=[];
     // (along the doors only: the body narrows towards the bonnet and the boot, where a band stood out from it)
-    for(const sx of[-1,1]){const b=new THREE.Mesh(GEO.box,band);b.scale.set(.04,.18,2.3);b.position.set(sx*.9,.7,.05);G.add(b)}
-    const bar=new THREE.Mesh(GEO.box,new THREE.MeshLambertMaterial({color:0x22262b}));bar.scale.set(1.15,.1,.3);bar.position.set(0,y+.05,-.25);G.add(bar);
-    for(const[sx,m]of[[-.3,red],[.3,blue]]){const l=new THREE.Mesh(GEO.box,m);l.scale.set(.5,.13,.24);l.position.set(sx,y+.15,-.25);G.add(l)}
+    for(const sx of[-1,1]){const b=new THREE.Mesh(GEO.box,band);b.scale.set(.04,.18,2.3);b.position.set(sx*.9,.7,.05);G.add(b);copDecor.push(b)}
+    const bar=new THREE.Mesh(GEO.box,new THREE.MeshLambertMaterial({color:0x22262b}));bar.scale.set(1.15,.1,.3);bar.position.set(0,y+.05,-.25);G.add(bar);copDecor.push(bar);
+    for(const[sx,m]of[[-.3,red],[.3,blue]]){const l=new THREE.Mesh(GEO.box,m);l.scale.set(.5,.13,.24);l.position.set(sx,y+.15,-.25);G.add(l);copBeacons.push(l)}
+    c.copDecor=copDecor;c.copBeacons=copBeacons;
     G.visible=false;scene.add(G);
     if(!OFFICER.m)OFFICER.m=pedModel(0,1,figureLook(0x1f2f4f,0x1a2233,0xc49a7a,0x151c2a,true));
     TRAFFIC.push({c,col:0xf1f2f4,shape:"sedan",e:null,lost:true,dir:1,s:0,lane:0,off:0,offCur:0,base:0,v:0,stopT:0,hitT:0,waitT:0,passT:0,pa:null,

@@ -10,6 +10,8 @@ const COUPE = "assets/models/vehicles/sports-coupe-1.glb";
 const SEDAN = "assets/models/vehicles/luxury-sedan-1.glb";
 const SUV = "assets/models/vehicles/suv-1.glb";
 const SUPER = "assets/models/vehicles/supercar-1.glb";
+const POLICE = "assets/models/vehicles/police-cruiser-1.glb";
+const VAN = "assets/models/vehicles/delivery-van-1.glb";
 const BOAT = "assets/models/harbour-boat-1.glb";
 
 test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
@@ -32,12 +34,10 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
     });
     await game.open({ path: "/index.html?models=glb" });
     await game.waitState("GARAGE");
-    await page.waitForFunction(([coupe, sedan, suv, sup, boat]) => {
-      return [coupe, sedan, suv, sup, boat].every((u) => {
-        const f = __T.MODELS.files.get(u);
-        return f && f.state === "ready";
-      });
-    }, [COUPE, SEDAN, SUV, SUPER, BOAT], { timeout: 25000 });
+    await page.waitForFunction((urls) => urls.every((u) => {
+      const f = __T.MODELS.files.get(u);
+      return f && f.state === "ready";
+    }), [COUPE, SEDAN, SUV, SUPER, POLICE, VAN, BOAT], { timeout: 25000 });
 
     expect(loaderReqs.length).toBe(1);
 
@@ -57,16 +57,18 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
       const body2 = car2.shell.children.find((o) => o.isMesh && o.userData.glbPart === "Body");
       const survived = car2.glbActive && !!body2 && body2.geometry.attributes.position.count > 100;
       T.disposeHeroCar(car2);
-      // Verify traffic sedans received GLB skin while police cars stay intact
+      // Verify traffic sedans & vans and police cruisers received GLB skins while preserving cop beacons
       const trafficSedans = T.TRAFFIC.filter((t) => !t.cop && t.shape === "sedan");
-      const sedanGlbCount = trafficSedans.filter((t) => t.c && t.c.glbActive).length;
-      const copsUntouched = T.TRAFFIC.filter((t) => t.cop).every((t) => !t.c.glbActive && t.lights && t.lights.length === 2);
+      const sedanGlbCount = trafficSedans.filter((t) => t.c && t.c.glbActive && t.c.glbKind === "sedan").length;
+      const vanGlbCount = trafficSedans.filter((t) => t.c && t.c.glbActive && t.c.glbKind === "van").length;
+      const cops = T.TRAFFIC.filter((t) => t.cop);
+      const copsGlb = cops.every((t) => t.c.glbActive && t.c.glbKind === "police" && t.lights && t.lights.length === 2 && t.c.copBeacons && t.c.copBeacons.length === 2);
       const progsAfter = T.renderer.info.programs ? T.renderer.info.programs.length : 0;
       return {
         glbActive, glbMeshes, wheelCount, paintedHex,
         wantHex: new THREE.Color(0xcc3322).getHex(),
         survived, progsBefore, progsAfter, boatSkin: !!T.BOAT.skin,
-        trafficSedans: trafficSedans.length, sedanGlbCount, copsUntouched,
+        trafficSedans: trafficSedans.length, sedanGlbCount, vanGlbCount, copsCount: cops.length, copsGlb,
       };
     });
 
@@ -77,8 +79,11 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
     expect(info.paintedHex).toBe(info.wantHex);
     expect(info.survived).toBe(true);
     expect(info.trafficSedans).toBeGreaterThan(0);
-    expect(info.sedanGlbCount).toBe(info.trafficSedans);
-    expect(info.copsUntouched).toBe(true);
+    expect(info.sedanGlbCount).toBeGreaterThan(0);
+    expect(info.vanGlbCount).toBeGreaterThan(0);
+    expect(info.sedanGlbCount + info.vanGlbCount).toBe(info.trafficSedans);
+    expect(info.copsCount).toBeGreaterThan(0);
+    expect(info.copsGlb).toBe(true);
     expect(info.progsAfter).toBe(info.progsBefore);
   });
 
