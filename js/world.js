@@ -689,7 +689,7 @@ function obstaclesNear(x,z,r,cb){ostamp++;for(let cx=Math.floor((x-r)/OC);cx<=Ma
 
 /* ================================================================ SCENERY (merged per 320 m tile) */
 const TILE=320,tiles=new Map();
-function tileOf(x,z){const k=Math.floor(x/TILE)+","+Math.floor(z/TILE);let t=tiles.get(k);if(!t)tiles.set(k,t={solid:[],town:[],glow:[]});return t}
+function tileOf(x,z){const k=Math.floor(x/TILE)+","+Math.floor(z/TILE);let t=tiles.get(k);if(!t)tiles.set(k,t={solid:[],town:[],glow:[],win:[]});return t}
 const GEO={box:new THREE.BoxGeometry(1,1,1),trunk:new THREE.CylinderGeometry(.5,.7,1,6),cone:new THREE.ConeGeometry(1,1,7),
   ico:new THREE.IcosahedronGeometry(1,0),palmSeg:new THREE.CylinderGeometry(.18,.24,1,6),pole:new THREE.CylinderGeometry(.09,.13,1,6),
   ball:new THREE.SphereGeometry(1,8,6),rock:new THREE.DodecahedronGeometry(1,0)};
@@ -760,36 +760,52 @@ function windowTex(lit){
   let sd=FACADE_SEED;const R=()=>{sd=(sd*16807+11)%2147483647;return sd/2147483647};
   x.fillStyle=lit?"#000":"#f4f0e7";x.fillRect(0,0,256,256);
   if(!lit){
-    for(let i=0;i<320;i++){const v=222+R()*28|0;x.fillStyle=`rgba(${v},${v-4},${v-11},.36)`;x.fillRect(R()*256,R()*256,5+R()*28,3+R()*18)}
-    const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,"rgba(80,68,54,.08)");g.addColorStop(.12,"rgba(0,0,0,0)");g.addColorStop(.78,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(105,88,68,.22)");x.fillStyle=g;x.fillRect(0,0,256,256);
-    x.fillStyle="rgba(165,152,134,.35)";x.fillRect(0,63,256,2);x.fillRect(0,127,256,2);x.fillRect(0,190,256,3);
+    for(let i=0;i<320;i++){const v=220+R()*28|0;x.fillStyle=`rgba(${v},${v-5},${v-12},.38)`;x.fillRect(R()*256,R()*256,5+R()*28,3+R()*18)}
+    const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,"rgba(76,64,50,.11)");g.addColorStop(.12,"rgba(0,0,0,0)");g.addColorStop(.72,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(96,80,62,.26)");x.fillStyle=g;x.fillRect(0,0,256,256);
+    // weathered limestone ashlar masonry courses along the ground-floor shopfront zone
+    x.fillStyle="rgba(198,188,168,.46)";x.fillRect(0,192,256,64);
+    x.fillStyle="rgba(110,98,82,.26)";
+    for(let ry=192;ry<256;ry+=12){x.fillRect(0,ry,256,1.2);const off=((ry-192)/12&1)?14:0;for(let rx=off;rx<256;rx+=28)x.fillRect(rx,ry,1.2,12)}
+    x.fillStyle="rgba(150,138,120,.42)";x.fillRect(0,63,256,2.2);x.fillRect(0,127,256,2.2);x.fillRect(0,189,256,3.5);
   }
-  const SH=["#2f6b4f","#2b5d87","#7a5232","#3d7f8a","#2f6b4f"];
-  // upper floors: rows 0-2
+  const SH=["#2c5f48","#295376","#704a2e","#386f78","#4c5c3e"];
+  // upper floors: rows 0-2 (recessed reveal shadows, stone lintel/architraves, louvered shutters)
   for(let r=0;r<3;r++)for(let k=0;k<4;k++){
-    const X=k*64+19,Y=r*64+14,sh=SH[(k+r*2)%SH.length],open=R()<.58;
-    if(lit){if(R()<.42){const wg=x.createLinearGradient(X,Y,X,Y+32);wg.addColorStop(0,R()<.65?"#ffd89e":"#fff1d2");wg.addColorStop(1,"#e09a54");x.fillStyle=wg;x.fillRect(X+2,Y+2,22,30)}continue}
-    x.fillStyle="#ded6c6";x.fillRect(X-3,Y-4,32,4);
-    x.fillStyle="rgba(22,26,30,.28)";x.fillRect(X-2,Y,30,36);
-    const gl=x.createLinearGradient(X,Y,X,Y+34);gl.addColorStop(0,"#445c6c");gl.addColorStop(.55,"#26343e");gl.addColorStop(1,"#1b232a");
+    const X=k*64+19,Y=r*64+14,sh=SH[(k+r*2)%SH.length],open=R()<.6;
+    if(lit){if(R()<.44){const wg=x.createLinearGradient(X,Y,X,Y+32);wg.addColorStop(0,R()<.65?"#ffd592":"#ffefc8");wg.addColorStop(1,"#d88c42");x.fillStyle=wg;x.fillRect(X+2,Y+2,22,30);
+      x.fillStyle="#000";x.fillRect(X+12,Y+2,2,30);x.fillRect(X+2,Y+16,22,2)}continue}
+    x.fillStyle="#d5ccb9";x.fillRect(X-4,Y-5,34,5);x.fillStyle="rgba(40,34,26,.22)";x.fillRect(X-4,Y,34,2);
+    x.fillStyle="rgba(18,22,26,.38)";x.fillRect(X-2,Y,30,36);
+    const gl=x.createLinearGradient(X,Y,X,Y+34);gl.addColorStop(0,"#394f5e");gl.addColorStop(.52,"#1f2c35");gl.addColorStop(1,"#141b21");
     x.fillStyle=gl;x.fillRect(X,Y,26,34);
-    x.fillStyle="rgba(186,214,232,.26)";x.fillRect(X+2,Y+2,10,13);x.fillRect(X+14,Y+2,10,13);
-    x.fillStyle="#d8d2c6";x.fillRect(X+12,Y,2,34);x.fillRect(X,Y+16,26,1.8);
+    x.fillStyle="rgba(15,19,24,.45)";x.fillRect(X,Y,26,4);x.fillRect(X,Y,3,34);
+    x.fillStyle="rgba(186,214,232,.22)";x.fillRect(X+4,Y+5,8,10);x.fillRect(X+15,Y+5,8,10);
+    x.fillStyle="#d8d2c4";x.fillRect(X+12,Y,2,34);x.fillRect(X,Y+16,26,1.8);
     x.fillStyle=sh;
-    if(open){x.fillRect(X-12,Y,11,34);x.fillRect(X+27,Y,11,34);x.fillStyle="rgba(0,0,0,.16)";x.fillRect(X-13,Y+2,1,32);x.fillRect(X+38,Y+2,1,32)}
-    else{x.fillRect(X,Y,13,34);x.fillRect(X+13,Y,13,34);x.fillStyle="rgba(0,0,0,.28)";x.fillRect(X+12.5,Y,1,34)}
-    x.fillStyle="rgba(0,0,0,.18)";for(let q=0;q<34;q+=4)x.fillRect(open?X-12:X,Y+q,open?50:26,1);
-    x.fillStyle="#e8e2d5";x.fillRect(X-4,Y+34,34,4);
+    if(open){x.fillRect(X-12,Y,11,34);x.fillRect(X+27,Y,11,34);x.fillStyle="rgba(0,0,0,.22)";x.fillRect(X-13,Y+2,1.2,32);x.fillRect(X+38,Y+2,1.2,32)}
+    else{x.fillRect(X,Y,13,34);x.fillRect(X+13,Y,13,34);x.fillStyle="rgba(0,0,0,.32)";x.fillRect(X+12.5,Y,1.2,34)}
+    x.fillStyle="rgba(0,0,0,.2)";for(let q=0;q<34;q+=4)x.fillRect(open?X-12:X,Y+q,open?50:26,1);
+    x.fillStyle="#e2dacb";x.fillRect(X-4,Y+34,34,4);
     // (balconies are built on the houses now, not painted: see buildOldQuay)
   }
-  // ground floor: row 3
+  // ground floor: row 3 (recessed shopfront timber joinery, stone stallriser, glazed transom & mullioned dusk glow)
   for(let k=0;k<2;k++){const X=k*128+10,Y=192+8;
-    if(lit){const sg=x.createLinearGradient(X,Y+22,X,Y+52);sg.addColorStop(0,"#ffe3ad");sg.addColorStop(1,"#e5a155");x.fillStyle=sg;x.fillRect(X+4,Y+22,100,30);x.fillStyle="#fff6e0";x.fillRect(X+10,Y+26,34,11);continue}
-    const swg=x.createLinearGradient(X,Y+20,X,Y+54);swg.addColorStop(0,"#354856");swg.addColorStop(.5,"#202b33");swg.addColorStop(1,"#161d22");
-    x.fillStyle=swg;x.fillRect(X+4,Y+20,100,34);
-    x.fillStyle="rgba(182,216,232,.26)";x.fillRect(X+8,Y+23,36,14);x.fillRect(X+48,Y+23,28,14);
-    x.fillStyle="#cfc6b6";x.fillRect(X+44,Y+20,2,34);x.fillRect(X+4,Y+36,76,1.6);
-    x.fillStyle="#6b4a2e";x.fillRect(X+82,Y+22,18,32);x.fillStyle="#9fb4bf";x.fillRect(X+85,Y+25,12,14);
+    if(lit){const sg=x.createLinearGradient(X,Y+20,X,Y+50);sg.addColorStop(0,"#ffda98");sg.addColorStop(1,"#d68a3e");x.fillStyle=sg;x.fillRect(X+6,Y+21,72,27);
+      x.fillStyle="#ffe7b8";x.fillRect(X+84,Y+24,14,15);
+      // dark timber mullions and transom bar across the glowing shop glass so dusk storefronts keep architectural depth
+      x.fillStyle="#000";x.fillRect(X+42,Y+21,3,27);x.fillRect(X+6,Y+34,72,2.4);x.fillRect(X+24,Y+21,1.6,27);x.fillRect(X+61,Y+21,1.6,27);continue}
+    // deep recessed shopframe & stone stallriser plinth below the window
+    x.fillStyle="#42362b";x.fillRect(X+2,Y+18,104,38);
+    x.fillStyle="#7b7162";x.fillRect(X+4,Y+48,76,8);
+    const swg=x.createLinearGradient(X,Y+20,X,Y+48);swg.addColorStop(0,"#2c3e4b");swg.addColorStop(.5,"#1a242c");swg.addColorStop(1,"#11181d");
+    x.fillStyle=swg;x.fillRect(X+6,Y+20,72,28);
+    x.fillStyle="rgba(10,14,18,.5)";x.fillRect(X+6,Y+20,72,4);
+    x.fillStyle="rgba(182,216,232,.2)";x.fillRect(X+9,Y+25,13,9);x.fillRect(X+27,Y+25,13,9);x.fillRect(X+47,Y+25,12,9);
+    x.fillStyle="#c9bfad";x.fillRect(X+42,Y+20,2.6,28);x.fillRect(X+24,Y+20,1.5,28);x.fillRect(X+61,Y+20,1.5,28);x.fillRect(X+6,Y+33,72,2);
+    // panelled harbour timber door with glazed upper light
+    x.fillStyle="#573a22";x.fillRect(X+82,Y+20,20,36);x.fillStyle="rgba(0,0,0,.35)";x.fillRect(X+82,Y+20,20,2.5);x.fillRect(X+82,Y+20,2,36);
+    x.fillStyle="#243540";x.fillRect(X+85,Y+24,14,15);x.fillStyle="rgba(186,216,230,.24)";x.fillRect(X+87,Y+26,10,6);
+    x.fillStyle="#452d1a";x.fillRect(X+85,Y+42,14,10);
     // (the awnings over the shopfronts, and the shade under them, are built on the street side: see buildOldQuay.
     // Painted here, the shade showed on walls with no awning)
   }
@@ -821,8 +837,8 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 const QUAY={floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
   gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null};
 function buildOldQuay(){
-  const WARM=[0xf2d49a,0xeeb38c,0xf3e3c2,0xe9c7a0,0xf6efdd,0xe2a98f],MARKET=[0xf3e3c2,0xf0c987,0xd9dfc2,0xf6efdd,0xe8b89a],
-    PASTEL=[0xcfdcc0,0xc4d9e2,0xf3e3c2,0xf0d2c4,0xf6efdd,0xe6d9a8],TILE_C=[0xb05a3c,0x9c4f38,0xc0714a,0xa8553a],TRIM=0xe9e2d2,STONE=0xd9cdb4,WOOD=0x7d5c3e;
+  const WARM=[0xebd09a,0xe3ab85,0xede0c2,0xe1bf9a,0xf0e7d4,0xd99f86],MARKET=[0xeee0c0,0xe8c284,0xd2dac0,0xf0e8d4,0xe0b294],
+    PASTEL=[0xc8d5ba,0xbed2dc,0xede0c0,0xe8cabd,0xf0e8d4,0xdfd2a2],TILE_C=[0xa85337,0x914833,0xb76843,0x8d4a38,0x6e5e54],TRIM=0xe2dac8,STONE=0xd2c5ab,STONE_D=0xb5a78e,WOOD=0x6e4e33;
   let sd=1;const R=k=>rnd(sd++,k);
   const box=(x,y,z,w,h,d,c,ry=0,g=GEO.box)=>tileOf(x,z).solid.push({g,m:mat(x,y,z,ry,w,h,d),c});
   // Use the dimensions of the rendered slab for foot contact, including overlapping paving inlays.
@@ -850,18 +866,28 @@ function buildOldQuay(){
   const PLANTER=[0xa8553a,0x2f5a45,0x6b4a2e],BLOOM=[0xd2373c,0xe58fb0,0xf2c84b,0xf4f1ea,0x8a5ac2];
   const facade=(cx,cz,w,d,fl,y,f,street,col)=>{const along=FN[f][1]?w:d;
     if(street)FRONTS.push({cx,cz,w,d,f,y,fl});
-    onFace(cx,cz,w,d,f,along/2,y+2.75,.06,along+.1,.16,.12,TRIM);
+    // stone belt course & ground-floor masonry plinth/pilasters framing recessed shopfronts
+    onFace(cx,cz,w,d,f,along/2,y+2.76,.08,along+.12,.18,.16,TRIM);
+    if(street){
+      onFace(cx,cz,w,d,f,along/2,y+.22,.05,along+.06,.44,.1,STONE_D);
+      for(let pu=.22;pu<=along-.15;pu+=8)onFace(cx,cz,w,d,f,pu,y+1.4,.07,.42,2.6,.14,STONE);
+      if(along>4.5)onFace(cx,cz,w,d,f,along-.22,y+1.4,.07,.42,2.6,.14,STONE);
+    }
     for(let fi=1;fi<fl&&fi<4;fi++){const wb=y+3.5+3.2*(fi-1);
       for(let u=2;u+1<=along;u+=4){
-        onFace(cx,cz,w,d,f,u,wb-.07,.1,1.95,.12,.2,SILL);
+        // recessed upper-window surround: projecting stone sill, lintel hood & subtle side jambs
+        onFace(cx,cz,w,d,f,u,wb-.07,.1,1.98,.13,.2,SILL);
+        onFace(cx,cz,w,d,f,u,wb+2.08,.09,2.04,.15,.18,TRIM);
+        if(street)for(const js of [-1,1])onFace(cx,cz,w,d,f,u+js*.92,wb+1.0,.045,.12,2.06,.09,SILL);
         if(!street||RD(1)>=.34){
           // a window box on some of the others: the planter under the sill, leaves and five flowers in front of the glass
           if(RD2(1)<.38){const pc=PLANTER[Math.floor(RD2(2)*3)],b0=Math.floor(RD2(3)*5);
             onFace(cx,cz,w,d,f,u,wb-.24,.17,1.5,.2,.26,pc);onFace(cx,cz,w,d,f,u,wb-.07,.19,1.42,.12,.22,0x4f8a3c);
             for(let q=0;q<5;q++)onFace(cx,cz,w,d,f,u-.6+q*.3,wb+.03,.22,.15,.13,.13,BLOOM[(b0+q*(q%2?2:1))%5])}
           continue}
-        // a balcony: its floor, a rail along the top and the bottom, the sides, and five bars
+        // a balcony: stone corbel slab, wrought-iron rail and balusters
         onFace(cx,cz,w,d,f,u,wb-.16,.42,2.5,.12,.84,STONE);
+        for(const cs of [-.9,.9])onFace(cx,cz,w,d,f,u+cs,wb-.3,.24,.16,.18,.44,STONE_D);
         onFace(cx,cz,w,d,f,u,wb+.88,.82,2.5,.06,.06,IRON);onFace(cx,cz,w,d,f,u,wb+.05,.82,2.5,.05,.05,IRON);
         for(const s of[-1,1])onFace(cx,cz,w,d,f,u+s*1.22,wb+.88,.42,.06,.06,.84,IRON);
         for(let q=-2;q<=2;q++)onFace(cx,cz,w,d,f,u+q*.6,wb+.46,.82,.04,.86,.04,IRON);
@@ -876,6 +902,8 @@ function buildOldQuay(){
       const lo=u-3.48,hi=fit?u+3.48:along-.4,c=(lo+hi)/2,a=hi-lo,n=Math.max(3,Math.round(a/1.16)),sw=a/n;
       for(let q=0;q<n;q++)onFace(cx,cz,w,d,f,c-a/2+sw*(q+.5),y+2.12,.62,sw,.06,1.25,aw[q%2],.32);
       onFace(cx,cz,w,d,f,c,y+1.84,1.22,a,.26,.04,aw[0]);onFace(cx,cz,w,d,f,c,y+1.65,.03,a,.5,.02,shade);
+      // recessed timber entrance transom hood over shop door when full bay fits
+      if(fit)onFace(cx,cz,w,d,f,u+2.4,y+2.46,.1,1.5,.16,.2,WOOD);
       // on about half the shops, a hanging sign over the awning's end: an iron arm, a board across the pavement in the
       // awning's colour, and a cream panel on both its faces
       if(RD2(4)<.5){const us=c-a/2+.35;
@@ -883,18 +911,38 @@ function buildOldQuay(){
         onFace(cx,cz,w,d,f,us,y+3.08,.47,.07,.3,.48,0xf2efe8)}
     }
   };
-  // a house: walls with windows and a shopfront (the town's facade picture, tinted) and a roof. Its collider comes
-  // from the row it stands in.
-  // roof 0 is flat behind a parapet; 1 has its ridge along x, 2 along z. street: the face onto the street, inner the
-  // one onto the block's middle, ends any end face that stands on a street too (the corner houses)
+  // a house: walls with windows and a shopfront (the town's facade picture, tinted) and a varied harbour roofline
+  // roof 0 is recessed behind a stepped parapet; 1 has its ridge along x, 2 along z.
   const house=(cx,cz,w,d,fl,col,roof,street,inner,ends=[])=>{
     const h=fl*3.2+.5,y=meshH(cx,cz),top=y+h-.5;
     tileOf(cx,cz).town.push({g:townBlockGeo(w,h,d),m:mat(cx,y+h/2-.5,cz),c:col});
-    if(!roof)box(cx,top+.16,cz,w+.3,.34,d+.3,TRIM);
-    else{const ax=roof===1,span=ax?d:w,len=ax?w:d;box(cx,top+.1,cz,w+.5,.22,d+.5,TRIM);box(cx,top+.2,cz,span+.7,span*.26,len+.7,TILE_C[Math.floor(R(5)*TILE_C.length)],ax?Math.PI/2:0,ROOF_GEO);
-      // a chimney on most tiled roofs, part way down one slope
-      if(RD(3)<.6){const s=(RD(4)-.5)*len*.5,o=span*.18,hh=span*.26*.55+1.2,x=cx+(ax?s:o),z=cz+(ax?o:s);
-        box(x,top+.2+hh/2,z,.75,hh,.75,0x9a6a52);box(x,top+.27+hh,z,.95,.14,.95,0x6f5a4c)}}
+    if(!roof){
+      // stepped Mediterranean parapet wall around a recessed terracotta/stone terrace deck
+      box(cx,top+.12,cz,w+.36,.24,d+.36,TRIM);
+      box(cx,top+.44,cz-d/2+.16,w+.1,.46,.32,col);box(cx,top+.44,cz+d/2-.16,w+.1,.46,.32,col);
+      box(cx-w/2+.16,top+.44,cz,.32,.46,d-.5,col);box(cx+w/2-.16,top+.44,cz,.32,.46,d-.5,col);
+      box(cx,top+.7,cz-d/2+.16,w+.24,.1,.4,STONE);box(cx,top+.7,cz+d/2-.16,w+.24,.1,.4,STONE);
+      box(cx-w/2+.16,top+.7,cz,.4,.1,d-.4,STONE);box(cx+w/2-.16,top+.7,cz,.4,.1,d-.4,STONE);
+    }else{
+      const ax=roof===1,span=ax?d:w,len=ax?w:d,rc=TILE_C[Math.floor(R(5)*TILE_C.length)];
+      const pitch=.23+((Math.floor(cx+cz)&3)*.024),rh=span*pitch;
+      // projecting stone eaves cornice & dark timber soffit band under the pitched terracotta roof
+      box(cx,top+.06,cz,w+.54,.14,d+.54,WOOD);box(cx,top+.16,cz,w+.66,.12,d+.66,TRIM);
+      box(cx,top+.22,cz,span+.76,rh,len+.76,rc,ax?Math.PI/2:0,ROOF_GEO);
+      // terracotta ridge cap tile beam along the roof peak
+      box(cx,top+.22+rh+.04,cz,ax?len+.76:.24,.14,ax?.24:len+.76,0x7d3d29);
+      // occasional gabled attic dormer on taller pitched harbour houses facing the street
+      if(street&&fl>=3&&len>=8.2&&RD(3)<.42){
+        const[nx,nz]=FN[street],dw=2.1,dh=1.35,dd=1.9,dmY=top+.22+rh*.48;
+        const dx=cx+nx*(span*.2),dz=cz+nz*(span*.2);
+        box(dx,dmY,dz,nz?dw:dd,dh,nz?dd:dw,col);
+        box(dx,dmY+dh/2+.02,dz,nz?dw+.28:dd+.28,.55,nz?dd+.28:dw+.28,rc,nz?0:Math.PI/2,ROOF_GEO);
+        box(dx+nx*(dd/2+.04),dmY-.02,dz+nz*(dd/2+.04),nz?1.1:.08,.85,nz?.08:1.1,0x22303a);
+      }
+      // a brick chimney with stone cap on most tiled roofs, part way down one slope
+      if(RD(3)<.6){const s=(RD(4)-.5)*len*.5,o=span*.18,hh=rh*.55+1.25,x=cx+(ax?s:o),z=cz+(ax?o:s);
+        box(x,top+.22+hh/2,z,.75,hh,.75,0x8f5f48);box(x,top+.29+hh,z,.98,.15,.98,0x645044)}
+    }
     if(street){facade(cx,cz,w,d,fl,y,street,true,col);facade(cx,cz,w,d,fl,y,inner,false,col);for(const f of ends)if(f)facade(cx,cz,w,d,fl,y,f,true,col)}
     QUAY.houses++;
   };
@@ -918,14 +966,36 @@ function buildOldQuay(){
   // gap on the avenue, stalls in two rows and a clock tower in the middle
   ring(629,681,-111,28,{dep:10,w:[8,12],fl:[2,3],pal:MARKET,pitch:.7,gaps:[["w",-48,-34],["e",-48,-34],["s",649,661]]});
   {const[mx0,mx1,mz0,mz1]=QUAY.market,cx=(mx0+mx1)/2,cz=(mz0+mz1)/2,y=gy(cx,cz);
-    floor(cx,y+.03,cz,mx1-mx0,.08,mz1-mz0,0xb9ad94);
-    for(const[x,z,w,d]of[[634,-41,10,14],[676,-41,10,14],[655,23,12,10]])floor(x,y+.035,z,w,.08,d,0xb9ad94);   // the ways in are paved too
+    floor(cx,y+.03,cz,mx1-mx0,.08,mz1-mz0,0x9c9079);
+    floor(cx,y+.035,cz,mx1-mx0-4,.08,mz1-mz0-6,0x7d725f);floor(cx,y+.04,cz,mx1-mx0-6.2,.08,mz1-mz0-8.2,0xa79b84);
+    floor(cx,y+.044,cz,4.4,.08,mz1-mz0-10,0x857a67);
+    floor(QUAY.tower[0],y+.046,QUAY.tower[1],9.5,.08,9.5,0x7a705e);
+    for(const[x,z,w,d]of[[634,-41,10,14],[676,-41,10,14],[655,23,12,10]])floor(x,y+.035,z,w,.08,d,0x968a73);   // the ways in are paved too
+    // Old Quay Market Clock Tower: stepped ashlar plinth, corner quoins, string courses, framed backlit clocks & open arched belfry
     const[tx,tz]=QUAY.tower;
-    box(tx,y+9,tz,4.4,18,4.4,STONE);box(tx,y+18.3,tz,5.2,.6,5.2,TRIM);box(tx,y+20.1,tz,3.6,3,3.6,STONE);
-    box(tx,y+21.6,tz,3.4,4.2,3.4,TILE_C[0],Math.PI/7,GEO.cone);box(tx,y+.5,tz,5.4,1,5.4,0xbfb29a);
-    for(const[ox,oz,ry]of[[0,2.25,0],[0,-2.25,0],[2.25,0,Math.PI/2],[-2.25,0,Math.PI/2]]){   // a clock face on each side
-      box(tx+ox,y+14.6,tz+oz,2.5,2.5,.1,0xf7f3e8,ry);box(tx+ox*1.03,y+15,tz+oz*1.03,.14,.95,.1,0x2a2f33,ry);
-      box(tx+ox*1.03+(ox?0:.32),y+14.6,tz+oz*1.03+(ox?.32:0),.75,.13,.1,0x2a2f33,ry)}
+    box(tx,y+.55,tz,5.3,1.1,5.3,STONE_D);box(tx,y+1.15,tz,4.9,.18,4.9,TRIM);
+    box(tx,y+9.2,tz,4.35,16.4,4.35,STONE);
+    // corner limestone quoins & horizontal string courses breaking up the tower shaft
+    for(const sx of [-1,1])for(const sz of [-1,1])box(tx+sx*2.12,y+9.2,tz+sz*2.12,.34,16.4,.34,STONE_D);
+    for(const sy of [6.2,11.8,17.2])box(tx,y+sy,tz,4.85,.28,4.85,TRIM);
+    // recessed arched doorway on the south face (towards Market Kitchen)
+    box(tx,y+2.5,tz+2.2,2.0,3.2,.18,STONE_D);box(tx,y+2.35,tz+2.24,1.5,2.85,.14,0x3a2a1d);
+    box(tx,y+3.85,tz+2.26,1.6,.24,.16,TRIM);
+    // open stone belfry chamber with corner piers, dark interior recess, bronze bell & warm dusk lantern glow
+    box(tx,y+17.9,tz,5.25,.5,5.25,TRIM);
+    for(const sx of [-1,1])for(const sz of [-1,1])box(tx+sx*1.52,y+19.65,tz+sz*1.52,.66,3.1,.66,STONE);
+    box(tx,y+19.6,tz,2.45,2.7,2.45,0x272a2e);
+    box(tx,y+19.5,tz,1.0,1.05,1.0,0x6e5d3b,0,DRUM_GEO);
+    tileOf(tx,tz).glow.push({g:GEO.box,m:mat(tx,y+20.2,tz,0,.9,.5,.9),c:0xffe2a4});
+    box(tx,y+21.3,tz,4.5,.34,4.5,TRIM);
+    box(tx,y+22.9,tz,3.9,3.8,3.9,TILE_C[0],Math.PI/4,GEO.cone);
+    box(tx,y+25.4,tz,.1,1.6,.1,IRON);
+    for(const[ox,oz,ry]of[[0,2.24,0],[0,-2.24,0],[2.24,0,Math.PI/2],[-2.24,0,Math.PI/2]]){   // bronze-framed clock face on each side
+      box(tx+ox,y+14.5,tz+oz,2.75,2.75,.14,IRON,ry);
+      box(tx+ox*1.02,y+14.5,tz+oz*1.02,2.35,2.35,.12,0xf4efe2,ry);
+      tileOf(tx,tz).glow.push({g:GEO.box,m:mat(tx+ox*1.025,y+14.5,tz+oz*1.025,ry,2.2,2.2,.08),c:0xfff0c8});
+      box(tx+ox*1.05,y+14.9,tz+oz*1.05,.14,.92,.1,0x22262a,ry);
+      box(tx+ox*1.05+(ox?0:.32),y+14.5,tz+oz*1.05+(ox?.32:0),.72,.13,.1,0x22262a,ry)}
     addBox(tx,tz,2.7,2.7,0);
     const AWN=[[0xb8312f,0xf2efe8],[0x2b5d87,0xf2efe8],[0x2f6b4f,0xe9e2cf],[0xc47a2c,0xf2efe8]];let k=0;
     for(const x of[cx-8,cx+8])for(let z=mz0+8;z<=mz1-6;z+=8){if(Math.abs(z-tz)<9)continue;
@@ -938,45 +1008,136 @@ function buildOldQuay(){
       else for(const[cxx,cc]of[[-.3,0xd9662e],[.25,0x7fa63a],[.0,0xd8b23a]])box(x+cxx,y+1.14,z+(cc===0xd8b23a?1:cc===0x7fa63a?0:-1),.5,.18,.7,cc);
       addBox(x,z,.8,1.7,0)}
   }
-  // 3. the workshops, north-east: four port warehouses with stone plinths, pilasters, framed clerestory windows and wide ribbed doors
-  {const BR=[0x9c5b45,0x8a6f5c,0x6f7f86,0xa8674a],RF=[0x4f565c,0x8c4a36,0x5a6065,0x7a4234],SG=[0xe0b23c,0x3d8f8a,0xd9662e,0xe9e2d2];
-    for(let i=0;i<4;i++){const cx=725,cz=-97+i*36,w=48,d=28,h=7.5,y=gy(cx,cz);
-      box(cx,y+h/2-.5,cz,w,h+1,d,BR[i]);box(cx,y+.55,cz,w+.24,1.1,d+.24,0x8a8274);
-      box(cx,y+h+.05,cz,w+.5,.24,d+.5,0x3a3f44);box(cx,y+h+.15,cz,d+.8,4.4,w+.8,RF[i],Math.PI/2,ROOF_GEO);
-      for(const sx of[-1,1]){const fx=cx+sx*(w/2+.06);
-        box(fx,y+2.3,cz,.16,4.6,6.3,0x3a4046);box(fx+sx*.04,y+2.3,cz,.12,4.5,5.9,0x2a3136);
-        for(let ry=y+.7;ry<y+4.4;ry+=.65)box(fx+sx*.09,ry,cz,.05,.08,5.8,0x495259);
-        box(fx+sx*.05,y+2.3,cz,.1,4.6,.16,0x555c62);box(fx,y+5.5,cz,.18,1,7.6,SG[i]);
-        for(const oz of[-10,10]){box(fx,y+4.6,cz+oz,.14,1.6,2.8,0xcdc5b4);box(fx+sx*.04,y+4.6,cz+oz,.12,1.35,2.45,0x273640);box(fx+sx*.08,y+4.6,cz+oz,.05,1.35,.08,0xcdc5b4)}}
+  // 3. the workshops, north-east: four working-harbour boatyards & warehouses with stone rubble plinths,
+  // corner quoins, clerestory roof monitors, projecting gable hoists, recessed loading doors & dusk interior light
+  {const BR=[0x9c5b45,0x8a6d59,0x67777e,0xa26448],RF=[0x474f56,0x844432,0x535a61,0x733e30],SG=[0xd8a836,0x357d78,0xc85c2a,0xdcd4c0];
+    for(let i=0;i<4;i++){const cx=725,cz=-97+i*36,w=48,d=28,h=7.4+(i%2)*.7,rh=4.2+(i%2)*.55,y=gy(cx,cz);
+      // main masonry body + heavy weathered stone plinth & capstone water table
+      box(cx,y+h/2-.5,cz,w,h+1,d,BR[i]);
+      box(cx,y+.7,cz,w+.28,1.4,d+.28,0x857c6d);box(cx,y+1.45,cz,w+.38,.16,d+.38,0xb8ae9c);
+      // dressed stone corner quoins on all four corners
+      for(const sx of[-1,1])for(const sz of[-1,1])box(cx+sx*(w/2+.02),y+h/2,cz+sz*(d/2+.02),.85,h,.85,0xbfb5a2);
+      // overhanging timber eaves, dark fascia & pitched corrugated/tile roof with sloped standing-seam ribs
+      box(cx,y+h+.05,cz,w+.72,.28,d+.72,0x34393e);
+      box(cx,y+h+.18,cz,d+.9,rh,w+.9,RF[i],Math.PI/2,ROOF_GEO);
+      for(let rx=-20;rx<=20;rx+=5)box(cx+rx,y+h+.21,cz,d+.94,rh+.05,.18,0x2c3136,Math.PI/2,ROOF_GEO);
+      // raised full-length clerestory skylight monitor along the roof ridge (dark glass by day, warm amber glow at dusk)
+      const monW=w*.62,monY=y+h+.18+rh-.15;
+      box(cx,monY+.55,cz,monW,1.15,4.4,0x343a40);
+      tileOf(cx,cz).win.push({g:GEO.box,m:mat(cx,monY+.55,cz,0,monW-.8,.64,4.54),c:0x1b2b36});
+      box(cx,monY+1.16,cz,4.9,.95,monW+.5,0x3c4349,Math.PI/2,ROOF_GEO);
+      // gable ends (west street-facing & east harbour-facing): deeply recessed loading bay, hoist beam, signboard & bulkhead lamp
+      for(const sx of[-1,1]){const fx=cx+sx*(w/2);
+        // heavy stone door jambs, thick timber lintel & overhead iron sliding track creating genuine recess depth
+        for(const jz of[-3.25,3.25])box(fx+sx*.12,y+2.35,cz+jz,.26,4.7,.48,0xbcb3a0);
+        box(fx+sx*.14,y+4.82,cz,.32,.44,7.1,WOOD);
+        box(fx+sx*.2,y+5.12,cz,.09,.1,8.6,0x2c3136);
+        // recessed ribbed timber/iron double loading door
+        box(fx+sx*.04,y+2.3,cz,.1,4.55,6.0,0x272e34);
+        for(let ry=y+.75;ry<y+4.4;ry+=.62)box(fx+sx*.08,ry,cz,.05,.08,5.9,0x454e56);
+        box(fx+sx*.07,y+2.3,cz,.08,4.55,.16,0x525a60);
+        // framed maritime workshop signboard + glowing overhead harbour bulkhead lantern
+        box(fx+sx*.07,y+5.85,cz,.12,1.08,7.9,0x2d3238);box(fx+sx*.11,y+5.85,cz,.08,.86,7.5,SG[i]);
+        box(fx+sx*.24,y+5.25,cz,.36,.16,.24,IRON);
+        tileOf(fx,cz).glow.push({g:GEO.box,m:mat(fx+sx*.38,y+5.16,cz,0,.18,.14,.18),c:0xffdc96});
+        // gable-apex timber cathead hoist beam & pulley block high overhead (clear of road/pavement)
+        box(fx+sx*.55,y+h+rh*.68,cz,1.5,.24,.24,WOOD);
+        box(fx+sx*1.1,y+h+rh*.68-.32,cz,.24,.44,.24,IRON);
+        // recessed gable industrial windows with stone lintels, sills, jambs & dusk warm glow (dark glass in daylight)
+        for(const oz of[-10,10]){
+          box(fx+sx*.1,y+5.48,cz+oz,.22,.22,3.15,0xc7beac);box(fx+sx*.1,y+3.72,cz+oz,.22,.22,3.15,0xc7beac);
+          for(const j of[-1.46,1.46])box(fx+sx*.08,y+4.6,cz+oz+j,.18,1.65,.22,0xc7beac);
+          if((i+(oz>0?1:0))%2===0)tileOf(fx,cz+oz).win.push({g:GEO.box,m:mat(fx+sx*.04,y+4.6,cz+oz,0,.1,1.54,2.7),c:0x1b2b36});
+          else box(fx+sx*.04,y+4.6,cz+oz,.1,1.54,2.7,0x1b2b36);
+          box(fx+sx*.09,y+4.6,cz+oz,.05,1.54,.09,0xc7beac);box(fx+sx*.09,y+4.6,cz+oz,.05,.08,2.7,0xc7beac)}
+      }
+      // north & south long facades: projecting masonry pilasters & deeply recessed industrial clerestory bays
       for(const sz of[-1,1]){
-        for(let q=-21;q<=21;q+=7)box(cx+q,y+h/2,cz+sz*(d/2+.1),.55,h,.22,0xc8bfb0);
-        for(let q=-17.5;q<=17.5;q+=7){box(cx+q,y+5.2,cz+sz*(d/2+.05),3.1,1.5,.14,0xcdc5b4);box(cx+q,y+5.2,cz+sz*(d/2+.09),2.7,1.22,.1,0x273640);box(cx+q,y+5.2,cz+sz*(d/2+.12),.08,1.22,.05,0xcdc5b4)}}
-      if(i%2===0){box(cx+14,y+h+3.2,cz-6,1.5,7,1.5,0x7a4a3a);box(cx+14,y+h+6.8,cz-6,1.8,.3,1.8,0x3a3f44)}
+        for(let q=-21;q<=21;q+=7)box(cx+q,y+h/2,cz+sz*(d/2+.12),.62,h,.26,0xc0b6a3);
+        for(let q=-17.5;q<=17.5;q+=7){
+          box(cx+q,y+5.96,cz+sz*(d/2+.1),3.35,.2,.22,0xc7beac);box(cx+q,y+4.44,cz+sz*(d/2+.1),3.35,.2,.22,0xc7beac);
+          for(const j of[-1.56,1.56])box(cx+q+j,y+5.2,cz+sz*(d/2+.08),.2,1.4,.18,0xc7beac);
+          if((Math.abs(Math.round(q))+i)%3===0)tileOf(cx+q,cz+sz*d/2).win.push({g:GEO.box,m:mat(cx+q,y+5.2,cz+sz*(d/2+.04),0,2.9,1.32,.1),c:0x1b2b36});
+          else box(cx+q,y+5.2,cz+sz*(d/2+.04),2.9,1.32,.1,0x1b2b36);
+          box(cx+q,y+5.2,cz+sz*(d/2+.09),.09,1.32,.05,0xc7beac);box(cx+q,y+5.2,cz+sz*(d/2+.09),2.9,.08,.05,0xc7beac)}}
+      // varied rooftop harbour silhouettes: tall banded brick forge chimney (even sheds) vs timber water tower tank (odd sheds)
+      if(i%2===0){
+        box(cx+14,y+h+3.5,cz-6,1.55,7.4,1.55,0x7b4939);box(cx+14,y+h+7.3,cz-6,1.9,.34,1.9,0x34393e);
+        for(const by of [3.2,5.2])box(cx+14,y+h+by,cz-6,1.65,.14,1.65,IRON);
+      }else{
+        for(const[ox,oz]of[[-1.1,-1.1],[1.1,-1.1],[-1.1,1.1],[1.1,1.1]])box(cx-14+ox,y+h+2.3,cz+5+oz,.22,3.6,.22,IRON);
+        box(cx-14,y+h+4.6,cz+5,2.7,2.4,2.7,WOOD,0,DRUM_GEO);box(cx-14,y+h+6.0,cz+5,3.0,.9,3.0,0x3f464d,0,GEO.cone);
+      }
       addBox(cx,cz,w/2,d/2,0);QUAY.sheds.push([cx,cz,w,d]);
-      // crates and drums against the wall in the lane to the south
+      // crates, drums and timber stacks tucked cleanly against the south wall in the lane
       if(i<3){const lz=cz+d/2+1.1;
-        for(const[ox,s]of[[-16,1.2],[-14.6,1],[9,1.3]]){box(cx+ox,y+s/2,lz,s,s,s,0xb08a55,R(6));addBox(cx+ox,lz,s/2,s/2,0)}
-        for(const ox of[-3,-1.9,17]){box(cx+ox,y+.55,lz-.1,.9,1.1,.9,[0x3d6f8a,0xb8452f,0x4b5a3a][Math.floor(R(7)*3)],0,DRUM_GEO);addCircle(cx+ox,lz-.1,.48)}}
+        for(const[ox,s]of[[-16,1.2],[-14.6,1],[9,1.3]]){box(cx+ox,y+s/2,lz,s,s,s,0xa8824e,R(6));addBox(cx+ox,lz,s/2,s/2,0)}
+        for(const ox of[-3,-1.9,17]){box(cx+ox,y+.55,lz-.1,.9,1.1,.9,[0x386680,0xb0412c,0x465436][Math.floor(R(7)*3)],0,DRUM_GEO);addCircle(cx+ox,lz-.1,.48)}}
     }
   }
   // 4. houses round a garden, south-west: lower and paler, a lawn with palms and olives, one way in from the south
   ring(569,611,49,181,{dep:11,w:[8,12],fl:[2,3],pal:PASTEL,pitch:.6,gaps:[["s",585,595]]});
   {const y=gy(590,114);floor(590,y+.03,114,16,.08,104,0x7da25c);floor(590,y+.04,114,2.2,.08,104,0xb9ad94);floor(590,y+.035,176,10,.08,11,0xb9ad94);
     palm(584,76,gy(584,76),1);palm(596,150,gy(596,150),1.1);for(const[x,z]of[[596,92],[584,118],[596,126],[584,158]])olive(x,z,gy(x,z),.9)}
-  // 5. the civic square, south-middle: the Harbour Hall behind its columns, and an open paved square with a fountain
-  {const[hx,hz,hw,hd]=QUAY.hall,y=gy(hx,hz),H=13.3;
-    tileOf(hx,hz).town.push({g:townBlockGeo(hw*2,H,hd*2),m:mat(hx,y+H/2-.5,hz),c:0xf1e7cf});box(hx,y+H-.3,hz,hw*2+.6,.5,hd*2+.6,TRIM);
-    // the front faces south onto the square: three steps, six columns, a beam and a gable over them
+  // 5. the civic square, south-middle: Harbour Hall in dressed limestone masonry (distinct from residential terraces)
+  // with recessed tall civic windows, classical portico, hipped slate roof, and an open paved square with a fountain
+  {const[hx,hz,hw,hd]=QUAY.hall,y=gy(hx,hz),H=13.2,CIV_BASE=0xcfc2a8,CIV_WALL=0xebe1cc,CIV_TRIM=0xf3ecdc;
+    // rusticated limestone ground storey + ashlar upper storey + entablature cornice + parapet balustrade + hipped slate roof
+    box(hx,y+2.2,hz,hw*2,4.8,hd*2,CIV_BASE);
+    box(hx,y+4.68,hz,hw*2+.46,.32,hd*2+.46,CIV_TRIM);
+    box(hx,y+8.9,hz,hw*2,8.4,hd*2,CIV_WALL);
+    box(hx,y+H-.15,hz,hw*2+.7,.55,hd*2+.7,CIV_TRIM);
+    box(hx,y+H+.5,hz,hw*2+.1,.8,hd*2+.1,CIV_BASE);
+    box(hx,y+H+.95,hz,hw*2+.3,.2,hd*2+.3,CIV_TRIM);
+    box(hx,y+H+1.0,hz,hd*1.75,2.6,hw*1.85,0x555e66,Math.PI/2,ROOF_GEO);
+    // stone corner quoins & vertical pilasters + tall recessed civic windows across all four elevations (with dusk glow)
+    for(const sx of[-1,1])for(const sz of[-1,1])box(hx+sx*(hw+.05),y+H/2,hz+sz*(hd+.05),1.1,H,1.1,CIV_TRIM);
+    for(const sz of[-1,1]){
+      const fz=hz+sz*hd;
+      for(let q=-16;q<=16;q+=5.33)box(hx+q,y+8.9,fz+sz*.12,.58,8.2,.24,CIV_TRIM);
+      for(const wy of [2.5,6.8,10.4]){
+        for(let q=-13.33;q<=13.34;q+=5.33){
+          if(sz>0&&wy<4&&Math.abs(q)<3.2)continue; // leave center south bay clear for the grand civic portal
+          const wh=wy<4?2.35:2.55,ww=1.95;
+          box(hx+q,y+wy+wh/2+.12,fz+sz*.12,ww+.45,.22,.24,CIV_TRIM);
+          box(hx+q,y+wy-wh/2-.1,fz+sz*.12,ww+.4,.2,.24,STONE_D);
+          for(const j of[-1,1])box(hx+q+j*(ww/2+.1),y+wy,fz+sz*.08,.22,wh,.18,CIV_TRIM);
+          if(wy>5)tileOf(hx+q,fz).win.push({g:GEO.box,m:mat(hx+q,y+wy,fz+sz*.04,0,ww,wh,.08),c:0x1b2b36});
+          else box(hx+q,y+wy,fz+sz*.04,ww,wh,.08,0x1b2b36);
+          box(hx+q,y+wy,fz+sz*.09,.09,wh,.05,CIV_TRIM);box(hx+q,y+wy+.1,fz+sz*.09,ww,.09,.05,CIV_TRIM);
+        }
+      }
+    }
+    for(const sx of[-1,1]){
+      const fx=hx+sx*hw;
+      for(let q=-10.4;q<=10.5;q+=5.2)box(fx+sx*.12,y+8.9,hz+q,.24,8.2,.56,CIV_TRIM);
+      for(const wy of [2.5,6.8,10.4])for(const q of[-7.8,-2.6,2.6,7.8]){
+        const wh=wy<4?2.35:2.55,ww=1.95;
+        box(fx+sx*.12,y+wy+wh/2+.12,hz+q,.24,.22,ww+.45,CIV_TRIM);box(fx+sx*.12,y+wy-wh/2-.1,hz+q,.24,.2,ww+.4,STONE_D);
+        for(const j of[-1,1])box(fx+sx*.08,y+wy,hz+q+j*(ww/2+.1),.18,wh,.22,CIV_TRIM);
+        if(wy>5)tileOf(fx,hz+q).win.push({g:GEO.box,m:mat(fx+sx*.04,y+wy,hz+q,0,.08,wh,ww),c:0x1b2b36});
+        else box(fx+sx*.04,y+wy,hz+q,.08,wh,ww,0x1b2b36);
+        box(fx+sx*.09,y+wy,hz+q,.05,wh,.09,CIV_TRIM);box(fx+sx*.09,y+wy+.1,hz+q,.05,.09,ww,CIV_TRIM);
+      }
+    }
+    // classical south portico facing the square: three steps, six fluted-base columns, pediment & grand recessed portal
     for(let q=0;q<3;q++)box(hx,y+.12+q*.2,hz+hd+1.7-q*.5,32-q*1.2,.24+q*.4,3.4-q,STONE);
-    for(let q=0;q<6;q++){const x=hx-13.5+q*5.4;box(x,y+4.6,hz+hd+1.9,.95,8.2,.95,0xf3ecdc,0,DRUM_GEO);box(x,y+.75,hz+hd+1.9,1.3,.3,1.3,STONE);box(x,y+8.8,hz+hd+1.9,1.3,.3,1.3,STONE)}
-    box(hx,y+9.5,hz+hd+1.6,30,1.1,2.6,0xf3ecdc);box(hx,y+10.05,hz+hd+1.6,30.6,3.2,2.8,0xe6dcc6,0,ROOF_GEO);
-    box(hx,y+2,hz+hd+.06,3.2,4,.14,0x4a3a2a);box(hx,y+H+3.4,hz,.14,7,.14,0x5d6268);box(hx+1.1,y+H+6.2,hz,2,1.2,.06,0x1d7d86);
+    for(let q=0;q<6;q++){const x=hx-13.5+q*5.4;box(x,y+4.6,hz+hd+1.9,.95,8.2,.95,CIV_TRIM,0,DRUM_GEO);box(x,y+.75,hz+hd+1.9,1.35,.32,1.35,STONE);box(x,y+8.8,hz+hd+1.9,1.35,.32,1.35,STONE)}
+    box(hx,y+9.5,hz+hd+1.6,30.2,1.15,2.6,CIV_TRIM);box(hx,y+10.08,hz+hd+1.6,30.8,3.2,2.85,0xe0d5bd,0,ROOF_GEO);
+    // deeply recessed double timber-and-bronze civic portal with dusk-lit transom & twin wall lanterns
+    box(hx,y+2.45,hz+hd+.16,4.2,4.6,.34,CIV_TRIM);
+    box(hx,y+2.25,hz+hd+.08,3.4,4.1,.18,0x38281c);
+    tileOf(hx,hz+hd).win.push({g:GEO.box,m:mat(hx,y+3.85,hz+hd+.15,0,3.1,.72,.1),c:0x1b2b36});
+    for(const ls of[-2.6,2.6]){box(hx+ls,y+3.2,hz+hd+.28,.22,.42,.22,IRON);tileOf(hx+ls,hz+hd).glow.push({g:GEO.box,m:mat(hx+ls,y+3.2,hz+hd+.34,0,.16,.26,.16),c:0xffe2a2})}
+    box(hx,y+H+3.8,hz,.14,7.4,.14,0x5d6268);box(hx+1.1,y+H+6.6,hz,2,1.2,.06,0x1d7d86);
     addBox(hx,hz,hw,hd,0);addBox(hx,hz+hd+1.7,16,1.8,0);
     const[px0,px1,pz0,pz1]=QUAY.plaza,pcx=(px0+px1)/2,pcz=(pz0+pz1)/2,py=gy(pcx,pcz);
-    floor(pcx,py+.03,pcz,px1-px0,.08,pz1-pz0,0xbdb199);floor(pcx,py+.035,pcz,px1-px0-8,.08,pz1-pz0-8,0xa99d86);floor(pcx,py+.04,pcz,px1-px0-10,.08,pz1-pz0-10,0xbdb199);
+    floor(pcx,py+.03,pcz,px1-px0,.08,pz1-pz0,0x9e927c);floor(pcx,py+.035,pcz,px1-px0-5,.08,pz1-pz0-6,0x7e7360);floor(pcx,py+.04,pcz,px1-px0-7.4,.08,pz1-pz0-8.4,0xaa9e87);
+    floor(pcx,py+.044,pcz,5.2,.08,pz1-pz0-10,0x897e6a);floor(pcx,py+.044,QUAY.fountain[1],px1-px0-9,.08,5.2,0x897e6a);
+    floor(QUAY.fountain[0],py+.046,QUAY.fountain[1],13.6,.08,13.6,0x7c715f);
     const[fx,fz]=QUAY.fountain;
-    box(fx,py+.4,fz,9.6,.8,9.6,STONE,0,DRUM_GEO);box(fx,py+.72,fz,8.6,.2,8.6,0x4fb0c6,0,DRUM_GEO);box(fx,py+1.5,fz,1.1,2.4,1.1,STONE,0,DRUM_GEO);
-    box(fx,py+2.75,fz,3.2,.3,3.2,STONE,0,DRUM_GEO);box(fx,py+2.92,fz,2.7,.1,2.7,0x4fb0c6,0,DRUM_GEO);box(fx,py+3.5,fz,.4,1,.4,STONE,0,DRUM_GEO);
+    box(fx,py+.4,fz,9.6,.8,9.6,STONE,0,DRUM_GEO);box(fx,py+.82,fz,9.95,.14,9.95,TRIM,0,DRUM_GEO);box(fx,py+.74,fz,8.6,.2,8.6,0x45a3b8,0,DRUM_GEO);box(fx,py+1.5,fz,1.15,2.4,1.15,STONE,0,DRUM_GEO);
+    box(fx,py+2.75,fz,3.2,.3,3.2,STONE,0,DRUM_GEO);box(fx,py+2.92,fz,2.7,.1,2.7,0x45a3b8,0,DRUM_GEO);box(fx,py+3.5,fz,.4,1,.4,STONE,0,DRUM_GEO);
     addCircle(fx,fz,4.85);
     // benches facing the fountain, palms at the corners, lamps, and planters along the two streets
     for(let q=0;q<6;q++){const a=q/6*TAU+TAU/12,bx=fx+Math.sin(a)*9.5,bz=fz+Math.cos(a)*9.5;
@@ -1112,10 +1273,12 @@ function buildScenery(){
   // merge each tile into a few meshes
   const solidM=new THREE.MeshLambertMaterial({vertexColors:true});
   townMat=new THREE.MeshLambertMaterial({vertexColors:true,map:windowTex(false),emissiveMap:windowTex(true),emissive:0xffffff,emissiveIntensity:0});
+  winGlowMat=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0xffd280,emissiveIntensity:0});
   lampMat=new THREE.MeshBasicMaterial({color:0x9e9e94});
   for(const t of tiles.values()){
     if(t.solid.length){const m=new THREE.Mesh(merge(t.solid),solidM);m.castShadow=true;m.receiveShadow=true;scene.add(m)}
     if(t.town.length){const m=new THREE.Mesh(merge(t.town),townMat);m.castShadow=true;m.receiveShadow=true;scene.add(m);for(const it of t.town)if(it.g)it.g.dispose()}
+    if(t.win.length){const m=new THREE.Mesh(merge(t.win),winGlowMat);m.receiveShadow=true;scene.add(m)}
     if(t.glow.length)scene.add(new THREE.Mesh(merge(t.glow),lampMat));
   }
   tiles.clear();
