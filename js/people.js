@@ -315,7 +315,10 @@ function footModel(){
 /* ---------- experimental rigged humanoid GLB prototype (?models=glb&char=glb, off by default) ---------- */
 const CHAR_MODEL="assets/models/characters/humanoid-proto-1.glb";
 const CHAR_GLB={on:MODELS.on&&/[?&]char=glb\b/.test(location.search),ready:false,root:null,mixer:null,
-  actions:/** @type {Record<string, any>} */({}),active:"",topM:null,botM:null,clips:/** @type {string[]} */([])};
+  actions:/** @type {Record<string, any>} */({}),active:"",topM:null,botM:null,clips:/** @type {string[]} */([]),
+  handSocket:null,bones:/** @type {Record<string, any>} */({}),restQ:/** @type {Record<string, any>} */({})};
+const CHAR_AIM_UPPER_Q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.48,0,0));
+const CHAR_AIM_FORE_Q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.08,0,0));
 function charGlbDress(o){
   if(!o||!CHAR_GLB.ready)return;
   if(CHAR_GLB.topM)CHAR_GLB.topM.color.setHex(o.shirt);
@@ -331,9 +334,15 @@ function charGlbPlay(name,fade=.18){
 }
 function charGlbUpdate(dt,speed){
   if(!CHAR_GLB.ready||!CHAR_GLB.mixer)return;
-  const want=SIT.on?"Sit":speed>=3.4?"Run":speed>=.35?"Walk":"Idle";
+  const want=(SIT.on||BOAT.on)?"Sit":speed>=3.4?"Run":speed>=.35?"Walk":"Idle";
   charGlbPlay(want,.18);
   CHAR_GLB.mixer.update(Math.min(.05,Math.max(0,dt)));
+}
+function gunActiveHand(){return CHAR_GLB.ready&&CHAR_GLB.handSocket?CHAR_GLB.handSocket:GUN.hand}
+function gunSyncTransform(){
+  const h=gunActiveHand();if(!GUN.m||!h||!FOOT.m)return;
+  FOOT.m.G.updateMatrixWorld(true);
+  h.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale);
 }
 function charGlbInit(){
   if(!CHAR_GLB.on||CHAR_GLB.ready)return;
@@ -342,7 +351,14 @@ function charGlbInit(){
     if(!g||!g.scene||!f||f.state!=="loaded")return;
     try{
       const names=new Set();
+      /** @type {Record<string, any>} */ const bones={};
+      /** @type {Record<string, any>} */ const restQ={};
       g.scene.traverse(o=>{
+        if(o.isBone||o.type==="Bone"){
+          if(/^Hand\.?R$/.test(o.name))bones.handR=o;
+          else if(/^Forearm\.?R$/.test(o.name)){bones.forearmR=o;restQ.forearmR=o.quaternion.clone()}
+          else if(/^UpperArm\.?R$/.test(o.name)){bones.upperArmR=o;restQ.upperArmR=o.quaternion.clone()}
+        }
         if(!o.isMesh)return;
         o.castShadow=o.receiveShadow=true;
         o.frustumCulled=false;
@@ -355,12 +371,24 @@ function charGlbInit(){
       const actions={};const clips=[];
       for(const clip of (g.animations||[])){actions[clip.name]=mixer.clipAction(clip);clips.push(clip.name)}
       for(const req of ["Idle","Walk","Run","Sit"])if(!actions[req])throw new Error("missing animation clip: "+req);
+      let handSocket=null;
+      if(bones.handR){
+        handSocket=new THREE.Object3D();
+        handSocket.position.set(0,.06,.02);
+        handSocket.rotation.set(-Math.PI/2,0,0);
+        bones.handR.add(handSocket);
+      }
       const m=FOOT.m||footModel();
       for(const ch of m.G.children)ch.visible=false;
       m.G.add(g.scene);
-      CHAR_GLB.root=g.scene;CHAR_GLB.mixer=mixer;CHAR_GLB.actions=actions;CHAR_GLB.clips=clips;CHAR_GLB.ready=true;
+      CHAR_GLB.root=g.scene;CHAR_GLB.mixer=mixer;CHAR_GLB.actions=actions;CHAR_GLB.clips=clips;
+      CHAR_GLB.bones=bones;CHAR_GLB.restQ=restQ;CHAR_GLB.handSocket=handSocket;CHAR_GLB.ready=true;
       charGlbDress(OUTFITS.find(o=>o.id===save.outfit));
-      charGlbPlay("Idle",0);
+      charGlbPlay((SIT.on||BOAT.on)?"Sit":"Idle",0);
+      mixer.update(0);
+      if(SIT.on)sitPose(0);
+      else if(BOAT.on)boatSeatPose(0);
+      if(FOOT.on&&save.armed&&GUN.m)gunSyncTransform();
       f.state="ready";
     }catch(err){modelFree(g.scene);modelFailed(CHAR_MODEL,err)}
   }));
@@ -641,7 +669,7 @@ function footExit(){
   FOOT.on=true;FOOT.x=spot[0];FOOT.z=spot[1];FOOT.y=footGround(FOOT.x,FOOT.z);FOOT.h=P.h;FOOT.v=0;FOOT.ph=0;FOOT.cy=P.h;FOOT.car=[P.x,P.z];
   if(RIDE.st==="ride")rideEnd("out");
   m.G.visible=true;footPlace(0);
-  if(GUN.m&&GUN.hand){GUN.m.visible=!!save.armed;if(save.armed){m.G.updateMatrixWorld(true);GUN.hand.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale)}}
+  if(GUN.m&&(GUN.hand||(typeof CHAR_GLB!=="undefined"&&CHAR_GLB.handSocket))){GUN.m.visible=!!save.armed;if(save.armed){const h=(typeof CHAR_GLB!=="undefined"&&CHAR_GLB.ready&&CHAR_GLB.handSocket)?CHAR_GLB.handSocket:GUN.hand;m.G.updateMatrixWorld(true);h.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale)}}
   pc.inside.visible=false;pc.glass.visible=pc.shell.visible=true;
   placeCarMesh(0);footCam(0,true);footHud(true);
   footPrompt();   // at once, not on the next frame: E pressed straight after getting out did nothing until then
@@ -778,7 +806,7 @@ function footUpdate(dt){
   const g=footGround(FOOT.x,FOOT.z,FOOT.y);
   FOOT.y=Math.max(g,FOOT.y+(g-FOOT.y)*Math.min(1,dt*14));
   FOOT.ph+=strideSpeed*dt*3.1;if(strideSpeed<.05)FOOT.ph+=(Math.round(FOOT.ph/Math.PI)*Math.PI-FOOT.ph)*Math.min(1,dt*10);
-  if(SIT.on)sitPose();else footPlace(dt,strideSpeed);
+  if(SIT.on)sitPose(dt);else footPlace(dt,strideSpeed);
   gunFoot(dt);
   footPrompt();
   // the car you left is switched off: its engine and tyres are silent (they used to hum on at whatever they were
@@ -1258,10 +1286,14 @@ function gunFoot(dt){
   GUN.lock=on&&!talking?gunPick():null;
   if(on&&!talking&&!TALK.fireHold&&gunWant()&&GUN.cool<=0)gunFire();
   const q=GUN.lock;GUN.ring.visible=!!q;if(q){const by=q.k==="car"||q.k==="cop"?surfH(q.x,q.z):q.o.y;GUN.ring.position.set(q.x,by+(q.k==="car"||q.k==="cop"?2.1:2.05),q.z);GUN.ring.rotation.z+=dt*2}
-  if(on&&(q||GUN.aimT>0)){const m=FOOT.m;m.arms[0].rotation.x=-1.45;m.elbows[0].rotation.x=-.05;
+  if(on&&(q||GUN.aimT>0)){const m=FOOT.m;
+    if(CHAR_GLB.ready&&CHAR_GLB.bones.upperArmR&&CHAR_GLB.restQ.upperArmR){
+      CHAR_GLB.bones.upperArmR.quaternion.copy(CHAR_GLB.restQ.upperArmR).multiply(CHAR_AIM_UPPER_Q);
+      if(CHAR_GLB.bones.forearmR&&CHAR_GLB.restQ.forearmR)CHAR_GLB.bones.forearmR.quaternion.copy(CHAR_GLB.restQ.forearmR).multiply(CHAR_AIM_FORE_Q);
+    }else{m.arms[0].rotation.x=-1.45;m.elbows[0].rotation.x=-.05}
     // turn a little towards the target while aiming, so the arm points at it
     if(q)FOOT.h+=wrapA(Math.atan2(q.x-FOOT.x,q.z-FOOT.z)-FOOT.h)*Math.min(1,dt*6);m.G.rotation.y=FOOT.h}
-  if(on){FOOT.m.G.updateMatrixWorld(true);GUN.hand.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale)}
+  if(on)gunSyncTransform();
 }
 // First-aid kits at four fixed places: walk or drive over one for +50 health (up to 100). Each comes back 2 minutes
 // after it is taken; a kit isn't taken at full health. Shown on the minimap within 150 m
@@ -1693,13 +1725,14 @@ function boatSkin(g){
   BOAT.skin.ms=Math.round(performance.now()-t0);
 }
 const BOAT_HELM=new THREE.Vector3();
-function boatSeatPose(){
+function boatSeatPose(dt=0){
   const m=FOOT.m;if(!m||!BOAT.m)return;
   if(!BOAT.on){if(!FOOT.on)m.G.visible=false;return}
   // seat the player avatar at the helm bench in world space (without adding to BOAT.m.children)
   BOAT.m.updateMatrixWorld();
-  BOAT_HELM.set(0,.22,-.82).applyMatrix4(BOAT.m.matrixWorld);
+  BOAT_HELM.set(0,CHAR_GLB.ready?.58:.22,-.82).applyMatrix4(BOAT.m.matrixWorld);
   m.G.position.copy(BOAT_HELM);m.G.quaternion.copy(BOAT.m.quaternion);m.G.visible=true;
+  if(CHAR_GLB.ready){charGlbUpdate(dt,0);return}
   m.legs[0].rotation.x=m.legs[1].rotation.x=-1.42;m.knees[0].rotation.x=m.knees[1].rotation.x=1.42;
   const st=BOAT.steer*.22;
   m.arms[0].rotation.x=-.88-st;m.arms[1].rotation.x=-.88+st;
@@ -1712,7 +1745,7 @@ function boatPlace(dt){
   // the wake lies flat on the water whatever the hull does: tilted with the bow up, its far end was 2 m under the sea
   BOAT.wake.rotation.set(pitch,0,roll,"ZXY");
   BOAT.wake.material.opacity=Math.min(.22,sp*.016);BOAT.wake.visible=sp>.6&&BOAT.v>0;
-  boatSeatPose();
+  boatSeatPose(dt);
 }
 // what keeps the boat from floating with its middle at (x,z) facing h, or "" if nothing: "edge" (out past the edge of
 // the map), "pier", "shallow" (not deep enough somewhere from bow to stern) or "boat" (within 9 m of another, and nearer
@@ -1763,6 +1796,7 @@ function boatBoard(){
   if(!FOOT.on||BOAT.on||!BOAT.m)return false;
   workCancel();
   FOOT.on=false;BOAT.on=true;BOAT.v=0;BOAT.steer=0;BOAT.car=[P.x,P.z];BOAT.cy=BOAT.h;
+  if(GUN.m)GUN.m.visible=false;
   boatPlace(0);
   promptAct=null;show("prompt",false);boatHud();boatCam(0,true);
   toast("ABOARD",isTouch?"POWER to sail, REVERSE to back up. Come back beside the pier to step off.":"W sails, S reverses, A and D steer. Come back beside the pier to step off.");

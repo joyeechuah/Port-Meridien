@@ -624,6 +624,7 @@ function sitDown(b){
 function sitEnd(){
   if(!SIT.on)return;const b=SIT.b;SIT.on=false;SIT.b=null;
   const c=footClear(b.x-Math.sin(b.a)*.9,b.z-Math.cos(b.a)*.9,FOOT.y);FOOT.x=c[0];FOOT.z=c[1];FOOT.v=0;
+  if(FOOT.on&&FOOT.m)footPlace(0);
   if(FOOT.on&&state==="DRIVE")footPrompt();
 }
 function sitTick(dt){
@@ -634,8 +635,14 @@ function sitTick(dt){
 }
 const sitText=()=>"Stand up · energy "+needOf("energy")+(VISIT.got>=15?" · rested":"");
 // sitting: natural relaxed seated posture with thighs along the bench, slight asymmetry & hands resting in lap
-function sitPose(){
-  const m=FOOT.m;m.G.position.set(FOOT.x,SIT.b.y-.84,FOOT.z);m.G.rotation.set(-.04,FOOT.h,0);
+function sitPose(dt=0){
+  const m=FOOT.m;if(!m)return;
+  if(typeof CHAR_GLB!=="undefined"&&CHAR_GLB.ready){
+    // GLB Sit clip lowers Hips by -0.40 m (pelvis bottom ~0.42 m above origin), so -0.44 m rests flush on SIT.b.y
+    m.G.position.set(FOOT.x,SIT.b.y-.44,FOOT.z);m.G.rotation.set(0,FOOT.h,0);
+    charGlbUpdate(dt,0);return;
+  }
+  m.G.position.set(FOOT.x,SIT.b.y-.84,FOOT.z);m.G.rotation.set(-.04,FOOT.h,0);
   m.legs[0].rotation.x=-1.46;m.legs[1].rotation.x=-1.52;
   m.knees[0].rotation.x=1.38;m.knees[1].rotation.x=1.45;
   m.arms[0].rotation.x=-.28;m.arms[1].rotation.x=-.34;
