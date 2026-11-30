@@ -1,0 +1,42 @@
+{
+  "asset": "humanoid-proto-1.glb",
+  "blender_version": "5.3.0",
+  "bytes": 155940,
+  "sha256": "bcd5656d5361f29192d710cbf1892d207f69985f4fe99c49396f74c27762433c",
+  "bones": 19,
+  "meshes": 5,
+  "triangles": 2002,
+  "triangles_by_mesh": {
+    "SkinBody": 846,
+    "Hair": 168,
+    "TopGarment": 516,
+    "BottomGarment": 312,
+    "Footwear": 160
+  },
+  "vertices": 1065,
+  "animations": [
+    "Idle",
+    "Walk",
+    "Run",
+    "Sit"
+  ],
+  "bounds_gltf_m": {
+    "x": [
+      -0.278,
+      0.278
+    ],
+    "y": [
+      0.0,
+      1.762
+    ],
+    "z": [
+      -0.121,
+      0.166
+    ]
+  },
+  "budgets": {
+    "max_bytes": 200000,
+    "max_triangles": 5000,
+    "max_meshes": 5
+  }
+}
