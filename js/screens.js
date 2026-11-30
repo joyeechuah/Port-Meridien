@@ -402,7 +402,8 @@ function custRender(){
 // the total, the message and APPLY, from the draft
 function custFooter(){const d=cuDraft,cost=modCost(cuBase,d),short=cost>save.cr;
   $("cuTotal").textContent=cost?fmtCr(cost)+" CR":"NO CHANGES";
-  $("cuMsg").textContent=short?"Not enough credits: you have "+fmtCr(save.cr)+" CR":"";
+  const glbNote=!short&&MODELS.on&&cuId&&CAR_GLB.models[carById(cuId).shape]&&!carGlbSupports(d)?"Classic body shown for livery / contrast roof (GLB returns on Stock)":"";
+  $("cuMsg").textContent=short?"Not enough credits: you have "+fmtCr(save.cr)+" CR":glbNote;
   $("cuApply").disabled=short;$("cuApply").textContent=cost?"APPLY":"DONE";
 }
 function custChange(){custRender();rebuildCar(cuId,cuDraft)}

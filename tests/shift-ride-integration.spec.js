@@ -13,9 +13,10 @@ const noop = () => {};
 
 test("automatic GET OUT ends the passenger ride and keeps the walking prompt on the exit frame", () => {
   const log = [], RIDE = {st:"ride"}, FOOT = {on:false,stop:4};
-  const m = {G:{}}, part = {};
+  const m = {G:{updateMatrixWorld:noop}}, part = {};
+  const GUN = {m:{visible:false,position:{},quaternion:{},scale:{}},hand:{matrixWorld:{decompose:noop}}};
   const globals = {
-    RIDE, FOOT, FOOT_V:{exitMax:6}, BOAT:{}, P:{x:0,z:0,h:0,hitT:0}, state:"DRIVE",
+    RIDE, FOOT, FOOT_V:{exitMax:6}, BOAT:{}, P:{x:0,z:0,h:0,hitT:0}, state:"DRIVE", save:{armed:true}, GUN,
     pc:{inside:part,glass:part,shell:part}, autoHold:false, ev:null, testDrive:null,
     kphNow:()=>0, SIDE:()=>1, footClear:(x,z)=>[x,z], footGround:()=>1, footModel:()=>m,
     footPlace:noop, placeCarMesh:noop, footCam:noop, footHud:noop,
@@ -28,6 +29,7 @@ test("automatic GET OUT ends the passenger ride and keeps the walking prompt on 
   vm.runInNewContext(source("people","function footBlocked(","function footEnter(") +
     source("main","function driveUpdate(","let prevTs=") + "\ndriveUpdate(1/60)",globals);
   expect(FOOT.on).toBe(true);
+  expect(GUN.m.visible).toBe(true);
   expect(log).toEqual(["out","walk prompt"]);
 });
 

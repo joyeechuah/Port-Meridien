@@ -1,0 +1,103 @@
+// Real WebGL verification of GLB vehicle shader warm-up and first-draw readiness (@webgl).
+// Unlike logic tests (where instrument.js stubs renderer.render()), @webgl tests run in the
+// "webgl" project with genuine WebGL rendering via SwiftShader.
+const { test, expect } = require("./support/game");
+
+const GT = "/assets/models/vehicles/sports-coupe-1.glb";
+
+test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
+  test("boot warm-up covers GT body, trim, glass and lamp replacement materials on first real draw @webgl", async ({ game, page }) => {
+    await page.addInitScript(() => { window.__modelWait = 180000; });
+    let release;
+    const held = new Promise((res) => { release = res; });
+    await page.route((u) => u.pathname === GT, async (r) => { await held; return r.continue().catch(() => {}); });
+
+    await game.open({ render: true, path: "/index.html?scale=1&models=glb" });
+    await game.driveOut();
+    await game.noRender();
+    await game.park();
+
+    // Capture all WebGL program IDs present after boot warm-up and initial procedural drive frames
+    const before = await game.eval(() => {
+      const T = __T;
+      const matProgs = (m) => [...(T.renderer.properties.get(m).programs || new Map()).values()].map((p) => p.id);
+      const W = T.CAR_GLB.warm;
+      return {
+        all: T.renderer.info.programs.map((p) => ({ id: p.id, name: p.name })),
+        warm: W ? {
+          paint: matProgs(W.paintBase),
+          trim: matProgs(W.trimMat),
+          glass: matProgs(W.glassMat),
+        } : null,
+      };
+    });
+
+    // Release delayed GT GLB so it swaps onto the live GT car in the scene
+    release();
+    await page.waitForFunction((url) => {
+      const f = __T.MODELS.files.get(url);
+      return f && f.state === "ready";
+    }, GT.slice(1), { timeout: 30000 });
+
+    // Place a GT GLB car directly in front of the active camera with night lights on, render genuinely, and inspect programs
+    await game.withRender();
+    const after = await game.eval(() => {
+      const T = __T, R = T.renderer, cam = T.camera;
+      const cd = T.CARS.find((c) => c.shape === "gt");
+      const car = T.buildHeroCar(cd, 0x2266aa);
+      car.headM.opacity = 1;
+      car.tailM.opacity = 1;
+      car.G.position.set(T.P.x, T.P.y, T.P.z);
+      car.G.rotation.set(0, T.P.h, 0);
+      T.scene.add(car.G);
+      // Aim camera straight at the GT car from 7 m away
+      cam.position.set(T.P.x + 5, T.P.y + 2.2, T.P.z + 5);
+      cam.lookAt(T.P.x, T.P.y + 0.8, T.P.z);
+      cam.updateProjectionMatrix();
+
+      const body = car.shell.children.find((o) => o.isMesh && o.userData.glbPart === "Body");
+      const trim = car.shell.children.find((o) => o.isMesh && o.userData.glbPart === "Trim");
+      const glass = car.glass;
+      const head = car.shell.children.find((o) => o.isMesh && o.material === car.headM);
+      const tail = car.shell.children.find((o) => o.isMesh && o.material === car.tailM);
+      const drawn = { body: 0, trim: 0, glass: 0, head: 0, tail: 0 };
+      if (body) body.onBeforeRender = () => drawn.body++;
+      if (trim) trim.onBeforeRender = () => drawn.trim++;
+      if (glass) glass.onBeforeRender = () => drawn.glass++;
+      if (head) head.onBeforeRender = () => drawn.head++;
+      if (tail) tail.onBeforeRender = () => drawn.tail++;
+
+      const idsBeforeDraw = new Set(R.info.programs.map((p) => p.id));
+      R.render(T.scene, cam);
+      const matProgs = (m) => m ? [...(R.properties.get(m).programs || new Map()).values()].map((p) => p.id) : [];
+      const partProgs = {
+        body: matProgs(body && body.material),
+        trim: matProgs(trim && trim.material),
+        glass: matProgs(glass && glass.material),
+        head: matProgs(head && head.material),
+        tail: matProgs(tail && tail.material),
+      };
+      const allAfter = R.info.programs.map((p) => ({ id: p.id, name: p.name }));
+      const added = allAfter.filter((p) => !idsBeforeDraw.has(p.id));
+      const glErr = R.getContext().getError();
+      T.disposeHeroCar(car);
+      return { drawn, partProgs, added, allAfterCount: allAfter.length, glErr };
+    });
+
+    test.info().annotations.push({
+      type: "shader-probe",
+      description: JSON.stringify({ beforeWarm: before.warm, beforeCount: before.all.length, after }),
+    });
+    expect(after.glErr).toBe(0);
+    expect(after.drawn.body).toBeGreaterThan(0);
+    expect(after.drawn.trim).toBeGreaterThan(0);
+    expect(after.drawn.glass).toBeGreaterThan(0);
+    expect(after.drawn.head).toBeGreaterThan(0);
+    expect(after.drawn.tail).toBeGreaterThan(0);
+    const beforeSet = new Set(before.all.map((p) => p.id));
+    expect(after.partProgs.body.every((id) => beforeSet.has(id)), "GT body program must be warmed up at boot").toBe(true);
+    expect(after.partProgs.trim.every((id) => beforeSet.has(id)), "GT trim program must be warmed up at boot").toBe(true);
+    expect(after.partProgs.glass.every((id) => beforeSet.has(id)), "GT glass program must be warmed up at boot").toBe(true);
+    expect(after.added).toEqual([]);
+  });
+});

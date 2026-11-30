@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const THREE = require("three");
 
 function section(file, start, end) {
-  const source = fs.readFileSync(path.join(__dirname, "../../js", file + ".js"), "utf8");
+  const source = fs.readFileSync(path.join(__dirname, "../../js", file + ".js"), "utf8").replace(/\r\n/g, "\n");
   const first = source.indexOf(start);
   const last = source.indexOf(end, first + start.length);
   if (first < 0 || last < 0 || source.indexOf(start, first + start.length) >= 0) {

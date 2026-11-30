@@ -1,0 +1,76 @@
+{
+  "asset": "sports-coupe-1.glb",
+  "blender_version": "5.3.0",
+  "bytes": 173684,
+  "sha256": "c0cec514b557bb72caafdf6d1f1846e97fba0ce76a84787b1d946947365499d6",
+  "meshes": 3,
+  "triangles": 3884,
+  "triangles_by_mesh": {
+    "Body": 1632,
+    "Trim": 2092,
+    "Glass": 160
+  },
+  "vertices": 2142,
+  "bounds_gltf_m": {
+    "x": [
+      -1.045,
+      1.045
+    ],
+    "y": [
+      0.205,
+      1.372
+    ],
+    "z": [
+      -2.354,
+      2.314
+    ]
+  },
+  "budgets": {
+    "max_bytes": 200000,
+    "max_triangles": 5000,
+    "max_meshes": 3
+  },
+  "meta": {
+    "archetype": "sports-coupe",
+    "game_shape": "gt",
+    "wheelbase_half": 1.44,
+    "wheel_radius": 0.36,
+    "track_half": 0.92,
+    "anchors": {
+      "front_plate": [
+        0.0,
+        0.32,
+        2.302
+      ],
+      "rear_plate": [
+        0.0,
+        0.56,
+        -2.332
+      ],
+      "headlights": [
+        [
+          0.62,
+          0.65,
+          2.18
+        ],
+        [
+          -0.62,
+          0.65,
+          2.18
+        ]
+      ],
+      "taillights": [
+        [
+          0.6,
+          0.86,
+          -2.332
+        ],
+        [
+          -0.6,
+          0.86,
+          -2.332
+        ]
+      ]
+    }
+  }
+}
