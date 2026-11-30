@@ -114,4 +114,69 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
     });
     expect(fallback).toBe(true);
   });
+
+  test("GLB-R05: taking a GLB delivery van preserves Cargo Van identity, GLB mesh, paint, prompt agreement, and streetReset cleanup (mobile viewport)", async ({ game, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await game.open({ path: "/index.html?models=glb" });
+    await game.waitState("GARAGE");
+    await game.driveOut();
+    await page.waitForFunction((urls) => urls.every((u) => {
+      const f = __T.MODELS.files.get(u);
+      return f && f.state === "ready";
+    }), [COUPE, SEDAN, SUV, SUPER, POLICE, VAN, BOAT], { timeout: 25000 });
+
+    await game.park();
+    await game.eval(() => __T.footExit());
+
+    const r = await game.eval(() => {
+      const T = __T;
+      const van = T.TRAFFIC.find((t) => !t.cop && t.c && t.c.glbKind === "van");
+      if (!van) return { found: false };
+      const vanPaint = van.c.bodyM.color.getHex();
+      // Move player clear of their own car and stop the van right beside the player
+      T.FOOT.x += 6;
+      van.e = T.EDGES[0];
+      van.v = 0;
+      van.wx = T.FOOT.x + 1.5;
+      van.wz = T.FOOT.z;
+      const target = T.footTarget();
+      const promptMatches = !!(target && /Take this car/i.test(target.t));
+      const took = !!(target && target.a());
+      const takenId = T.curId;
+      const takenCar = T.carById(takenId);
+      const takenMesh = T.pc;
+      const vanMeshes = takenMesh.shell.children.filter((o) => o.isMesh && o.userData.glbPart).length;
+      const result = {
+        found: true,
+        promptMatches,
+        took,
+        isStreet: T.STREET.has(takenId),
+        base: T.STREET.get(takenId)?.base,
+        md: takenCar.md,
+        glbShape: takenMesh.glbShape,
+        glbActive: takenMesh.glbActive,
+        vanMeshes,
+        paintMatch: takenMesh.bodyM.color.getHex() === vanPaint,
+        platesOk: takenMesh.refs.plates.length === 2,
+      };
+      T.streetReset();
+      result.cleanedUp = !T.STREET.has(takenId);
+      return result;
+    });
+
+    expect(r).toEqual({
+      found: true,
+      promptMatches: true,
+      took: true,
+      isStreet: true,
+      base: "van",
+      md: "Cargo Van",
+      glbShape: "van",
+      glbActive: true,
+      vanMeshes: 2,
+      paintMatch: true,
+      platesOk: true,
+      cleanedUp: true,
+    });
+  });
 });

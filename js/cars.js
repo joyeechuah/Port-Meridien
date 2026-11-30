@@ -724,7 +724,10 @@ const CAR_GLB_SPECS={
     tail:[[.66,.84,-2.375],[-.66,.84,-2.375]],tailSize:[.38,.07]},
   police:{url:"assets/models/vehicles/police-cruiser-1.glb",
     beacons:[[-.28,1.48,-.30],[.28,1.48,-.30]],beaconScale:[.40,.068,.18]},
-  van:{url:"assets/models/vehicles/delivery-van-1.glb"}
+  van:{url:"assets/models/vehicles/delivery-van-1.glb",
+    plates:[[0,.43,2.322],[0,.48,-2.362]],
+    head:[[.68,.82,2.26],[-.68,.82,2.26]],headSize:[.30,.14],
+    tail:[[.78,.86,-2.362],[-.78,.86,-2.362]],tailSize:[.16,.34]}
 };
 const CAR_GLB={ready:false,models:/** @type {Record<string, any>} */({}),warm:null,lightTex:null,lampGeo:null,geos:new Set(),mats:new Set(),texs:new Set()};
 const GLB_TINT_OP=[.36,.56,.78];
@@ -828,7 +831,8 @@ function trafficGlbApply(t,modelKey){
   const key=modelKey||(t.cop?"police":t.shape);
   const P=CAR_GLB.models[key];if(!P)return false;
   const c=t.c,paintMat=envMat(P.paintBase.clone());
-  paintMat.color.setHex(key==="van"?(t.col&0x808080?0xedece6:0xd8dde2):t.col);paintMat.envMap=curCarEnv();
+  const vanCol=key==="van"?(t.col&0x808080?0xedece6:0xd8dde2):t.col;
+  paintMat.color.setHex(vanCol);paintMat.envMap=curCarEnv();
   const bodyMesh=new THREE.Mesh(P.bodyGeo,paintMat);bodyMesh.castShadow=bodyMesh.receiveShadow=true;bodyMesh.userData.glbPart="Body";
   const trimMesh=new THREE.Mesh(P.trimGeo,P.trimMat);trimMesh.castShadow=trimMesh.receiveShadow=true;trimMesh.userData.glbPart="Trim";
   const glassMesh=new THREE.Mesh(P.glassGeo,P.glassMat);glassMesh.userData.glbPart="Glass";
@@ -843,7 +847,7 @@ function trafficGlbApply(t,modelKey){
     }
   }
   c.G.add(bodyMesh,trimMesh,glassMesh);
-  c.bodyMesh=bodyMesh;c.cabMesh=glassMesh;c.bodyM=paintMat;c.cabM=P.glassMat;c.glbActive=true;c.glbKind=key;
+  c.bodyMesh=bodyMesh;c.cabMesh=glassMesh;c.bodyM=paintMat;c.cabM=P.glassMat;c.glbActive=true;c.glbKind=key;c.glbPaint=vanCol;
   return true;
 }
 // Reuses the shared ?models=glb loader in js/core.js (MODELS / loadModel / modelsReady / modelFree / modelFailed)
