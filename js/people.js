@@ -314,7 +314,7 @@ function footModel(){
 }
 /* ---------- experimental rigged humanoid GLB prototype (?models=glb&char=glb, off by default) ---------- */
 const CHAR_MODEL="assets/models/characters/humanoid-proto-1.glb";
-const CHAR_GLB={on:MODELS.on&&/[?&]char=glb\b/.test(location.search),ready:false,root:null,mixer:null,
+const CHAR_GLB={on:MODEL_STATE.mode==="world",ready:false,root:null,mixer:null,
   actions:/** @type {Record<string, any>} */({}),active:"",topM:null,botM:null,clips:/** @type {string[]} */([]),
   handSocket:null,bones:/** @type {Record<string, any>} */({}),restQ:/** @type {Record<string, any>} */({})};
 const CHAR_AIM_UPPER_Q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.48,0,0));

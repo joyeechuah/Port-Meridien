@@ -498,9 +498,51 @@ const fitZoom=()=>{camera.zoom=W<H?Math.sqrt(W/H):1};fitZoom();
 // The download starts while the island is still being built, but the time limit only runs once it is (modelsStart,
 // from boot() in js/main.js): the loading steps are long tasks that hold the loader's callbacks back, and on a slow
 // device a clock started earlier gave up on a model that had already arrived
-const MODELS={on:/[?&]models=glb\b/.test(location.search),wait:window.__modelWait||20000,files:new Map(),loader:null,
-  started:false,startedAt:0,pending:/** @type {(() => void)[]} */([])};
-function modelsStart(){if(MODELS.started)return;MODELS.started=true;MODELS.startedAt=performance.now();for(const go of MODELS.pending.splice(0))go()}
+const MODEL_PREF_KEY="port-meridien-models";
+const MODEL_MODES={
+  classic:{id:"classic",short:"CLASSIC",title:"Classic",badge:"RECOMMENDED",
+    desc:"Procedural vehicles and characters. Fastest startup and broadest device compatibility."},
+  vehicles:{id:"vehicles",short:"VEHICLES (EXP)",title:"Enhanced Vehicles",badge:"EXPERIMENTAL",
+    desc:"Blender 3D vehicles and harbour boat with procedural characters. Liveries and contrast roofs use Classic bodies."},
+  world:{id:"world",short:"WORLD (EXP)",title:"Enhanced World",badge:"EXPERIMENTAL",
+    desc:"Blender 3D vehicles, harbour boat and rigged player character. NPCs, cops and multiplayer peers remain Classic."},
+};
+/** @returns {"classic"|"vehicles"|"world"} */
+function modelPrefGet(){
+  try{const v=localStorage.getItem(MODEL_PREF_KEY);return v==="vehicles"||v==="world"||v==="classic"?v:"classic"}catch{return"classic"}
+}
+/** @param {string} mode @returns {"classic"|"vehicles"|"world"} */
+function modelPrefSet(mode){
+  const m=mode==="vehicles"||mode==="world"?mode:"classic";
+  try{localStorage.setItem(MODEL_PREF_KEY,m)}catch{}
+  return m;
+}
+/** @param {string} [search] @param {string} [stored] @returns {{mode:"classic"|"vehicles"|"world",source:"url"|"pref"}} */
+function modelModeResolve(search=location.search,stored=modelPrefGet()){
+  if(/[?&]models=(?:classic|off|0)\b/.test(search))return{mode:"classic",source:"url"};
+  if(/[?&]models=glb\b/.test(search))return{mode:/[?&]char=glb\b/.test(search)?"world":"vehicles",source:"url"};
+  return{mode:stored==="vehicles"||stored==="world"?stored:"classic",source:"pref"};
+}
+const MODEL_STATE=modelModeResolve();
+const MODELS={on:MODEL_STATE.mode!=="classic",wait:window.__modelWait||20000,files:new Map(),loader:null,
+  started:false,startedAt:0,failedCount:0,failureNotified:false,pending:/** @type {(() => void)[]} */([])};
+function modelNotifyFailure(){
+  if(!MODELS.on)return;
+  MODELS.failedCount++;
+  if(MODELS.started&&!MODELS.failureNotified&&typeof toast==="function"){
+    MODELS.failureNotified=true;
+    toast("CLASSIC FALLBACK ACTIVE","Some experimental 3D models couldn't load · procedural models remain in use","bad");
+  }
+}
+function modelsStart(){
+  if(MODELS.started)return;
+  MODELS.started=true;MODELS.startedAt=performance.now();
+  for(const go of MODELS.pending.splice(0))go();
+  if(MODELS.failedCount>0&&!MODELS.failureNotified&&typeof toast==="function"){
+    MODELS.failureNotified=true;
+    toast("CLASSIC FALLBACK ACTIVE","Some experimental 3D models couldn't load · procedural models remain in use","bad");
+  }
+}
 // once the game has loaded: a model is put in only then. The island's lights aren't all there before (js/screens.js
 // carLights), and how many there are is part of every lit shader program
 const modelsReady=()=>new Promise(go=>{if(MODELS.started)go();else MODELS.pending.push(()=>go())});
@@ -546,7 +588,7 @@ function loadModel(url){
   F.p=new Promise(done=>{
     let timer=0;
     const give=(state,why,g)=>{if(F.state!=="loading")return;clearTimeout(timer);F.state=state;F.error=why;F.at=performance.now();F.ms=Math.round(F.at-t0);
-      if(why)modelWarn(url,F);done(g)};
+      if(why){modelWarn(url,F);modelNotifyFailure()}done(g)};
     const arm=()=>{if(F.state==="loading")timer=setTimeout(()=>give("timeout","no answer in "+MODELS.wait+" ms after loading",null),MODELS.wait)};
     if(MODELS.started)arm();else MODELS.pending.push(arm);
     const fail=e=>give("failed",modelWhy(e),null);
@@ -563,7 +605,7 @@ function loadModel(url){
 function modelFailed(url,e){
   const f=MODELS.files.get(url);
   if(!f||f.state!=="loaded"){console.error(e);return}
-  f.state="failed";f.error=modelWhy(e);modelWarn(url,f)}
+  f.state="failed";f.error=modelWhy(e);modelWarn(url,f);modelNotifyFailure()}
 addEventListener("resize",()=>{
   W=innerWidth;H=innerHeight;
   // Browser zoom and moving the window between screens can change the pixel density during play.

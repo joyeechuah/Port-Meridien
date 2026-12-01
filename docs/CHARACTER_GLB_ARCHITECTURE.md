@@ -1,8 +1,9 @@
 # Port Meridien — Rigged Humanoid GLB Architecture (Experimental Prototype)
 
-> **Status:** Experimental prototype behind `?models=glb&char=glb` (off by default).  
+> **Status:** Experimental prototype enabled via **Pause → MODEL DETAIL → Enhanced World (Experimental)** (`localStorage["port-meridien-models"] = "world"`) or URL override `?models=glb&char=glb` (off by default; Classic procedural character remains the default).  
 > **Generator:** `tools/blender/humanoid_proto.py` (Blender 5.3, byte-for-byte deterministic).  
-> **Asset:** `assets/models/characters/humanoid-proto-1.glb`.
+> **Asset:** `assets/models/characters/humanoid-proto-1.glb`.  
+> **Next Phase Proposal:** See [docs/CHARACTER_WARDROBE_2_PROPOSAL.md](CHARACTER_WARDROBE_2_PROPOSAL.md) for Character & Wardrobe 2.0 (male/female bases, modular wardrobe slots, `#wardrobe` GLB preview, and future NPC/multiplayer rollout).
 
 ---
 

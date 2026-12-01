@@ -105,4 +105,35 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
     }
     expect(after.added).toEqual([]);
   });
+
+  test("persisted Enhanced World preference renders GLB vehicle and rigged humanoid cleanly without URL flags @webgl", async ({ game, page }) => {
+    await page.addInitScript(() => {
+      window.__modelWait = 180000;
+      localStorage.setItem("port-meridien-models", "world");
+    });
+    await game.open({ render: true, path: "/index.html?scale=1" });
+    await game.driveOut();
+    await game.park();
+    await game.eval(() => { __T.footExit(); });
+    await page.waitForFunction(() => __T.CHAR_GLB.ready === true, { timeout: 30000 });
+
+    const probe = await game.eval(() => {
+      const T = __T, R = T.renderer;
+      R.render(T.scene, T.camera);
+      const glErr = R.getContext().getError();
+      return {
+        mode: T.MODEL_STATE.mode,
+        source: T.MODEL_STATE.source,
+        charReady: T.CHAR_GLB.ready,
+        activeClip: T.CHAR_GLB.active,
+        glErr,
+        programs: R.info.programs.length,
+      };
+    });
+    expect(probe.mode).toBe("world");
+    expect(probe.source).toBe("pref");
+    expect(probe.charReady).toBe(true);
+    expect(probe.glErr).toBe(0);
+    expect(probe.programs).toBeGreaterThan(0);
+  });
 });
