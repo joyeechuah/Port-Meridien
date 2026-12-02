@@ -433,10 +433,10 @@ if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 // saveWrite for what it tries)
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
-function persist(allowLite=true){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
-  const r=saveWrite(save,false,allowLite);SAVE.ok=r>0;
+function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
+  const r=saveWrite();SAVE.ok=r>0;
   if(typeof toast==="function"){
-    if(!r&&allowLite&&!saveWarned){saveWarned=true;toast("PROGRESS NOT SAVED","This browser isn't letting the game store your progress","bad")}
+    if(!r&&!saveWarned){saveWarned=true;toast("PROGRESS NOT SAVED","This browser isn't letting the game store your progress","bad")}
     if(r===1&&!SAVE.liteWarned){SAVE.liteWarned=true;toast("GHOST LAPS NOT SAVED","Storage is full: your progress is saved, but not your time trial ghost laps","bad")}}
   if(typeof saveMark==="function")saveMark();return r}
 // The whole save; if that won't go in, the same without the time trial ghost laps (replays, not progress), and for
@@ -450,12 +450,21 @@ function persist(allowLite=true){if(tabIdle)return 0;if(typeof needsCommit==="fu
 const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:save.gen,bootProg:""};
 // (an account's progress being restored, js/screens.js clApply, is tried whole first whatever the five minutes say,
 // and doesn't start them: it isn't the save the game goes on writing)
-function saveWrite(snapshot=save, restoring=false, allowLite=true){
+function saveWrite(snapshot=save, restoring=false){
   const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1),put=o=>{localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({},o,{gen})));SAVE.gen=save.gen=gen;saveRaw=null};
-  if(restoring||!allowLite||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!allowLite)return 0;if(!restoring)SAVE.liteUntil=Date.now()+300000}
-  if(!allowLite)return 0;
+  if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
   return 0}
+// Full-only progress save used by Model Detail before reload: never overwrites on-disk ghosts with a stripped snapshot on failure.
+function persistFull(){
+  if(tabIdle)return 0;
+  if(typeof needsCommit==="function")needsCommit();
+  if(CL){if(CL.applying)return 0;clChanged()}
+  if(typeof aspireCheck==="function")aspireCheck();
+  const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({},save,{gen})));SAVE.gen=save.gen=gen;saveRaw=null;SAVE.liteUntil=0;SAVE.ok=true;if(typeof saveMark==="function")saveMark();return 2}
+  catch{SAVE.ok=false;if(typeof saveMark==="function")saveMark();return 0}
+}
 const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined?save.paint[id]:carById(id).body;
 
 /* ================================================================ RENDERER */

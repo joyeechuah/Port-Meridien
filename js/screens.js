@@ -1008,7 +1008,7 @@ function modelApplyReload(allowLite=false){
   if(modelReloading)return;
   modelError="";
   if(!allowLite){
-    const fullRes=persist(false);
+    const fullRes=persistFull();
     if(fullRes===0){
       const hasGhosts=!!(save.ghost&&Object.keys(save.ghost).length>0);
       if(hasGhosts){
@@ -1022,7 +1022,7 @@ function modelApplyReload(allowLite=false){
       return;
     }
   }else{
-    const liteRes=persist(true);
+    const liteRes=persist();
     if(liteRes===0){
       modelLiteOffer=false;
       modelError="Could not save your current progress even without ghost laps — reload cancelled so unsaved progress is not lost. Free browser storage or allow storage access, then try again.";
