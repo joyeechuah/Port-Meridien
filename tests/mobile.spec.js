@@ -367,6 +367,56 @@ test.describe("brake and reverse button", () => {
     expect((await game.toastLog()).filter((t) => t.startsWith("REVERSING"))).toHaveLength(1);
   });
 
+  test("the latest touch controls steering and pedals even when pointer events share a clock tick", async ({ game }) => {
+    await game.open();
+    await game.driveOut();
+    const sample = await game.eval(() => {
+      const { pad, steerIn } = __T;
+      const read = () => ({ steer: steerIn(), brake: !!pad.B, gas: !!pad.G });
+      const fire = (type, id, pointerId) => {
+        const button = document.getElementById(id);
+        const r = button.getBoundingClientRect();
+        button.dispatchEvent(new PointerEvent(type, {
+          pointerId, pointerType: "touch", bubbles: true, cancelable: true,
+          clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+        }));
+      };
+      const now = performance.now;
+      const tick = now.call(performance);
+      performance.now = () => tick;
+      try {
+        fire("pointerdown", "bL", 31);
+        fire("pointerdown", "bB", 32);
+        const first = read();
+        fire("pointerdown", "bR", 33);
+        fire("pointerdown", "bG", 34);
+        const newest = read();
+        fire("pointerup", "bR", 33);
+        fire("pointerup", "bG", 34);
+        const remaining = read();
+        fire("pointerdown", "bR", 33);
+        fire("pointerdown", "bG", 34);
+        fire("pointermove", "bR", 31);
+        fire("pointermove", "bG", 32);
+        fire("pointermove", "bL", 31);
+        fire("pointermove", "bB", 32);
+        return { first, newest, remaining, moved: read() };
+      } finally {
+        fire("pointerup", "bL", 31);
+        fire("pointerup", "bB", 32);
+        fire("pointerup", "bR", 33);
+        fire("pointerup", "bG", 34);
+        performance.now = now;
+      }
+    });
+    expect(sample).toEqual({
+      first: { steer: -1, brake: true, gas: false },
+      newest: { steer: 1, brake: false, gas: true },
+      remaining: { steer: -1, brake: true, gas: false },
+      moved: { steer: -1, brake: true, gas: false },
+    });
+  });
+
   test("a thumb rolled from BRAKE onto GAS without lifting switches to the throttle; with two fingers down the last one counts", async ({ game, page }) => {
     await game.open();
     await game.driveOut();
