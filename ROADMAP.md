@@ -11,6 +11,8 @@ Each step ships as its own pull requests, with tests. Earlier steps are playable
 | 4 | Weapons: pick up guns, shoot on foot, health, being arrested or taken out. One setting controls how violence is shown | Both parts done: the pistol on foot, health, knock-out, arrest, VIOLENCE and FLASHES settings; then the police firing back, officers on foot at three stars and patrol cars at four (working decisions in `docs/STEP4_DECISIONS.md` and `docs/STEP4_PART2_QUESTIONS.md`). More weapons and shooting from vehicles not decided |
 | 5 | Life: the people of the city have names and personalities; you talk to them, make friends and enemies, and they remember you. Later: needs, moods, a home to run, a job | Done on the island: talking to the people of Old Quay, friendships, gifts and traits; four needs, moods and wants; skills, sleep and aspirations; the Market Kitchen career, five ranks of paid shifts (`docs/CAREERS.md`); a home to design and furnish (DESIGN HOME), friends over and parties (`docs/FRIENDS_OVER.md`, `docs/PARTIES.md`); friends who ride with you and ask for lifts (working decisions in `docs/LIFE_DESIGN.md`, `docs/LIFE_NEEDS_DESIGN.md` and `docs/LIFE_NEXT_DESIGN.md`). Next not decided |
 
+Character & Wardrobe 2.0 Phase 2.5a begins with isolated Character Foundation assets and previews. The shared appearance builder and physical-device profiling are later milestones.
+
 Also playable, outside the steps: PLAY TOGETHER rooms for up to four players, the contract career (`docs/CONTRACT_CAREER.md`), postcards (`docs/POSTCARDS.md`) and the class championships.
 
 ## How the new city arrives (decided 13 Nov 2026)

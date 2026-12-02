@@ -46,10 +46,10 @@ test("humanoid-proto-1.glb matches SHA-256, budgets, plain glTF 2.0, 19-bone rig
 });
 
 test.describe("experimental rigged humanoid runtime (?models=glb&char=glb)", () => {
-  test("default mode and plain ?models=glb never request humanoid-proto-1.glb", async ({ game, page }) => {
+  test("Enhanced Vehicles never requests character GLBs", async ({ game, page }) => {
     const charReqs = [];
     page.on("request", (req) => {
-      if (/humanoid-proto-1\.glb/i.test(req.url())) charReqs.push(req.url());
+      if (/\/assets\/models\/characters\/[^/]+\.glb$/i.test(new URL(req.url()).pathname)) charReqs.push(req.url());
     });
     await game.open({ path: "/index.html?models=glb" });
     await game.waitState("GARAGE");

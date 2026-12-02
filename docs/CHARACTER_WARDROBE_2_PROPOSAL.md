@@ -1,6 +1,6 @@
 # Port Meridien — Character & Wardrobe 2.0 Technical Proposal
 
-> **Status:** Technical architecture & rollout proposal (Phase 2.4 deliverable). **Not yet implemented.**  
+> **Status:** Technical architecture & rollout proposal (Phase 2.4 deliverable). The Character Foundation is available in isolated previews. The shared appearance builder and Wardrobe rollout remain planned.
 > **Baseline:** Builds directly on the shipped experimental 19-bone rigged humanoid (`assets/models/characters/humanoid-proto-1.glb`, `tools/blender/humanoid_proto.py`) and the existing `#wardrobe` fitting room (`fittingScene` in `js/screens.js`).
 
 ---
@@ -151,6 +151,8 @@ Preventing skin poke-through during `Run`, `Sit`, and `AimPistol` is handled at 
 ---
 
 ## 12. Recommended Implementation Sequence
+
+Phase 2.5a Milestone 1 is limited to both offline-authored bodies, the shared rig, and isolated preview evidence. Milestone 2 is the shared appearance builder. See [the foundation contract](CHARACTER_GLB_ARCHITECTURE.md#phase-25a-milestone-1--character-foundation).
 
 1. **Phase 2.5a — Wardrobe 2.0, Player Base Bodies & Physical Mobile Profiling Gate:** Implement `tools/blender/humanoid_kit.py` (`Body_Masc`, `Body_Fem`, initial 6 hairstyles, 4 tops, 2 jackets, 3 bottoms, 3 shoes), `#wardrobe` GLB `fittingScene` preview using the shared appearance builder, `save.char2` schema + `cleanSave()` backwards compatibility, and Playwright + `@webgl` regression tests (opt-in under `Enhanced World`). Gate subsequent multi-character phases on physical Android/iOS GPU profiling of whole-frame draw calls, texture memory, frame time, and repeated `#wardrobe` preview disposal.
 2. **Phase 2.5b — Multiplayer Avatar Sync:** After the physical-device profiling gate passes, add compact optional `ch` field in `netState()`, pooled peer `cloneSkinnedGltf` rendering (`<= 3` remote rigged peers in the 4-player room) with disposal tests, and Classic-peer compatibility tests.

@@ -81,3 +81,15 @@ Before promoting the prototype beyond `?models=glb&char=glb` to Old Quay's 16 re
 3. **Shader warm-up:** compile the `SkinnedMesh` `USE_SKINNING` shader variant inside `warmUp()` (matching `carGlbWarm()` / `boatWarm()`) before promoting to default.
 4. **Facial expressions & lip-sync:** add 3 lightweight glTF morph targets (`Blink`, `Smile`, `Talk`) on `SkinBody` driven by `TALK` state and `needsMood()` without adding any extra draw calls.
 5. **Weapon & prop sockets:** attach `GUN.m` directly to the `Hand.R` bone matrix so aiming/firing tracks skeletal arm poses accurately.
+
+## Phase 2.5a, Milestone 1 — Character Foundation
+
+The two isolated foundation assets expose five named skinned meshes per character. The body mesh is named Body_Masc or Body_Fem. It contains separate skin and FaceDetailsSurface primitives so a skin tint can leave the eyes, brows and lips readable. Hair, TopGarment, BottomGarment and Footwear are separate meshes. The neutral short-sleeve outfit covers the torso and legs. These cages supply exposed skin, so future sleeveless or short garments will need matching additional skin regions.
+
+The Armature keeps the prototype's 19 joint names, rest transforms, hierarchy and inverse bind matrices. The five mesh objects are scene roots that reference that same skin. Both bodies export the same animation tracks. The foundation uses shared sole-contact adjustments for Idle and Walk, keeps lift in Run, and retains the Sit pose and timings. The aim quaternions and Hand.R attachment can use the same bind axes. The bench and helm still use the existing Sit attachment offsets.
+
+The live game continues to load its established prototype under Enhanced World. The foundation GLBs load only in a test-owned preview with the same pinned/SRI-verified Three.js r128 and GLTFLoader. Compare the [prototype](character-foundation/humanoid-proto-1.png), [Body_Masc](character-foundation/body-masc-1.png) and [Body_Fem](character-foundation/body-fem-1.png). The pose sheets include a reference seat. The existing browser tests separately exercise the live bench and helm.
+
+Each base stays under 200,000 bytes, 3,200 active triangles and 7 draws, with 19 bones, 6 active draws and zero textures. These are asset measurements. Physical-phone frame pacing and layered outfit fit remain future validation.
+
+For Milestone 2, build a shared appearance builder around the slot names above. Keep the source geometries cached and clone skeletons and materials per consumer. Start with one body/slot swap and a disposal test in an isolated preview before wiring up live Wardrobe or save fields.
