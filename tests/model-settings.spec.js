@@ -76,13 +76,14 @@ test.describe("Experimental Model Detail settings", () => {
     expect(stillActive).toEqual({ hasJob: true, partyActive: true, activeMode: "classic", stored: null });
   });
 
-  test("Save & Reload cancels navigation on progress or preference write failure, handles ghost-lap fallback explicitly, and guards duplicate confirm", async ({ game, page }) => {
+  test("Save & Reload preserves on-disk ghosts until distinct confirmation, rejects failed writes, and blocks duplicate activation", async ({ game, page }) => {
     await game.open();
     await game.driveOut();
 
-    // Seed saved 74,000 CR, then raise in-memory balance to 75,000 CR without saving
+    // Seed saved 74,000 CR + a valid time-trial ghost on disk, then raise in-memory balance to 75,000 CR
     await game.eval(() => {
       __T.save.cr = 74000;
+      __T.save.ghost = { tt_seed: { t: 62.5, pts: [[0, 0, 0], [10, 0, 10]] } };
       __T.persist();
       __T.save.cr = 75000;
     });
@@ -92,7 +93,7 @@ test.describe("Experimental Model Detail settings", () => {
     await page.click("#pModels");
     await page.click('#mdOpts .mdOpt[data-mode="world"]');
 
-    // 1) Progress write throws -> MUST NOT navigate, MUST NOT write preference, MUST keep dialog open with error
+    // 1) Progress write throws completely -> MUST NOT navigate, MUST NOT write preference, MUST preserve on-disk ghosts
     let navigated = false;
     page.on("framenavigated", () => { navigated = true; });
     await page.evaluate(() => {
@@ -107,51 +108,71 @@ test.describe("Experimental Model Detail settings", () => {
     await page.waitForTimeout(150);
     expect(navigated).toBe(false);
     await expect(page.locator("#models")).toBeVisible();
-    await expect(page.locator("#mdNote")).toContainText("Could not save your current progress");
+    await expect(page.locator("#mdReloadLite")).toBeVisible();
     expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
-    expect(await game.eval(() => __T.save.cr)).toBe(75000);
+    expect(await page.evaluate((k) => !!JSON.parse(localStorage.getItem(k)).ghost.tt_seed, "port-meridien-v1")).toBe(true);
 
-    // 2) Ghost-lap-only fallback (saveWrite returns 1): first full write throws, stripped-ghost write succeeds
+    // 2) Storage rejects full snapshot (with ghosts) while accepting stripped snapshot (ghost:{})
+    //    Two consecutive activations of Save & Reload MUST NOT wipe on-disk ghosts or navigate!
+    await page.click("#mdClose");
+    await page.click("#pModels");
+    await page.click('#mdOpts .mdOpt[data-mode="world"]');
     await page.evaluate(() => {
       __T.SAVE.liteUntil = 0;
       const orig = window.__origSetItem;
-      let threwFull = false;
       Storage.prototype.setItem = function (k, v) {
-        if (k === __T.SAVE_KEY && !threwFull) {
-          threwFull = true;
-          throw new Error("QuotaExceededError");
-        }
+        if (k === __T.SAVE_KEY && String(v).includes("tt_seed")) throw new Error("QuotaExceededError");
         return orig.call(this, k, v);
       };
     });
-    await page.click("#mdReload");
+    await page.evaluate(() => {
+      document.getElementById("mdReload").click();
+      document.getElementById("mdReload").click();
+    });
     await page.waitForTimeout(150);
     expect(navigated).toBe(false);
-    await expect(page.locator("#models")).toBeVisible();
-    await expect(page.locator("#mdNote")).toContainText("ghost laps");
+    await expect(page.locator("#mdReload")).toBeHidden();
+    await expect(page.locator("#mdReloadLite")).toBeVisible();
+    await expect(page.locator("#mdNote")).toContainText("have not been changed");
+    expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
+    expect(await page.evaluate((k) => !!JSON.parse(localStorage.getItem(k)).ghost.tt_seed, "port-meridien-v1")).toBe(true);
+
+    // Closing after ghost-loss warning leaves on-disk ghosts 100% intact
+    await page.click("#mdClose");
+    expect(await page.evaluate((k) => !!JSON.parse(localStorage.getItem(k)).ghost.tt_seed, "port-meridien-v1")).toBe(true);
     expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
 
-    // 3) Preference write throws -> MUST NOT navigate, MUST NOT falsely claim saved
+    // 3) Preference write throws on full save -> MUST NOT navigate or falsely claim saved
     await page.evaluate(() => {
+      __T.SAVE.liteUntil = 0;
       const orig = window.__origSetItem;
       Storage.prototype.setItem = function (k, v) {
         if (k === __T.MODEL_PREF_KEY) throw new Error("SecurityError");
         return orig.call(this, k, v);
       };
     });
+    await page.click("#pModels");
+    await page.click('#mdOpts .mdOpt[data-mode="world"]');
     await page.click("#mdReload");
     await page.waitForTimeout(150);
     expect(navigated).toBe(false);
     await expect(page.locator("#models")).toBeVisible();
     await expect(page.locator("#mdNote")).toContainText("Could not save your Model Detail preference");
 
-    // 4) Restore storage -> Save & Reload commits both writes, disables button against duplicate confirm, and reloads with 75,000 CR in world mode
+    // 4) Distinct #mdReloadLite confirmation under ghost-quota pressure saves 75,000 CR + world pref and reloads once
     await page.evaluate(() => {
-      Storage.prototype.setItem = window.__origSetItem;
+      __T.SAVE.liteUntil = 0;
+      const orig = window.__origSetItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === __T.SAVE_KEY && String(v).includes("tt_seed")) throw new Error("QuotaExceededError");
+        return orig.call(this, k, v);
+      };
     });
+    await page.click("#mdReload");
+    await expect(page.locator("#mdReloadLite")).toBeVisible();
     await Promise.all([
       page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-      page.click("#mdReload"),
+      page.click("#mdReloadLite"),
     ]);
     await page.waitForFunction(() => !!window.__T && __T.state === "GARAGE", { timeout: 25000 });
     const after = await game.eval(() => ({
@@ -302,14 +323,14 @@ test.describe("Experimental Model Detail settings", () => {
       stored: localStorage.getItem(__T.MODEL_PREF_KEY),
       failedCount: __T.MODELS.failedCount,
       failureNotified: __T.MODELS.failureNotified,
+      failureToastCount: __T.MODELS.failureToastCount,
       charReady: __T.CHAR_GLB.ready,
-      fallbackToasts: [...document.querySelectorAll("#toasts .toast b")].filter((b) => b.textContent === "CLASSIC FALLBACK ACTIVE").length,
     }));
     expect(info.stored).toBe("world");
     expect(info.failedCount).toBeGreaterThanOrEqual(2);
     expect(info.failureNotified).toBe(true);
+    expect(info.failureToastCount).toBe(1);
     expect(info.charReady).toBe(false);
-    expect(info.fallbackToasts).toBe(1);
 
     // Verify live refresh when a failure arrives while Model Detail is ALREADY open
     await game.key("Escape");
@@ -382,11 +403,13 @@ test.describe("Experimental Model Detail settings", () => {
     const inertOpen = await page.evaluate(() => ({
       pause: document.getElementById("pause").inert,
       hud: document.getElementById("hud").inert,
+      chips: document.getElementById("chips") ? document.getElementById("chips").inert : true,
       modalZ: Number(getComputedStyle(document.getElementById("models")).zIndex),
       toastZ: Number(getComputedStyle(document.getElementById("toasts")).zIndex),
     }));
     expect(inertOpen.pause).toBe(true);
     expect(inertOpen.hud).toBe(true);
+    expect(inertOpen.chips).toBe(true);
     expect(inertOpen.modalZ).toBeGreaterThan(inertOpen.toastZ);
 
     // Shift+Tab from first option wraps to #mdClose inside #models (never escapes to #hud or #pause)
@@ -414,9 +437,10 @@ test.describe("Experimental Model Detail settings", () => {
     const afterClose = await page.evaluate(() => ({
       pause: document.getElementById("pause").inert,
       hud: document.getElementById("hud").inert,
+      chips: document.getElementById("chips") ? document.getElementById("chips").inert : false,
       activeId: document.activeElement && document.activeElement.id,
     }));
-    expect(afterClose).toEqual({ pause: false, hud: false, activeId: "pModels" });
+    expect(afterClose).toEqual({ pause: false, hud: false, chips: false, activeId: "pModels" });
   });
 
   for (const vp of [

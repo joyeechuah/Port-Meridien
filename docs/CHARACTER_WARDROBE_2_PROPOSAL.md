@@ -100,7 +100,7 @@ Preventing skin poke-through during `Run`, `Sit`, and `AimPistol` is handled at 
 
 1. **Automated weight transfer:** `tools/blender/humanoid_kit.py` transfers bone weights from the base body cage to every garment mesh using Blender's `DATA_TRANSFER` (`POLYINTERP_NEAREST`) modifier, guaranteeing identical deformation at elbows, hips, and knees.
 2. **Under-garment visibility masks:** Split `SkinBody` into logical regions (`HeadNeck`, `ArmsExposed`, `LegsExposed`) or hide covered inner body faces when full-sleeve jackets or long trousers are equipped so underlying skin cannot clip through bent joints.
-3. **Automated Blender pose, transition & tolerance gate:** Add a deterministic verification script that evaluates `Idle`, `Walk`, `Run`, `Sit`, and clip transitions across **both** `Body_Masc` and `Body_Fem` with layered garments (`Top_*` + `Outer_*` + `Bottom_*`), hair, and accessories, asserting measurable tolerances (`<= 2 mm` inner-body protrusion, `minY >= -0.005 m` and `<= 0.015 m` foot grounding at rest, and valid `Hand.R` pistol socket clearance).
+3. **Automated Blender pose, transition & tolerance gate:** Add a deterministic verification script that evaluates `Idle`, `Walk`, `Run`, `Sit`, and clip transitions across **both** `Body_Masc` and `Body_Fem` with layered garments (`Top_*` + `Outer_*` + `Bottom_*`), hair, and accessories, asserting measurable tolerances (`<= 2 mm` inner-body protrusion, foot grounding within `[-0.005 m, +0.015 m]` along glTF Y-up `minY` / Blender Z-up `minZ` at rest, and valid `Hand.R` pistol socket clearance).
 
 ---
 
@@ -152,6 +152,6 @@ Preventing skin poke-through during `Run`, `Sit`, and `AimPistol` is handled at 
 
 ## 12. Recommended Implementation Sequence
 
-1. **Phase 2.5a — Wardrobe 2.0 & Player Base Bodies:** Implement `tools/blender/humanoid_kit.py` (`Body_Masc`, `Body_Fem`, initial 6 hairstyles, 4 tops, 2 jackets, 3 bottoms, 3 shoes), `#wardrobe` GLB `fittingScene` preview, `save.char2` schema + `cleanSave()` backwards compatibility, and Playwright + `@webgl` regression tests (opt-in under `Enhanced World`).
-2. **Phase 2.5b — Multiplayer Avatar Sync:** Add compact optional `ch` field in `netState()`, pooled peer `cloneSkinnedGltf` rendering with disposal tests, and Classic-peer compatibility tests.
-3. **Phase 2.5c — Named Old Quay NPCs & Real-Device Mobile Profiling:** Opt-in Character 2.0 visuals for named residents with distance `LOD1` fallback, gated on physical Android/iOS GPU frame-time measurements before considering changing the default mode.
+1. **Phase 2.5a — Wardrobe 2.0, Player Base Bodies & Physical Mobile Profiling Gate:** Implement `tools/blender/humanoid_kit.py` (`Body_Masc`, `Body_Fem`, initial 6 hairstyles, 4 tops, 2 jackets, 3 bottoms, 3 shoes), `#wardrobe` GLB `fittingScene` preview using the shared appearance builder, `save.char2` schema + `cleanSave()` backwards compatibility, and Playwright + `@webgl` regression tests (opt-in under `Enhanced World`). Gate subsequent multi-character phases on physical Android/iOS GPU profiling of whole-frame draw calls, texture memory, frame time, and repeated `#wardrobe` preview disposal.
+2. **Phase 2.5b — Multiplayer Avatar Sync:** After the physical-device profiling gate passes, add compact optional `ch` field in `netState()`, pooled peer `cloneSkinnedGltf` rendering (`<= 3` remote rigged peers in the 4-player room) with disposal tests, and Classic-peer compatibility tests.
+3. **Phase 2.5c — Named Old Quay NPCs:** Opt-in Character 2.0 visuals for named residents with distance `LOD1` fallback, keeping `Classic` as the default until real-device benchmarks confirm headroom.

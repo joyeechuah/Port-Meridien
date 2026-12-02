@@ -927,7 +927,7 @@ function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");au
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 const VIOL=["LOW","STANDARD","STRONG"];
-let modelStaged=false,modelReloading=false,modelLiteConfirmed=false,modelError="";
+let modelStaged=false,modelReloading=false,modelLiteOffer=false,modelError="";
 /** @type {"classic"|"vehicles"|"world"} */
 let modelDraft=MODEL_STATE.mode;
 function modelBuildReloadUrl(href=location.href){
@@ -956,8 +956,10 @@ function modelsRender(){
     btn.setAttribute("aria-pressed",String(btn.dataset.mode===selected));
   }
   const needsReload=selected!==active||(urlOver&&modelStaged);
-  show("mdReload",needsReload);
+  show("mdReload",needsReload&&!modelLiteOffer);
+  show("mdReloadLite",needsReload&&modelLiteOffer);
   $("mdReload").disabled=modelReloading;
+  $("mdReloadLite").disabled=modelReloading;
   const notes=[];
   if(modelError){
     notes.push(modelError);
@@ -983,33 +985,50 @@ function modelsRender(){
   }
   $("mdNote").textContent=notes.join(" ");
 }
+function modelsSetBackgroundInert(on){
+  for(const id of ["pause","hud","chips"]){
+    const el=$(id);
+    if(el)el.inert=on;
+  }
+}
 function modelsOpen(){
   if(state!=="PAUSE")return;
-  modelStaged=false;modelDraft=MODEL_STATE.mode;modelError="";modelLiteConfirmed=false;
+  modelStaged=false;modelDraft=MODEL_STATE.mode;modelError="";modelLiteOffer=false;
   modelsRender();
-  $("pause").inert=true;$("hud").inert=true;show("models",true);
+  modelsSetBackgroundInert(true);show("models",true);
   const card=$("models").querySelector(".card");if(card)card.scrollTop=0;
   const pressed=/** @type {HTMLElement|null} */(document.querySelector('#mdOpts .mdOpt[aria-pressed="true"]'));
   (pressed||$("mdClose")).focus({preventScroll:true});
 }
 function modelsClose(){
-  modelStaged=false;modelDraft=MODEL_STATE.mode;modelError="";modelLiteConfirmed=false;
-  show("models",false);$("pause").inert=false;$("hud").inert=false;syncPause();$("pModels").focus();
+  modelStaged=false;modelDraft=MODEL_STATE.mode;modelError="";modelLiteOffer=false;
+  show("models",false);modelsSetBackgroundInert(false);syncPause();$("pModels").focus();
 }
-function modelApplyReload(){
+function modelApplyReload(allowLite=false){
   if(modelReloading)return;
   modelError="";
-  const saveRes=persist();
-  if(saveRes===0){
-    modelError="Could not save your current progress — reload cancelled so unsaved progress is not lost. Free browser storage or allow storage access, then try again.";
-    modelsRender();
-    return;
-  }
-  if(saveRes===1&&!modelLiteConfirmed){
-    modelLiteConfirmed=true;
-    modelError="Storage is tight: your progress was saved, but time-trial ghost laps could not be stored. Press Save & Reload again to reload anyway, or Close to cancel.";
-    modelsRender();
-    return;
+  if(!allowLite){
+    const fullRes=persist(false);
+    if(fullRes===0){
+      const hasGhosts=!!(save.ghost&&Object.keys(save.ghost).length>0);
+      if(hasGhosts){
+        modelLiteOffer=true;
+        modelError="Storage is full for your full save (including time-trial ghost laps). Your previous save and ghosts have not been changed. Choose Save Without Ghosts & Reload to drop ghost laps and continue, or Close to cancel.";
+      }else{
+        modelError="Could not save your current progress — reload cancelled so unsaved progress is not lost. Free browser storage or allow storage access, then try again.";
+      }
+      modelsRender();
+      if(modelLiteOffer)$("mdClose").focus({preventScroll:true});
+      return;
+    }
+  }else{
+    const liteRes=persist(true);
+    if(liteRes===0){
+      modelLiteOffer=false;
+      modelError="Could not save your current progress even without ghost laps — reload cancelled so unsaved progress is not lost. Free browser storage or allow storage access, then try again.";
+      modelsRender();
+      return;
+    }
   }
   const prefRes=modelPrefSet(modelDraft);
   if(!prefRes.ok){
@@ -1019,13 +1038,15 @@ function modelApplyReload(){
   }
   modelReloading=true;
   $("mdReload").disabled=true;
+  $("mdReloadLite").disabled=true;
   const target=modelBuildReloadUrl(location.href);
   if(target!==location.href)location.assign(target);
   else location.reload();
 }
 $("pModels").onclick=modelsOpen;
 $("mdClose").onclick=modelsClose;
-$("mdReload").onclick=modelApplyReload;
+$("mdReload").onclick=()=>modelApplyReload(false);
+$("mdReloadLite").onclick=()=>modelApplyReload(true);
 $("models").addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
   const focusables=[.../** @type {NodeListOf<HTMLElement>} */($("models").querySelectorAll('button:not(.hide):not(:disabled),[tabindex]:not([tabindex="-1"])'))].filter(el=>el.offsetParent!==null);
@@ -1045,7 +1066,7 @@ $("models").addEventListener("keydown",e=>{
       const mode=btn.dataset.mode==="vehicles"||btn.dataset.mode==="world"?btn.dataset.mode:"classic";
       modelDraft=mode;
       modelStaged=mode!==MODEL_STATE.mode||MODEL_STATE.source==="url";
-      modelError="";modelLiteConfirmed=false;
+      modelError="";modelLiteOffer=false;
       modelsRender();
     };
     btn.onkeydown=e=>{
