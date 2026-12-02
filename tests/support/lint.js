@@ -37,9 +37,9 @@ function topNames(text) {
 }
 
 (async () => {
-  const linter = (extra = {}) => new ESLint({
+  const linter = (extra = {}, sourceType = "script") => new ESLint({
     overrideConfigFile: true,
-    overrideConfig: [{ languageOptions: { ecmaVersion: 2021, sourceType: "script", globals: { ...globals.browser, THREE: "readonly", ...extra } }, rules: RULES }],
+    overrideConfig: [{ languageOptions: { ecmaVersion: 2021, sourceType, globals: { ...globals.browser, THREE: "readonly", ...extra } }, rules: RULES }],
   });
   const eslint = linter();
   let errors = 0,
@@ -59,6 +59,12 @@ function topNames(text) {
     const [res] = await linter(others).lintText(f.text);
     for (const msg of res.messages) report(f.rel, msg.line, msg.column, msg.severity === 2 ? "error" : "warning", msg.message, msg.ruleId);
     if (f.stamp !== "dev") report("index.html", 1, 1, "error", `${f.rel} carries a stamp: keep ?v=dev (the Pages workflow stamps the published copy; npm run stamp puts it back)`, "");
+  }
+  const devLinter = linter({}, "module");
+  for (const name of ["appearance.js", "preview.js"]) {
+    const rel = "tools/character-preview/" + name;
+    const [res] = await devLinter.lintText(fs.readFileSync(path.join(ROOT, rel), "utf8"));
+    for (const msg of res.messages) report(rel, msg.line, msg.column, msg.severity === 2 ? "error" : "warning", msg.message, msg.ruleId);
   }
   for (const p of checkLoadOrder(files.map((f) => ({ name: f.rel, text: f.text })))) report(p.split(":")[0], +p.split(":")[1].split(" ")[0], 1, "error", p, "load-order");
   for (const file of ["index.html", "404.html"]) {
