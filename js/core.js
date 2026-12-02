@@ -433,12 +433,12 @@ if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 // saveWrite for what it tries)
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
-function persist(){if(tabIdle)return;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying)return;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
+function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWrite();SAVE.ok=r>0;
   if(typeof toast==="function"){
     if(!r&&!saveWarned){saveWarned=true;toast("PROGRESS NOT SAVED","This browser isn't letting the game store your progress","bad")}
     if(r===1&&!SAVE.liteWarned){SAVE.liteWarned=true;toast("GHOST LAPS NOT SAVED","Storage is full: your progress is saved, but not your time trial ghost laps","bad")}}
-  if(typeof saveMark==="function")saveMark()}
+  if(typeof saveMark==="function")saveMark();return r}
 // The whole save; if that won't go in, the same without the time trial ghost laps (replays, not progress), and for
 // five minutes only that (each try writes the whole save). If neither goes in, what's stored stays as it was: the last
 // save that went in, never removed to make room. 2: the whole save went in, 1: all but the ghost laps, 0: nothing
@@ -456,6 +456,24 @@ function saveWrite(snapshot=save, restoring=false){
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
   return 0}
 const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined?save.paint[id]:carById(id).body;
+// Full-only save helpers (kept outside the function persist()..const paintOf VM slice): never strip on-disk ghosts or schedule cloud sync on failure.
+function saveWriteFull(snapshot=save){
+  const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({},snapshot,{gen})));SAVE.gen=save.gen=gen;saveRaw=null;SAVE.liteUntil=0;return 2}
+  catch{return 0}
+}
+function persistFull(){
+  if(tabIdle)return 0;
+  if(typeof needsCommit==="function")needsCommit();
+  if(CL&&CL.applying)return 0;
+  if(typeof aspireCheck==="function")aspireCheck();
+  const r=saveWriteFull(save);
+  if(!r)return 0;
+  SAVE.ok=true;
+  if(CL)clChanged();
+  if(typeof saveMark==="function")saveMark();
+  return 2;
+}
 
 /* ================================================================ RENDERER */
 let W=innerWidth,H=innerHeight;
@@ -498,9 +516,59 @@ const fitZoom=()=>{camera.zoom=W<H?Math.sqrt(W/H):1};fitZoom();
 // The download starts while the island is still being built, but the time limit only runs once it is (modelsStart,
 // from boot() in js/main.js): the loading steps are long tasks that hold the loader's callbacks back, and on a slow
 // device a clock started earlier gave up on a model that had already arrived
-const MODELS={on:/[?&]models=glb\b/.test(location.search),wait:window.__modelWait||20000,files:new Map(),loader:null,
-  started:false,startedAt:0,pending:/** @type {(() => void)[]} */([])};
-function modelsStart(){if(MODELS.started)return;MODELS.started=true;MODELS.startedAt=performance.now();for(const go of MODELS.pending.splice(0))go()}
+const MODEL_PREF_KEY="port-meridien-models";
+const MODEL_MODES={
+  classic:{id:"classic",short:"CLASSIC",title:"Classic",badge:"RECOMMENDED",
+    desc:"Procedural vehicles and characters. Fastest startup and broadest device compatibility."},
+  vehicles:{id:"vehicles",short:"VEHICLES (EXP)",title:"Enhanced Vehicles",badge:"EXPERIMENTAL",
+    desc:"Blender 3D vehicles and harbour boat with procedural characters. Liveries and contrast roofs use Classic bodies."},
+  world:{id:"world",short:"WORLD (EXP)",title:"Enhanced World",badge:"EXPERIMENTAL",
+    desc:"Blender 3D vehicles, harbour boat and rigged player character. NPCs, cops and multiplayer peers remain Classic."},
+};
+/** @returns {"classic"|"vehicles"|"world"} */
+function modelPrefGet(){
+  try{const v=localStorage.getItem(MODEL_PREF_KEY);return v==="vehicles"||v==="world"||v==="classic"?v:"classic"}catch{return"classic"}
+}
+/** @param {string} mode @returns {{ok:boolean,mode:"classic"|"vehicles"|"world"}} */
+function modelPrefSet(mode){
+  const m=mode==="vehicles"||mode==="world"?mode:"classic";
+  try{localStorage.setItem(MODEL_PREF_KEY,m);return{ok:true,mode:m}}catch{return{ok:false,mode:m}}
+}
+/** @param {string} [search] @param {string} [stored] @returns {{mode:"classic"|"vehicles"|"world",source:"url"|"pref"}} */
+function modelModeResolve(search=location.search,stored=modelPrefGet()){
+  const params=new URLSearchParams(search);
+  const mVals=params.getAll("models").map(v=>v.trim().toLowerCase());
+  if(mVals.length){
+    const isClassic=v=>v==="classic"||v==="off"||v==="0";
+    if(mVals.some(v=>!isClassic(v)&&v!=="glb")||mVals.some(isClassic))return{mode:"classic",source:"url"};
+    const cVals=params.getAll("char").map(v=>v.trim().toLowerCase());
+    if(cVals.length&&cVals.every(v=>v==="glb"))return{mode:"world",source:"url"};
+    return{mode:"vehicles",source:"url"};
+  }
+  return{mode:stored==="vehicles"||stored==="world"?stored:"classic",source:"pref"};
+}
+const MODEL_STATE=modelModeResolve();
+const MODELS={on:MODEL_STATE.mode!=="classic",wait:window.__modelWait||20000,files:new Map(),loader:null,
+  started:false,startedAt:0,failedCount:0,failureNotified:false,failureToastCount:0,pending:/** @type {(() => void)[]} */([])};
+function modelNotifyFailure(){
+  if(!MODELS.on)return;
+  MODELS.failedCount++;
+  if(MODELS.started&&!MODELS.failureNotified&&typeof toast==="function"){
+    MODELS.failureNotified=true;MODELS.failureToastCount++;
+    toast("CLASSIC FALLBACK ACTIVE","Some experimental 3D models couldn't load · procedural models remain in use","bad");
+  }
+  const el=typeof $==="function"?$("models"):null;
+  if(el&&!el.classList.contains("hide")&&typeof modelsRender==="function")modelsRender();
+}
+function modelsStart(){
+  if(MODELS.started)return;
+  MODELS.started=true;MODELS.startedAt=performance.now();
+  for(const go of MODELS.pending.splice(0))go();
+  if(MODELS.failedCount>0&&!MODELS.failureNotified&&typeof toast==="function"){
+    MODELS.failureNotified=true;MODELS.failureToastCount++;
+    toast("CLASSIC FALLBACK ACTIVE","Some experimental 3D models couldn't load · procedural models remain in use","bad");
+  }
+}
 // once the game has loaded: a model is put in only then. The island's lights aren't all there before (js/screens.js
 // carLights), and how many there are is part of every lit shader program
 const modelsReady=()=>new Promise(go=>{if(MODELS.started)go();else MODELS.pending.push(()=>go())});
@@ -546,7 +614,7 @@ function loadModel(url){
   F.p=new Promise(done=>{
     let timer=0;
     const give=(state,why,g)=>{if(F.state!=="loading")return;clearTimeout(timer);F.state=state;F.error=why;F.at=performance.now();F.ms=Math.round(F.at-t0);
-      if(why)modelWarn(url,F);done(g)};
+      if(why){modelWarn(url,F);modelNotifyFailure()}done(g)};
     const arm=()=>{if(F.state==="loading")timer=setTimeout(()=>give("timeout","no answer in "+MODELS.wait+" ms after loading",null),MODELS.wait)};
     if(MODELS.started)arm();else MODELS.pending.push(arm);
     const fail=e=>give("failed",modelWhy(e),null);
@@ -563,7 +631,7 @@ function loadModel(url){
 function modelFailed(url,e){
   const f=MODELS.files.get(url);
   if(!f||f.state!=="loaded"){console.error(e);return}
-  f.state="failed";f.error=modelWhy(e);modelWarn(url,f)}
+  f.state="failed";f.error=modelWhy(e);modelWarn(url,f);modelNotifyFailure()}
 addEventListener("resize",()=>{
   W=innerWidth;H=innerHeight;
   // Browser zoom and moving the window between screens can change the pixel density during play.

@@ -89,9 +89,24 @@ A pier stands on the east coast, straight out from the town past the end of its 
 
 Walk along the pier to the motorboat and board it. The driving controls sail it: gas for power, brake for reverse, steering to turn (a boat only turns while it's moving). You hear its motor and the water along the hull. It stays in deep water and turns back at the open sea. To get off, come back beside the pier, slow to a stop, and step off. The boat stays where you leave it.
 
-### Experimental 3D models (`?models=glb`)
+### Experimental 3D models (`MODEL DETAIL` & URL debug switches)
 
-By default, every vehicle and boat is built in code and no `.glb` model files or loader scripts are downloaded. Adding `?models=glb` to the URL opts into experimental Blender-generated GLB models — currently the harbour motorboat (`assets/models/harbour-boat-1.glb`), loaded lazily with an SRI-verified copy of `vendor/GLTFLoader.js` while keeping identical physics, collisions, wake and procedural fallback on error. See [tools/blender/README.md](tools/blender/README.md) for reproduction steps and budgets.
+By default, Port Meridien runs in **Classic** mode: every vehicle, boat and character is built procedurally in code and **zero** `.glb` files or `GLTFLoader.js` scripts are downloaded.
+
+Players can opt into experimental Blender-generated GLB models from **Pause → MODEL DETAIL**, saved locally on this device in `localStorage["port-meridien-models"]` (independent of **GRAPHICS** `save.gfx`, never written to `port-meridien-v1`, cloud saves, or multiplayer packets):
+
+| Mode | What it enables |
+| --- | --- |
+| **Classic** *(default, recommended)* | Procedural vehicles, boat and characters. Fastest startup and broadest device compatibility. |
+| **Enhanced Vehicles (Experimental)** | Six Blender 3D vehicle archetypes (`sports-coupe-1.glb`, `luxury-sedan-1.glb`, `suv-1.glb`, `supercar-1.glb`, `police-cruiser-1.glb`, `delivery-van-1.glb`) and the harbour boat (`harbour-boat-1.glb`) loaded lazily via SRI-verified `vendor/GLTFLoader.js`; characters stay Classic. |
+| **Enhanced World (Experimental)** | Everything in Enhanced Vehicles plus the experimental 19-bone rigged player character (`humanoid-proto-1.glb`). |
+
+- **URL override precedence & strict parsing:** URL parameters are parsed with `URLSearchParams`; decoded values are trimmed and compared case-insensitively using exact tokens: `?models=classic` (or `off`/`0`), `?models=glb`, and `?models=glb&char=glb` override the saved preference for the current tab/session only without overwriting `localStorage`. Any malformed `models` value (such as `?models=glb-disabled`) or conflicting duplicate `models` parameter falls back safely to **Classic**; any malformed or conflicting `char` parameter (such as `?models=glb&char=glb/typo` or `?models=glb&char=classic&char=glb`) leaves the character in **Classic** (Enhanced Vehicles only). Selecting an option in **MODEL DETAIL** stages the change without writing storage; clicking **SAVE & RELOAD** first attempts a full progress save (without overwriting existing time-trial ghost laps on failure; if storage is full, you can separately authorize removing ghost laps and then select **DELETE GHOSTS & RELOAD**), then saves the device preference, strips only `models`/`char` query parameters while preserving unrelated parameters and fragments, and restarts from your garage. Closing **MODEL DETAIL** discards any unconfirmed selection.
+- **Experimental limitations:** Vehicle liveries and contrast roofs automatically fall back to Classic procedural car bodies so custom looks are never lost. In **Enhanced World**, Old Quay NPCs, police officers, pedestrians, traffic drivers and multiplayer peers remain Classic procedural characters, and the Wardrobe preview (`#wardrobe`) continues showing the Classic preview until Character & Wardrobe 2.0. Real physical mobile GPU performance and live production Firebase cloud transport have not yet been benchmarked on hardware.
+- **Automatic fallback:** If any `.glb` asset fails to load or times out, identical gameplay physics, collisions and procedural fallback models remain active with a single status notice, without overwriting your saved preference.
+- **Manual rollback:** Open **Pause → MODEL DETAIL → Classic → SAVE & RELOAD**, open `?models=classic`, or run `localStorage.removeItem("port-meridien-models")` in browser DevTools.
+
+See [tools/blender/README.md](tools/blender/README.md) for deterministic reproduction commands and [docs/CHARACTER_WARDROBE_2_PROPOSAL.md](docs/CHARACTER_WARDROBE_2_PROPOSAL.md) for the upcoming Character & Wardrobe 2.0 proposal.
 
 ## Old Quay
 
@@ -215,7 +230,9 @@ Run one Playwright instance at a time: the test server uses port 4173 and reads 
 | [ROADMAP.md](ROADMAP.md) | Steps, decisions, and the list of things to check before selling the game |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is laid out: game states, movement modes, the frame loop, tests |
 | [docs/CODE_LAYOUT.md](docs/CODE_LAYOUT.md) | Where each system lives across the 14 classic scripts in `js/` |
-| [tools/blender/README.md](tools/blender/README.md) | Deterministic Blender GLB pipeline, budgets and `?models=glb` usage |
+| [tools/blender/README.md](tools/blender/README.md) | Deterministic Blender GLB pipeline, budgets and `MODEL DETAIL` / `?models=glb` usage |
+| [docs/CHARACTER_GLB_ARCHITECTURE.md](docs/CHARACTER_GLB_ARCHITECTURE.md) | Experimental 19-bone rigged humanoid GLB architecture and runtime integration |
+| [docs/CHARACTER_WARDROBE_2_PROPOSAL.md](docs/CHARACTER_WARDROBE_2_PROPOSAL.md) | Technical proposal for Character & Wardrobe 2.0 (architecture & rollout sequence) |
 | [docs/OLD_QUAY_PLAN.md](docs/OLD_QUAY_PLAN.md) | The Old Quay district plan and what it had to keep working |
 | [docs/PIER_ROAD_CONNECTION_PLAN.md](docs/PIER_ROAD_CONNECTION_PLAN.md) | How the harbour lane joins the roads |
 | [docs/PEDESTRIAN_DESIGN.md](docs/PEDESTRIAN_DESIGN.md) | The full design for people in the city |

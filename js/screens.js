@@ -927,7 +927,252 @@ function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");au
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 const VIOL=["LOW","STANDARD","STRONG"];
-function syncPause(){$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
+let modelStaged=false,modelReloading=false,modelLiteOffer=false,modelLiteArmed=false,modelGhostsRemoved=false,modelKeyHeld=false,modelSuppressUp=false,modelError="";
+/** @type {"classic"|"vehicles"|"world"} */
+let modelDraft=MODEL_STATE.mode;
+function modelBuildReloadUrl(href=location.href){
+  const u=new URL(href);
+  u.searchParams.delete("models");
+  u.searchParams.delete("char");
+  return u.toString();
+}
+function modelActiveBusy(){
+  const busy=[];
+  if(ev)busy.push("race");
+  if(job)busy.push("contract");
+  if(testDrive)busy.push("test drive");
+  if(typeof WORK!=="undefined"&&WORK.active)busy.push("kitchen shift");
+  if(typeof PARTY!=="undefined"&&PARTY.active)busy.push("house party");
+  if(typeof GUEST!=="undefined"&&GUEST.who&&!GUEST.done)busy.push("friend visit");
+  if(typeof RIDE!=="undefined"&&RIDE.p)busy.push("ride with a friend");
+  if(typeof WANTED!=="undefined"&&WANTED.lvl)busy.push("police chase");
+  if(typeof NET!=="undefined"&&NET.room)busy.push("multiplayer room");
+  return busy;
+}
+function modelGuardBegin(){
+  if(!CL)return;
+  CL.holdGhosts=true;
+  if(CL.inFlight>0)CL.protectSeq=Math.max(CL.protectSeq||0,CL.reqSeq||0);
+}
+function modelFlushDeferredAuthorized(){
+  if(!CL||!CL.deferredDoc)return;
+  const doc=CL.deferredDoc;CL.deferredDoc=null;
+  let cloud=null;try{cloud=doc&&typeof doc.save==="string"?JSON.parse(doc.save):null}catch{cloud=null}
+  if(!cloud||!Array.isArray(cloud.owned)||!Number.isFinite(cloud.cr)){CL.meta.rev=-1;clSaveMeta();return}
+  const L=clProg(save),C=clProg(cloud),rev=doc.rev||0,other=CL.other;
+  if(L===C||(CL.meta.rev===rev&&CL.meta.prog===L)){
+    CL.meta.rev=rev;CL.meta.prog=L;CL.meta.at=clAt(doc)||CL.meta.at;clOwn();
+    save.photoDay=photoDayClean(save.photoDay);
+    if(L===C&&cloud.wants&&wantsSync(cloud.wants))wantsTidy();
+    if(save.gift||cloud.gift)save.gift=giftSync(save.gift,cloud.gift,other);
+    const day=photoDayClean(cloud.photoDay);
+    if(other?day.day!==save.photoDay.day||day.count!==save.photoDay.count:day.day>save.photoDay.day||(day.day===save.photoDay.day&&day.count>save.photoDay.count))save.photoDay=day;
+    const remote=workClean(cloud.work);
+    if(remote.completed===save.work.completed&&remote.cool<WORK.cool){WORK.cool=remote.cool;save.work=remote}
+    needsCommit();
+    const before=needsKey(save);if(typeof partyWaitMerge==="function"){partyWaitMerge(cloud.homeWait);needsCommit()}
+    const party=homeUntil.party-NS.t,partyAt=homeUntil.partyAt,here=needsKey(save),there=needsKey(cloud);
+    if(here!==there&&(!CL.meta.needs||CL.meta.needs===before)){needsLoad(needsOfSave(cloud));homeWaitLoad(cloud.homeWait);homeUntil.party=NS.t+party;homeUntil.partyAt=partyAt;needsCommit();CL.meta.needs=there}
+    clSaveMeta();
+  }else{
+    CL.meta.rev=-1;clSaveMeta();
+  }
+}
+function modelGuardEndCancel(){
+  if(!CL)return;
+  if(CL.inFlight>0)CL.protectSeq=Math.max(CL.protectSeq||0,CL.reqSeq||0);
+  CL.holdGhosts=false;
+  if(CL.deferredDoc){
+    const doc=CL.deferredDoc;CL.deferredDoc=null;
+    CL.nonDestructive=true;
+    try{clReconcile(doc)}finally{CL.nonDestructive=false}
+  }
+}
+function modelsRender(){
+  const pref=modelPrefGet(),active=MODEL_STATE.mode,urlOver=MODEL_STATE.source==="url";
+  const selected=modelStaged?modelDraft:active;
+  for(const btn of /** @type {NodeListOf<HTMLButtonElement>} */(document.querySelectorAll("#mdOpts .mdOpt"))){
+    btn.setAttribute("aria-pressed",String(btn.dataset.mode===selected));
+  }
+  const needsReload=selected!==active||(urlOver&&modelStaged);
+  const inConfirm=needsReload&&modelLiteOffer;
+  // options stay in place (inert) while confirming, so nothing above the action row shrinks and shifts the panel up
+  $("mdOpts").inert=inConfirm;
+  show("mdConfirm",inConfirm);
+  show("mdReload",needsReload);
+  $("mdReload").disabled=modelReloading||inConfirm;
+  $("mdReload").inert=inConfirm;
+  $("mdGhostArm").setAttribute("aria-pressed",String(modelLiteArmed));
+  $("mdReloadLite").disabled=modelReloading||!modelLiteArmed;
+  const notes=[];
+  if(modelError){
+    notes.push(modelError);
+  }else if(urlOver&&!modelStaged){
+    notes.push("URL override active for this session ("+MODEL_MODES[active].title+"). Saved device preference remains "+MODEL_MODES[pref].title+".");
+  }else if(selected!==active){
+    notes.push("Selected: "+MODEL_MODES[selected].title+". Press Save & Reload to save and apply from your garage, or Close to cancel without changing your saved preference.");
+  }else if(urlOver&&modelStaged){
+    notes.push("Selected: "+MODEL_MODES[selected].title+". Press Save & Reload to save and clear the URL override for this tab, or Close to cancel.");
+  }else{
+    notes.push("Active now: "+MODEL_MODES[active].title+".");
+  }
+  if(MODELS.on&&MODELS.failedCount>0){
+    notes.push("Notice: Some experimental 3D assets failed to load in this session; procedural fallback models remain active.");
+  }
+  if(needsReload&&!modelError){
+    const busy=modelActiveBusy();
+    if(busy.length){
+      notes.push("Caution: Reloading returns to your garage and ends your active "+busy.join(", ")+" (saved credits, cars and progress are preserved).");
+    }else{
+      notes.push("Reloading returns to your garage after saving your current progress.");
+    }
+  }
+  $("mdNote").textContent=notes.join(" ");
+}
+function modelsSetBackgroundInert(on){
+  for(const id of ["pause","hud","chips"]){
+    const el=$(id);
+    if(el)el.inert=on;
+  }
+}
+function modelsOpen(){
+  if(state!=="PAUSE")return;
+  modelStaged=false;modelDraft=MODEL_STATE.mode;modelError="";modelLiteOffer=false;modelLiteArmed=false;modelGhostsRemoved=false;modelKeyHeld=false;modelSuppressUp=false;
+  modelGuardBegin();
+  modelsRender();
+  modelsSetBackgroundInert(true);show("models",true);
+  const card=$("models").querySelector(".card");if(card)card.scrollTop=0;
+  const pressed=/** @type {HTMLElement|null} */(document.querySelector('#mdOpts .mdOpt[aria-pressed="true"]'));
+  (pressed||$("mdClose")).focus({preventScroll:true});
+}
+function modelsClose(){
+  modelStaged=false;modelDraft=MODEL_STATE.mode;modelError="";modelLiteOffer=false;modelLiteArmed=false;modelKeyHeld=false;modelSuppressUp=false;
+  show("models",false);modelsSetBackgroundInert(false);
+  modelGuardEndCancel();
+  syncPause();$("pModels").focus();
+}
+function modelApplyReload(allowLite=false){
+  if(modelReloading)return;
+  if(allowLite&&!modelLiteArmed)return;
+  modelError="";
+  const prevPref=modelPrefGet();
+  let saveKind="full";
+  if(!allowLite&&!modelGhostsRemoved){
+    const fullRes=persistFull();
+    if(fullRes===0){
+      const hasGhosts=!!(save.ghost&&Object.keys(save.ghost).length>0);
+      if(hasGhosts){
+        modelLiteOffer=true;modelLiteArmed=false;
+        if(modelKeyHeld)modelSuppressUp=true;
+        modelGuardBegin();
+        modelError="Storage is full for your full save (including time-trial ghost laps). Your previous stored save and ghost laps have not been changed. To continue without ghosts, arm removal above and press Delete Ghosts & Reload, or press Close to keep your ghosts.";
+        modelsRender();
+        // no scroll reset: moving content under the pointer could put a confirmation control under a repeated click
+        $("mdClose").focus({preventScroll:true});
+      }else{
+        modelError="Could not save your current progress — reload cancelled. Your previous stored save and Model Detail setting ("+MODEL_MODES[prevPref].title+") have not been changed. Free browser storage or allow storage access, then try again.";
+        modelsRender();
+      }
+      return;
+    }
+    if(CL&&CL.deferredDoc){
+      modelFlushDeferredAuthorized();
+      persistFull();
+    }
+  }else{
+    modelFlushDeferredAuthorized();
+    const liteRes=persist();
+    if(liteRes===0){
+      modelLiteOffer=false;modelLiteArmed=false;
+      modelError="Could not save your current progress even without ghost laps — reload cancelled. Your previous stored save and Model Detail setting ("+MODEL_MODES[prevPref].title+") have not been changed. Free browser storage or allow storage access, then try again.";
+      modelsRender();
+      $("mdClose").focus({preventScroll:true});
+      return;
+    }
+    saveKind=liteRes===1?"ghostRemoved":"full";
+    if(liteRes===1)modelGhostsRemoved=true;
+    modelLiteOffer=false;modelLiteArmed=false;
+    if(CL){CL.holdGhosts=false;CL.retryFull=false}
+  }
+  const prefRes=modelPrefSet(modelDraft);
+  if(!prefRes.ok){
+    if(saveKind==="ghostRemoved"||modelGhostsRemoved){
+      modelError="Your current progress was saved and on-disk time-trial ghost laps were removed as authorized, but your Model Detail preference ("+MODEL_MODES[modelDraft].title+") could not be written to browser storage — reload cancelled. Your previous Model Detail setting ("+MODEL_MODES[prevPref].title+") remains stored. Free storage or check permissions and press Save & Reload to retry, or press Close.";
+    }else{
+      modelError="Your current progress and ghost laps were saved, but your Model Detail preference ("+MODEL_MODES[modelDraft].title+") could not be written to browser storage — reload cancelled. Your previous Model Detail setting ("+MODEL_MODES[prevPref].title+") remains stored. Free storage or check permissions and press Save & Reload to retry, or press Close.";
+    }
+    modelsRender();
+    $("mdClose").focus({preventScroll:true});
+    return;
+  }
+  if(CL)CL.holdGhosts=false;
+  modelReloading=true;
+  $("mdReload").disabled=true;
+  $("mdReloadLite").disabled=true;
+  const target=modelBuildReloadUrl(location.href);
+  if(target!==location.href)location.assign(target);
+  else location.reload();
+}
+$("pModels").onclick=modelsOpen;
+$("mdClose").onclick=modelsClose;
+$("mdReload").onclick=()=>modelApplyReload(false);
+$("mdReloadLite").onclick=()=>modelApplyReload(true);
+$("mdGhostArm").onclick=()=>{
+  if(modelReloading||!modelLiteOffer)return;
+  modelLiteArmed=!modelLiteArmed;
+  modelsRender();
+};
+$("mdConfirmBack").onclick=()=>{
+  if(modelReloading)return;
+  modelLiteOffer=false;modelLiteArmed=false;modelError="";
+  modelsRender();
+  const pressed=/** @type {HTMLElement|null} */(document.querySelector('#mdOpts .mdOpt[aria-pressed="true"]'));
+  (pressed||$("mdClose")).focus({preventScroll:true});
+};
+$("models").addEventListener("keydown",e=>{
+  if(e.key==="Enter"||e.key===" "){
+    if(e.repeat){e.preventDefault();e.stopPropagation();return}
+    modelKeyHeld=true;
+  }
+  if(e.key!=="Tab")return;
+  const focusables=[.../** @type {NodeListOf<HTMLElement>} */($("models").querySelectorAll('button:not(.hide):not(:disabled),[tabindex]:not([tabindex="-1"])'))].filter(el=>el.offsetParent!==null&&!el.closest("[inert]"));
+  if(!focusables.length)return;
+  const first=focusables[0],last=focusables[focusables.length-1],cur=document.activeElement;
+  if(e.shiftKey){
+    if(cur===first||!$("models").contains(cur)){e.preventDefault();last.focus()}
+  }else if(cur===last||!$("models").contains(cur)){
+    e.preventDefault();first.focus();
+  }
+},true);
+$("models").addEventListener("keyup",e=>{
+  if(e.key==="Enter"||e.key===" "){
+    modelKeyHeld=false;
+    if(modelSuppressUp){
+      modelSuppressUp=false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+},true);
+{
+  const opts=[.../** @type {NodeListOf<HTMLButtonElement>} */(document.querySelectorAll("#mdOpts .mdOpt"))];
+  opts.forEach((btn,idx)=>{
+    btn.onclick=()=>{
+      if(modelReloading)return;
+      const mode=btn.dataset.mode==="vehicles"||btn.dataset.mode==="world"?btn.dataset.mode:"classic";
+      modelDraft=mode;
+      modelStaged=mode!==MODEL_STATE.mode||MODEL_STATE.source==="url";
+      modelError="";modelLiteOffer=false;modelLiteArmed=false;
+      modelsRender();
+    };
+    btn.onkeydown=e=>{
+      const k=e.key;
+      if(k==="ArrowDown"||k==="ArrowRight"){e.preventDefault();opts[(idx+1)%opts.length].focus()}
+      else if(k==="ArrowUp"||k==="ArrowLeft"){e.preventDefault();opts[(idx-1+opts.length)%opts.length].focus()}
+    };
+  });
+}
+function syncPause(){$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[MODEL_STATE.mode].short+(MODEL_STATE.source==="url"?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}endEvent();pauseOff();toast("EVENT CANCELLED","Back to free ride")};
@@ -1029,6 +1274,8 @@ addEventListener("keydown",e=>{
   // close repairs and drive on, with the cloud's choice still on screen)
   if(clOverlayOpen()){if(k==="escape"&&!e.repeat)clEscape();return}
   if(!$("repair").classList.contains("hide")){if((k==="escape"||k==="p")&&!e.repeat){e.preventDefault();closeRepair()}return}
+  // Model Detail owns its keys. Let focused buttons handle native Enter and Space, even after a pointer selection.
+  if(!$("models").classList.contains("hide")){if(k==="escape"&&!e.repeat){e.preventDefault();modelsClose()}return}
   // typing in a text field (the number plate) isn't driving or a shortcut; Enter or Escape leaves the field. Sliders (photo
   // mode's zoom and distance) keep the shortcuts: they used to swallow Escape, V, R and Enter while they had focus
   const tg=e.target;if(tg&&tg.tagName==="INPUT"&&tg.type!=="range"){if(k==="enter"||k==="escape")tg.blur();return}
@@ -1302,7 +1549,7 @@ function clLoadMeta(){let m=null;try{m=JSON.parse(localStorage.getItem(CLOUD_KEY
   }
   return o}
 function clSaveMeta(){if(tabIdle)return;try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta))}catch(e){}}
-CL={meta:clLoadMeta(),ad:null,user:null,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null};
+CL={meta:clLoadMeta(),ad:null,user:null,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,holdGhosts:false,deferredDoc:null,nonDestructive:false,retryFull:false,reqSeq:0,inFlight:0,protectSeq:0};
 const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
 // a backup a few seconds after a change, and at most every 30 s (the free Firebase plan allows 20,000 writes a day)
@@ -1330,8 +1577,8 @@ function clForUser(user,run){
   const current=()=>{if(!tabIdle&&CL.user===user)return run()};
   return CL.signingOut?CL.signingOut.then(current):current();
 }
-function clReadAccount(){const user=CL.user;
-  return CL.ad.get(user.uid).then(doc=>clForUser(user,()=>clReconcile(doc)),e=>clForUser(user,()=>{throw e}))}
+function clReadAccount(){const user=CL.user,seq=(CL.reqSeq=(CL.reqSeq||0)+1);CL.inFlight=(CL.inFlight||0)+1;if(CL.holdGhosts)CL.protectSeq=Math.max(CL.protectSeq||0,seq);
+  return CL.ad.get(user.uid).then(doc=>clForUser(user,()=>{CL.inFlight=Math.max(0,(CL.inFlight||1)-1);const prot=!CL.holdGhosts&&seq<=(CL.protectSeq||0);if(prot)CL.nonDestructive=true;try{return clReconcile(doc)}finally{if(prot)CL.nonDestructive=false}}),e=>clForUser(user,()=>{CL.inFlight=Math.max(0,(CL.inFlight||1)-1);throw e}))}
 function clConnect(interactive){
   if(!CL.ad){clSet("error");return Promise.resolve()}
   clSet("connecting");
@@ -1344,6 +1591,8 @@ function clConnect(interactive){
     CL.meta.uid=u.uid;clSaveMeta();
     return clReadAccount()}).catch(clAccountError)}
 function clReconcile(doc){
+  if(CL.holdGhosts){CL.deferredDoc=doc;if(CL.st==="connecting")CL.st="pending";clRender();return}
+  const preserveGhosts=CL.nonDestructive||CL.retryFull,clSave=()=>preserveGhosts&&typeof persistFull==="function"?persistFull():persist();
   let cloud=null;try{cloud=doc&&typeof doc.save==="string"?JSON.parse(doc.save):null}catch(e){cloud=null}
   // An existing document with an unreadable payload may still contain recoverable progress.
   // Retry by reading it again before either copy can be replaced.
@@ -1355,16 +1604,23 @@ function clReconcile(doc){
     return clUpload(doc&&doc.rev||0)}
   const L=clProg(save),C=clProg(cloud),rev=doc.rev||0;
   // the same progress, or neither side moved on since this device last synced: in step (settings are sent if changed)
-  if(L===C||(CL.meta.rev===rev&&CL.meta.prog===L)){const other=CL.other;CL.meta.rev=rev;CL.meta.prog=L;CL.meta.at=clAt(doc)||CL.meta.at;clOwn();save.photoDay=photoDayClean(save.photoDay);
+  if(L===C||(CL.meta.rev===rev&&CL.meta.prog===L)){const other=CL.other;let diskBlocked=false;const put=()=>{const r=clSave();if(preserveGhosts&&!r)diskBlocked=true};
+    CL.meta.rev=rev;CL.meta.prog=L;CL.meta.at=clAt(doc)||CL.meta.at;clOwn();save.photoDay=photoDayClean(save.photoDay);
     // wants taken from the account give way at once if they can't be done (a head chef's promotion want), before saving
-    if(L===C&&cloud.wants&&wantsSync(cloud.wants)){wantsTidy();persist()}
+    if(L===C&&cloud.wants&&wantsSync(cloud.wants)){wantsTidy();put()}
     // today's gifts: everyone who's had one on either device of the same account (js/core.js giftSync)
-    if(save.gift||cloud.gift){const g=giftSync(save.gift,cloud.gift,other);if(JSON.stringify(g)!==JSON.stringify(save.gift)){save.gift=g;persist()}}
+    if(save.gift||cloud.gift){const g=giftSync(save.gift,cloud.gift,other);if(JSON.stringify(g)!==JSON.stringify(save.gift)){save.gift=g;put()}}
     // the day's photos: the higher count for the same account; when this device's save was another account's, this
     // account's own count (the other's five used went over to an account that had used none)
     const day=photoDayClean(cloud.photoDay);
-    if(other?day.day!==save.photoDay.day||day.count!==save.photoDay.count:day.day>save.photoDay.day||day.day===save.photoDay.day&&day.count>save.photoDay.count){save.photoDay=day;persist()}
-    clWork(cloud);clNeeds(cloud);clSaveMeta();return clUpload(rev,true)}
+    if(other?day.day!==save.photoDay.day||day.count!==save.photoDay.count:day.day>save.photoDay.day||day.day===save.photoDay.day&&day.count>save.photoDay.count){save.photoDay=day;put()}
+    const rWork=clWork(cloud,preserveGhosts),rNeeds=clNeeds(cloud,preserveGhosts);
+    if(preserveGhosts&&(rWork===0||rNeeds===0))diskBlocked=true;
+    // A protected merge may already have changed memory when storage rejected it. Retry that whole save before upload.
+    if(CL.retryFull&&!diskBlocked)put();
+    CL.retryFull=diskBlocked;
+    if(diskBlocked){CL.meta.rev=-1;clSaveMeta();clSet("pending");return Promise.resolve()}
+    clSaveMeta();return clUpload(rev,true)}
   if(clFresh(save))return clApply(doc,cloud);                                      // a new device: bring the account's progress here
   // this device's save is as it was when it last synced: what went up then, or the older save this browser still held
   // because it wouldn't store that one (js/core.js persist). Then the account's copy is the newer, even at the same
@@ -1383,28 +1639,32 @@ function clReconcile(doc){
   if(CL.meta.rev&&still)return clApply(doc,cloud);                                   // only the account moved on (another device, or this one's own backup)
   CL.pick={doc,cloud};clSet("conflict","This device and your account have different progress. Choose which to keep.");clPickShow()}
 // With the same completed shifts, the cooldown can only have counted down on either device.
-function clWork(cloud){
+function clWork(cloud,preserveGhosts=false){
   const remote=workClean(cloud.work);
   if(remote.completed===save.work.completed&&remote.cool<WORK.cool){
-    WORK.cool=remote.cool;save.work=remote;persist();
+    WORK.cool=remote.cool;save.work=remote;
+    return preserveGhosts&&typeof persistFull==="function"?persistFull():persist();
   }
+  return 2;
 }
 // Your needs (js/life.js) aren't progress, so two saves that differ only there are in step. Whose go up with the next
 // backup? The account's, if this device hasn't changed its own since it last synced (it would only be sending old
 // ones back over newer ones from another device): they become this device's. Otherwise this device's are the newer.
 // One whole set or the other, never the higher of each; a save from before needs has the starting values
-function clNeeds(cloud){
+function clNeeds(cloud,preserveGhosts=false){
   needsCommit();   // bench and speed rewards can be newer than the last local checkpoint
   // the party's wait first, whichever needs are kept (js/life.js partyWaitMerge), and kept through them
   const before=needsKey(save),at0=homeUntil.partyAt;if(typeof partyWaitMerge==="function"){partyWaitMerge(cloud.homeWait);needsCommit()}
   const party=homeUntil.party-NS.t,partyAt=homeUntil.partyAt;
-  const here=needsKey(save),there=needsKey(cloud);
-  if(here!==there&&(!CL.meta.needs||CL.meta.needs===before)){needsLoad(needsOfSave(cloud));homeWaitLoad(cloud.homeWait);homeUntil.party=NS.t+party;homeUntil.partyAt=partyAt;needsCommit();persist();if(state==="GARAGE")restSync()}
+  const here=needsKey(save),there=needsKey(cloud),clSave=()=>preserveGhosts&&typeof persistFull==="function"?persistFull():persist();
+  let res=2;
+  if(here!==there&&(!CL.meta.needs||CL.meta.needs===before)){needsLoad(needsOfSave(cloud));homeWaitLoad(cloud.homeWait);homeUntil.party=NS.t+party;homeUntil.partyAt=partyAt;needsCommit();res=clSave();if(state==="GARAGE")restSync()}
   // (a newer party's stamp is saved here too, with nothing else changed: it isn't in the needs' key, and a reload used
   // to lose it, so an older party could win the next comparison)
-  else if(here!==before||homeUntil.partyAt!==at0)persist();
+  else if(here!==before||homeUntil.partyAt!==at0)res=clSave();
   if(state==="GARAGE"&&typeof partyButton==="function"&&save.rel)partyButton();
-  if(needsKey(save)===there)CL.meta.needs=there}
+  if(!(preserveGhosts&&res===0)&&needsKey(save)===there)CL.meta.needs=there;
+  return res}
 // the account's save becomes this device's (its ghost laps stay), and the game starts again from it
 // From here until the page reloads, this tab neither saves nor backs up: the progress still in memory would otherwise
 // go back over the restored save (on leaving the page) and up to the account
@@ -1431,7 +1691,8 @@ function clApply(doc,cloud){const lost=[],sv=Object.assign({},cloud,{home:homeCl
   // if the browser won't store it, nothing changed: saving and backing up carry on, and the choice stays to try again
   // (and nothing from this device goes up in the meantime without comparing again: its older save would replace the
   // account's at the same revision)
-  const written=saveWrite(sv,true);if(!written){CL.applying=false;CL.meta.rev=-1;CL.pick={doc,cloud};clSet("error","This browser won't store the restored progress.");return}
+  const preserveGhosts=CL.nonDestructive||CL.retryFull;
+  const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;CL.pick={doc,cloud};clSet("error","This browser won't store the restored progress.");return}
   if(written===1)sv.ghost={};
   CL.meta.rev=doc.rev||0;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
   clSet("synced","Restoring your progress…");if(window.__cloudNoReload){window.__cloudApplied=sv;return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
@@ -1440,11 +1701,12 @@ function clUpload(rev,onlyIfChanged){if(tabIdle||CL.applying||CL.signingOut)retu
   const user=CL.user;
   const pay=clPayload(save),full=clHash(clCanon(pay)),prog=clProg(save),diskGen=SAVE.gen,disk=diskGen?"":clDisk();
   if(onlyIfChanged&&full===CL.meta.full){clSet("synced");return Promise.resolve()}
+  const seq=(CL.reqSeq=(CL.reqSeq||0)+1);CL.inFlight=(CL.inFlight||0)+1;if(CL.holdGhosts)CL.protectSeq=Math.max(CL.protectSeq||0,seq);
   CL.busy=true;CL.lastPut=Date.now();clRender();
-  return CL.ad.put(user.uid,{save:JSON.stringify(pay),v:save.v||2,summary:clSummary(save)},rev).then(r=>clForUser(user,()=>{CL.busy=false;
-    if(!r.ok){CL.meta.rev=-1;return clReconcile(r.doc)}
+  return CL.ad.put(user.uid,{save:JSON.stringify(pay),v:save.v||2,summary:clSummary(save)},rev).then(r=>clForUser(user,()=>{CL.inFlight=Math.max(0,(CL.inFlight||1)-1);CL.busy=false;
+    if(!r.ok){CL.meta.rev=-1;clSaveMeta();const prot=!CL.holdGhosts&&seq<=(CL.protectSeq||0);if(prot)CL.nonDestructive=true;try{return clReconcile(r.doc)}finally{if(prot)CL.nonDestructive=false}}
     CL.meta.rev=r.rev;CL.meta.prog=prog;CL.meta.disk=disk;CL.meta.diskGen=diskGen;CL.meta.full=full;CL.meta.needs=needsKey(pay);CL.meta.at=Date.now();clOwn();clSaveMeta();clSet("synced");
-    if(clHash(clCanon(clPayload(save)))!==full)clChanged()})).catch(e=>clForUser(user,()=>{CL.busy=false;clSet(clOff(e)?"offline":"pending",clErr(e))}))}
+    if(clHash(clCanon(clPayload(save)))!==full)clChanged()})).catch(e=>clForUser(user,()=>{CL.inFlight=Math.max(0,(CL.inFlight||1)-1);CL.busy=false;clSet(clOff(e)?"offline":"pending",clErr(e))}))}
 // the progress of the save this browser holds, as a backup starts: this session's, or an older one when the browser
 // wouldn't store a newer (clReconcile compares a reloaded save with it)
 function clDisk(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");return s&&typeof s==="object"&&!Array.isArray(s)?clProg(s):""}catch(e){return ""}}
@@ -1452,7 +1714,8 @@ function clDisk(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null")
 let clBootFp=/** @type {string|null} */ (null);
 function clBootDisk(){if(clBootFp===null){try{const s=JSON.parse(saveRaw||"null");clBootFp=s&&typeof s==="object"&&!Array.isArray(s)?clProg(s):""}catch(e){clBootFp=""}}return clBootFp}
 // a backup after the progress changed (a few seconds after, on leaving the page, when back online, and BACK UP NOW)
-function clSync(){clearTimeout(CL.timer);CL.timer=0;if(!CL.user||CL.busy||CL.applying||CL.signingOut||tabIdle||CL.st==="conflict"||CL.st==="connecting")return Promise.resolve();
+function clSync(){if(CL.holdGhosts){clearTimeout(CL.timer);CL.timer=0;if(CL.user&&CL.st!=="conflict")clChanged();return Promise.resolve()}
+  clearTimeout(CL.timer);CL.timer=0;if(!CL.user||CL.busy||CL.applying||CL.signingOut||tabIdle||CL.st==="conflict"||CL.st==="connecting")return Promise.resolve();
   // If the new account could not be read, retry the comparison before writing another player's local progress.
   if(CL.other||CL.mustRead){clSet("connecting");return clReadAccount().catch(clAccountError)}
   const full=clHash(clCanon(clPayload(save)));if(full===CL.meta.full&&CL.st==="synced")return Promise.resolve();
@@ -1466,7 +1729,7 @@ function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying)return;
   CL.signingOut=CL.ad.signOut().then(()=>{
     // An already submitted first backup may succeed even if its reply arrives after sign-out.
     const owner=CL.meta.owner||(CL.busy&&CL.user?CL.user.uid:null);
-    clearTimeout(CL.timer);CL.timer=0;CL.user=null;CL.pick=null;CL.busy=false;CL.other=false;CL.signingOut=null;
+    clearTimeout(CL.timer);CL.timer=0;CL.user=null;CL.pick=null;CL.busy=false;CL.other=false;CL.signingOut=null;CL.retryFull=false;
     CL.meta={uid:null,name:"",email:"",rev:0,prog:"",disk:"",diskGen:0,full:"",needs:"",at:0,rehash:false,owner:owner||null,ownerName:""};
     clSaveMeta();clSet("guest");toast("SIGNED OUT","Your progress stays on this device; it isn't backed up now");
   },()=>{

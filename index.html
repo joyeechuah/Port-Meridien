@@ -354,6 +354,52 @@ a.mbtn{color:inherit;text-decoration:none;box-sizing:border-box}
   #pause .card h2{margin-bottom:6px}
   #pause .mbtn{padding:10px 10px;margin-top:6px}
 }
+@media (pointer:coarse),(max-width:900px){#pModels{min-block-size:44px}}
+/* experimental model detail settings modal */
+#models{z-index:95;align-items:flex-start}
+#models .card{width:min(500px,100%);max-height:100%;overflow-y:auto;overflow-anchor:none}
+#mdTitle{text-wrap:balance}
+.mdLead{margin:0 0 12px;color:var(--mute);font-size:13px;line-height:1.45;text-wrap:pretty}
+.mdOpts{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.mdOpt{display:flex;flex-direction:column;gap:4px;width:100%;min-block-size:58px;padding:12px 14px;text-align:left;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer;transition:border-color .15s var(--ease-out),background .15s var(--ease-out),scale .12s var(--ease-out)}
+.mdOpt:hover{border-color:var(--line-hi);background:rgba(255,255,255,.075)}
+.mdOpt[aria-pressed="true"]{border-color:var(--acc);background:rgba(242,179,61,.12);box-shadow:inset 3px 0 0 var(--acc)}
+.mdOpt:focus-visible,#models .mbtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mdOpt.padSel:focus{outline:2px solid var(--acc);outline-offset:2px}
+.mdTop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mdName{font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--ink)}
+.mdBadge{font-size:9.5px;font-weight:800;letter-spacing:.14em;padding:2px 7px;border-radius:3px;white-space:nowrap}
+.mdBadge.rec{background:rgba(71,194,122,.2);color:#9be7b9;border:1px solid rgba(71,194,122,.45)}
+.mdBadge.exp{background:rgba(242,179,61,.18);color:var(--acc-hi);border:1px solid rgba(242,179,61,.45)}
+.mdCopy{font-size:12px;line-height:1.4;color:var(--mute);text-wrap:pretty}
+.mdNote{margin:12px 0 0;min-block-size:18px;font-size:12px;line-height:1.45;color:var(--acc-hi);text-wrap:pretty}
+.mdNote:empty{display:none}
+.mdConfirm{display:flex;flex-direction:column;gap:10px;margin-top:14px;padding:12px;border:1px solid rgba(226,72,61,.5);border-radius:var(--r-md);background:rgba(226,72,61,.08)}
+.mdArm{display:flex;align-items:center;gap:10px;width:100%;min-block-size:46px;padding:10px 12px;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:var(--r-sm);cursor:pointer;font-size:12px;font-weight:600;line-height:1.35}
+.mdArm:hover{border-color:var(--line-hi);background:rgba(255,255,255,.08)}
+.mdArm[aria-pressed="true"]{border-color:var(--acc);background:rgba(242,179,61,.14)}
+.mdChk{flex:none;width:18px;height:18px;border-radius:3px;border:2px solid var(--mute);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#140e02}
+.mdArm[aria-pressed="true"] .mdChk{border-color:var(--acc);background:var(--acc)}
+.mdArm[aria-pressed="true"] .mdChk::after{content:"✓"}
+.mdConfirm .mbtn.bad{margin-top:0;min-block-size:44px;background:var(--bad);color:#fff;border-color:var(--bad)}
+.mdConfirm .mbtn.bad:disabled{opacity:.42;cursor:not-allowed;background:rgba(226,72,61,.25);border-color:rgba(226,72,61,.35)}
+.mdConfirm .mbtn.ghostBack{margin-top:0;min-block-size:44px}
+.mdActs{display:flex;flex-direction:column;gap:8px}
+.mdActs .mbtn{margin-top:0;min-block-size:44px}
+.mdActs .mbtn:disabled{opacity:.38;cursor:not-allowed}
+@media (max-height:500px){
+  #models .card{padding:14px 16px}
+  #models h2{margin-bottom:6px;font-size:22px}
+  .mdLead{margin-bottom:6px;font-size:12px}
+  .mdOpts{gap:6px;margin-bottom:8px}
+  .mdOpt{min-block-size:48px;padding:9px 12px}
+  .mdConfirm{gap:6px;padding:8px 10px;margin-top:8px}
+  .mdActs{flex-direction:row}
+  .mdActs .mbtn{flex:1}
+}
+@media (prefers-reduced-motion:reduce){
+  .mdOpt,.mdArm,#models .mbtn{transition:none}
+}
 
 /* map */
 #map{position:fixed;inset:0;z-index:55;background:#163450}
@@ -905,6 +951,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn" id="pSnd">SOUND FX: ON</button>
   <button class="mbtn" id="pMus">MUSIC: ON</button>
   <button class="mbtn" id="pGfx">GRAPHICS: AUTO</button>
+  <button class="mbtn" id="pModels" type="button">MODEL DETAIL: CLASSIC</button>
   <button class="mbtn" id="pGhost">GHOST CAR: ON</button>
   <button class="mbtn" id="pViol">VIOLENCE: STANDARD</button>
   <button class="mbtn" id="pFlash">FLASHES: ON</button>
@@ -1055,6 +1102,38 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="ndList"></div>
   <p id="ndTip"></p>
   <button class="mbtn pri" id="ndClose">CLOSE</button>
+</div></div>
+<div id="models" class="ov hide"><div class="card ndc" role="dialog" aria-modal="true" aria-labelledby="mdTitle" aria-describedby="mdDesc">
+  <h3>GRAPHICS &amp; ASSETS</h3><h2 id="mdTitle">Model detail</h2>
+  <p id="mdDesc" class="mdLead">Choose between classic procedural shapes and experimental 3D assets. Saved on this device only and separate from Graphics quality.</p>
+  <div id="mdOpts" class="mdOpts" role="group" aria-label="Model detail options">
+    <button type="button" class="mdOpt" data-mode="classic" aria-pressed="true">
+      <span class="mdTop"><span class="mdName">Classic</span><span class="mdBadge rec">RECOMMENDED</span></span>
+      <span class="mdCopy">Procedural vehicles and characters. Fastest startup and broadest device compatibility.</span>
+    </button>
+    <button type="button" class="mdOpt" data-mode="vehicles" aria-pressed="false">
+      <span class="mdTop"><span class="mdName">Enhanced Vehicles</span><span class="mdBadge exp">EXPERIMENTAL</span></span>
+      <span class="mdCopy">Blender 3D vehicles and harbour boat with procedural characters. Liveries and contrast roofs use Classic bodies.</span>
+    </button>
+    <button type="button" class="mdOpt" data-mode="world" aria-pressed="false">
+      <span class="mdTop"><span class="mdName">Enhanced World</span><span class="mdBadge exp">EXPERIMENTAL</span></span>
+      <span class="mdCopy">Blender 3D vehicles, harbour boat and rigged player character. NPCs, cops and multiplayer peers remain Classic.</span>
+    </button>
+  </div>
+  <div class="mdActs">
+    <button class="mbtn pri hide" id="mdReload" type="button">SAVE &amp; RELOAD</button>
+    <button class="mbtn" id="mdClose" type="button">CLOSE</button>
+  </div>
+  <p id="mdNote" class="mdNote" role="status" aria-live="polite"></p>
+  <!-- Keep status and confirmation below the original action row so its position stays fixed. -->
+  <div id="mdConfirm" class="mdConfirm hide" role="group" aria-label="Confirm removing ghost laps">
+    <button type="button" class="mdArm" id="mdGhostArm" aria-pressed="false">
+      <span class="mdChk" aria-hidden="true"></span>
+      <span>Allow removing saved time-trial ghost laps so progress fits in storage</span>
+    </button>
+    <button class="mbtn bad" id="mdReloadLite" type="button" disabled>DELETE GHOSTS &amp; RELOAD</button>
+    <button class="mbtn ghostBack" id="mdConfirmBack" type="button">BACK TO MODEL OPTIONS</button>
+  </div>
 </div></div>
 
 <div id="intro" class="ov hide"><div class="card">
