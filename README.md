@@ -1,6 +1,6 @@
 # Port Meridien
 
-![Port Meridien cover art with a sports coupe overlooking the harbour](docs/images/port-meridien.jpg)
+![In-game Photo Mode capture of a white car on a shop-lined street in Old Quay](docs/images/port-meridien.jpg)
 
 **[Play Port Meridien in your browser](https://joyeechuah.github.io/Port-Meridien/)**
 
@@ -106,7 +106,9 @@ Players can opt into experimental Blender-generated GLB models from **Pause → 
 - **Automatic fallback:** If any `.glb` asset fails to load or times out, identical gameplay physics, collisions and procedural fallback models remain active with a single status notice, without overwriting your saved preference.
 - **Manual rollback:** Open **Pause → MODEL DETAIL → Classic → SAVE & RELOAD**, open `?models=classic`, or run `localStorage.removeItem("port-meridien-models")` in browser DevTools.
 
-See [tools/blender/README.md](tools/blender/README.md) for deterministic reproduction commands and [docs/CHARACTER_WARDROBE_2_PROPOSAL.md](docs/CHARACTER_WARDROBE_2_PROPOSAL.md) for the upcoming Character & Wardrobe 2.0 proposal.
+Character & Wardrobe 2.0 is in development. The two rigged body foundations, shirt palettes and animation controls are available in the local [Character Studio](http://127.0.0.1:4173/tools/character-preview/) after starting the development server. The live game still opens the Classic Wardrobe.
+
+See the [Blender pipeline](tools/blender/README.md) for asset generation and the [Character & Wardrobe 2.0 proposal](docs/CHARACTER_WARDROBE_2_PROPOSAL.md) for the rollout plan.
 
 ## Old Quay
 
@@ -195,7 +197,7 @@ The opening sequence and audio have been tested on an Android phone. The AUTO re
 
 ## Development
 
-To play locally, clone the repository, install Node.js 18 or later, then run these commands from the repository root.
+To play locally, clone the repository, install Node.js 20 or later, then run these commands from the repository root.
 
 ```sh
 npm ci
