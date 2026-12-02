@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Character Studio · Port Meridien</title>
+  <link rel="stylesheet" href="preview.css">
+  <script src="/vendor/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ=="></script>
+  <script src="/vendor/GLTFLoader.js" integrity="sha512-7ceL/jbmqBN0LhulOMl+WpzZrUN0FJMpU74JPAnD34pXpP8ZcFwG07TAAS7t9UzYzqEJR0rFGVcc4ptwceXslA=="></script>
+  <script type="module" src="preview.js"></script>
+</head>
+<body>
+  <main>
+    <header><p>Port Meridien</p><h1>Character Studio</h1></header>
+    <div class="controls">
+      <label>Body<select id="body"><option value="masc">Body_Masc</option><option value="fem">Body_Fem</option></select></label>
+      <label>Shirt color<select id="shirt"><option value="default">Default</option><option value="light">Light linen</option><option value="dark">Dark navy</option><option value="coral">Coral</option></select></label>
+      <label>Animation<select id="motion"><option>Idle</option><option>Walk</option><option>Run</option><option>Sit</option></select></label>
+      <button type="button" id="close">Close preview</button>
+      <button type="button" id="reopen" hidden>Reopen preview</button>
+    </div>
+    <section class="stage" aria-label="Character comparison">
+      <canvas id="canvas" aria-label="Animated character preview beside a reference"></canvas>
+      <div class="labels"><span>Preview</span><span>Reference · default</span></div>
+    </section>
+    <p role="status" id="status">Loading</p>
+  </main>
+</body>
+</html>

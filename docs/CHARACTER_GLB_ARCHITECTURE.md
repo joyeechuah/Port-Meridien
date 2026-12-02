@@ -92,4 +92,19 @@ The live game continues to load its established prototype under Enhanced World. 
 
 Each base stays under 200,000 bytes, 3,200 active triangles and 7 draws, with 19 bones, 6 active draws and zero textures. These are asset measurements. Physical-phone frame pacing and layered outfit fit remain future validation.
 
-For Milestone 2, build a shared appearance builder around the slot names above. Keep the source geometries cached and clone skeletons and materials per consumer. Start with one body/slot swap and a disposal test in an isolated preview before wiring up live Wardrobe or save fields.
+The isolated appearance builder below uses these meshes for its first palette workflow.
+
+## Phase 2.5a, Milestone 2 — Shared Appearance Builder
+
+Run the repository test server with npm start and open http://127.0.0.1:4173/tools/character-preview/. Select a body, shirt palette and animation beside the default reference. Closing the preview disposes the selected character. Reopening builds a fresh instance from the same cache. The studio uses the pinned r128 scripts with SRI and is outside GitHub Pages staging.
+
+The factory in tools/character-preview/appearance.js accepts a loader that transfers ownership of fresh, unrendered GLTF results. Use createAppearanceCache(url => loader.loadAsync(url)). The asynchronous create({ body, shirt }) method returns a character with root, body, clips and mixer plus setShirtPalette, play, update and dispose. Treat cached clips and geometry as read-only. Unknown body or palette options select the defaults. If a foundation is unavailable the cache tries the existing humanoid prototype. It returns null when both loads fail, so a future game caller can keep its procedural character. Failed loads can be retried.
+
+| Owner | Resources |
+| --- | --- |
+| Asset cache | The loaded source scenes, original geometry, one neutral shirt geometry per loaded body, clips, source materials and texture maps. Equal concurrent requests share one load. Cache disposal rejects while a creation or live instance is active. |
+| Character instance | Its cloned object hierarchy, one deduplicated skeleton with cloned bones and bind inverses, one mixer and cloned materials. Disposal stops actions, uncaches the root, removes it from the scene and releases its materials and bone texture. |
+
+The default shirt retains its original vertex colors and material factor. The alternate geometry recovers relative shading from the exported color layer and stores it in grayscale, independent of the original hue. A selected palette supplies a single sRGB-to-linear material factor. Both geometries remain shared within their body cache. Other material slots retain their original appearance, including FaceDetailsSurface. The shipped GLBs and their size budgets remain intact.
+
+Run tests/character-appearance.spec.js in the Chromium and WebGL projects for placement, palette pixels and resource lifecycle coverage. The WebGL test checks both bodies against their original default render, tests three palette choices under fixed lighting and warms both shirt geometries before measuring 24 cycles. Live Wardrobe, layered garments and physical-phone GPU validation are later work.

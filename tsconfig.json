@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["types/*.d.ts", "js/*.js"]
+  "include": ["types/*.d.ts", "js/*.js", "tools/character-preview/*.js"]
 }
