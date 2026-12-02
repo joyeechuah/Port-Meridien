@@ -1,7 +1,9 @@
 // Experimental Model Detail settings (Pause -> MODEL DETAIL):
-// default Classic mode, localStorage persistence, URL override precedence,
-// invalid preference recovery, non-spamming GLB failure fallback, save/multiplayer
-// isolation, keyboard accessibility, and desktop/mobile responsive touch targets.
+// default Classic mode, staged selection, safe Save & Reload write verification,
+// strict URLSearchParams override & conflict handling, invalid preference recovery,
+// live non-spamming GLB failure fallback, save/multiplayer isolation,
+// full modal keyboard focus trap (#pause + #hud inert), z-index above toasts,
+// and desktop/mobile responsive touch targets.
 const { test, expect } = require("./support/game");
 
 const PREF_KEY = "port-meridien-models";
@@ -38,52 +40,132 @@ test.describe("Experimental Model Detail settings", () => {
     await expect(page.locator("#pModels")).toHaveText("MODEL DETAIL: CLASSIC");
   });
 
-  test("selecting options persists locally without auto-reloading, warns during active contract, and allows safe cancel", async ({ game, page }) => {
+  test("stages selection without mutating storage until Save & Reload, warns for active contract and house party, and discards on Close", async ({ game, page }) => {
     await game.open();
     await game.driveOut();
 
-    // Start an active contract so the reload caution path is exercised
+    // Start an active contract, pause, and mark an active house party
     await game.eval(() => { __T.jobStart(__T.JOBS[0]); });
     await game.key("Escape");
     await game.waitState("PAUSE");
+    await game.eval(() => { __T.PARTY.active = true; });
     await page.click("#pModels");
     await expect(page.locator("#models")).toBeVisible();
     await expect(page.locator('#mdOpts .mdOpt[data-mode="classic"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#mdReload")).toBeHidden();
 
-    // Pick Enhanced Vehicles -> saved immediately, reload button shown, active-contract warning shown
+    // Pick Enhanced Vehicles -> staged only (storage untouched!), warning names garage return, contract, and house party
     await page.click('#mdOpts .mdOpt[data-mode="vehicles"]');
     await expect(page.locator('#mdOpts .mdOpt[data-mode="vehicles"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#mdReload")).toBeVisible();
+    await expect(page.locator("#mdNote")).toContainText("garage");
     await expect(page.locator("#mdNote")).toContainText("contract");
-    expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBe("vehicles");
+    await expect(page.locator("#mdNote")).toContainText("house party");
+    expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
 
-    // Pick Enhanced World
-    await page.click('#mdOpts .mdOpt[data-mode="world"]');
-    await expect(page.locator('#mdOpts .mdOpt[data-mode="world"]')).toHaveAttribute("aria-pressed", "true");
-    expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBe("world");
-
-    // Close without reloading -> contract remains intact, active mode remains classic
+    // Close discards staged selection and preserves active contract & house party
     await page.click("#mdClose");
     await expect(page.locator("#models")).toBeHidden();
-    await expect(page.locator("#pModels")).toHaveText("MODEL DETAIL: WORLD (EXP)");
+    await expect(page.locator("#pModels")).toHaveText("MODEL DETAIL: CLASSIC");
     const stillActive = await game.eval(() => ({
       hasJob: !!__T.job,
+      partyActive: !!__T.PARTY.active,
       activeMode: __T.MODEL_STATE.mode,
+      stored: localStorage.getItem(__T.MODEL_PREF_KEY),
     }));
-    expect(stillActive).toEqual({ hasJob: true, activeMode: "classic" });
-
-    // Reopen and switch back to Classic -> reload button hides cleanly
-    await page.click("#pModels");
-    await page.click('#mdOpts .mdOpt[data-mode="classic"]');
-    await expect(page.locator("#mdReload")).toBeHidden();
-    expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBe("classic");
+    expect(stillActive).toEqual({ hasJob: true, partyActive: true, activeMode: "classic", stored: null });
   });
 
-  test("persisted Enhanced Vehicles loads vehicle/boat GLBs only; Enhanced World also loads rigged humanoid; reload URL strips debug params only", async ({ game, page }) => {
-    const glbUrls = [];
+  test("Save & Reload cancels navigation on progress or preference write failure, handles ghost-lap fallback explicitly, and guards duplicate confirm", async ({ game, page }) => {
+    await game.open();
+    await game.driveOut();
+
+    // Seed saved 74,000 CR, then raise in-memory balance to 75,000 CR without saving
+    await game.eval(() => {
+      __T.save.cr = 74000;
+      __T.persist();
+      __T.save.cr = 75000;
+    });
+
+    await game.key("Escape");
+    await game.waitState("PAUSE");
+    await page.click("#pModels");
+    await page.click('#mdOpts .mdOpt[data-mode="world"]');
+
+    // 1) Progress write throws -> MUST NOT navigate, MUST NOT write preference, MUST keep dialog open with error
+    let navigated = false;
+    page.on("framenavigated", () => { navigated = true; });
+    await page.evaluate(() => {
+      const orig = Storage.prototype.setItem;
+      window.__origSetItem = orig;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === __T.SAVE_KEY) throw new Error("QuotaExceededError");
+        return orig.call(this, k, v);
+      };
+    });
+    await page.click("#mdReload");
+    await page.waitForTimeout(150);
+    expect(navigated).toBe(false);
+    await expect(page.locator("#models")).toBeVisible();
+    await expect(page.locator("#mdNote")).toContainText("Could not save your current progress");
+    expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
+    expect(await game.eval(() => __T.save.cr)).toBe(75000);
+
+    // 2) Ghost-lap-only fallback (saveWrite returns 1): first full write throws, stripped-ghost write succeeds
+    await page.evaluate(() => {
+      __T.SAVE.liteUntil = 0;
+      const orig = window.__origSetItem;
+      let threwFull = false;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === __T.SAVE_KEY && !threwFull) {
+          threwFull = true;
+          throw new Error("QuotaExceededError");
+        }
+        return orig.call(this, k, v);
+      };
+    });
+    await page.click("#mdReload");
+    await page.waitForTimeout(150);
+    expect(navigated).toBe(false);
+    await expect(page.locator("#models")).toBeVisible();
+    await expect(page.locator("#mdNote")).toContainText("ghost laps");
+    expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
+
+    // 3) Preference write throws -> MUST NOT navigate, MUST NOT falsely claim saved
+    await page.evaluate(() => {
+      const orig = window.__origSetItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === __T.MODEL_PREF_KEY) throw new Error("SecurityError");
+        return orig.call(this, k, v);
+      };
+    });
+    await page.click("#mdReload");
+    await page.waitForTimeout(150);
+    expect(navigated).toBe(false);
+    await expect(page.locator("#models")).toBeVisible();
+    await expect(page.locator("#mdNote")).toContainText("Could not save your Model Detail preference");
+
+    // 4) Restore storage -> Save & Reload commits both writes, disables button against duplicate confirm, and reloads with 75,000 CR in world mode
+    await page.evaluate(() => {
+      Storage.prototype.setItem = window.__origSetItem;
+    });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+      page.click("#mdReload"),
+    ]);
+    await page.waitForFunction(() => !!window.__T && __T.state === "GARAGE", { timeout: 25000 });
+    const after = await game.eval(() => ({
+      cr: __T.save.cr,
+      mode: __T.MODEL_STATE.mode,
+      stored: localStorage.getItem(__T.MODEL_PREF_KEY),
+    }));
+    expect(after).toEqual({ cr: 75000, mode: "world", stored: "world" });
+  });
+
+  test("persisted Enhanced Vehicles loads vehicle and boat GLBs only; Enhanced World loads humanoid too; reload URL preserves unrelated params and fragment", async ({ game, page }) => {
+    const glbPaths = new Set();
     page.on("request", (req) => {
-      if (/\.glb(\?|$)/.test(req.url())) glbUrls.push(new URL(req.url()).pathname);
+      if (/\.glb(\?|$)/.test(req.url())) glbPaths.add(new URL(req.url()).pathname);
     });
 
     await page.addInitScript((k) => {
@@ -96,21 +178,22 @@ test.describe("Experimental Model Detail settings", () => {
       mode: __T.MODEL_STATE.mode,
       modelsOn: __T.MODELS.on,
       charOn: __T.CHAR_GLB.on,
-      cleanedUrl: __T.modelBuildReloadUrl("http://127.0.0.1:4173/?models=glb&char=glb&scale=1&shadows=off"),
+      cleanedUrl: __T.modelBuildReloadUrl("http://127.0.0.1:4173/?models=glb&char=glb&tag=a&tag=b&scale=1#section"),
     }));
     expect(vehState).toEqual({
       mode: "vehicles",
       modelsOn: true,
       charOn: false,
-      cleanedUrl: "http://127.0.0.1:4173/?scale=1&shadows=off",
+      cleanedUrl: "http://127.0.0.1:4173/?tag=a&tag=b&scale=1#section",
     });
 
-    // Exit car on foot: in Enhanced Vehicles mode, humanoid GLB must never be requested
+    // Exit car on foot: Enhanced Vehicles must request vehicle + boat GLBs, never humanoid-proto-1.glb
     await game.park();
     await game.eval(() => { __T.footExit(); });
-    await page.waitForTimeout(250);
-    expect(glbUrls.some((p) => p.includes("/vehicles/") || p.includes("/boats/"))).toBe(true);
-    expect(glbUrls.some((p) => p.includes("humanoid-proto-1.glb"))).toBe(false);
+    await page.waitForFunction(() => __T.MODELS.files.has("assets/models/harbour-boat-1.glb"), { timeout: 15000 });
+    expect(glbPaths.has("/assets/models/harbour-boat-1.glb")).toBe(true);
+    expect([...glbPaths].some((p) => p.startsWith("/assets/models/vehicles/"))).toBe(true);
+    expect(glbPaths.has("/assets/models/characters/humanoid-proto-1.glb")).toBe(false);
 
     // Switch to Enhanced World via UI and click SAVE & RELOAD
     await game.key("Escape");
@@ -133,36 +216,42 @@ test.describe("Experimental Model Detail settings", () => {
       charReady: __T.CHAR_GLB.ready,
     }));
     expect(worldState).toEqual({ mode: "world", charOn: true, charReady: true });
+    expect(glbPaths.has("/assets/models/characters/humanoid-proto-1.glb")).toBe(true);
   });
 
-  test("URL switches override saved preference for current session without overwriting localStorage", async ({ game, page }) => {
+  test("URL switches parse exact values strictly and reject malformed or conflicting duplicates without enabling experimental downloads", async ({ game, page }) => {
     const glbRequests = [];
     page.on("request", (req) => {
       if (/\.glb(\?|$)|GLTFLoader\.js/.test(req.url())) glbRequests.push(req.url());
     });
 
-    // Stored "world" overridden by ?models=classic
-    await page.addInitScript((k) => { localStorage.setItem(k, "world"); }, PREF_KEY);
-    await game.open({ path: "/index.html?models=classic" });
+    // Malformed ?models=glb-disabled&char=glb/typo with no stored pref MUST stay Classic and request zero GLBs
+    await game.open({ path: "/index.html?models=glb-disabled&char=glb/typo" });
     await game.driveOut();
 
     const s1 = await game.eval(() => ({
       state: __T.MODEL_STATE,
-      stored: localStorage.getItem(__T.MODEL_PREF_KEY),
       modelsOn: __T.MODELS.on,
       charOn: __T.CHAR_GLB.on,
-      resolvedGlb: __T.modelModeResolve("?models=glb", "classic"),
-      resolvedWorld: __T.modelModeResolve("?models=glb&char=glb", "classic"),
-      resolvedClassic: __T.modelModeResolve("?models=classic", "world"),
+      validGlb: __T.modelModeResolve("?models=glb", "classic"),
+      validWorld: __T.modelModeResolve("?models=glb&char=glb", "classic"),
+      validClassic: __T.modelModeResolve("?models=classic", "world"),
+      badModels: __T.modelModeResolve("?models=glb-disabled&char=glb/typo", "world"),
+      badChar: __T.modelModeResolve("?models=glb&char=glb/typo", "classic"),
+      conflictChar: __T.modelModeResolve("?models=glb&char=classic&char=glb", "classic"),
+      conflictModels: __T.modelModeResolve("?models=glb&models=classic&char=glb", "world"),
     }));
     expect(s1.state).toEqual({ mode: "classic", source: "url" });
-    expect(s1.stored).toBe("world");
     expect(s1.modelsOn).toBe(false);
     expect(s1.charOn).toBe(false);
     expect(glbRequests).toEqual([]);
-    expect(s1.resolvedGlb).toEqual({ mode: "vehicles", source: "url" });
-    expect(s1.resolvedWorld).toEqual({ mode: "world", source: "url" });
-    expect(s1.resolvedClassic).toEqual({ mode: "classic", source: "url" });
+    expect(s1.validGlb).toEqual({ mode: "vehicles", source: "url" });
+    expect(s1.validWorld).toEqual({ mode: "world", source: "url" });
+    expect(s1.validClassic).toEqual({ mode: "classic", source: "url" });
+    expect(s1.badModels).toEqual({ mode: "classic", source: "url" });
+    expect(s1.badChar).toEqual({ mode: "vehicles", source: "url" });
+    expect(s1.conflictChar).toEqual({ mode: "vehicles", source: "url" });
+    expect(s1.conflictModels).toEqual({ mode: "classic", source: "url" });
   });
 
   test("malformed or outdated stored preference falls back safely to Classic", async ({ game, page }) => {
@@ -188,9 +277,17 @@ test.describe("Experimental Model Detail settings", () => {
     expect(glbRequests).toEqual([]);
   });
 
-  test("GLB load failures fall back cleanly with a single non-spamming notice, keep saved preference, and allow rollback to Classic", async ({ game, page }) => {
+  test("GLB load failures emit exactly one fallback toast, live-refresh an already open dialog, keep saved preference, and allow rollback to Classic", async ({ game, page }) => {
     game.allowErrors.push(/404|Not Found|\.glb|Failed to load resource/i);
-    await page.route("**/*.glb", (route) => route.fulfill({ status: 404, body: "missing" }));
+    let releaseDelayed;
+    const gate = new Promise((res) => { releaseDelayed = res; });
+
+    await page.route("**/*.glb", async (route) => {
+      if (route.request().url().includes("delivery-van-1.glb")) {
+        await gate;
+      }
+      return route.fulfill({ status: 404, body: "missing" });
+    });
     await page.addInitScript((k) => {
       if (!localStorage.getItem(k)) localStorage.setItem(k, "world");
     }, PREF_KEY);
@@ -212,14 +309,18 @@ test.describe("Experimental Model Detail settings", () => {
     expect(info.failedCount).toBeGreaterThanOrEqual(2);
     expect(info.failureNotified).toBe(true);
     expect(info.charReady).toBe(false);
-    expect(info.fallbackToasts).toBeLessThanOrEqual(1);
+    expect(info.fallbackToasts).toBe(1);
 
-    // Pause -> MODEL DETAIL shows fallback status and lets player roll back to Classic
+    // Verify live refresh when a failure arrives while Model Detail is ALREADY open
     await game.key("Escape");
     await game.waitState("PAUSE");
+    await game.eval(() => { __T.MODELS.failedCount = 0; });
     await page.click("#pModels");
-    await expect(page.locator("#mdNote")).toContainText("procedural fallback");
+    await expect(page.locator("#mdNote")).not.toContainText("procedural fallback");
+    releaseDelayed();
+    await expect(page.locator("#mdNote")).toContainText("procedural fallback", { timeout: 10000 });
 
+    // Roll back to Classic via SAVE & RELOAD
     await page.click('#mdOpts .mdOpt[data-mode="classic"]');
     await Promise.all([
       page.waitForNavigation({ waitUntil: "domcontentloaded" }),
@@ -270,7 +371,7 @@ test.describe("Experimental Model Detail settings", () => {
     expect(after.pktKeys).not.toContain("modelDetail");
   });
 
-  test("keyboard navigation (Arrow keys, Enter/Space, Tab containment, Escape restore) works cleanly", async ({ game, page }) => {
+  test("keyboard focus trap keeps Tab and Shift+Tab inside #models, blocks background HUD/Photo Mode actions, and restores inert & focus on close", async ({ game, page }) => {
     await game.open();
     await game.driveOut();
     await game.key("Escape");
@@ -278,21 +379,44 @@ test.describe("Experimental Model Detail settings", () => {
     await page.click("#pModels");
     await expect(page.locator("#models")).toBeVisible();
 
+    const inertOpen = await page.evaluate(() => ({
+      pause: document.getElementById("pause").inert,
+      hud: document.getElementById("hud").inert,
+      modalZ: Number(getComputedStyle(document.getElementById("models")).zIndex),
+      toastZ: Number(getComputedStyle(document.getElementById("toasts")).zIndex),
+    }));
+    expect(inertOpen.pause).toBe(true);
+    expect(inertOpen.hud).toBe(true);
+    expect(inertOpen.modalZ).toBeGreaterThan(inertOpen.toastZ);
+
+    // Shift+Tab from first option wraps to #mdClose inside #models (never escapes to #hud or #pause)
     expect(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-mode"))).toBe("classic");
+    await page.keyboard.press("Shift+Tab");
+    expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe("mdClose");
+    expect(await page.evaluate(() => !!document.activeElement.closest("#models"))).toBe(true);
+
+    // Forward Tab from #mdClose wraps back to first option inside #models
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-mode"))).toBe("classic");
+
+    // Arrow keys + Space/Enter work; pressing V cannot enter Photo Mode while modal is open
     await page.keyboard.press("ArrowDown");
     expect(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-mode"))).toBe("vehicles");
     await page.keyboard.press("Space");
     await expect(page.locator('#mdOpts .mdOpt[data-mode="vehicles"]')).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("ArrowUp");
-    expect(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-mode"))).toBe("classic");
-    await page.keyboard.press("Enter");
-    await expect(page.locator('#mdOpts .mdOpt[data-mode="classic"]')).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("v");
+    expect(await game.state()).toBe("PAUSE");
+    await expect(page.locator("#models")).toBeVisible();
 
-    expect(await page.evaluate(() => document.getElementById("pause").inert)).toBe(true);
+    // Escape closes modal, discards staged selection, restores #pause/#hud inert=false and focus to #pModels
     await game.key("Escape");
     await expect(page.locator("#models")).toBeHidden();
-    expect(await page.evaluate(() => document.getElementById("pause").inert)).toBe(false);
-    expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe("pModels");
+    const afterClose = await page.evaluate(() => ({
+      pause: document.getElementById("pause").inert,
+      hud: document.getElementById("hud").inert,
+      activeId: document.activeElement && document.activeElement.id,
+    }));
+    expect(afterClose).toEqual({ pause: false, hud: false, activeId: "pModels" });
   });
 
   for (const vp of [

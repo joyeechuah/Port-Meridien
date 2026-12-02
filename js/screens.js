@@ -927,7 +927,7 @@ function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");au
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 const VIOL=["LOW","STANDARD","STRONG"];
-let modelPickedInSession=false;
+let modelStaged=false,modelReloading=false,modelLiteConfirmed=false,modelError="";
 /** @type {"classic"|"vehicles"|"world"} */
 let modelDraft=MODEL_STATE.mode;
 function modelBuildReloadUrl(href=location.href){
@@ -936,54 +936,89 @@ function modelBuildReloadUrl(href=location.href){
   u.searchParams.delete("char");
   return u.toString();
 }
+function modelActiveBusy(){
+  const busy=[];
+  if(ev)busy.push("race");
+  if(job)busy.push("contract");
+  if(testDrive)busy.push("test drive");
+  if(typeof WORK!=="undefined"&&WORK.active)busy.push("kitchen shift");
+  if(typeof PARTY!=="undefined"&&PARTY.active)busy.push("house party");
+  if(typeof GUEST!=="undefined"&&GUEST.who&&!GUEST.done)busy.push("friend visit");
+  if(typeof RIDE!=="undefined"&&RIDE.p)busy.push("ride with a friend");
+  if(typeof WANTED!=="undefined"&&WANTED.lvl)busy.push("police chase");
+  if(typeof NET!=="undefined"&&NET.room)busy.push("multiplayer room");
+  return busy;
+}
 function modelsRender(){
   const pref=modelPrefGet(),active=MODEL_STATE.mode,urlOver=MODEL_STATE.source==="url";
-  const selected=modelPickedInSession?modelDraft:active;
+  const selected=modelStaged?modelDraft:active;
   for(const btn of /** @type {NodeListOf<HTMLButtonElement>} */(document.querySelectorAll("#mdOpts .mdOpt"))){
     btn.setAttribute("aria-pressed",String(btn.dataset.mode===selected));
   }
-  const needsReload=selected!==active||(urlOver&&modelPickedInSession);
+  const needsReload=selected!==active||(urlOver&&modelStaged);
   show("mdReload",needsReload);
+  $("mdReload").disabled=modelReloading;
   const notes=[];
-  if(urlOver&&!modelPickedInSession){
+  if(modelError){
+    notes.push(modelError);
+  }else if(urlOver&&!modelStaged){
     notes.push("URL override active for this session ("+MODEL_MODES[active].title+"). Saved device preference remains "+MODEL_MODES[pref].title+".");
   }else if(selected!==active){
-    notes.push("Saved as "+MODEL_MODES[selected].title+". Reload to switch from "+MODEL_MODES[active].title+", or close to apply on your next session.");
-  }else if(urlOver&&modelPickedInSession){
-    notes.push("Saved as "+MODEL_MODES[selected].title+". Save & Reload clears the URL override for this tab.");
+    notes.push("Selected: "+MODEL_MODES[selected].title+". Press Save & Reload to save and apply from your garage, or Close to cancel without changing your saved preference.");
+  }else if(urlOver&&modelStaged){
+    notes.push("Selected: "+MODEL_MODES[selected].title+". Press Save & Reload to save and clear the URL override for this tab, or Close to cancel.");
   }else{
     notes.push("Active now: "+MODEL_MODES[active].title+".");
   }
   if(MODELS.on&&MODELS.failedCount>0){
     notes.push("Notice: Some experimental 3D assets failed to load in this session; procedural fallback models remain active.");
   }
-  if(needsReload){
-    const busy=[];
-    if(ev)busy.push("race");
-    if(job)busy.push("contract");
-    if(testDrive)busy.push("test drive");
-    if(typeof WORK!=="undefined"&&WORK.active)busy.push("kitchen shift");
-    if(typeof NET!=="undefined"&&NET.room)busy.push("multiplayer room");
+  if(needsReload&&!modelError){
+    const busy=modelActiveBusy();
     if(busy.length){
-      notes.push("Caution: Reloading now will end your active "+busy.join(" / ")+" (saved credits, cars and progress are preserved).");
+      notes.push("Caution: Reloading returns to your garage and ends your active "+busy.join(", ")+" (saved credits, cars and progress are preserved).");
+    }else{
+      notes.push("Reloading returns to your garage after saving your current progress.");
     }
   }
   $("mdNote").textContent=notes.join(" ");
 }
 function modelsOpen(){
   if(state!=="PAUSE")return;
+  modelStaged=false;modelDraft=MODEL_STATE.mode;modelError="";modelLiteConfirmed=false;
   modelsRender();
-  $("pause").inert=true;show("models",true);
+  $("pause").inert=true;$("hud").inert=true;show("models",true);
   const card=$("models").querySelector(".card");if(card)card.scrollTop=0;
   const pressed=/** @type {HTMLElement|null} */(document.querySelector('#mdOpts .mdOpt[aria-pressed="true"]'));
   (pressed||$("mdClose")).focus({preventScroll:true});
 }
 function modelsClose(){
-  show("models",false);$("pause").inert=false;syncPause();$("pModels").focus();
+  modelStaged=false;modelDraft=MODEL_STATE.mode;modelError="";modelLiteConfirmed=false;
+  show("models",false);$("pause").inert=false;$("hud").inert=false;syncPause();$("pModels").focus();
 }
 function modelApplyReload(){
-  modelPrefSet(modelDraft);
-  persist();
+  if(modelReloading)return;
+  modelError="";
+  const saveRes=persist();
+  if(saveRes===0){
+    modelError="Could not save your current progress — reload cancelled so unsaved progress is not lost. Free browser storage or allow storage access, then try again.";
+    modelsRender();
+    return;
+  }
+  if(saveRes===1&&!modelLiteConfirmed){
+    modelLiteConfirmed=true;
+    modelError="Storage is tight: your progress was saved, but time-trial ghost laps could not be stored. Press Save & Reload again to reload anyway, or Close to cancel.";
+    modelsRender();
+    return;
+  }
+  const prefRes=modelPrefSet(modelDraft);
+  if(!prefRes.ok){
+    modelError="Could not save your Model Detail preference in browser storage — reload cancelled. Check storage permissions or private-browsing limits, then try again.";
+    modelsRender();
+    return;
+  }
+  modelReloading=true;
+  $("mdReload").disabled=true;
   const target=modelBuildReloadUrl(location.href);
   if(target!==location.href)location.assign(target);
   else location.reload();
@@ -991,13 +1026,27 @@ function modelApplyReload(){
 $("pModels").onclick=modelsOpen;
 $("mdClose").onclick=modelsClose;
 $("mdReload").onclick=modelApplyReload;
+$("models").addEventListener("keydown",e=>{
+  if(e.key!=="Tab")return;
+  const focusables=[.../** @type {NodeListOf<HTMLElement>} */($("models").querySelectorAll('button:not(.hide):not(:disabled),[tabindex]:not([tabindex="-1"])'))].filter(el=>el.offsetParent!==null);
+  if(!focusables.length)return;
+  const first=focusables[0],last=focusables[focusables.length-1],cur=document.activeElement;
+  if(e.shiftKey){
+    if(cur===first||!$("models").contains(cur)){e.preventDefault();last.focus()}
+  }else if(cur===last||!$("models").contains(cur)){
+    e.preventDefault();first.focus();
+  }
+});
 {
   const opts=[.../** @type {NodeListOf<HTMLButtonElement>} */(document.querySelectorAll("#mdOpts .mdOpt"))];
   opts.forEach((btn,idx)=>{
     btn.onclick=()=>{
-      modelPickedInSession=true;
-      modelDraft=modelPrefSet(btn.dataset.mode||"classic");
-      syncPause();modelsRender();
+      if(modelReloading)return;
+      const mode=btn.dataset.mode==="vehicles"||btn.dataset.mode==="world"?btn.dataset.mode:"classic";
+      modelDraft=mode;
+      modelStaged=mode!==MODEL_STATE.mode||MODEL_STATE.source==="url";
+      modelError="";modelLiteConfirmed=false;
+      modelsRender();
     };
     btn.onkeydown=e=>{
       const k=e.key;
@@ -1006,7 +1055,7 @@ $("mdReload").onclick=modelApplyReload;
     };
   });
 }
-function syncPause(){$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[modelPickedInSession?modelDraft:MODEL_STATE.mode].short+(MODEL_STATE.source==="url"&&!modelPickedInSession?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
+function syncPause(){$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[MODEL_STATE.mode].short+(MODEL_STATE.source==="url"?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}endEvent();pauseOff();toast("EVENT CANCELLED","Back to free ride")};

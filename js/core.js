@@ -433,12 +433,12 @@ if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 // saveWrite for what it tries)
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
-function persist(){if(tabIdle)return;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying)return;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
+function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWrite();SAVE.ok=r>0;
   if(typeof toast==="function"){
     if(!r&&!saveWarned){saveWarned=true;toast("PROGRESS NOT SAVED","This browser isn't letting the game store your progress","bad")}
     if(r===1&&!SAVE.liteWarned){SAVE.liteWarned=true;toast("GHOST LAPS NOT SAVED","Storage is full: your progress is saved, but not your time trial ghost laps","bad")}}
-  if(typeof saveMark==="function")saveMark()}
+  if(typeof saveMark==="function")saveMark();return r}
 // The whole save; if that won't go in, the same without the time trial ghost laps (replays, not progress), and for
 // five minutes only that (each try writes the whole save). If neither goes in, what's stored stays as it was: the last
 // save that went in, never removed to make room. 2: the whole save went in, 1: all but the ghost laps, 0: nothing
@@ -511,16 +511,22 @@ const MODEL_MODES={
 function modelPrefGet(){
   try{const v=localStorage.getItem(MODEL_PREF_KEY);return v==="vehicles"||v==="world"||v==="classic"?v:"classic"}catch{return"classic"}
 }
-/** @param {string} mode @returns {"classic"|"vehicles"|"world"} */
+/** @param {string} mode @returns {{ok:boolean,mode:"classic"|"vehicles"|"world"}} */
 function modelPrefSet(mode){
   const m=mode==="vehicles"||mode==="world"?mode:"classic";
-  try{localStorage.setItem(MODEL_PREF_KEY,m)}catch{}
-  return m;
+  try{localStorage.setItem(MODEL_PREF_KEY,m);return{ok:true,mode:m}}catch{return{ok:false,mode:m}}
 }
 /** @param {string} [search] @param {string} [stored] @returns {{mode:"classic"|"vehicles"|"world",source:"url"|"pref"}} */
 function modelModeResolve(search=location.search,stored=modelPrefGet()){
-  if(/[?&]models=(?:classic|off|0)\b/.test(search))return{mode:"classic",source:"url"};
-  if(/[?&]models=glb\b/.test(search))return{mode:/[?&]char=glb\b/.test(search)?"world":"vehicles",source:"url"};
+  const params=new URLSearchParams(search);
+  const mVals=params.getAll("models").map(v=>v.trim().toLowerCase());
+  if(mVals.length){
+    const isClassic=v=>v==="classic"||v==="off"||v==="0";
+    if(mVals.some(v=>!isClassic(v)&&v!=="glb")||mVals.some(isClassic))return{mode:"classic",source:"url"};
+    const cVals=params.getAll("char").map(v=>v.trim().toLowerCase());
+    if(cVals.length&&cVals.every(v=>v==="glb"))return{mode:"world",source:"url"};
+    return{mode:"vehicles",source:"url"};
+  }
   return{mode:stored==="vehicles"||stored==="world"?stored:"classic",source:"pref"};
 }
 const MODEL_STATE=modelModeResolve();
@@ -533,6 +539,8 @@ function modelNotifyFailure(){
     MODELS.failureNotified=true;
     toast("CLASSIC FALLBACK ACTIVE","Some experimental 3D models couldn't load · procedural models remain in use","bad");
   }
+  const el=typeof $==="function"?$("models"):null;
+  if(el&&!el.classList.contains("hide")&&typeof modelsRender==="function")modelsRender();
 }
 function modelsStart(){
   if(MODELS.started)return;

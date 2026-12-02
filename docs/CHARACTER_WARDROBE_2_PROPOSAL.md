@@ -10,8 +10,9 @@
 Port Meridien pairs open-world coastal driving with Sims-style life simulation (wardrobe customization, social relationships, home design, and multiplayer Play Together). Character & Wardrobe 2.0 upgrades the player character and `#wardrobe` screen while preserving every existing invariant:
 
 - **Strict CSP & three.js r128:** Plain glTF 2.0 `.glb` assets only (no Draco, meshopt, WebAssembly, or `blob:` workers).
-- **Classic default safety:** Zero `.glb` requests in `Classic` or `Enhanced Vehicles` modes; automatic procedural fallback (`makePerson()` / `footModel()`) if any character asset fails or times out.
-- **Zero save regressions:** Existing `save.outfit` (`port-meridien-v1`) remains valid forever and round-trips cleanly across Classic and Enhanced World sessions.
+- **Classic default safety:** Zero `.glb` requests in `Classic`, and `Enhanced Vehicles` skips all character GLBs (loading vehicles and harbour boat only); automatic procedural fallback (`makePerson()` / `footModel()`) if any character asset fails or times out.
+- **Zero save regressions:** Existing `save.outfit` (`port-meridien-v1`) remains valid forever and round-trips cleanly across Classic and Enhanced World sessions, verified with unit/integration tests covering legacy outfits plus partial, malformed, or unknown `save.char2` slot IDs.
+- **Provenance & reproducibility:** Every new character/garment `.glb` must be generated deterministically from repository Blender scripts (`tools/blender/`) with recorded source provenance, licensing notes in `docs/ASSET_INVENTORY.md`, and SHA-256 verification tests.
 - **Mobile-first budgets:** Safe vertex-uniform bone count (`<= 19` bones), tight draw-call and triangle budgets, and deterministic Blender generation under `tools/blender/`.
 
 ---
@@ -21,10 +22,11 @@ Port Meridien pairs open-world coastal driving with Sims-style life simulation (
 Currently, `#wardrobe` (`js/screens.js`) renders the procedural `footModel()` preview inside an isolated `fittingScene` / `fittingRenderer` canvas (`#fitCanvas`) with drag-to-orbit turntable controls.
 
 **Proposed integration:**
-1. **Mode-aware preview builder:** When `MODEL_STATE.mode === "world"` and `CHAR_GLB.ready` (or once `loadModel(CHAR_MODEL)` resolves), `wardrobeOpen()` builds a preview rig using a lightweight `cloneSkinnedGltf()` helper (re-binding each cloned `SkinnedMesh` to a cloned `THREE.Skeleton` so the preview never mutates `FOOT.m`'s live bone matrices).
-2. **Turntable & live idle motion:** Play the shared `Idle` clip inside `drawFitting(dt)` (`previewMixer.update(dt)`) while keeping the existing pointer/touch drag rotation, camera framing (`1.76 m` full-body + optional head/torso zoom toggle when editing hair or face), and lighting rig.
-3. **Clean GPU disposal:** On `wardrobeClose()`, dispose all cloned preview materials and any dynamic face canvas textures while keeping the cached source `BufferGeometry` intact so repeated wardrobe opens leak zero GPU resources.
-4. **Fallback:** In `Classic`, `Enhanced Vehicles`, or if GLB loading failed, `#wardrobe` renders the existing procedural preview unchanged.
+1. **Shared appearance builder:** Use **one** shared appearance builder (`buildChar2Appearance(char2, outfit)`) for both `#wardrobe` preview and live gameplay (`FOOT.m`) so slot visibility, colors, and proportions never drift between preview and world.
+2. **Mode-aware preview builder:** When `MODEL_STATE.mode === "world"` and `CHAR_GLB.ready` (or once `loadModel(CHAR_MODEL)` resolves), `wardrobeOpen()` builds a preview rig using a lightweight `cloneSkinnedGltf()` helper (re-binding each cloned `SkinnedMesh` to a cloned `THREE.Skeleton` so the preview never mutates `FOOT.m`'s live bone matrices).
+3. **Turntable & live idle motion:** Play the shared `Idle` clip inside `drawFitting(dt)` (`previewMixer.update(dt)`) while keeping the existing pointer/touch drag rotation, camera framing (`1.76 m` full-body + optional head/torso zoom toggle when editing hair or face), and lighting rig.
+4. **Clean GPU disposal:** On `wardrobeClose()`, dispose all cloned preview materials and any dynamic face canvas textures while keeping the cached source `BufferGeometry` intact, gated by a repeated open/close disposal regression test verifying zero geometry/texture leaks.
+5. **Fallback:** In `Classic`, `Enhanced Vehicles`, or if GLB loading failed, `#wardrobe` renders the existing procedural preview unchanged.
 
 ---
 
@@ -35,6 +37,7 @@ To avoid duplicating animations or fragmenting gameplay sockets (`Hand.R` pistol
 - **Shared `Armature` (exact 19 bones, identical rest bone lengths and hierarchy):**
   `Hips -> Spine -> Chest -> Neck -> Head`, `Shoulder.L/R -> UpperArm.L/R -> Forearm.L/R -> Hand.L/R`, `Thigh.L/R -> Shin.L/R -> Foot.L/R`.
 - **Two base body cages (`Body_Masc`, `Body_Fem`):**
+  - Gated on identical bind pose, joint transforms, attachment sockets (`Hand.R` pistol, bench/boat `Sit`), and shared animation clips (`Idle`, `Walk`, `Run`, `Sit`).
   - Identical `1.74–1.76 m` standing height, soles planted at `y = 0`, facing `+Z`.
   - Distinct natural silhouette proportions (shoulder width, ribcage taper, waist-to-hip ratio, clavicle/jaw sculpting) authored in `tools/blender/humanoid_kit.py`.
   - Both cages share identical joint pivot positions so `Idle`, `Walk`, `Run`, `Sit`, and future interaction clips retarget with zero foot sliding or hip offset drift.
@@ -97,11 +100,11 @@ Preventing skin poke-through during `Run`, `Sit`, and `AimPistol` is handled at 
 
 1. **Automated weight transfer:** `tools/blender/humanoid_kit.py` transfers bone weights from the base body cage to every garment mesh using Blender's `DATA_TRANSFER` (`POLYINTERP_NEAREST`) modifier, guaranteeing identical deformation at elbows, hips, and knees.
 2. **Under-garment visibility masks:** Split `SkinBody` into logical regions (`HeadNeck`, `ArmsExposed`, `LegsExposed`) or hide covered inner body faces when full-sleeve jackets or long trousers are equipped so underlying skin cannot clip through bent joints.
-3. **Automated Blender pose-check gate:** Add a deterministic verification script that evaluates `Idle`, `Walk`, `Run`, and `Sit` extreme frames in Blender and asserts zero inner-body vertex protrusion outside outer garment shells and `minZ >= -0.005 m` foot grounding.
+3. **Automated Blender pose, transition & tolerance gate:** Add a deterministic verification script that evaluates `Idle`, `Walk`, `Run`, `Sit`, and clip transitions across **both** `Body_Masc` and `Body_Fem` with layered garments (`Top_*` + `Outer_*` + `Bottom_*`), hair, and accessories, asserting measurable tolerances (`<= 2 mm` inner-body protrusion, `minY >= -0.005 m` and `<= 0.015 m` foot grounding at rest, and valid `Hand.R` pistol socket clearance).
 
 ---
 
-## 9. Mobile-Safe Budgets & LOD Strategy
+## 9. Mobile-Safe Budgets, Whole-Frame Profiling & LOD Strategy
 
 | Target | Triangles (Active) | Bones | Draw Calls | Textures | Target GLB Size |
 | --- | --- | --- | --- | --- | --- |
@@ -109,6 +112,7 @@ Preventing skin poke-through during `Run`, `Sit`, and `AimPistol` is handled at 
 | **NPC / Peer Mid-Far (`LOD1`, > 18 m)** | `<= 1,100` tris merged or Classic procedural fallback | `19` or rigid procedural | `<= 3` | Vertex-color AO only | Shared pack, zero extra downloads |
 
 - Under `GRAPHICS: SMOOTH` (`save.gfx === 2`) or when `ADAPTIVE` resolution drops below threshold, distant NPCs/peers automatically stay on Classic procedural figures while the player hero retains `LOD0`.
+- Before expanding beyond the player-only slice, measure whole-frame draw calls, GPU texture memory, frame time on physical mobile hardware, and repeated `#wardrobe` preview disposal cycles.
 
 ---
 
@@ -139,7 +143,7 @@ Preventing skin poke-through during `Run`, `Sit`, and `AimPistol` is handled at 
 
 - **Multiplayer (`Play Together`):**
   - Extend `netState()` with an optional compact `ch` appearance tuple (e.g. `body/hair/top/bottom/shoes` indices + packed hex colors), keeping packet size minimal and completely ignored by Classic-mode peers.
-  - Cap simultaneous rigged peer instances (`<= 8`) using a shared geometry pool (`cloneSkinnedGltf`) with automatic disposal on peer disconnect (`netDropModel`).
+  - Align the simultaneous rigged peer budget with the current **4-player room** (`<= 3` remote rigged peers + 1 local player) using a shared geometry pool (`cloneSkinnedGltf`) with automatic disposal on peer disconnect (`netDropModel`).
 - **Named Old Quay Residents (`PEOPLE`):**
   - Map the 16 named residents' existing `pedLook` profiles onto deterministic Character 2.0 slot + palette recipes so every resident keeps a recognizable coastal identity without per-NPC `.glb` files.
   - Keep country-road walkers and distant crowd figures on lightweight `LOD1` / Classic procedural meshes until physical mobile GPU profiling confirms headroom.
