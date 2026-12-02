@@ -455,17 +455,25 @@ function saveWrite(snapshot=save, restoring=false){
   if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
   return 0}
-// Full-only progress save used by Model Detail before reload: never overwrites on-disk ghosts with a stripped snapshot on failure.
+const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined?save.paint[id]:carById(id).body;
+// Full-only save helpers (kept outside the function persist()..const paintOf VM slice): never strip on-disk ghosts or schedule cloud sync on failure.
+function saveWriteFull(snapshot=save){
+  const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({},snapshot,{gen})));SAVE.gen=save.gen=gen;saveRaw=null;SAVE.liteUntil=0;return 2}
+  catch{return 0}
+}
 function persistFull(){
   if(tabIdle)return 0;
   if(typeof needsCommit==="function")needsCommit();
-  if(CL){if(CL.applying)return 0;clChanged()}
+  if(CL&&CL.applying)return 0;
   if(typeof aspireCheck==="function")aspireCheck();
-  const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({},save,{gen})));SAVE.gen=save.gen=gen;saveRaw=null;SAVE.liteUntil=0;SAVE.ok=true;if(typeof saveMark==="function")saveMark();return 2}
-  catch{SAVE.ok=false;if(typeof saveMark==="function")saveMark();return 0}
+  const r=saveWriteFull(save);
+  if(!r)return 0;
+  SAVE.ok=true;
+  if(CL)clChanged();
+  if(typeof saveMark==="function")saveMark();
+  return 2;
 }
-const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined?save.paint[id]:carById(id).body;
 
 /* ================================================================ RENDERER */
 let W=innerWidth,H=innerHeight;

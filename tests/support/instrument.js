@@ -57,7 +57,7 @@ const NAMES = (
   "updatePrompt zoneAt Hf LM_R gates fadeThen layoutHUD show audioOn acResume musicWant photoFrame finishTestDrive gateOf trackRoute trackRouteFull mapMarkers CAMV snapCam DIFFS setDiff raceRewards GH ghostAt ghostTimeAt evDirs updateTraffic GP TILT steerIn STEER_SENS pollPad CUPS cupTimes cupsOpen PROF carShape bodyPaint LOOK cabinPaint GO garageWant garageCam HOUSE_MESHES SPOTS gW GO_STAGE custOpen custClose modsOf modCost MOD_OPTS carMeshes showMeshes getCar rebuildCar PLATE_TEX HD junctionAt RT TEDGES cupStart cupBlocked showResult SIDE buildHeroCar disposeHeroCar SHAPE_CACHE CAR_ENV ghostModel buildTrafficCar updateCarEnv rebuildCarModels tabStop tabIdle frame CL CLOUD_KEY FIREBASE_CONFIG fbAdapter clSync clProg clFresh clOpen lvlOf jobTick" +
   " cupScore cupPay" +
   " homeOnFoot relSet houseLocal hvMarks goUpstairs" +
-  " MODELS BOAT_MODEL boatModel boatSkin boatPlace loadModel modelLoader modelsStart netBoatChanged MOD_STOCK modsInPlace CAR_GLB CHAR_MODEL CHAR_GLB charGlbPlay charGlbUpdate MODEL_PREF_KEY MODEL_MODES MODEL_STATE modelPrefGet modelPrefSet modelModeResolve modelBuildReloadUrl modelsOpen modelsClose modelApplyReload"
+  " MODELS BOAT_MODEL boatModel boatSkin boatPlace loadModel modelLoader modelsStart netBoatChanged MOD_STOCK modsInPlace CAR_GLB CHAR_MODEL CHAR_GLB charGlbPlay charGlbUpdate MODEL_PREF_KEY MODEL_MODES MODEL_STATE modelPrefGet modelPrefSet modelModeResolve modelBuildReloadUrl modelsOpen modelsClose modelApplyReload persistFull saveWriteFull clConnect clReconcile clUpload clSync"
 ).split(/\s+/);
 
 const EDITS = [

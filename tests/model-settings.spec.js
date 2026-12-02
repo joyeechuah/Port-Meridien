@@ -80,12 +80,15 @@ test.describe("Experimental Model Detail settings", () => {
     await game.open();
     await game.driveOut();
 
-    // Seed saved 74,000 CR + a valid time-trial ghost on disk, then raise in-memory balance to 75,000 CR
-    await game.eval(() => {
+    // Seed saved 74,000 CR + a genuinely valid time-trial ghost ({ c, t, d } on a real "tt" event) on disk, then raise in-memory balance to 75,000 CR
+    const ttId = await game.eval(() => {
+      const tt = __T.EVENTS.find((e) => e.type === "tt");
       __T.save.cr = 74000;
-      __T.save.ghost = { tt_seed: { t: 62.5, pts: [[0, 0, 0], [10, 0, 10]] } };
+      __T.save.ghost = { [tt.id]: { c: __T.save.owned[0], t: 62.5, d: [0, 0, 0, 0, 10, 5, 0.1, 11.2] } };
+      __T.saveTrim();
       __T.persist();
       __T.save.cr = 75000;
+      return tt.id;
     });
 
     await game.key("Escape");
@@ -109,8 +112,9 @@ test.describe("Experimental Model Detail settings", () => {
     expect(navigated).toBe(false);
     await expect(page.locator("#models")).toBeVisible();
     await expect(page.locator("#mdReloadLite")).toBeVisible();
+    await expect(page.locator("#mdReloadLite")).toBeDisabled();
     expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
-    expect(await page.evaluate((k) => !!JSON.parse(localStorage.getItem(k)).ghost.tt_seed, "port-meridien-v1")).toBe(true);
+    expect(await page.evaluate(([k, id]) => !!JSON.parse(localStorage.getItem(k)).ghost[id], ["port-meridien-v1", ttId])).toBe(true);
 
     // 2) Storage rejects full snapshot (with ghosts) while accepting stripped snapshot (ghost:{})
     //    Two consecutive activations of Save & Reload MUST NOT wipe on-disk ghosts or navigate!
@@ -121,7 +125,7 @@ test.describe("Experimental Model Detail settings", () => {
       __T.SAVE.liteUntil = 0;
       const orig = window.__origSetItem;
       Storage.prototype.setItem = function (k, v) {
-        if (k === __T.SAVE_KEY && String(v).includes("tt_seed")) throw new Error("QuotaExceededError");
+        if (k === __T.SAVE_KEY && /"ghost":\{"[^"]+":\{/.test(String(v))) throw new Error("QuotaExceededError");
         return orig.call(this, k, v);
       };
     });
@@ -131,15 +135,16 @@ test.describe("Experimental Model Detail settings", () => {
     });
     await page.waitForTimeout(150);
     expect(navigated).toBe(false);
-    await expect(page.locator("#mdReload")).toBeHidden();
+    await expect(page.locator("#mdReload")).toBeDisabled();
     await expect(page.locator("#mdReloadLite")).toBeVisible();
+    await expect(page.locator("#mdReloadLite")).toBeDisabled();
     await expect(page.locator("#mdNote")).toContainText("have not been changed");
     expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
-    expect(await page.evaluate((k) => !!JSON.parse(localStorage.getItem(k)).ghost.tt_seed, "port-meridien-v1")).toBe(true);
+    expect(await page.evaluate(([k, id]) => !!JSON.parse(localStorage.getItem(k)).ghost[id], ["port-meridien-v1", ttId])).toBe(true);
 
     // Closing after ghost-loss warning leaves on-disk ghosts 100% intact
     await page.click("#mdClose");
-    expect(await page.evaluate((k) => !!JSON.parse(localStorage.getItem(k)).ghost.tt_seed, "port-meridien-v1")).toBe(true);
+    expect(await page.evaluate(([k, id]) => !!JSON.parse(localStorage.getItem(k)).ghost[id], ["port-meridien-v1", ttId])).toBe(true);
     expect(await page.evaluate((k) => localStorage.getItem(k), PREF_KEY)).toBeNull();
 
     // 3) Preference write throws on full save -> MUST NOT navigate or falsely claim saved
@@ -157,19 +162,24 @@ test.describe("Experimental Model Detail settings", () => {
     await page.waitForTimeout(150);
     expect(navigated).toBe(false);
     await expect(page.locator("#models")).toBeVisible();
-    await expect(page.locator("#mdNote")).toContainText("Could not save your Model Detail preference");
+    await expect(page.locator("#mdNote")).toContainText("current progress and ghost laps were saved");
 
-    // 4) Distinct #mdReloadLite confirmation under ghost-quota pressure saves 75,000 CR + world pref and reloads once
+    // 4) Distinct two-step #mdGhostArm + #mdReloadLite confirmation under ghost-quota pressure saves 75,000 CR + world pref and reloads once
+    await page.click("#mdClose");
     await page.evaluate(() => {
       __T.SAVE.liteUntil = 0;
       const orig = window.__origSetItem;
       Storage.prototype.setItem = function (k, v) {
-        if (k === __T.SAVE_KEY && String(v).includes("tt_seed")) throw new Error("QuotaExceededError");
+        if (k === __T.SAVE_KEY && /"ghost":\{"[^"]+":\{/.test(String(v))) throw new Error("QuotaExceededError");
         return orig.call(this, k, v);
       };
     });
+    await page.click("#pModels");
+    await page.click('#mdOpts .mdOpt[data-mode="world"]');
     await page.click("#mdReload");
-    await expect(page.locator("#mdReloadLite")).toBeVisible();
+    await expect(page.locator("#mdReloadLite")).toBeDisabled();
+    await page.click("#mdGhostArm");
+    await expect(page.locator("#mdReloadLite")).toBeEnabled();
     await Promise.all([
       page.waitForNavigation({ waitUntil: "domcontentloaded" }),
       page.click("#mdReloadLite"),
