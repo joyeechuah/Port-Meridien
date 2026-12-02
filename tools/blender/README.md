@@ -126,3 +126,16 @@ Add `--renders <dir>` to render `Idle`, `Walk`, `Run`, and `Sit` studio poses.
 - **Opt-in experimental flag:** `?models=glb&char=glb` (off by default; neither default gameplay nor plain `?models=glb` requests it).
 - **Budget:** `155,940 B` (`152.3 KB <= 200 KB`), `2,002` triangles (`<= 5,000`), `19` bones, `5` modular skinned meshes, plain glTF 2.0 (no Draco/meshopt/WASM), SHA-256 `bcd5656d5361f29192d710cbf1892d207f69985f4fe99c49396f74c27762433c`.
 - **Verification tests:** `npx playwright test tests/character-glb.spec.js`.
+
+## Character Foundation
+
+Run with Blender 5.3.0 from the repository root:
+
+```sh
+blender --version
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/humanoid_kit.py -- --verify-deterministic
+```
+
+The generator reuses the prototype rig, mesh builder, animation authoring and exporter. It writes the two body GLBs and matching SHA-256 and budget statistics. It samples both shoe silhouettes before export and applies one shared contact curve to both characters. The source profiles, geometry and clothing are original to the repository.
+
+To reproduce the visual evidence, set CHAR_FOUNDATION_PREVIEWS to an output directory and run npx playwright test tests/character-foundation-render.spec.js --project=webgl. This captures equivalent standing views, face close-up, Walk, Run and Sit using the repository's Three.js r128 loader. The [pose sheets](../../docs/character-foundation/) include the prototype for comparison. The tests also record rig and pose measurements.
