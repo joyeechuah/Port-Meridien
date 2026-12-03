@@ -10,7 +10,8 @@ function countryside(touch=true) {
   const camera = new THREE.PerspectiveCamera(60,1,.25,4400);
   const env = {
     V3:THREE.Vector3, camera, isTouch:touch, EDGES:[country,highway], rnd:()=>.5,
-    edgePos:(e,s)=>({x:0,z:s,dx:0,dz:1}), nearestRoad:(x,z)=>({e:z>180?highway:country,x:0,z}),
+    edgePos:(e,s)=>({x:0,z:s,dx:0,dz:1}), nearestRoad:(x,z)=>({e:z>180?highway:country,x:0,z,d:Math.abs(x)}),
+    nearOther:()=>false,
     zoneAt:(x,z)=>z<60?"OLD QUAY":"COUNTRY", meshH:()=>3, footGround:()=>3,
     footClear:(x,z)=>[x,z], wrapA:x=>x, clamp:(x,a,b)=>Math.max(a,Math.min(x,b)),
     PED_V:{walk:1.35}, P:{x:0,z:-75,h:0,vx:0,vz:0}, TRAFFIC:[], FOOT:{}, BOAT:{},
@@ -27,7 +28,7 @@ test("only country sites outside Old Quay qualify; the pools are fixed at four a
     expect(w.VERGE.length).toBe(touch?4:8);
     expect(w.vergeSites.length).toBeGreaterThan(0);
     for(const e of w.vergeSites){
-      expect(Math.abs(e.a.x)).toBeCloseTo(6.3);
+      expect(Math.abs(e.a.x)).toBeGreaterThanOrEqual(9.3);
       expect(e.a.z).toBeGreaterThanOrEqual(60);
       expect(e.b.z).toBeLessThanOrEqual(180);
     }

@@ -1456,13 +1456,15 @@ function buildVergeWalkers(){
       const a=edgePos(e,s),b=edgePos(e,s+16),len=Math.hypot(b.x-a.x,b.z-a.z);
       if(len<15.9)continue;
       const inx=side*(b.z-a.z)/len,inz=side*(a.x-b.x)/len;
-      const offset=e.half+1.5;
+      const setback=e.half+4.5,offset=setback+.5;
       for(const q of [a,b]){q.x+=inx*offset;q.z+=inz*offset}
       // Exclude the district, junctions, other carriageways and verges that bend away.
-      let clear=true;
+      let clear=true,lastY=null;
       for(let j=0;j<=4;j++){
-        const x=a.x+(b.x-a.x)*j/4,z=a.z+(b.z-a.z)*j/4,road=nearestRoad(x,z,offset+2);
-        if(zoneAt(x,z)==="OLD QUAY"||road?.e!==e||Math.abs(Math.hypot(x-road.x,z-road.z)-offset)>.5||meshH(x,z)<.5){clear=false;break}
+        const x=a.x+(b.x-a.x)*j/4,z=a.z+(b.z-a.z)*j/4,road=nearestRoad(x,z,offset+2),y=meshH(x,z);
+        if(zoneAt(x,z)==="OLD QUAY"||road?.e!==e||road.d<setback||road.d>offset+.5||nearOther(x,z,e,4.5,true)||
+            y<.5||lastY!==null&&Math.abs(y-lastY)>1||Math.abs(meshH(x+inx,z+inz)-meshH(x-inx,z-inz))>.6){clear=false;break}
+        lastY=y;
       }
       if(clear)vergeSites.push({a,b,len,inx,inz,cross:false});
     }

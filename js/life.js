@@ -477,7 +477,12 @@ function feel(id,why){
   const was=feeling();FEEL.id=id;FEEL.why=why;FEEL.until=NS.t+F.secs;
   // (held back by the police or a low need, the message says it comes after: it used to promise the bonus at once)
   const now=needsMood();
-  if(was!==id&&typeof toast==="function")toast("FEELING "+F.mood.toUpperCase(),why+" · "+moodEffect(F.mood)+(now===F.mood?"":" once you're no longer "+now.toLowerCase()),"gold");
+  if(was!==id&&typeof toast==="function"){
+    const action=now!==F.mood&&now!=="Tense"&&state==="DRIVE"&&!FOOT.on&&!BOAT.on
+      ?{hunger:"Eat",energy:"Rest",fun:"Do something fun",social:"Spend time with someone"}[NS.low]:null;
+    const detail=action?action+" to activate this boost":moodEffect(F.mood)+(now===F.mood?"":" once you're no longer "+now.toLowerCase());
+    toast("FEELING "+F.mood.toUpperCase(),why+" · "+detail,"gold");
+  }
   return true;
 }
 function feeling(){if(FEEL.id&&NS.t>=FEEL.until)FEEL.id=null;return FEEL.id}

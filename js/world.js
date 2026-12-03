@@ -1239,6 +1239,7 @@ function kitchenStall(box,x,y,z,f){
 }
 function buildScenery(){
   buildOldQuay();
+  planUtilityLines();
   // street furniture along roads
   for(const e of EDGES){
     const step=e.type==="town"?22:e.type==="highway"?44:e.type==="coast"?70:0;if(!step)continue;
@@ -1550,11 +1551,11 @@ function buildDealer(){
 
 /* ================================================================ MARKERS (rings on the ground, light beams for events) */
 const beamGeo=new THREE.CylinderGeometry(2.2,2.2,70,16,1,true),ringGeo=new THREE.RingGeometry(3.6,4.3,40).rotateX(-Math.PI/2);
-function marker(x,z,beam,color){
+function marker(x,z,beam,color,beamHeight=70){
   const y=surfH(x,z)+.2,g=new THREE.Group();
   const r=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:color||0xffffff,transparent:true,opacity:.8,depthWrite:false}));r.position.set(x,y,z);g.add(r);
   if(beam){const m=new THREE.MeshBasicMaterial({color:color||0xffe2a0,transparent:true,opacity:.2,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
-    const b=new THREE.Mesh(beamGeo,m);b.position.set(x,y+35,z);g.add(b)}
+    const b=new THREE.Mesh(beamGeo,m);b.scale.y=beamHeight/70;b.position.set(x,y+beamHeight/2,z);g.add(b)}
   scene.add(g);return g;
 }
 
@@ -1597,9 +1598,11 @@ const SHRUB_C=[0x4a5a30,0x56633a,0x5f6a44,0x6d7458,0x857e52,0x3f5030];
 
 function vegPine(x,z,y,s){
   const H=(5.8+rnd(x,z+1)*3.8)*s,lean=.04+rnd(z,x)*.15,la=rnd(x+3,z)*TAU,lx=Math.sin(la)*lean,lz=Math.cos(la)*lean,tr=.26*s+.12;
+  const R=(2.2+rnd(x,z+5)*1.4)*s;
+  if(nearUtilityWire(x,z,Math.max(4,R*1.5+lean*H*.8)))return;
   vput("trunk",x,y-.4,z,0,tr,H*.8,tr,0x5c4532,lz,-lx);
   // one rounded mass with smaller lobes around and above it: the irregular dome of an Aleppo pine
-  const tx=x+lx*H*.8,tz=z+lz*H*.8,ty=y-.4+H*.8,R=(2.2+rnd(x,z+5)*1.4)*s;
+  const tx=x+lx*H*.8,tz=z+lz*H*.8,ty=y-.4+H*.8;
   vput("crown",tx,ty,tz,rnd(x,9)*TAU,R*.85,R*.66,R*.85,PINE_C[Math.floor(rnd(x,z+2)*4)]);
   const n=2+Math.floor(rnd(z,x+7)*3);
   for(let k=0;k<n;k++){const a=k*2.4+rnd(k,x)*1.5,d=R*(.45+rnd(k,z)*.35),sc=R*(.5+rnd(k,1)*.18);
@@ -1608,8 +1611,9 @@ function vegPine(x,z,y,s){
 }
 function vegOlive(x,z,y,s){
   const H=(1.7+rnd(x,z)*.8)*s,la=rnd(x+1,z)*TAU,lean=.1+rnd(z,x)*.15,lx=Math.sin(la)*lean,lz=Math.cos(la)*lean;
-  vput("trunk",x,y-.3,z,0,.3*s,H+.6,.3*s,0x5d5141,lz,-lx);
   const tx=x+lx*H,tz=z+lz*H,R=(1.8+rnd(x,z+3)*.9)*s;
+  if(nearUtilityWire(x,z,Math.max(4,R*1.12+lean*H)))return;
+  vput("trunk",x,y-.3,z,0,.3*s,H+.6,.3*s,0x5d5141,lz,-lx);
   for(let k=0;k<3;k++){const a=k*2.1+la,d=R*.35;vput("crown",tx+Math.sin(a)*d,y+H+.4+rnd(k,x)*.5,tz+Math.cos(a)*d,a,R*(.62+rnd(k,z)*.15),R*(.46+rnd(k,1)*.1),R*(.62+rnd(k,2)*.15),OLIVE_C[(k+Math.floor(rnd(z,k)*3))%3])}
   addCircle(x+lx,z+lz,Math.max(.55,.45*s));
 }
@@ -1978,8 +1982,58 @@ function signBoard(x,y,z,yaw,w,h,slot,back,mirror,backMirror){
   t.solid.push({g:GEO.pole,m:mat(x-nx*.08,y-1.1+h/2,z-nz*.08,0,.55,2.2+h,.55),c:0x9aa0a6});
 }
 
+const clearOfPlaces=(x,z)=>!inTown(x,z)&&Math.hypot(x-HOUSE.x-15,z-HOUSE.z)>70&&Math.hypot(x-DEALER.x,z-DEALER.z)>60;
+const utilityPoles=[],utilityWires=[];
+function planUtilityLines(){
+  for(const e of EDGES)if(e.type==="country"&&e.len>120){
+    let prev=null;
+    for(let s=14;s<e.len-14;s+=42){
+      if(!edgeFree(e,s,8)){prev=null;continue}
+      const p=edgePos(e,s),rx=-p.dz,rz=p.dx,o=e.half+5.4,x=p.x+rx*o,z=p.z+rz*o,gy=meshH(x,z);
+      if(!clearOfPlaces(x,z)||nearOther(x,z,e,2)||Math.abs(gy-edgeY(e,s))>3){prev=null;continue}
+      const ends=[-.8,.8].map(k=>[x+rx*k,gy+7.5,z+rz*k]);
+      const pole={x,z,gy,rx,rz,yaw:Math.atan2(p.dx,p.dz),wires:[]};
+      utilityPoles.push(pole);
+      if(prev&&Math.hypot(prev[0][0]-ends[0][0],prev[0][2]-ends[0][2])<60){
+        const wires=ends.map((b,i)=>({a:prev[i],b}));
+        // A chord can cross a curved road away from the midpoint. Check both conductors along the full span.
+        const crosses=wires.some(({a,b})=>{
+          for(let i=0;i<=16;i++){
+            const t=i/16,x=lerp(a[0],b[0],t),z=lerp(a[2],b[2],t),road=nearestRoad(x,z,12);
+            if(road&&(road.d<road.e.half+1||nearOther(x,z,road.e,1,true)))return true;
+          }
+          return false;
+        });
+        if(!crosses){pole.wires=wires;utilityWires.push(...wires)}
+      }
+      prev=ends;
+    }
+  }
+}
+function nearUtilityWire(x,z,r){
+  const r2=r*r;
+  return utilityWires.some(({a,b})=>{
+    if(x<Math.min(a[0],b[0])-r||x>Math.max(a[0],b[0])+r||z<Math.min(a[2],b[2])-r||z>Math.max(a[2],b[2])+r)return false;
+    const dx=b[0]-a[0],dz=b[2]-a[2],t=clamp(((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1),0,1);
+    return (x-a[0]-t*dx)**2+(z-a[2]-t*dz)**2<r2;
+  });
+}
+function buildUtilityPoles(){
+  for(const {x,z,gy,rx,rz,yaw,wires} of utilityPoles){
+    const t=rtl(x,z);
+    t.solid.push({g:GEO.pole,m:mat(x,gy+3.8,z,0,1.6,8,1.6),c:0x6d5c4a});
+    t.solid.push({g:GEO.box,m:mat(x,gy+7.4,z,yaw+Math.PI/2,1.8,.12,.12),c:0x5e4f40});
+    addCircle(x,z,.28);
+    const hx=x-rx*3.4,hz=z-rz*3.4;
+    t.solid.push({g:GEO.box,m:mat(x-rx*1.7,gy+6.45,z-rz*1.7,Math.atan2(rx,rz),.12,.12,3.5),c:0x5d6268});
+    t.glow.push({g:GEO.ball,m:mat(hx,gy+6.3,hz,0,.32,.14,.32),c:0xffffff});
+    LAMPS.push({x:hx,z:hz,y:gy+6.3,r:10});
+    for(const {a,b} of wires)for(let q=0;q<8;q++){
+      for(const f of [q/8,(q+1)/8])t.wire.push(lerp(a[0],b[0],f),lerp(a[1],b[1],f)-Math.sin(f*Math.PI)*.9,lerp(a[2],b[2],f));
+    }
+  }
+}
 function buildRoadside(){
-  const clearOfPlaces=(x,z)=>!inTown(x,z)&&Math.hypot(x-HOUSE.x-15,z-HOUSE.z)>70&&Math.hypot(x-DEALER.x,z-DEALER.z)>60;
   for(const e of EDGES){
     if(e.type==="drive"||e.type==="town")continue;
     const country=e.type==="country"||e.type==="coast";
@@ -2006,29 +2060,8 @@ function buildRoadside(){
         if(ok&&pts.length>2)wallRun(pts,.85+rnd(s0,sg)*.3);
       }
     }
-    // ---- utility poles every 42 m on one side, with two sagging wires between them
-    if(e.type==="country"&&e.len>120){let prev=null;
-      for(let s=14;s<e.len-14;s+=42){
-        if(!edgeFree(e,s,8)){prev=null;continue}
-        const p=edgePos(e,s),rx=-p.dz,rz=p.dx,o=e.half+5.4,x=p.x+rx*o,z=p.z+rz*o,gy=meshH(x,z);
-        if(!clearOfPlaces(x,z)||nearOther(x,z,e,2)||Math.abs(gy-edgeY(e,s))>3){prev=null;continue}
-        const t=rtl(x,z),yaw=Math.atan2(p.dx,p.dz);
-        t.solid.push({g:GEO.pole,m:mat(x,gy+3.8,z,0,1.6,8,1.6),c:0x6d5c4a});
-        t.solid.push({g:GEO.box,m:mat(x,gy+7.4,z,yaw+Math.PI/2,1.8,.12,.12),c:0x5e4f40});
-        addCircle(x,z,.28);
-        // a street light on the pole, its arm reaching out over the verge towards the road
-        const hx=x-rx*3.4,hz=z-rz*3.4;
-        t.solid.push({g:GEO.box,m:mat(x-rx*1.7,gy+6.45,z-rz*1.7,Math.atan2(rx,rz),.12,.12,3.5),c:0x5d6268});
-        t.glow.push({g:GEO.ball,m:mat(hx,gy+6.3,hz,0,.32,.14,.32),c:0xffffff});
-        LAMPS.push({x:hx,z:hz,y:gy+6.3,r:10});
-        const ends=[-.8,.8].map(k=>[x+rx*k,gy+7.5,z+rz*k]);
-        if(prev&&Math.hypot(prev[0][0]-ends[0][0],prev[0][2]-ends[0][2])<60)
-          for(let w=0;w<2;w++){const A=prev[w],B=ends[w];for(let q=0;q<8;q++){const f0=q/8,f1=(q+1)/8,sag=f=>Math.sin(f*Math.PI)*.9;
-            t.wire.push(A[0]+(B[0]-A[0])*f0,A[1]+(B[1]-A[1])*f0-sag(f0),A[2]+(B[2]-A[2])*f0,A[0]+(B[0]-A[0])*f1,A[1]+(B[1]-A[1])*f1-sag(f1),A[2]+(B[2]-A[2])*f1)}}
-        prev=ends;
-      }
-    }
   }
+  buildUtilityPoles();
   // ---- chevrons on the outside of sharp bends, and speed limits
   for(const e of EDGES){
     if(e.type==="drive"||e.type==="town")continue;
