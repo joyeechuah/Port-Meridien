@@ -95,3 +95,55 @@ test.describe("portrait driving HUD", () => {
     for (const t of visible) expect(t.bottom).toBeLessThanOrEqual(844 * .36);
   });
 });
+
+// Review of #179: with the 4.5 m setback, two thirds of the walkers' paths ran behind a roadside wall and a sixth through a
+// utility pole. Measured here with its own geometry, not the game's check.
+test("country walkers keep to open ground: nothing solid on the path or between it and the road", async ({ game }) => {
+  await game.open();
+  const r = await game.eval(() => {
+    const inBox = (x, z, o, pad) => { const dx = x - o.x, dz = z - o.z, lx = dx * o.cs - dz * o.sn, lz = dx * o.sn + dz * o.cs; return Math.abs(lx) < o.hx + pad && Math.abs(lz) < o.hz + pad };
+    const solid = (x, z, pad) => { let hit = null; obstaclesNear(x, z, pad + 1, o => { if (!hit && (o.c ? Math.hypot(x - o.x, z - o.z) < o.r + pad : inBox(x, z, o, pad))) hit = o }); return hit };
+    // what stands on a path a-b (within a walker's radius) or between it and its road, sampled every half metre
+    const blocked = (a, b, e) => {
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * 2), found = { path: 0, between: 0, road: 0, setback: [] };
+      for (let j = 0; j <= n; j++) {
+        const x = a.x + (b.x - a.x) * j / n, z = a.z + (b.z - a.z) * j / n, road = nearestRoad(x, z, 40);
+        if (!road || road.e !== e || junctionAt(x, z)) { found.road++; continue }
+        found.setback.push(road.d - e.half);
+        if (solid(x, z, FOOT_V.r)) found.path++;
+        for (let k = 1; k < 20; k++) { const f = k / 20, qx = x + (road.x - x) * f, qz = z + (road.z - z) * f; if (Math.hypot(qx - road.x, qz - road.z) > e.half && solid(qx, qz, 0)) { found.between++; break } }
+      }
+      return found;
+    };
+    const edgeOf = s => nearestRoad((s.a.x + s.b.x) / 2, (s.a.z + s.b.z) / 2, 40).e;
+    let path = 0, between = 0, road = 0, lo = 1e9, hi = -1e9;
+    const edges = new Set();
+    for (const s of vergeSites) {
+      const e = edgeOf(s), f = blocked(s.a, s.b, e);
+      edges.add(e); path += f.path; between += f.between; road += f.road;
+      for (const d of f.setback) { lo = Math.min(lo, d); hi = Math.max(hi, d) }
+    }
+    // the detector itself: a path laid through a pole, and one laid behind a roadside wall, must both be caught
+    const pole = utilityPoles[0], pe = nearestRoad(pole.x, pole.z, 40).e;
+    const throughPole = blocked({ x: pole.x - pole.rz * 3, z: pole.z + pole.rx * 3 }, { x: pole.x + pole.rz * 3, z: pole.z - pole.rx * 3 }, pe).path;
+    let behindWall = 0;
+    for (const e of EDGES) if (e.type === "country" && !behindWall) for (let s = 30; s < e.len - 30 && !behindWall; s += 4) {
+      const p = edgePos(e, s);
+      for (const side of [-1, 1]) {
+        const nx = -p.dz * side, nz = p.dx * side, w = solid(p.x + nx * (e.half + 3.2), p.z + nz * (e.half + 3.2), 0);
+        if (w && !w.c) { behindWall = blocked({ x: p.x + nx * (e.half + 5), z: p.z + nz * (e.half + 5) }, { x: p.x + nx * (e.half + 5) + p.dx, z: p.z + nz * (e.half + 5) + p.dz }, e).between; break }
+      }
+    }
+    return { sites: vergeSites.length, country: EDGES.filter(e => e.type === "country").length, edges: edges.size, path, between, road, lo, hi, throughPole, behindWall };
+  });
+  expect(r.throughPole).toBeGreaterThan(0);
+  expect(r.behindWall).toBeGreaterThan(0);
+  expect(r.sites).toBeGreaterThanOrEqual(100);
+  expect(r.edges).toBe(r.country);
+  expect(r.road).toBe(0);
+  expect(r.path).toBe(0);
+  expect(r.between).toBe(0);
+  // set back 4.5 to 5.5 m from the carriageway's edge (the path is 5 m out, and the road bends a little under it)
+  expect(r.lo).toBeGreaterThanOrEqual(4.5);
+  expect(r.hi).toBeLessThanOrEqual(5.5);
+});

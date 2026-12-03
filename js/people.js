@@ -1452,7 +1452,7 @@ let vergeIndex=0,vergeWait=0;
 function buildVergeWalkers(){
   for(let i=0;i<(isTouch?4:8);i++)VERGE.push({verge:true,e:null,m:pedModel(i,.94+rnd(i,38)*.12),pace:.9+rnd(i,37)*.2});
   for(const e of EDGES)if(e.type==="country"){
-    for(let s=22;s+16<e.len-14;s+=36)for(const side of [-1,1]){
+    for(let s=22;s+16<e.len-14;s+=12)for(const side of [-1,1]){
       const a=edgePos(e,s),b=edgePos(e,s+16),len=Math.hypot(b.x-a.x,b.z-a.z);
       if(len<15.9)continue;
       const inx=side*(b.z-a.z)/len,inz=side*(a.x-b.x)/len;
@@ -1466,9 +1466,31 @@ function buildVergeWalkers(){
             y<.5||lastY!==null&&Math.abs(y-lastY)>1||Math.abs(meshH(x+inx,z+inz)-meshH(x-inx,z-inz))>.6){clear=false;break}
         lastY=y;
       }
-      if(clear)vergeSites.push({a,b,len,inx,inz,cross:false});
+      if(clear&&vergeOpen(a,b,inx,inz,e,setback))vergeSites.push({a,b,len,inx,inz,cross:false});
     }
   }
+}
+// whether something solid is within pad of a point: a tree, rock or pole (a circle) or a wall, sign or building (a box)
+function solidNear(x,z,pad){
+  let hit=false;
+  obstaclesNear(x,z,pad+.5,o=>{if(hit)return;
+    if(o.c){hit=Math.hypot(x-o.x,z-o.z)<o.r+pad;return}
+    const dx=x-o.x,dz=z-o.z,lx=dx*o.cs-dz*o.sn,lz=dx*o.sn+dz*o.cs;hit=Math.abs(lx)<o.hx+pad&&Math.abs(lz)<o.hz+pad});
+  return hit;
+}
+// A verge walker's path a-b beside road e (in is the outward direction) must stay setback metres from the carriageway's
+// edge, be free of anything solid, and have nothing solid between it and the road. The roadside walls stand inside the
+// setback and the utility poles on it: without this, two thirds of the paths ran behind a wall and a sixth through a pole
+// (review of #179). Checked every metre along the path (the road bends between the five points checked above) and every
+// half metre across to the carriageway.
+function vergeOpen(a,b,inx,inz,e,setback){
+  const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z));
+  for(let j=0;j<=n;j++){
+    const x=a.x+(b.x-a.x)*j/n,z=a.z+(b.z-a.z)*j/n,road=nearestRoad(x,z,setback+3);
+    if(road?.e!==e||road.d<setback||solidNear(x,z,FOOT_V.r+.15))return false;
+    for(let t=.5;t<road.d-e.half;t+=.5)if(solidNear(x-inx*t,z-inz*t,0))return false;
+  }
+  return true;
 }
 function vergeTick(dt,me=BOAT.on?BOAT:FOOT.on?FOOT:P){
   const driving=!FOOT.on&&!BOAT.on,psp=Math.hypot(P.vx,P.vz);
