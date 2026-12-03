@@ -61,7 +61,7 @@ function topNames(text) {
     if (f.stamp !== "dev") report("index.html", 1, 1, "error", `${f.rel} carries a stamp: keep ?v=dev (the Pages workflow stamps the published copy; npm run stamp puts it back)`, "");
   }
   const devLinter = linter({}, "module");
-  for (const name of ["appearance.js", "preview.js"]) {
+  for (const name of ["appearance.js", "preview.js", "wardrobe.js"]) {
     const rel = "tools/character-preview/" + name;
     const [res] = await devLinter.lintText(fs.readFileSync(path.join(ROOT, rel), "utf8"));
     for (const msg of res.messages) report(rel, msg.line, msg.column, msg.severity === 2 ? "error" : "warning", msg.message, msg.ruleId);

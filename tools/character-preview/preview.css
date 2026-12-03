@@ -13,3 +13,7 @@ select:focus-visible, button:focus-visible { outline: 2px solid #f1bc75; outline
 canvas { display: block; width: 100%; height: clamp(340px, 64vw, 485px); }
 .labels { display: grid; grid-template-columns: 1fr 1fr; position: absolute; inset: auto 0 13px; text-align: center; pointer-events: none; font-size: .83rem; color: #e2e5dc; }
 #status { color: #adbfbd; font-size: .85rem; min-height: 1.5em; }
+
+.wardrobe { margin: 0 0 14px; }
+.wardrobe summary { color: #dce9e9; cursor: pointer; width: fit-content; }
+.wardrobe .controls { margin: 10px 0 0; }

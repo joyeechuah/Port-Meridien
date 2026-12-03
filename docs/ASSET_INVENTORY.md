@@ -92,3 +92,16 @@ The lock inventory is metadata, not a full notice bundle. Before shipping any pa
 3. Prepare THIRD_PARTY_NOTICES and licence copies for the exact release files; pin/hashes for fonts and vendored JS.
 4. Confirm ownership/contributor permissions for inherited project code and generated assets. Missing project LICENSE does not require making the game open source; it means this audit cannot infer a distribution grant from the repo.
 5. Capture a final shipped-file manifest with hashes, including the current procedural boat, Old Quay, pedestrians, music and fonts. Re-audit any new police, city, imported-character or recorded-audio assets when introduced; do not treat this inventory as permanent clearance.
+
+## Modular Character Studio packs
+
+Original deterministic procedural assets generated with Blender 5.3.0 from
+	ools/blender/wardrobe_kit.py. The four supplied Gemini concept sheets
+inform silhouettes and color direction. The packs contain original mesh
+geometry and vertex colors and use the same terms as the project-authored
+Character Foundation assets. They are served by the local Character Studio.
+
+| Pack | Bytes | SHA-256 |
+| --- | ---: | --- |
+| wardrobe-masc-1.glb | 116428 | aaaca9b554f3078beb34d2641144de2e6e13cb3c8819a931e1ca58e4a0232eb5 |
+| wardrobe-fem-1.glb | 116428 | e008f9cf43adc232711affab9184a0acae39c6c906c32c858174d6a27b437071 |

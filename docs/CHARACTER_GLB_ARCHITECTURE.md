@@ -108,3 +108,57 @@ The factory in tools/character-preview/appearance.js accepts a loader that trans
 The default shirt retains its original vertex colors and material factor. The alternate geometry recovers relative shading from the exported color layer and stores it in grayscale, independent of the original hue. A selected palette supplies a single sRGB-to-linear material factor. Both geometries remain shared within their body cache. Other material slots retain their original appearance, including FaceDetailsSurface. The shipped GLBs and their size budgets remain intact.
 
 Run tests/character-appearance.spec.js in the Chromium and WebGL projects for placement, palette pixels and resource lifecycle coverage. The WebGL test checks both bodies against their original default render, tests three palette choices under fixed lighting and warms both shirt geometries before measuring 24 cycles. Live Wardrobe, layered garments and physical-phone GPU validation are later work.
+
+## Phase 2.5a, Milestone 3 — Modular Character Studio
+
+Open **Modular wardrobe** in the local Character Studio. Both foundations can wear every item in this slice. The pack loads when a modular option is first selected. The foundation outfit uses its original geometry and colors. Use the View menu to rotate both characters. The studio and packs are outside GitHub Pages staging.
+
+| Slot | New styles in this slice | Deferred |
+| --- | --- | --- |
+| Hair | Crop, Ponytail | Swept, Parted, Bob, Curly |
+| Top | Breton striped tee | Linen camp shirt, polo, sleeveless coastal top |
+| Outerwear | Open linen overshirt | Bomber jacket |
+| Bottom | Rolled shorts | Chinos, coastal skirt |
+| Footwear | Loafers | Low-top sneakers, boat shoes |
+
+Each wardrobe pack contains body-fitted pieces, the visible inner shirt panels, and bare-leg and ankle patches. The hairline and footwear are fitted separately for each foundation. On equip, the builder hides the original slot, binds the replacement to the instance's existing skeleton and clones only the material. The overshirt uses the matching sleeve-free panel for the selected shirt. An indexed, cache-owned skin geometry combines the required patches and drops the covered upper-arm faces. A missing or invalid pack leaves the foundation visible and can be requested again.
+
+The mesh data use one material per part and neutral vertex shading. The Breton bands preserve contrast inside one material using light and dark vertex values. Small folds, seams, fasteners and individual strands are simplified at this triangle budget. The four concept sheets guide form and palette. They are not shipped textures.
+
+### Measured budgets and ownership
+
+| Body | Foundation GLB | Wardrobe GLB | Combined download | Max active triangles | Max active draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Masc | 197,208 B | 116,428 B | 313,636 B | 3,058 | 7 |
+| Fem | 198,956 B | 116,428 B | 315,384 B | 3,064 | 7 |
+
+The test enumerates all 48 exposed combinations per body, including foundation defaults. It measures draws from the renderer on the layered outfit in Idle, Walk, Run and Sit. Both packs together are 232,856 B. Each has 19 joints and zero texture assets. The per-body wardrobe download stays below 180,000 B including all the modular pieces for that body.
+
+After warming every combination, the test counted 461,192 bytes of index and vertex arrays on geometries exercised for Masc and a further 462,936 bytes for Fem. These sums describe the exercised CPU-side geometry arrays. They exclude unused pack sources and browser and driver allocations. The 24 create/equip/render/close cycles per body returned to 19 geometries, 2 textures and 1 program for Masc and to 38 geometries, 2 textures and 1 program with both bodies cached. Disposing the cache returned all three counts to zero. The textures in the warmed renderer are instance bone textures. The test also checks that another character keeps rendering after a preview is disposed.
+
+### Verification
+
+From the repository root, generate the packs and check exact reproducibility with Blender 5.3.0.
+
+```text
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/wardrobe_kit.py -- --verify-deterministic
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/check_wardrobe.py -- --out wardrobe-validation.json
+```
+
+Both regenerated packs matched their SHA-256 digests and passed Khronos glTF Validator with zero errors or warnings. The structural test checks the distribution bytes, hashes, skin hierarchy, bind matrices, normalized weights and absence of textures, external buffers and extensions.
+
+The Blender gate samples four phases in each of Idle, Walk, Run and Sit per body using the foundation's grounding correction. It checks triangle intersections between the inner Breton and the open overshirt with evaluated world-space meshes. The shorts probe uses signed distances only for the covered upper edge of the calf patch, with fixtures that distinguish a 3 mm intrusion from intentional exposure. The sampled garments had zero jacket intersections. The closest sampled shorts-edge probe remained 7.36 mm inside on Masc and 7.00 mm inside on Fem. Both Idle soles stayed in the resting range at about 0.14 mm and 0.44 mm above the floor.
+
+The [WebGL comparison sheet](character-modular/outfits.jpg) shows sampled poses and angles. The browser tests separately exercise a blended Idle-to-Walk frame and the existing right-hand aim socket. In the sampled aim pose the closest overshirt triangle was 294 mm from the socket on Masc and 296 mm on Fem, above the 35 mm clearance check. These checks do not establish continuous clipping clearance, transitions between every clip, seated prop clearance, horizontal foot sliding, or Android/iOS performance. Garments requiring new shoulder, neckline or skirt masks remain deferred.
+
+| Gemini recommendation | Decision | Reason and evidence |
+| --- | --- | --- |
+| Replace active slots | Adopted | Default outfit and all exposed combinations exercise the same renderer and bind rig. |
+| Cache skin geometry and sleeve masks | Adopted | Indexed arm removal and leg/ankle patches retain one skin draw. |
+| Use inner-top variants | Adopted | The visible front panel keeps its stripe design under the overshirt. The collar was moved after evaluated intersections were found. |
+| Bake neutral vertex shading | Adopted | One color multiplier per modular part and alternating brightness for the Breton stripes. |
+| Split shared hair from fitted garments | Deferred | The measured per-body pack is 116,428 B. Separate fitting removes the shared-hair assumption for this slice. |
+| Transfer weights from a full cage | Modified | Existing welded topology and analytical bone weights suffice for these items. Bind matrices and weight normalization are enforced. |
+| Use nearest-face distance for all clipping | Modified | Near an open front, signed nearest-face distance can select the wrong surface. The layered-shirt gate uses triangle intersections and keeps the signed probe at the known shorts overlap. |
+
+For Milestone 4, keep the Studio controls and compatibility rules as the reference for the production Wardrobe adapter. Add the remaining mesh variants behind the same asset and pose gates, then measure lazy loading on physical phones before promotion. Persistence remains a later milestone.

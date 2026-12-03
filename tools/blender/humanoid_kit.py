@@ -248,7 +248,7 @@ def cap(builder, row, color):
     colored_face(builder, row, color, .92)
 
 
-def pants_surface(profile):
+def pants_surface(profile, short=False):
     pants = SkinnedMeshBuilder("BottomGarment")
     hip = profile["hip"]
     color = profile["bottom"]
@@ -276,19 +276,27 @@ def pants_surface(profile):
         thigh, shin, foot = (f"{base}.{tag}" for base in ("Thigh", "Shin", "Foot"))
         p = profile["leg"]
         shell = [left if sign > 0 else right]
-        for y, x, z, width, depth, weights in (
+        leg_rows = (
             (.772, .098, -.004, .072, .076, {"Hips": .34, thigh: .66}),
             (.642, .100, .003, .056, .061, {thigh: 1}),
             (.535, .100, .011, .049, .052, {thigh: .70, shin: .30}),
             (.481, .100, .008, .046, .049, {thigh: .27, shin: .73}),
             (.332, .100, -.004, .050, .051, {shin: 1}),
             (.104, .101, -.008, .035, .038, {shin: .73, foot: .27}),
-        ):
+        )
+        if short:
+            leg_rows = leg_rows[:2] + (
+                (.610, .100, .004, .053, .058, {thigh: 1}),
+                (.604, .100, .004, .055, .060, {thigh: 1}),
+                (.581, .100, .004, .054, .059, {thigh: 1}),
+            )
+        for y, x, z, width, depth, weights in leg_rows:
             loop = grid_ring(pants, (sign * x, y, z), (width * p, depth * p), 16, weights)
             offset = 12 if sign > 0 else 4
             shell.append(loop[offset:] + loop[:offset])
         join_rings(pants, shell, color)
-        cap(pants, shell[-1], color)
+        if not short:
+            cap(pants, shell[-1], color)
     bmesh.ops.recalc_face_normals(pants.bm, faces=pants.bm.faces[:])
     return pants
 
