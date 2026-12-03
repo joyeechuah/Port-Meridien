@@ -98,7 +98,14 @@ function buildEvents(){
     const L=R.len;
     E.gold=E.tIdeal*1.02;E.silver=E.tIdeal*1.15;E.bronze=E.tIdeal*1.32;
     E.rewards=E.type==="tt"?[Math.round(L*16/100)*100,Math.round(L*9/100)*100,Math.round(L*5/100)*100]:[Math.round(L*22/100)*100,Math.round(L*11/100)*100,Math.round(L*5/100)*100];
-    const s=R.pts[0];E.x=s.x;E.z=s.z;E.mk=marker(s.x,s.z,true);
+    const s=R.pts[0];E.x=s.x;E.z=s.z;E.mk=marker(s.x,s.z,true,undefined,56);
+  }
+}
+function updateEventBeacons(){
+  const p=activePlayer();
+  for(const e of EVENTS)if(e.mk){
+    const beam=e.mk.children[1],fade=smooth(12,40,Math.hypot(e.x-p.x,e.z-p.z));
+    beam.material.opacity=.2*fade;beam.visible=fade>0;
   }
 }
 // checkpoint gates (pooled)
@@ -472,8 +479,8 @@ function toast(t,sub,kind){
 }
 // On a phone held upright the messages sit in the column under the speedometer. They start below the free-ride score,
 // the race panel or the contract panel when one is showing, and only as many as fit above the car (and above the
-// test drive time, the GPS line or a prompt, if one reaches into the column) are shown, newest first; the newest always
-// shows. Anywhere else they keep their usual place. It runs when a message comes up, when one of those panels comes or
+// test drive time, the GPS line or a prompt, if one reaches into the column) are shown, newest first. While driving
+// they also stop at 36% of the viewport. Anywhere else they keep their usual place. It runs when a message comes up, when one of those panels comes or
 // goes, when the left column changes height, and on each HUD tick while a message is up
 function toastFit(){
   const box=$("toasts"),r=document.documentElement,kids=[...box.children];
@@ -496,10 +503,11 @@ function toastFit(){
   // below for one to fit), and stop above the next thing down, or a little above the car
   const items=["streak","evhud","jobhud","tl","tdPill","gpsTxt","prompt"].map($).filter(on).map(e=>e.getBoundingClientRect())
     .filter(b=>b.right>col.left&&b.left<col.right).sort((a,b)=>a.top-b.top);
-  let below=base,limit=innerHeight*.52;
+  const driving=state==="DRIVE"&&!FOOT.on&&!BOAT.on;
+  let below=base,limit=innerHeight*(driving?.36:.52);
   for(const b of items){if(b.top<below+need)below=Math.max(below,b.bottom+6);else{limit=Math.min(limit,b.top-6);break}}
   r.style.setProperty("--tsx",Math.ceil(below-base)+"px");
-  let full=false;kids.forEach((c,i)=>{if(full||(i&&c.getBoundingClientRect().bottom>limit)){full=true;c.style.display="none"}});
+  let full=false;kids.forEach((c,i)=>{if(full||i>=2||(i>0&&c.getBoundingClientRect().bottom>limit)){full=true;c.style.display="none"}});
 }
 addEventListener("resize",toastFit);
 if(window.MutationObserver){const mo=new MutationObserver(toastFit);for(const id of ["streak","evhud","jobhud","tdPill","prompt"])mo.observe($(id),{attributes:true,attributeFilter:["class"]})}

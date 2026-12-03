@@ -132,6 +132,7 @@ function perfEnd(t0,tR,raw){if(!PERF.on)return;const now=performance.now();
   PERF.n=PERF.sim=PERF.ren=PERF.simMax=PERF.renMax=0;PERF.t0=now}
 // An immediate Photo Mode capture needs the same sky and shadow placement as a frame from the main loop.
 function syncRenderView(){
+  updateEventBeacons();
   // Photo, on-foot and other cameras can move without going through updateCam.
   if(!crownCam.value.equals(camera.position))crownCar.value.copy(crownCam.value);
   sky.position.copy(camera.position);stars.position.copy(camera.position);

@@ -87,7 +87,9 @@ for (const [w, h, wide] of [[392, 731], [375, 667], [390, 844], [392, 731, true]
       // free ride with a streak going, a damaged car and the stars showing (the left column at its tallest)
       let r = await measure(game, page, () => {
         const T = __T;
-        T.FR.pts = 13; T.FR.label = "SPEED"; T.FR.mult = 1; T.FR.timer = 3;
+        // the game loop runs the streak timer down in real time and banks the streak when it ends (play.js): 3 s was
+        // the whole margin, and a loaded test runner can take longer than that between here and the check below
+        T.FR.pts = 13; T.FR.label = "SPEED"; T.FR.mult = 1; T.FR.timer = 60;
         T.P.damage = 40;
         document.getElementById("damageHud").classList.remove("hide");
         T.WANTED.lvl = 3;
@@ -138,7 +140,7 @@ test.describe("sideways 844x390", () => {
     await game.driveOut();
     const r = await measure(game, page, () => {
       const T = __T;
-      T.FR.pts = 13; T.FR.label = "SPEED"; T.FR.mult = 1; T.FR.timer = 3;
+      T.FR.pts = 13; T.FR.label = "SPEED"; T.FR.mult = 1; T.FR.timer = 60;   // (as in the portrait test above)
       T.driveUpdate(1 / 60);
       T.discoverLandmark(T.LANDMARKS.find((l) => !T.save.found[l.id]));
       T.toast("SPEED RADAR", "142 km/h past the camera · +800 CR", "gold");

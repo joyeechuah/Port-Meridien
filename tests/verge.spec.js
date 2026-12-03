@@ -5,12 +5,13 @@ const path = require("node:path");
 const THREE = require("three");
 const src = fs.readFileSync(path.join(__dirname, "../js/people.js"), "utf8");
 const fragment = (a,b) => src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)+1));
-function countryside(touch=true) {
+function countryside(touch=true, obstacles=[]) {
   const country = { type:"country", len:260, half:4.8 }, highway={...country,type:"highway"};
   const camera = new THREE.PerspectiveCamera(60,1,.25,4400);
   const env = {
     V3:THREE.Vector3, camera, isTouch:touch, EDGES:[country,highway], rnd:()=>.5,
-    edgePos:(e,s)=>({x:0,z:s,dx:0,dz:1}), nearestRoad:(x,z)=>({e:z>180?highway:country,x:0,z}),
+    edgePos:(e,s)=>({x:0,z:s,dx:0,dz:1}), nearestRoad:(x,z)=>({e:z>180?highway:country,x:0,z,d:Math.abs(x)}),
+    nearOther:()=>false, obstaclesNear:(x,z,r,cb)=>obstacles.forEach(cb), FOOT_V:{r:.35},
     zoneAt:(x,z)=>z<60?"OLD QUAY":"COUNTRY", meshH:()=>3, footGround:()=>3,
     footClear:(x,z)=>[x,z], wrapA:x=>x, clamp:(x,a,b)=>Math.max(a,Math.min(x,b)),
     PED_V:{walk:1.35}, P:{x:0,z:-75,h:0,vx:0,vz:0}, TRAFFIC:[], FOOT:{}, BOAT:{},
@@ -27,11 +28,30 @@ test("only country sites outside Old Quay qualify; the pools are fixed at four a
     expect(w.VERGE.length).toBe(touch?4:8);
     expect(w.vergeSites.length).toBeGreaterThan(0);
     for(const e of w.vergeSites){
-      expect(Math.abs(e.a.x)).toBeCloseTo(6.3);
+      // the road's half width plus the 4.5 m setback plus half a metre
+      expect(Math.abs(e.a.x)).toBeCloseTo(9.8);
+      expect(Math.abs(e.b.x)).toBeCloseTo(9.8);
       expect(e.a.z).toBeGreaterThanOrEqual(60);
       expect(e.b.z).toBeLessThanOrEqual(180);
     }
   }
+});
+test("a wall between the path and the road, or anything solid on the path, rules a site out",()=>{
+  const all=countryside(false).vergeSites;
+  // a wall on the left between the road edge (4.8 m) and the path (9.8 m), a pole on the right-hand path, a tree well
+  // beyond the right-hand path
+  const wall={c:0,x:-8,z:100,hx:.5,hz:6,cs:1,sn:0},pole={c:1,x:9.8,z:140,r:.28},field={c:1,x:16,z:120,r:.4};
+  const sites=countryside(false,[wall,pole,field]).vergeSites;
+  const spans=(e,side,z0,z1)=>Math.sign(e.a.x)===side&&Math.min(e.a.z,e.b.z)<z1&&Math.max(e.a.z,e.b.z)>z0;
+  expect(sites.length).toBeGreaterThan(0);
+  expect(sites.length).toBeLessThan(all.length);
+  expect(all.some(e=>spans(e,-1,94,106))).toBe(true);
+  expect(sites.some(e=>spans(e,-1,94,106))).toBe(false);
+  expect(all.some(e=>spans(e,1,139.2,140.8))).toBe(true);
+  expect(sites.some(e=>spans(e,1,139.2,140.8))).toBe(false);
+  // the tree is neither on a path nor between one and the road
+  expect(sites.filter(e=>spans(e,1,119.5,120.5)).length).toBe(all.filter(e=>spans(e,1,119.5,120.5)).length);
+  expect(sites.filter(e=>Math.sign(e.a.x)<0&&!spans(e,-1,94,106)).length).toBe(all.filter(e=>Math.sign(e.a.x)<0&&!spans(e,-1,94,106)).length);
 });
 test("a visible or nearby site waits; a distant off-camera figure is recycled in place",()=>{
   const w=countryside(),me=w.env.P,cam=w.env.camera;

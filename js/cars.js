@@ -1196,7 +1196,7 @@ function kphNow(){return Math.abs(speedF())*3.6}
 // junction's middle plus jIn, at least jMin) and brakes at up to csTurn m/s² to suit
 const STEER_SENS=[.7,1,1.35];
 const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
-  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.2,offDragV:.035,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10};
+  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.65,offDragV:.048,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10};
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
@@ -1278,7 +1278,8 @@ function stepPlayer(dt){
   const nr=nearestRoad(P.x,P.z,24);P.nr=nr;
   const onRoad=(!!nr&&nr.d<nr.e.half+.7)||!!junctionAt(P.x,P.z);P.onRoad=onRoad;
   const th=groundH(P.x,P.z),sand=!onRoad&&th<3.4;
-  const surf=onRoad?1:sand?.55:.72;
+  const paved=!onRoad&&((typeof inTown==="function"&&inTown(P.x,P.z))||(!!nr&&nr.e.type==="town"&&nr.d<=nr.e.half+WALK_W));
+  const surf=onRoad?1:sand?.55:paved?.72:.60;
   // past the finish line the car brakes itself to a stop (the controls are locked) before the result shows
   // stopping to get out (FOOT.stop, js/people.js) takes over both pedals and brakes the car to rest, going forwards or
   // backwards (Codex's review of #79: reversing with S held, it waited 4 s and gave up, still going at 28.8 km/h)
@@ -1338,7 +1339,7 @@ function stepPlayer(dt){
   else if(P.thr>0&&!P.air)vF+=power*P.thr*Math.max(0,1-(vF/vMax)**2)*dt;
   if(!gas&&!brake||over>0){const dec=(.7+.00042*vF*vF)*dt;vF=Math.abs(vF)<=dec?0:vF-Math.sign(vF)*dec}
   if(over>.6){vF-=Math.min(brkMax,(over-.6)*3)*dt;P.aBrk=true}
-  if(!onRoad){const d=((sand?3:HD.offDrag)+HD.offDragV*Math.abs(vF))*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
+  if(!onRoad){const v=Math.abs(vF),d=(sand?3+.035*v:paved?2.2+.035*v:HD.offDrag+HD.offDragV*v)*dt;vF=v<=d?0:vF-Math.sign(vF)*d}
   if(vF>vMax)vF-=7*dt;
   if(hb){const d=6*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
   if(!P.air)vS*=Math.exp(-(7+cd.grip*8)*surf*(hb?.16:1)*dt);
