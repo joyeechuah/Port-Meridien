@@ -6,6 +6,10 @@ const motion = /** @type {HTMLSelectElement} */ (document.getElementById("motion
 const close = /** @type {HTMLButtonElement} */ (document.getElementById("close"));
 const reopen = /** @type {HTMLButtonElement} */ (document.getElementById("reopen"));
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("canvas"));
+const slots = Array.from(document.querySelectorAll("select[data-slot]"), el => /** @type {HTMLSelectElement} */ (el));
+const colorSlot = /** @type {HTMLSelectElement} */ (document.getElementById("color-slot"));
+const slotColor = /** @type {HTMLSelectElement} */ (document.getElementById("slot-color"));
+const view = /** @type {HTMLSelectElement} */ (document.getElementById("view"));
 const status = document.getElementById("status");
 
 function boot() {
@@ -50,7 +54,25 @@ function boot() {
   });
   resize.observe(canvas);
 
-  let character, reference, requestId = 0, ended = false, frameId = 0;
+  let character, reference, requestId = 0, outfitId = 0, ended = false, frameId = 0;
+  const colors = {};
+  function selectedSlots() {
+    return Object.fromEntries(slots.map(slot => [slot.dataset.slot, slot.value]));
+  }
+  function setView(actor) {
+    actor.root.rotation.y = {front: 0, "three-quarter": -.68, side: -Math.PI / 2, rear: Math.PI}[view.value];
+  }
+  function setStatus(actor, available) {
+    status.textContent = actor.body === "prototype"
+      ? "Foundation unavailable. Showing the humanoid prototype."
+      : available ? "Ready" : "Modular pack unavailable. Showing the foundation.";
+  }
+  async function refreshOutfit() {
+    if (!character) return;
+    const actor = character, id = ++outfitId;
+    const available = await actor.setOutfit(selectedSlots(), colors);
+    if (actor === character && id === outfitId) setStatus(actor, available);
+  }
   const pending = new Set();
   function track(promise) {
     pending.add(promise);
@@ -73,11 +95,11 @@ function boot() {
       return;
     }
     next.root.position.x = -.58;
+    setView(next);
     next.setShirtPalette(shirt.value);
     next.play(motion.value);
     scene.add(next.root);
-    status.textContent = next.body === "prototype"
-      ? "Foundation unavailable. Showing the humanoid prototype." : "Ready";
+    await refreshOutfit();
   }
   const show = () => track(showPreview()).catch(() => { status.textContent = "Preview assets unavailable."; });
   void track(cache.create({ body: "masc" }).then(actor => {
@@ -85,12 +107,26 @@ function boot() {
     if (ended) { actor.dispose(); return; }
     reference = actor;
     reference.root.position.x = .58;
+    setView(reference);
     scene.add(reference.root);
   })).catch(() => {});
 
   body.addEventListener("change", show);
   shirt.addEventListener("change", () => character?.setShirtPalette(shirt.value));
   motion.addEventListener("change", () => character?.play(motion.value));
+  view.addEventListener("change", () => {
+    if (character) setView(character);
+    if (reference) setView(reference);
+  });
+  const updateOutfit = () => void track(refreshOutfit()).catch(() => {
+    if (character && !ended) status.textContent = "Modular preview unavailable.";
+  });
+  for (const slot of slots) slot.addEventListener("change", updateOutfit);
+  colorSlot.addEventListener("change", () => { slotColor.value = colors[colorSlot.value] || "default"; });
+  slotColor.addEventListener("change", () => {
+    colors[colorSlot.value] = slotColor.value;
+    updateOutfit();
+  });
   close.addEventListener("click", () => {
     requestId++;
     character?.dispose();

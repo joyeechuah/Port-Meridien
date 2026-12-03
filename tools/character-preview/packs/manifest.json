@@ -1,0 +1,10 @@
+{
+  "masc": {
+    "bytes": 116428,
+    "sha256": "aaaca9b554f3078beb34d2641144de2e6e13cb3c8819a931e1ca58e4a0232eb5"
+  },
+  "fem": {
+    "bytes": 116428,
+    "sha256": "e008f9cf43adc232711affab9184a0acae39c6c906c32c858174d6a27b437071"
+  }
+}

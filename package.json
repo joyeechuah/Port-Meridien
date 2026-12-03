@@ -16,6 +16,7 @@
     "eslint": "9.39.4",
     "firebase": "10.12.2",
     "globals": "15.15.0",
+    "gltf-validator": "2.0.0-dev.3.10",
     "targaryen": "^3.1.0",
     "three": "0.128.0",
     "typescript": "^5.9.3"
