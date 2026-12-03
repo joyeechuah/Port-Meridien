@@ -132,6 +132,8 @@ function perfEnd(t0,tR,raw){if(!PERF.on)return;const now=performance.now();
   PERF.n=PERF.sim=PERF.ren=PERF.simMax=PERF.renMax=0;PERF.t0=now}
 // An immediate Photo Mode capture needs the same sky and shadow placement as a frame from the main loop.
 function syncRenderView(){
+  // Photo, on-foot and other cameras can move without going through updateCam.
+  if(!crownCam.value.equals(camera.position))crownCar.value.copy(crownCam.value);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   const f=state==="DEALER"?SHOW:BOAT.on?BOAT.m.position:FOOT.on?FOOT.m.G.position:pc&&state!=="GARAGE"&&state!=="LOAD"?pc.G.position:gW(0,12);
   sun.position.copy(f).addScaledVector(MOON,220);sun.target.position.copy(f);sun.target.updateMatrixWorld();

@@ -1444,6 +1444,7 @@ function showDamageSmoke(model,damage,dt=0){
   smoke.position.set(0,1.15+age*.65,model.front_z?model.front_z*.62:1.05);
   smoke.scale.setScalar(.6+age*.45+damage*.004);
 }
+const CAR_CORNERS=[[-.55,-1.8],[.55,-1.8],[-.55,1.8],[.55,1.8]];
 function collidePlayer(){
   const fx=Math.sin(P.h),fz=Math.cos(P.h);let impact=0;const pvx=P.vx,pvz=P.vz;
   let touch=false,cn=null;
@@ -1458,13 +1459,29 @@ function collidePlayer(){
       const vb=P.vx*nx+P.vz*nz,tx=P.vx-vb*nx,tz=P.vz-vb*nz,tl=Math.hypot(tx,tz);
       if(tl>1e-3){const k=Math.max(0,1-.28*closing/tl);P.vx=vb*nx+tx*k;P.vz=vb*nz+tz*k}
       if(closing>impact){impact=closing;cn=[nx,nz]}}};
-  const boxHit=(cx,cz,r,ox,oz,hx,hz,cs,sn,npc)=>{
+  const boxHit=(cx,cz,r,ox,oz,hx,hz,cs,sn,npc,contact=resolve)=>{
     const dx=cx-ox,dz=cz-oz,lx=dx*cs-dz*sn,lz=dx*sn+dz*cs;
+    if(Math.abs(lx)>=hx+r||Math.abs(lz)>=hz+r)return;
     const qx=clamp(lx,-hx,hx),qz=clamp(lz,-hz,hz);let ex=lx-qx,ez=lz-qz,d=Math.hypot(ex,ez);
     if(d>=r)return;
     let pen;if(d<1e-4){const px=hx-Math.abs(lx),pz=hz-Math.abs(lz);if(px<pz){ex=Math.sign(lx)||1;ez=0;pen=px+r}else{ex=0;ez=Math.sign(lz)||1;pen=pz+r}}else{ex/=d;ez/=d;pen=r-d}
-    resolve(ex*cs+ez*sn,-ex*sn+ez*cs,pen,npc,sn,cs);return true;
+    contact(ex*cs+ez*sn,-ex*sn+ez*cs,pen,npc,sn,cs);return true;
   };
+  // Add corner coverage against scenery. Use the deepest corner per obstacle so
+  // two corners on the same face don't each apply the full separation.
+  let cornerPen=0,cornerX=0,cornerZ=0;
+  const cornerContact=(nx,nz,pen)=>{if(pen>cornerPen){cornerPen=pen;cornerX=nx;cornerZ=nz}};
+  obstaclesNear(P.x,P.z,3,o=>{
+    cornerPen=0;
+    for(const [side,along] of CAR_CORNERS){
+      const x=P.x+along*fx-side*fz,z=P.z+along*fz+side*fx,r=.45;
+      if(o.c){
+        const dx=x-o.x,dz=z-o.z,d2=dx*dx+dz*dz,reach=r+o.r;
+        if(d2<reach*reach&&d2>1e-8){const d=Math.sqrt(d2);cornerContact(dx/d,dz/d,reach-d)}
+      }else boxHit(x,z,r,o.x,o.z,o.hx,o.hz,o.cs,o.sn,null,cornerContact);
+    }
+    if(cornerPen>0)resolve(cornerX,cornerZ,cornerPen);
+  });
   for(const k of [-1.35,0,1.35]){
     const cx=P.x+fx*k,cz=P.z+fz*k,r=1.0;
     obstaclesNear(cx,cz,r+1,o=>{

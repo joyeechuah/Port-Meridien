@@ -245,6 +245,7 @@ function updateCam(dt){
     pc.inside.visible=false;pc.glass.visible=pc.shell.visible=true;
     camera.position.set(x,Math.max(p.y+3.2,camFloor(x,z,p)),z);
     camera.lookAt(p.x-fx*18,p.y+1.2,p.z-fz*18);
+    crownCar.value.copy(crownCam.value);
     camera.fov=64;camera.updateProjectionMatrix();return;
   }
   pc.inside.visible=camMode===3;pc.glass.visible=camMode!==3;pc.shell.visible=camMode!==3;
@@ -269,6 +270,9 @@ function updateCam(dt){
     // the zoom with speed eases in by time, not by frame (uneven frames made it twitch too)
     camera.lookAt(camL);camera.fov+=(c.fov-camera.fov)*(1-Math.exp(-dt*5));
   }
+  crownCam.value.copy(camera.position);
+  if(camMode<2){crownCar.value.copy(pc.G.position);crownCar.value.y+=.9}
+  else crownCar.value.copy(crownCam.value);
   camera.updateProjectionMatrix();
   shake*=Math.pow(.02,dt);
 }

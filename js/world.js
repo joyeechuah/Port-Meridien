@@ -370,20 +370,27 @@ function buildRoadGrid(){
   }
 }
 // nearest road point within maxD; side > 0 means right of the edge direction
-function nearestRoad(x,z,maxD){
+function nearestRoad(x,z,maxD,skipEdge=null){
   const cx=Math.floor(x/RC),cz=Math.floor(z/RC),rad=Math.ceil(maxD/RC);
   let best=null,bd=maxD;
   for(let i=-rad;i<=rad;i++)for(let j=-rad;j<=rad;j++){
     const arr=RGRID.get(rkey(cx+i,cz+j));if(!arr)continue;
     for(const it of arr){
-      const e=it.e,p=e.pts[it.i],q=e.pts[it.i+1],sx=q.x-p.x,sz=q.z-p.z,L2=sx*sx+sz*sz;
+      const e=it.e;if(e===skipEdge)continue;
+      const p=e.pts[it.i],q=e.pts[it.i+1],sx=q.x-p.x,sz=q.z-p.z,L2=sx*sx+sz*sz;
       const t=L2>0?clamp(((x-p.x)*sx+(z-p.z)*sz)/L2,0,1):0;
       const px=p.x+sx*t,pz=p.z+sz*t,d=Math.hypot(x-px,z-pz);
-      if(d-e.half*.02<bd){bd=d-e.half*.02;const l=Math.sqrt(L2)||1;best={e,i:it.i,d,x:px,z:pz,dx:sx/l,dz:sz/l,s:e.cum[it.i]+t*l,side:0}}
+      // For a ribbon overlap, rank by distance to the asphalt edge.
+      const score=d-e.half*(skipEdge?1:.02);
+      if(score<bd){bd=score;const l=Math.sqrt(L2)||1;best={e,i:it.i,d,x:px,z:pz,dx:sx/l,dz:sz/l,s:e.cum[it.i]+t*l,side:0}}
     }
   }
   if(best)best.side=(x-best.x)*(-best.dz)+(z-best.z)*best.dx;
   return best;
+}
+function nearOther(x,z,e,lim,checkRibbon=false){
+  const nr=nearestRoad(x,z,lim+8,checkRibbon?e:null);
+  return nr&&nr.e!==e&&nr.d<nr.e.half+lim;
 }
 function nearestRoadGlobal(x,z,skipDrive){
   let best=null,bd=1e9;
@@ -607,11 +614,18 @@ function buildRoadMeshes(){
     rq(strip(-e.half,e.half,YO,true),asph[e.type],true);
     const free=extra=>i=>edgeFree(e,e.cum[i],extra)&&edgeFree(e,e.cum[i+1],extra);
     const dash=extra=>i=>Math.floor(e.cum[i]/5)%2===0&&free(extra)(i);
-    const lines=[],ly=YO+.02;
-    if(e.type==="highway")lines.push(strip(-.3,-.12,ly,false,free(1)),strip(.12,.3,ly,false,free(1)),strip(-3.95,-3.75,ly,false,dash(1)),strip(3.75,3.95,ly,false,dash(1)));
-    else if(e.type!=="drive")lines.push(strip(-.1,.1,ly,false,dash(1)));
-    if(e.type==="coast"||e.type==="country"||e.type==="highway")lines.push(strip(-e.half+.35,-e.half+.55,ly,false,free(2.5)),strip(e.half-.55,e.half-.35,ly,false,free(2.5)));
-    for(const g of lines)rq(g,lineM,false);
+    const ly=YO+.02;
+    const mark=(o0,o1,keep)=>{
+      const clear=e.pts.map((p,i)=>[o0,o1].every(o=>{
+        const x=p.x+R[i].x*o,z=p.z+R[i].z*o;
+        return !junctionAt(x,z)&&!nearOther(x,z,e,.5,true);
+      }));
+      const g=strip(o0,o1,ly,false,i=>clear[i]&&clear[i+1]&&keep(i));
+      if(g.index.count)rq(g,lineM,false);else g.dispose();
+    };
+    if(e.type==="highway"){mark(-.3,-.12,free(1));mark(.12,.3,free(1));mark(-3.95,-3.75,dash(1));mark(3.75,3.95,dash(1))}
+    else if(e.type!=="drive")mark(-.1,.1,dash(1));
+    if(e.type==="coast"||e.type==="country"||e.type==="highway"){mark(-e.half+.35,-e.half+.55,free(2.5));mark(e.half-.55,e.half-.35,free(2.5))}
     // zebra crossings and stop lines just outside town junctions
     if(e.type==="town"){
       const Q=[];
@@ -1590,14 +1604,14 @@ function vegPine(x,z,y,s){
   const n=2+Math.floor(rnd(z,x+7)*3);
   for(let k=0;k<n;k++){const a=k*2.4+rnd(k,x)*1.5,d=R*(.45+rnd(k,z)*.35),sc=R*(.5+rnd(k,1)*.18);
     vput("crown",tx+Math.sin(a)*d,ty+(rnd(k,x+z)-.25)*R*.5,tz+Math.cos(a)*d,rnd(k,9)*TAU,sc,sc*(.72+rnd(k,2)*.15),sc,PINE_C[(k+Math.floor(rnd(x,k)*4))%4])}
-  addCircle(x,z,.5*s+.2);
+  addCircle(x+lx,z+lz,Math.max(.55,.5*s+.2));
 }
 function vegOlive(x,z,y,s){
   const H=(1.7+rnd(x,z)*.8)*s,la=rnd(x+1,z)*TAU,lean=.1+rnd(z,x)*.15,lx=Math.sin(la)*lean,lz=Math.cos(la)*lean;
   vput("trunk",x,y-.3,z,0,.3*s,H+.6,.3*s,0x5d5141,lz,-lx);
   const tx=x+lx*H,tz=z+lz*H,R=(1.8+rnd(x,z+3)*.9)*s;
   for(let k=0;k<3;k++){const a=k*2.1+la,d=R*.35;vput("crown",tx+Math.sin(a)*d,y+H+.4+rnd(k,x)*.5,tz+Math.cos(a)*d,a,R*(.62+rnd(k,z)*.15),R*(.46+rnd(k,1)*.1),R*(.62+rnd(k,2)*.15),OLIVE_C[(k+Math.floor(rnd(z,k)*3))%3])}
-  addCircle(x,z,.45*s);
+  addCircle(x+lx,z+lz,Math.max(.55,.45*s));
 }
 function vegAlmond(x,z,y,s){
   const H=1.5*s;vput("trunk",x,y-.3,z,rnd(x,z)*3,.2*s,H+.5,.2*s,0x4f3d30);
@@ -1608,6 +1622,43 @@ function vegAlmond(x,z,y,s){
 }
 function vegShrub(x,z,y,s,c){vput("shrub",x,y-.1*s,z,rnd(x,z)*TAU,s*(.8+rnd(z,x)*.5),s*(.45+rnd(x,z+1)*.35),s*(.8+rnd(x+1,z)*.5),c)}
 function vegRock(x,z,y,s){vput("rock",x,y+s*.15,z,rnd(x,z)*TAU,s*1.3,s*.75,s,rnd(z,x)>.5?0xa79f8d:0x958e80,rnd(x,1)*.4,rnd(z,1)*.4);addCircle(x,z,s*1.05)}
+
+const crownCam={value:new V3()},crownCar={value:new V3()};
+function crownDither(shader){
+  shader.uniforms.uCamPos=crownCam;shader.uniforms.uCarPos=crownCar;
+  shader.vertexShader="varying vec3 vCrownWorld;\n"+shader.vertexShader.replace("#include <project_vertex>",`
+    #include <project_vertex>
+    vec4 crownWorld = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+      crownWorld = instanceMatrix * crownWorld;
+    #endif
+    vCrownWorld = (modelMatrix * crownWorld).xyz;
+  `);
+  shader.fragmentShader=`
+    uniform vec3 uCamPos, uCarPos;
+    varying vec3 vCrownWorld;
+    float crownBayer2(vec2 p) {
+      return 2.0 * mod(p.x + p.y, 2.0) + p.y;
+    }
+  `+shader.fragmentShader.replace("#include <clipping_planes_fragment>",`
+    #include <clipping_planes_fragment>
+    vec3 sight = uCarPos - uCamPos;
+    float sight2 = dot(sight, sight);
+    if (sight2 > 0.01) {
+      vec3 fromEye = vCrownWorld - uCamPos;
+      float along = dot(fromEye, sight) / sight2;
+      if (along > 0.0 && along < 1.0) {
+        vec3 across = fromEye - along * sight;
+        float fade = (1.0 - smoothstep(1.0, 4.0, dot(across, across))) * 0.75;
+        if (fade > 0.0) {
+          vec2 pixel = mod(floor(gl_FragCoord.xy), 4.0);
+          float bayer = 4.0 * crownBayer2(mod(pixel, 2.0)) + crownBayer2(floor(pixel / 2.0));
+          if ((bayer + 0.5) / 16.0 < fade) discard;
+        }
+      }
+    }
+  `);
+}
 
 function grassTex(){
   const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
@@ -1674,6 +1725,7 @@ function buildVegetation(){
   const lam=()=>new THREE.MeshLambertMaterial();
   const crownM=lam(),M={trunk:lam(),crown:crownM,crownFar:crownM,shrub:lam(),rock:lam(),
     grass:new THREE.MeshLambertMaterial({map:grassTex(),alphaTest:.5})};
+  crownM.onBeforeCompile=crownDither;
   M.grass.onBeforeCompile=sh=>{sh.uniforms.gT=grassT;
     sh.vertexShader="uniform float gT;\n"+sh.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17;transformed.x+=sin(gT*1.9+ph)*.09*position.y;transformed.z+=cos(gT*1.5+ph)*.06*position.y;\n#endif")};
@@ -1927,7 +1979,6 @@ function signBoard(x,y,z,yaw,w,h,slot,back,mirror,backMirror){
 }
 
 function buildRoadside(){
-  const nearOther=(x,z,e,lim)=>{const nr=nearestRoad(x,z,lim+8);return nr&&nr.e!==e&&nr.d<nr.e.half+lim};
   const clearOfPlaces=(x,z)=>!inTown(x,z)&&Math.hypot(x-HOUSE.x-15,z-HOUSE.z)>70&&Math.hypot(x-DEALER.x,z-DEALER.z)>60;
   for(const e of EDGES){
     if(e.type==="drive"||e.type==="town")continue;
@@ -2019,19 +2070,20 @@ function buildRoadside(){
 }
 function wallRun(pts,H){
   const t=rtl(pts[0].x,pts[0].z),th=.32;let cum=0;
+  const floor=pts.map(p=>Math.min(meshH(p.x-p.rx*th,p.z-p.rz*th),meshH(p.x+p.rx*th,p.z+p.rz*th))-.5);
   for(let i=0;i<pts.length-1;i++){
     const A=pts[i],B=pts[i+1],L=Math.hypot(B.x-A.x,B.z-A.z),u0=cum/1.9,u1=(cum+L)/1.9;cum+=L;
     const hA=H*(.92+.16*rnd(A.x,A.z)),hB=H*(.92+.16*rnd(B.x,B.z));
-    const ai=[A.x-A.rx*th,A.gy-.3,A.z-A.rz*th],bi=[B.x-B.rx*th,B.gy-.3,B.z-B.rz*th],ao=[A.x+A.rx*th,A.gy-.3,A.z+A.rz*th],bo=[B.x+B.rx*th,B.gy-.3,B.z+B.rz*th];
+    const ai=[A.x-A.rx*th,floor[i],A.z-A.rz*th],bi=[B.x-B.rx*th,floor[i+1],B.z-B.rz*th],ao=[A.x+A.rx*th,floor[i],A.z+A.rz*th],bo=[B.x+B.rx*th,floor[i+1],B.z+B.rz*th];
     const ait=[ai[0],A.gy+hA,ai[2]],bit=[bi[0],B.gy+hB,bi[2]],aot=[ao[0],A.gy+hA,ao[2]],bot=[bo[0],B.gy+hB,bo[2]];
     gquad(t.wall,ai,bi,bit,ait,[-A.rx,0,-A.rz],[[u0,0],[u1,0],[u1,1],[u0,1]]);
     gquad(t.wall,ao,bo,bot,aot,[A.rx,0,A.rz],[[u0,0],[u1,0],[u1,1],[u0,1]]);
     gquad(t.wall,ait,bit,bot,aot,[0,1,0],[[u0,.8],[u1,.8],[u1,1],[u0,1]]);
-    addBox((A.x+B.x)/2,(A.z+B.z)/2,th+.1,L/2,Math.atan2(B.x-A.x,B.z-A.z));
+    addBox((A.x+B.x)/2,(A.z+B.z)/2,th+.18,L/2,Math.atan2(B.x-A.x,B.z-A.z));
   }
-  for(const [P,Q] of [[pts[0],pts[1]],[pts[pts.length-1],pts[pts.length-2]]]){
-    const dx=P.x-Q.x,dz=P.z-Q.z,l=Math.hypot(dx,dz)||1,h=H*.95;
-    gquad(t.wall,[P.x-P.rx*th,P.gy-.3,P.z-P.rz*th],[P.x+P.rx*th,P.gy-.3,P.z+P.rz*th],[P.x+P.rx*th,P.gy+h,P.z+P.rz*th],[P.x-P.rx*th,P.gy+h,P.z-P.rz*th],[dx/l,0,dz/l],[[0,0],[.3,0],[.3,1],[0,1]]);
+  for(const [i,j] of [[0,1],[pts.length-1,pts.length-2]]){
+    const P=pts[i],Q=pts[j],y=floor[i],dx=P.x-Q.x,dz=P.z-Q.z,l=Math.hypot(dx,dz)||1,h=H*.95;
+    gquad(t.wall,[P.x-P.rx*th,y,P.z-P.rz*th],[P.x+P.rx*th,y,P.z+P.rz*th],[P.x+P.rx*th,P.gy+h,P.z+P.rz*th],[P.x-P.rx*th,P.gy+h,P.z-P.rz*th],[dx/l,0,dz/l],[[0,0],[.3,0],[.3,1],[0,1]]);
   }
 }
 function railRun(e,sg,ss){
