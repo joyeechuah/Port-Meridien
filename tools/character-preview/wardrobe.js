@@ -41,6 +41,22 @@ export const ARM_MASKS = Object.freeze({
 // r128's GLTFLoader drops the dot from joint names (UpperArm.R becomes UpperArmR)
 const ARM_BONE = /^(UpperArm|Forearm|Shoulder)\.?([LR])$/;
 
+// Garments store normals, colours and skin weights as normalised bytes (tools/blender/glb_quantize.py). r128 reads such
+// attributes on the CPU as raw integers (boneTransform, the shirt tint), so they are turned back into floats once, at
+// load. Byte normals and colours arrive interleaved (padded to 4 bytes), so read them through the getters.
+const GETTERS = ["getX", "getY", "getZ", "getW"];
+function dequantize(geometry, name) {
+  const a = geometry.getAttribute(name);
+  if (!a.normalized || a.array instanceof Float32Array) return;
+  const scale = a.array instanceof Int8Array ? 127 : a.array instanceof Uint8Array ? 255 : 0;
+  if (!scale) throw new Error("Unexpected attribute format: " + name);
+  const values = new Float32Array(a.count * a.itemSize);
+  for (let i = 0; i < a.count; i++) {
+    for (let k = 0; k < a.itemSize; k++) values[i * a.itemSize + k] = Math.max(a[GETTERS[k]](i) / scale, -1);
+  }
+  geometry.setAttribute(name, new THREE.BufferAttribute(values, a.itemSize));
+}
+
 // A patch is appended to the foundation skin's buffers, so every attribute must have the same layout.
 function sameFormat(a, b) {
   return a.itemSize === b.itemSize && a.normalized === b.normalized && a.array.constructor === b.array.constructor;
@@ -99,6 +115,7 @@ export function prepareWardrobe(scene, foundation) {
         (name.startsWith("Skin_") && attributes.some(attr => !sameFormat(mesh.geometry.getAttribute(attr), skin.getAttribute(attr))))) {
       throw new Error("Invalid modular mesh: " + name);
     }
+    for (const attr of attributes) dequantize(mesh.geometry, attr);
     meshes.set(name, mesh);
   }
   const bones = sourceRig.bones.map(bone => bone.name), armMasks = new Map();

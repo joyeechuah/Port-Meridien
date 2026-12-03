@@ -48,8 +48,12 @@ test("pack meshes share the foundation's attribute formats, rig and slot names",
       const slot = Object.entries(rules.slots.prefixes).find(([prefix]) => mesh.name.startsWith(prefix));
       expect(slot, `${body} ${mesh.name} has a slot prefix`).toBeTruthy();
       expect(mesh.primitives, `${body} ${mesh.name}`).toHaveLength(1);
-      // skinMask concatenates patch arrays onto the skin arrays: the formats must match exactly.
-      expect(layout(pack, mesh.primitives[0]), `${body} ${mesh.name} attribute formats`).toEqual(skinLayout);
+      // skinMask concatenates patch arrays onto the skin arrays: their formats must match exactly. Garments keep float
+      // positions and the skin's joint format, and store normals, colours and weights as normalised bytes
+      // (tools/blender/glb_quantize.py), which wardrobe.js turns back into floats when the pack loads.
+      const expected = mesh.name.startsWith("Skin_") ? skinLayout : { ...skinLayout,
+        COLOR_0: [5121, "VEC3", true], NORMAL: [5120, "VEC3", true], WEIGHTS_0: [5121, "VEC4", true] };
+      expect(layout(pack, mesh.primitives[0]), `${body} ${mesh.name} attribute formats`).toEqual(expected);
       const used = Math.max(...accessorValues(pack, mesh.primitives[0].attributes.JOINTS_0));
       expect(used, `${body} ${mesh.name} joint indices`).toBeLessThan(joints.length);
     }

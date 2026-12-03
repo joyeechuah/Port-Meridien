@@ -60,7 +60,7 @@ test("the appearance cache survives requests that never settle, fail, arrive lat
     await wait(50);
     try { cache.dispose(); out.disposedWhileLoading = true; } catch (e) { out.disposedWhileLoading = e.message; }
     out.createdAfterDispose = await creating;
-    await wait(1200);
+    for (let t = 0; t < 100 && !(late.scenes && late.disposed); t++) await wait(100);
     out.lateArrival = { ...late };
 
     // a pack that arrives after its timeout is released, not kept
@@ -69,7 +69,8 @@ test("the appearance cache survives requests that never settle, fail, arrive lat
     late.scenes = late.disposed = 0;
     plan.push(["/packs/", 800]);
     out.slowOutfit = await actor.setOutfit(outfit);
-    await wait(900);
+    // the late pack arrives 800 ms after the request plus its load time, which varies with machine load
+    for (let t = 0; t < 100 && !(late.scenes && late.disposed); t++) await wait(100);
     out.slowPack = { ...late };
     out.afterSlow = await actor.setOutfit(outfit);
 

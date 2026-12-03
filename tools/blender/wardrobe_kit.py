@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from humanoid_kit import (FACE_ROWS, HEAD, PROFILES, ROOT, SIDES, colored_face,
                           grid_ring, head_width, ring)
 from humanoid_proto import SkinnedMeshBuilder, create_armature, make_vcol_mat
+from glb_quantize import quantize
 
 WHITE = 0xffffff
 PACK_DIR = ROOT / "tools/character-preview/packs"
@@ -228,7 +229,8 @@ def build(body, out):
                               export_texcoords=False, export_normals=True, export_vertex_color="MATERIAL",
                               export_materials="EXPORT", export_skins=True, export_animations=False,
                               export_draco_mesh_compression_enable=False)
-    data = target.read_bytes()
+    data = quantize(target.read_bytes())
+    target.write_bytes(data)
     return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 

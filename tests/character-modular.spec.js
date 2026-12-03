@@ -47,7 +47,9 @@ test("modular packs match their manifest, foundation rigs and asset limits", asy
     const {issues} = await validateBytes(raw, {uri:"wardrobe-" + body + "-1.glb"});
     expect(issues).toMatchObject({numErrors:0, numWarnings:0});
     expect(base.raw.length).toBeLessThanOrEqual(200_000);
-    for (const key of ["extensionsUsed", "extensionsRequired", "images", "textures", "animations"]) expect(json[key] || []).toEqual([]);
+    // Garment normals are bytes (KHR_mesh_quantization, which r128's GLTFLoader decodes); nothing else is allowed.
+    for (const key of ["extensionsUsed", "extensionsRequired"]) expect(json[key]).toEqual(["KHR_mesh_quantization"]);
+    for (const key of ["images", "textures", "animations"]) expect(json[key] || []).toEqual([]);
     expect(json.buffers).toHaveLength(1);
     expect(json.buffers[0].uri).toBeUndefined();
     expect(json.skins).toHaveLength(1);
@@ -60,15 +62,25 @@ test("modular packs match their manifest, foundation rigs and asset limits", asy
       const {attributes} = mesh.primitives[0];
       expect(attributes.JOINTS_1).toBeUndefined();
       expect(attributes.WEIGHTS_1).toBeUndefined();
-      const values = floatData(pack, attributes.WEIGHTS_0, 4);
-      let error = 0, minimum = 1;
-      for (let i = 0; i < values.length; i += 16) {
-        const w = [0, 4, 8, 12].map(j => values.readFloatLE(i + j));
-        error = Math.max(error, Math.abs(w.reduce((a, b) => a + b, 0) - 1));
-        minimum = Math.min(minimum, ...w);
+      if (mesh.name.startsWith("Skin_")) {
+        const values = floatData(pack, attributes.WEIGHTS_0, 4);
+        let error = 0, minimum = 1;
+        for (let i = 0; i < values.length; i += 16) {
+          const w = [0, 4, 8, 12].map(j => values.readFloatLE(i + j));
+          error = Math.max(error, Math.abs(w.reduce((a, b) => a + b, 0) - 1));
+          minimum = Math.min(minimum, ...w);
+        }
+        expect(error).toBeLessThan(.00001);
+        expect(minimum).toBeGreaterThanOrEqual(0);
+      } else {
+        // normalised bytes: every vertex's four weights sum to exactly 255
+        const a = json.accessors[attributes.WEIGHTS_0], v = json.bufferViews[a.bufferView];
+        expect([a.componentType, a.normalized]).toEqual([5121, true]);
+        const bytes = pack.data.subarray(v.byteOffset || 0, (v.byteOffset || 0) + a.count * 4);
+        const sums = new Set();
+        for (let i = 0; i < bytes.length; i += 4) sums.add(bytes[i] + bytes[i + 1] + bytes[i + 2] + bytes[i + 3]);
+        expect([...sums], mesh.name + " weight sums").toEqual([255]);
       }
-      expect(error).toBeLessThan(.00001);
-      expect(minimum).toBeGreaterThanOrEqual(0);
       if (mesh.name === "Shoes_Loafers") expect(json.accessors[attributes.POSITION].min[1]).toBeCloseTo(0, 6);
     }
   }
