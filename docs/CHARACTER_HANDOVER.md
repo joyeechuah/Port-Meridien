@@ -46,7 +46,7 @@ The details and renders are in `docs/character-validation/README.md`. Each is a 
 ## Risks
 
 - The harness samples 284 poses per body. It does not prove clearance between samples.
-- The game still uses `humanoid-proto-1.glb`. When the foundation bodies go live, the seat offset in `sitPose` and `boatSeatPose` must change: the foundation's seat contact is 0.406 m, not 0.44 m. Walk feet slide about 0.64 m/s at the game's walking speed.
+- The game still uses `humanoid-proto-1.glb`. When the foundation bodies go live, the seat offset in `sitPose` and `boatSeatPose` must change: the foundation's seat contact is 0.406 m, not 0.44 m. Walk feet slide 0.44-0.65 m/s at the game's walking speed.
 - No device measurements exist yet. Use `docs/character-validation/DEVICE_PROCEDURE.md`.
 - Coverage checks follow the point that covered each vertex at bind pose. A garment that slides far over the body could escape the check. Triangle crossings remain the backstop.
 

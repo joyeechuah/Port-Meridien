@@ -84,7 +84,7 @@ Open asset defects carried as `known` until the Milestone 3B asset pass:
 These are not failures of the modular assets:
 
 - **Seating**: the foundation trousers' seat contact is 0.406 m above the rig's origin in the Sit clip. `sitPose` assumes about 0.44 m for the current prototype, so the new bodies would sink 34 mm into benches. At the boat helm they would float 26 mm above the cushion. The seat offset belongs to the rig and should come from the body when the foundation goes live.
-- **Foot sliding**: in Walk the planted foot moves back at 1.26 m/s while the game moves the walker at 1.9 m/s, so feet slide about 0.64 m/s. Run is close, at 5.70 m/s for the foundation shoes against 5.4 m/s. The clips play at 1× for every speed (`js/people.js`).
+- **Foot sliding**: in Walk the planted foot moves back at 1.26 m/s (masc) and 1.39-1.46 m/s (fem), while the game moves the walker at 1.9 m/s. Feet slide 0.44-0.65 m/s. The masc foundation shoes measure 5.70 m/s in Run against the game's 5.4 m/s. The clips play at the same rate for every speed (`js/people.js`).
 
 ## Validating Milestone 3B styles
 
