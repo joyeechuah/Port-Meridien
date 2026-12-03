@@ -1278,7 +1278,8 @@ function stepPlayer(dt){
   const nr=nearestRoad(P.x,P.z,24);P.nr=nr;
   const onRoad=(!!nr&&nr.d<nr.e.half+.7)||!!junctionAt(P.x,P.z);P.onRoad=onRoad;
   const th=groundH(P.x,P.z),sand=!onRoad&&th<3.4;
-  const surf=onRoad?1:sand?.55:.60;
+  const paved=!onRoad&&((typeof inTown==="function"&&inTown(P.x,P.z))||(!!nr&&nr.e.type==="town"&&nr.d<=nr.e.half+WALK_W));
+  const surf=onRoad?1:sand?.55:paved?.72:.60;
   // past the finish line the car brakes itself to a stop (the controls are locked) before the result shows
   // stopping to get out (FOOT.stop, js/people.js) takes over both pedals and brakes the car to rest, going forwards or
   // backwards (Codex's review of #79: reversing with S held, it waited 4 s and gave up, still going at 28.8 km/h)
@@ -1338,7 +1339,7 @@ function stepPlayer(dt){
   else if(P.thr>0&&!P.air)vF+=power*P.thr*Math.max(0,1-(vF/vMax)**2)*dt;
   if(!gas&&!brake||over>0){const dec=(.7+.00042*vF*vF)*dt;vF=Math.abs(vF)<=dec?0:vF-Math.sign(vF)*dec}
   if(over>.6){vF-=Math.min(brkMax,(over-.6)*3)*dt;P.aBrk=true}
-  if(!onRoad){const v=Math.abs(vF),d=(sand?3+.035*v:HD.offDrag+HD.offDragV*v)*dt;vF=v<=d?0:vF-Math.sign(vF)*d}
+  if(!onRoad){const v=Math.abs(vF),d=(sand?3+.035*v:paved?2.2+.035*v:HD.offDrag+HD.offDragV*v)*dt;vF=v<=d?0:vF-Math.sign(vF)*d}
   if(vF>vMax)vF-=7*dt;
   if(hb){const d=6*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}
   if(!P.air)vS*=Math.exp(-(7+cd.grip*8)*surf*(hb?.16:1)*dt);
