@@ -1,4 +1,4 @@
-import { equipWardrobe, outfitSelection, prepareWardrobe } from "./wardrobe.js";
+import { COASTAL_COLORS, equipWardrobe, outfitSelection, prepareWardrobe } from "./wardrobe.js";
 
 // Isolated character builder. The caller supplies a loader for fresh r128 GLTF results.
 export const BODY_ASSETS = Object.freeze({
@@ -62,6 +62,19 @@ function prepare(gltf, body) {
   const nodes = new Set();
   scene.traverse(node => nodes.add(node));
   if (sourceRig.bones.some(bone => !nodes.has(bone))) throw new Error("Unresolved character joint");
+  // The body skin the wardrobe masks and patches: named by its material (Body_MascSurface or Body_FemSurface), not
+  // taken as the first skinned mesh. The prototype has none; it never wears the modular wardrobe.
+  /** @type {any} */
+  let skin = null;
+  if (body !== "prototype") {
+    const surface = "Body_" + body[0].toUpperCase() + body.slice(1) + "Surface";
+    scene.traverse(mesh => {
+      if (!mesh.isSkinnedMesh || Array.isArray(mesh.material) || mesh.material.name !== surface) return;
+      if (skin) throw new Error("Ambiguous body skin");
+      skin = mesh;
+    });
+    if (!skin?.geometry.index) throw new Error("Missing body skin");
+  }
 
   // GLTFLoader r128 can create several Skeleton objects for the same glTF skin.
   // The foundation and fallback all use one set of joint objects and bind inverses.
@@ -74,7 +87,7 @@ function prepare(gltf, body) {
       throw new Error("Mismatched character skin");
     }
   });
-  return { scene, clips: Object.freeze(animations.slice()), sourceRig, body, neutralShirt: makeNeutralShirt(shirt) };
+  return { scene, clips: Object.freeze(animations.slice()), sourceRig, skin, body, neutralShirt: makeNeutralShirt(shirt) };
 }
 
 /**
@@ -95,14 +108,18 @@ function releaseSources(scenes, extraGeometries = []) {
   for (const resource of [...geometries, ...textures, ...skeletons]) resource.dispose();
 }
 
-function applyShirtPalette(mesh, original, neutral, value) {
-  if (typeof value !== "string" || !Object.hasOwn(SHIRT_PALETTES, value)) {
+/** @param {unknown} value a SHIRT_PALETTES name */
+const shirtHex = value => typeof value === "string" && Object.hasOwn(SHIRT_PALETTES, value) ? SHIRT_PALETTES[value] : undefined;
+
+/** @param {number | undefined} hex the shirt's colour, or undefined for its own baked colours */
+function applyShirtColor(mesh, original, neutral, hex) {
+  if (hex === undefined) {
     mesh.geometry = original.geometry;
     mesh.material.color.copy(original.color);
     return;
   }
   mesh.geometry = neutral();
-  const [r, g, b] = linearRGB(SHIRT_PALETTES[value]);
+  const [r, g, b] = linearRGB(hex);
   // setRGB accepts linear channels even if the game patches Color.setHex.
   mesh.material.color.setRGB(r, g, b);
 }
@@ -133,8 +150,20 @@ function instantiate(asset, palette, released, loadWardrobe, ownGeometry) {
   }
   const top = root.getObjectByName("TopGarment");
   const originalShirt = {geometry: top.geometry, color: top.material.color.clone()};
+  const bodySurface = asset.skin ? mapped.get(asset.skin) : null;
   const mixer = new THREE.AnimationMixer(root);
   let playing, disposed = false, revision = 0, equipped = null;
+  // The foundation top (and the plain inner top under outerwear) takes the wardrobe's top colour when one is chosen
+  // and no modular top is worn, and the shirt palette otherwise. The top colour used to reach only modular tops, so
+  // choosing it for the foundation top changed nothing on screen (#178 review).
+  /** @type {number | undefined} */
+  let topHex;
+  const shirtColor = () => topHex ?? shirtHex(palette);
+  const paintTop = () => {
+    const hex = shirtColor();
+    applyShirtColor(top, originalShirt, () => asset.neutralShirt, hex);
+    equipped?.setBaseColor(hex);
+  };
 
   const instance = {
     root, body, clips, mixer,
@@ -142,8 +171,7 @@ function instantiate(asset, palette, released, loadWardrobe, ownGeometry) {
     setShirtPalette(value) {
       if (disposed) return;
       palette = value;
-      applyShirtPalette(top, originalShirt, () => asset.neutralShirt, value);
-      equipped?.setBasePalette(value);
+      paintTop();
     },
     async setOutfit(outfit, colors = {}) {
       if (disposed) return false;
@@ -153,8 +181,10 @@ function instantiate(asset, palette, released, loadWardrobe, ownGeometry) {
       const pack = hasModules && body !== "prototype" ? await loadWardrobe(asset) : null;
       if (disposed || id !== revision) return false;
       equipped?.dispose();
-      equipped = pack ? equipWardrobe(root, rig, pack, selection, colors, ownGeometry, linearRGB) : null;
-      equipped?.setBasePalette(palette);
+      equipped = pack ? equipWardrobe(root, rig, bodySurface, pack, selection, colors, ownGeometry, linearRGB) : null;
+      const topColor = colors?.top;
+      topHex = !selection.top && typeof topColor === "string" && Object.hasOwn(COASTAL_COLORS, topColor) ? COASTAL_COLORS[topColor] : undefined;
+      paintTop();
       return !hasModules || !!pack;
     },
     /** @param {unknown} name */
@@ -190,34 +220,59 @@ function instantiate(asset, palette, released, loadWardrobe, ownGeometry) {
   return instance;
 }
 
+// How long a model may take to arrive before the request counts as failed.
+export const LOAD_TIMEOUT_MS = 30000;
+
 /**
  * The loader transfers ownership of a fresh, unrendered GLTF result to the cache.
  * The cache owns source meshes, clips, textures and materials. Instances borrow
  * geometry, clips and texture maps, and own their bones, mixer and materials.
  * @param {(url: string) => Promise<any>} load
+ * @param {{timeoutMs?: number}} [options]
  */
-export function createAppearanceCache(load) {
+export function createAppearanceCache(load, { timeoutMs = LOAD_TIMEOUT_MS } = {}) {
   const requests = new Map(), sources = new Set(), sharedGeometries = new Set();
   const wardrobes = new Map();
-  let closed = false, pending = 0, live = 0;
+  let closed = false, live = 0;
+
+  // A request that never settled used to hold setOutfit, create and the cache's disposal forever (#178 review). After
+  // timeoutMs it counts as failed, like a missing file, and the next use asks again. A result that arrives after that,
+  // or after the cache is disposed, is released at once.
+  /** @param {string} url */
+  function fetchModel(url) {
+    return new Promise((resolve, reject) => {
+      let late = false;
+      const timer = setTimeout(() => { late = true; reject(new Error("Timed out loading " + url)); }, timeoutMs);
+      Promise.resolve().then(() => load(url)).then(gltf => {
+        if (late || closed) releaseSources([gltf?.scene]);
+        if (late) return;
+        clearTimeout(timer);
+        if (closed) reject(new Error("Appearance cache is disposed"));
+        else resolve(gltf);
+      }, error => {
+        clearTimeout(timer);
+        if (!late) reject(error);
+      });
+    });
+  }
 
   function loadWardrobe(asset) {
     const body = asset.body;
     if (!wardrobes.has(body)) {
-      pending++;
-      const request = Promise.resolve().then(() => load("/tools/character-preview/packs/wardrobe-" + body + "-1.glb")).then(gltf => {
+      const request = fetchModel("/tools/character-preview/packs/wardrobe-" + body + "-1.glb").then(gltf => {
         try {
           const pack = prepareWardrobe(gltf.scene, asset);
           let neutralInner;
-          pack.tintBaseInner = (mesh, value) => {
+          /** @param {number | undefined} hex */
+          pack.tintBaseInner = (mesh, hex) => {
             const source = pack.meshes.get("Top_Default_Inner");
-            applyShirtPalette(mesh, {geometry: source.geometry, color: source.material.color}, () => {
+            applyShirtColor(mesh, {geometry: source.geometry, color: source.material.color}, () => {
               if (!neutralInner) {
                 neutralInner = makeNeutralShirt(source);
                 sharedGeometries.add(neutralInner);
               }
               return neutralInner;
-            }, value);
+            }, hex);
           };
           sources.add(gltf.scene);
           return pack;
@@ -226,9 +281,9 @@ export function createAppearanceCache(load) {
           throw error;
         }
       }).catch(() => {
-        wardrobes.delete(body);
+        if (wardrobes.get(body) === request) wardrobes.delete(body);
         return null;
-      }).finally(() => pending--);
+      });
       wardrobes.set(body, request);
     }
     return wardrobes.get(body);
@@ -236,7 +291,7 @@ export function createAppearanceCache(load) {
 
   function get(body) {
     if (!requests.has(body)) {
-      const request = Promise.resolve().then(() => load(BODY_ASSETS[body])).then(gltf => {
+      const request = fetchModel(BODY_ASSETS[body]).then(gltf => {
         try {
           const asset = prepare(gltf, body);
           sources.add(asset.scene);
@@ -247,7 +302,7 @@ export function createAppearanceCache(load) {
           throw error;
         }
       }).catch(() => {
-        requests.delete(body);
+        if (requests.get(body) === request) requests.delete(body);
         return null;
       });
       requests.set(body, request);
@@ -260,20 +315,18 @@ export function createAppearanceCache(load) {
     async create(options = {}) {
       if (closed) throw new Error("Appearance cache is disposed");
       const requested = options?.body === "fem" ? "fem" : "masc";
-      pending++;
-      try {
-        const asset = await get(requested) || await get("prototype");
-        if (!asset) return null;
-        const instance = instantiate(asset, options?.shirt, () => live--, loadWardrobe, geometry => sharedGeometries.add(geometry));
-        live++;
-        return instance;
-      } finally {
-        pending--;
-      }
+      const asset = await get(requested) || (!closed && await get("prototype"));
+      // (disposed while the models loaded: nothing to build on)
+      if (!asset || closed) return null;
+      const instance = instantiate(asset, options?.shirt, () => live--, loadWardrobe, geometry => sharedGeometries.add(geometry));
+      live++;
+      return instance;
     },
+    // Live instances must be disposed first. Requests still loading don't block it: they resolve to nothing, and
+    // whatever they load is released when it arrives.
     dispose() {
       if (closed) return;
-      if (live || pending) throw new Error("Appearance cache is in use");
+      if (live) throw new Error("Appearance cache is in use");
       closed = true;
       releaseSources(sources, sharedGeometries);
       sharedGeometries.clear();

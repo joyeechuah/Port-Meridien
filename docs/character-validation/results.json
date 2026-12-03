@@ -1,7 +1,7 @@
 {
  "blender": "5.3.0",
  "quick": false,
- "rules_sha256": "7bff0c65420c409c1855b74d540949d3f261d2bd8020060357c62861397f89e8",
+ "rules_sha256": "27dbb72e76b37919f6cde9018f44dc8949d5579d3a9a50d58835db03e6d8b22b",
  "fixtures": {
   "crossing_detected": true,
   "separated_not_crossing": true,

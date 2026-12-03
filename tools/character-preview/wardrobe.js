@@ -31,9 +31,60 @@ export function outfitSelection(value) {
   return chosen;
 }
 
+// The foundation skin an outer style replaces on the upper arms. A face is removed when all three corners lie more than
+// absXAbove from the centre line, at or above yFrom and below yBelow (glTF metres): the foundation's arm rows at 1.275 and
+// 1.197. The cuff covers the join, and the lower arm and fingers stay. tools/blender/wardrobe_validation_rules.json
+// (arm_mask) holds the same numbers for the offline checks, and tests/character-hardening.spec.js keeps them equal.
+export const ARM_MASKS = Object.freeze({
+  Outer_Overshirt: Object.freeze({ absXAbove: .15, yFrom: 1.1969, yBelow: 1.29 }),
+});
+// r128's GLTFLoader drops the dot from joint names (UpperArm.R becomes UpperArmR)
+const ARM_BONE = /^(UpperArm|Forearm|Shoulder)\.?([LR])$/;
+
+// A patch is appended to the foundation skin's buffers, so every attribute must have the same layout.
+function sameFormat(a, b) {
+  return a.itemSize === b.itemSize && a.normalized === b.normalized && a.array.constructor === b.array.constructor;
+}
+
+// The faces a mask removes (their first index), checked against the rig and the garment that covers them: every corner
+// may follow only the joints of one arm, both arms lose the same number of faces, and every removed corner lies within the
+// height of that side's sleeve. A mask that fails would open the body where nothing covers it, so the pack is refused.
+function armMask(skin, bones, outer, rule) {
+  const pos = skin.getAttribute("position");
+  const getters = ["getX", "getY", "getZ", "getW"];
+  const sidesOf = (geometry, i) => {
+    const si = geometry.getAttribute("skinIndex"), sw = geometry.getAttribute("skinWeight");
+    return getters.filter(get => sw[get](i) > 0).map(get => ARM_BONE.exec(bones[si[get](i)])?.[2] || null);
+  };
+  const inside = i => Math.abs(pos.getX(i)) > rule.absXAbove && pos.getY(i) >= rule.yFrom && pos.getY(i) < rule.yBelow;
+  // the sleeve's height on each side: the garment's corners that follow arm joints
+  const sleeve = { L: [Infinity, -Infinity], R: [Infinity, -Infinity] };
+  const op = outer.getAttribute("position");
+  for (let i = 0; i < op.count; i++) {
+    const side = sidesOf(outer, i).find(Boolean);
+    if (side) sleeve[side] = [Math.min(sleeve[side][0], op.getY(i)), Math.max(sleeve[side][1], op.getY(i))];
+  }
+  const index = skin.index.array, removed = new Set(), count = { L: 0, R: 0 };
+  for (let t = 0; t < index.length; t += 3) {
+    const corners = [index[t], index[t + 1], index[t + 2]];
+    if (!corners.every(inside)) continue;
+    const side = sidesOf(skin, corners[0])[0];
+    for (const i of corners) {
+      const sides = sidesOf(skin, i);
+      if (!side || !sides.length || sides.some(s => s !== side) || pos.getY(i) < sleeve[side][0] || pos.getY(i) > sleeve[side][1]) {
+        throw new Error("Unsafe arm mask");
+      }
+    }
+    count[side]++;
+    removed.add(t);
+  }
+  if (!removed.size || count.L !== count.R) throw new Error("Unsafe arm mask");
+  return removed;
+}
+
 export function prepareWardrobe(scene, foundation) {
   const meshes = new Map();
-  const sourceRig = foundation.sourceRig;
+  const sourceRig = foundation.sourceRig, skin = foundation.skin.geometry;
   const bind = foundation.scene.getObjectByName("TopGarment").bindMatrix;
   for (const name of required) {
     const mesh = scene.getObjectByName(name);
@@ -44,25 +95,25 @@ export function prepareWardrobe(scene, foundation) {
           bone.parent?.name !== sourceRig.bones[i].parent?.name ||
           !rig.boneInverses[i].equals(sourceRig.boneInverses[i])) ||
         Array.isArray(mesh.material) || !mesh.material.vertexColors ||
-        !mesh.geometry.index || attributes.some(attr => !mesh.geometry.getAttribute(attr))) {
+        !mesh.geometry.index || attributes.some(attr => !mesh.geometry.getAttribute(attr)) ||
+        (name.startsWith("Skin_") && attributes.some(attr => !sameFormat(mesh.geometry.getAttribute(attr), skin.getAttribute(attr))))) {
       throw new Error("Invalid modular mesh: " + name);
     }
     meshes.set(name, mesh);
   }
-  return { meshes, masks: new Map(), tintBaseInner: null };
-}
-
-// The foundation's first arm rows run from 1.275 to 1.197. The overshirt's
-// cuffs replace that span and cover the join; keep the lower arm and fingers.
-function keepBaseTriangle(pos, a, b, c, sleeves) {
-  return !sleeves || ![a, b, c].every(i => Math.abs(pos.getX(i)) > .15 && pos.getY(i) >= 1.1969 && pos.getY(i) < 1.29);
+  const bones = sourceRig.bones.map(bone => bone.name), armMasks = new Map();
+  for (const [style, rule] of Object.entries(ARM_MASKS)) {
+    if (meshes.has(style)) armMasks.set(style, armMask(skin, bones, meshes.get(style).geometry, rule));
+  }
+  return { meshes, armMasks, masks: new Map(), tintBaseInner: null };
 }
 
 // Merge indexed skin patches without adding a material group. Use copies
 // only for the cached combination, and retain the source buffers untouched.
-function skinMask(pack, foundationSkin, sleeves, patch, ownGeometry) {
-  if (!sleeves && !patch) return foundationSkin;
-  const key = (sleeves ? "sleeves/" : "open/") + (patch || "none");
+function skinMask(pack, foundationSkin, outer, patch, ownGeometry) {
+  const removed = outer ? pack.armMasks.get(outer) : null;
+  if (!removed && !patch) return foundationSkin;
+  const key = (removed ? outer : "open") + "/" + (patch || "none");
   if (pack.masks.has(key)) return pack.masks.get(key);
   const patchGeometry = patch && pack.meshes.get(patch).geometry;
   const masked = new THREE.BufferGeometry();
@@ -82,7 +133,7 @@ function skinMask(pack, foundationSkin, sleeves, patch, ownGeometry) {
   const basePos = foundationSkin.getAttribute("position");
   const index = foundationSkin.index.array, indices = [];
   for (let i = 0; i < index.length; i += 3) {
-    if (keepBaseTriangle(basePos, index[i], index[i + 1], index[i + 2], sleeves)) indices.push(index[i], index[i + 1], index[i + 2]);
+    if (!removed?.has(i)) indices.push(index[i], index[i + 1], index[i + 2]);
   }
   if (patchGeometry) for (const i of patchGeometry.index.array) indices.push(i + basePos.count);
   masked.setIndex(indices);
@@ -91,13 +142,14 @@ function skinMask(pack, foundationSkin, sleeves, patch, ownGeometry) {
   return masked;
 }
 
-export function equipWardrobe(root, rig, pack, chosen, colors, ownGeometry, linearRGB) {
+// bodySurface is the instance's body skin, found by its material when the foundation is prepared (appearance.js), not
+// by its place among the meshes.
+export function equipWardrobe(root, rig, bodySurface, pack, chosen, colors, ownGeometry, linearRGB) {
   const overlays = [], hidden = [];
   let baseInner;
-  const bodySurface = root.getObjectByProperty("isSkinnedMesh", true);
   const baseSkin = bodySurface.geometry;
   const patch = chosen.bottom ? "Skin_Legs" : chosen.shoes ? "Skin_Ankles" : null;
-  bodySurface.geometry = skinMask(pack, baseSkin, !!chosen.outer, patch, ownGeometry);
+  bodySurface.geometry = skinMask(pack, baseSkin, chosen.outer, patch, ownGeometry);
   const active = { ...chosen };
   if (active.outer) active.top = chosen.top ? chosen.top + "_Inner" : "Top_Default_Inner";
   for (const slot of slots) {
@@ -125,7 +177,8 @@ export function equipWardrobe(root, rig, pack, chosen, colors, ownGeometry, line
     if (style === "Top_Default_Inner") baseInner = mesh;
   }
   return {
-    setBasePalette(value) { if (baseInner) pack.tintBaseInner(baseInner, value); },
+    /** @param {number | undefined} hex the plain inner top's colour, or undefined for its own */
+    setBaseColor(hex) { if (baseInner) pack.tintBaseInner(baseInner, hex); },
     dispose() {
       for (const mesh of overlays) {
         root.remove(mesh);
