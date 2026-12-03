@@ -1,0 +1,97 @@
+# Character asset validation
+
+`tools/blender/validate_wardrobe.py` checks the shipped Character Foundation bodies and modular wardrobe packs through animation. It is read-only: it imports the GLBs and never writes assets. [RESULTS.md](RESULTS.md) is the readable summary of the last run, and `results.json` has the full data. Both are generated; don't edit them by hand.
+
+```text
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/validate_wardrobe.py -- --out docs/character-validation
+```
+
+The command needs Blender 5.3. A full run of both bodies takes about 40 seconds and exits non-zero on any open failure. `--bodies masc` limits a run to one body. `--quick` samples every fourth pose for a fast check while editing. `tests/character-validation.spec.js` rejects committed results from a quick run.
+
+Two runs of the same assets and rules produce byte-identical files. The results record the SHA-256 of every GLB and of the rules file, so the Playwright spec fails when an asset or rule changes without a fresh run.
+
+## What is checked
+
+The rules live in `tools/blender/wardrobe_validation_rules.json`, not in the code. Pieces are found by mesh name prefix (`Hair_`, `Top_`, `Outer_`, `Bottom_`, `Shoes_`, `Skin_`), so a new style is checked without code changes.
+
+### Poses
+
+The script samples the glTF clips the way three.js r128 plays them: linear and slerp keys, looping, 0.18 s crossfades, and the game's right-arm aim override from `js/people.js`. It then lets Blender's Armature modifier deform every mesh. There are 284 poses per body:
+
+- every authored key of Walk and Run, and every third key of Idle and Sit;
+- the half-key either side of each joint's peak flexion;
+- aim poses over Idle, Walk and Run;
+- all 12 ordered clip changes at 25%, 50% and 75% of the fade, each from the clip's start and from its most flexed key.
+
+Each check reports only the poses it sampled. **It does not establish clearance between samples.**
+
+Before any garment check runs, the script compares its own joint sampler with Blender's imported actions, raw linear blend skinning with Blender's result, and its bind pose with the glTF. All three agree within 0.0013 mm. `tests/character-validation.spec.js` compares three.js skinning against 840 exported Blender probe positions in clip, fade and aim poses. The worst difference is 0.009 mm. A dropped aim override misses by 0.19 m, so the comparison catches pose errors of that kind.
+
+### Garment checks
+
+| Check | Pairs | What fails |
+| --- | --- | --- |
+| contain | inner top under outerwear; bottoms under tops and outerwear; skin under tops, outerwear and hair; leg and ankle patches under bottoms and shoes | A covered vertex passes its covering point, or a new contact appears |
+| cross | hair against tops, inner tops and outerwear; face against hair; skin against bottoms and shoes; patches against outerwear; shoes against bottoms | Any new contact |
+| uncovered | face against hair | Hair in front of an eye, brow or mouth vertex |
+| self | every garment slot and patch | A garment passes through itself |
+
+These terms have exact meanings:
+
+- **Covered**: a ray along the vertex's outward normal reaches the back of the outer piece within 60 mm in the bind pose. A vertex in an open front, below a hem or beside a sleeve is not covered, because its ray escapes or first meets the front of a face. Each covered vertex keeps the face and point that covered it. In every pose it must stay behind that same point, measured along the outer surface's normal there; the protrusion limit is 0.5 mm.
+- **Bind seams**: triangle intersections in the authored bind pose are reported as their own check (`bind-crossing`). They are then excluded from the animated poses, together with the triangles involved, so the animated count is only contacts that skinning introduces. A seam may slide along either piece. For a layered pair, a bind intersection by a triangle with an uncovered corner is where one piece enters the other (a leg into a shoe, the scalp at the hairline). That kind is accepted without review.
+- **Outward**: all materials are double-sided, so winding doesn't say which side is outside. Each connected part of a mesh is oriented by a majority vote: away from the nearest bone, or away from the part's own centre for loose parts such as a ponytail lock. A run stops if any piece used for coverage has no clear majority.
+
+Synthetic fixtures run first. They cover a crossing and a separation, a vertex inside and 3 mm outside, an open edge, a closed hem, an edge normal, occlusion, self-folds, colour seams and bind seams. Then fixtures on the real assets must be detected:
+
+- an inner top pushed 60 mm through the overshirt;
+- a leg patch shifted through the shorts cuff, and one inflated out of it;
+- a hairstyle lowered over the eyes;
+- a pistol moved onto the chest.
+
+A validator that misses any of these stops the run.
+
+### Other measurements
+
+- **Slots and skin variants**: `tests/character-validation.spec.js` equips every catalogue combination on both bodies (48 each). It compares the visible meshes, the skin variant, the triangle counts, the patch's attribute formats, rig and bind identity, the arm mask's bone ownership, the bare leg between hem and shoe, and material independence against an oracle written from the rules.
+- **Feet**: sole height in each clip, and horizontal sliding as its own measurement: the planted foot's backward speed and its spread, against the game's walk and run speeds, plus sideways speed.
+- **Hand.R**: the pistol as `js/people.js` holds it, against every worn piece in the aim poses. Skin weighted mostly to the hand holds the grip and is left out.
+- **Seating**: in the Sit clip, the lowest point of each piece over the seat, against the heights the game seats the rig at (benches 0.44 m above the rig's origin, the boat's helm cushion 0.38 m). A new garment may not sit more than 10 mm lower than the foundation trousers.
+
+Khronos glTF Validator, pack hashes, byte budgets, draw calls and resource release stay with `tests/character-modular.spec.js` and `tools/blender/wardrobe_kit.py --verify-deterministic`.
+
+## Results and reviewed exceptions
+
+Every failing check gets one of these classes:
+
+| Class | Meaning |
+| --- | --- |
+| baseline | Foundation pieces only. Recorded, not a failure of the modular work |
+| inherited | A modular piece fails exactly where the foundation piece it replaces fails |
+| known | Reviewed and listed under `known` in the rules, with a class (`hidden`, `authored` or `defect`) and a reason |
+| fail | Open. The run exits non-zero |
+
+A `known` entry that starts passing also fails the run, so the entry has to be removed. Never add an entry to make a run pass without a review. Reviews here used close-up Blender renders of the bind pose and of the worst sampled pose.
+
+Open asset defects carried as `known` until the Milestone 3B asset pass:
+
+- **fem Breton**: pinches visibly at the underarm with the aim override, at more poses than the foundation shirt.
+- **Overshirt, both bodies**: the sleeve passes into the side panel at the armhole as the arm swings.
+- **fem leg and ankle patches**: touch the loafer collar at peak ankle flexion in Run (up to 4 triangles; 0.53 mm against a 0.5 mm limit).
+
+## Integration notes found by the checks
+
+These are not failures of the modular assets:
+
+- **Seating**: the foundation trousers' seat contact is 0.406 m above the rig's origin in the Sit clip. `sitPose` assumes about 0.44 m for the current prototype, so the new bodies would sink 34 mm into benches. At the boat helm they would float 26 mm above the cushion. The seat offset belongs to the rig and should come from the body when the foundation goes live.
+- **Foot sliding**: in Walk the planted foot moves back at 1.26 m/s while the game moves the walker at 1.9 m/s, so feet slide about 0.64 m/s. Run is close, at 5.70 m/s for the foundation shoes against 5.4 m/s. The clips play at 1× for every speed (`js/people.js`).
+
+## Validating Milestone 3B styles
+
+1. Build the new meshes into the packs with the existing names and prefixes. Add a rule only for something new: a slot, a patch, or a mask (for example sleeveless tops need a shoulder mask in both the runtime and `arm_mask`).
+2. Run the harness for both bodies and read `RESULTS.md`. Every new piece is paired automatically with the pieces it can be worn with.
+3. Fix the asset for each `fail`. For something that looks acceptable, render the bind pose and the worst pose and look. Add a `known` entry only with a class and the reason the renders support.
+4. Run `npx playwright test tests/character-validation.spec.js`. The combination count grows with the catalogue.
+5. Commit the regenerated `results.json` and `RESULTS.md` with the assets.
+
+Physical-device measurement is a separate procedure: [DEVICE_PROCEDURE.md](DEVICE_PROCEDURE.md). Nothing here measures device performance, and SwiftShader timings in CI are not device evidence.
