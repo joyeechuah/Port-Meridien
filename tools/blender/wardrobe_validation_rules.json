@@ -19,7 +19,7 @@
     }
   },
   "arm_mask": {
-    "_about": "Mirrors keepBaseTriangle in tools/character-preview/wardrobe.js (glTF metres). tests/character-validation.spec.js checks the runtime removes exactly this set.",
+    "_about": "Mirrors ARM_MASKS.Outer_Overshirt in tools/character-preview/wardrobe.js (glTF metres). tests/character-hardening.spec.js keeps the numbers equal, and tests/character-validation.spec.js checks the runtime removes exactly this set.",
     "abs_x_above": 0.15,
     "y_from": 1.1969,
     "y_below": 1.29,
@@ -101,7 +101,7 @@
       {"body": "fem", "id": "Top_Breton|Top_Breton|self", "check": "crossing", "class": "defect", "reason": "Visible underarm pinch with the aim override, at 219 sampled poses against 125 for the foundation TopGarment. Fix in the Milestone 3B asset pass."},
       {"body": "fem", "id": "Skin_Legs|Shoes_Loafers|contain", "check": "crossing", "class": "defect", "reason": "Up to 4 leg-patch triangles cross the loafer collar at peak ankle flexion in Run (12 poses). Not visible at game scale in renders; fix with the patch's lower ring in Milestone 3B."},
       {"body": "fem", "id": "Skin_Ankles|Shoes_Loafers|contain", "check": "protrusion", "class": "defect", "reason": "0.53 mm past the loafer collar at Run 0.5 s (2 poses), against a 0.5 mm limit. Fix with the patch's lower ring in Milestone 3B."},
-      {"body": "masc", "id": "Skin.Masked|Outer_Overshirt|contain", "check": "bind-crossing", "class": "hidden", "reason": "The kept arm rows meet the overshirt's closed cuff rim at y 1.175-1.21 m, as keepBaseTriangle intends (the cuff covers the join). Clean in renders; no covered arm vertex passes the sleeve."},
+      {"body": "masc", "id": "Skin.Masked|Outer_Overshirt|contain", "check": "bind-crossing", "class": "hidden", "reason": "The kept arm rows meet the overshirt's closed cuff rim at y 1.175-1.21 m, as the overshirt arm mask intends (the cuff covers the join). Clean in renders; no covered arm vertex passes the sleeve."},
       {"body": "masc", "id": "Skin.Masked|Outer_Overshirt|contain", "check": "crossing", "class": "hidden", "reason": "The arm turns against the closed cuff rim as it swings (worst Run 0.0167 s). Covered arm vertices keep at least 1.4 mm clearance at every sampled pose; clean in renders."},
       {"body": "fem", "id": "Skin.Masked|Outer_Overshirt|contain", "check": "crossing", "class": "hidden", "reason": "The arm turns against the closed cuff rim as it swings (worst Run 0 s). Covered arm vertices keep at least 0.8 mm clearance at every sampled pose; clean in renders."}
     ]
