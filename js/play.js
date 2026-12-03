@@ -507,7 +507,7 @@ function toastFit(){
   let below=base,limit=innerHeight*(driving?.36:.52);
   for(const b of items){if(b.top<below+need)below=Math.max(below,b.bottom+6);else{limit=Math.min(limit,b.top-6);break}}
   r.style.setProperty("--tsx",Math.ceil(below-base)+"px");
-  let full=false;kids.forEach((c,i)=>{if(full||i>=2||((driving||i>0)&&c.getBoundingClientRect().bottom>limit)){full=true;c.style.display="none"}});
+  let full=false;kids.forEach((c,i)=>{if(full||i>=2||(i>0&&c.getBoundingClientRect().bottom>limit)){full=true;c.style.display="none"}});
 }
 addEventListener("resize",toastFit);
 if(window.MutationObserver){const mo=new MutationObserver(toastFit);for(const id of ["streak","evhud","jobhud","tdPill","prompt"])mo.observe($(id),{attributes:true,attributeFilter:["class"]})}
