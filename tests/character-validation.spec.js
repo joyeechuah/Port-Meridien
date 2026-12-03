@@ -59,7 +59,9 @@ test("pack meshes share the foundation's attribute formats, rig and slot names",
 test("the committed Blender validation results describe the shipped assets and have no open failures", () => {
   const results = JSON.parse(fs.readFileSync(resultsFile, "utf8"));
   expect(results.quick).toBe(false);
-  expect(results.rules_sha256).toBe(crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "tools/blender/wardrobe_validation_rules.json"))).digest("hex"));
+  // Hashed with LF line endings, so a Windows checkout (core.autocrlf) and Linux CI agree.
+  const rulesText = fs.readFileSync(path.join(root, "tools/blender/wardrobe_validation_rules.json"), "utf8").replace(/\r\n/g, "\n");
+  expect(results.rules_sha256).toBe(crypto.createHash("sha256").update(rulesText).digest("hex"));
   expect(Object.keys(results.bodies).sort()).toEqual([...rules.bodies].sort());
   for (const [body, r] of Object.entries(results.bodies)) {
     for (const [rel, sha] of Object.values(r.assets)) expect(glb(rel).sha, `${rel}: re-run tools/blender/validate_wardrobe.py`).toBe(sha);

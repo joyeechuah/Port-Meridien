@@ -1319,7 +1319,7 @@ def main():
     rules = json.loads(RULES_PATH.read_text(encoding="utf-8"))
     bodies = args.bodies.split(",") if args.bodies else rules["bodies"]
     results = {"blender": bpy.app.version_string, "quick": args.quick,
-               "rules_sha256": hashlib.sha256(RULES_PATH.read_bytes()).hexdigest(),
+               "rules_sha256": hashlib.sha256(RULES_PATH.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
                "fixtures": fixtures(rules["thresholds"]), "bodies": {}, "probes": {}}
     for body in bodies:
         results["bodies"][body], results["probes"][body] = run_body(rules, body, args)
