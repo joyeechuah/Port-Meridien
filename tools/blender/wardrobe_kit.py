@@ -12,7 +12,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from humanoid_kit import (FACE_ROWS, HEAD, PROFILES, ROOT, SIDES, colored_face,
                           grid_ring, head_width, ring)
-from humanoid_proto import SkinnedMeshBuilder, create_armature, make_vcol_mat
+from humanoid_proto import SkinnedMeshBuilder, create_armature, hex_rgba_linear, make_vcol_mat
 from glb_quantize import quantize
 
 WHITE = 0xffffff
@@ -31,6 +31,19 @@ TORSO = (
     (1.430, -.012, "neck", .013, .053, {"Chest": .69, "Neck": .31}),
 )
 
+# The overshirt's extra half-width at the sides, per TORSO row. The hanging arms pass
+# close to the torso, so the open shell is fuller front and back than at the sides.
+OUTER_SIDE = (.012, -.002, -.010, -.010, 0, .012, .023, .023, .023)
+# The overshirt's side-panel rows under each armhole (TORSO row, UpperArm "u" and Shoulder "s" weight; the rest
+# Chest), the share of that blend at the front corner column, and its sleeve root's UpperArm and Shoulder weight.
+OUTER_UNDERARM = ((3, {"u": .1}), (4, {"u": .45}), (5, {"u": .65, "s": .10}))
+OUTER_FRONT = .5
+OUTER_ROOT = (.50, .10)
+# How far the inner tops' panel side edges are drawn in, clear of the overshirt's underarm blend.
+INNER_EDGE = .8
+# The skin patches' lowest ring, inside the shoe below the low shoes' collar: y, x, z, rx, rz, and its Foot weight.
+PATCH_FOOT = (.048, .101, -.008, .022, .027)
+PATCH_FOOT_W = .52
 
 def finish(builder, rig, rough=.88):
     bmesh.ops.recalc_face_normals(builder.bm, faces=builder.bm.faces[:])
@@ -95,11 +108,12 @@ def top(profile, style):
         width = profile[key] + extra if extra is not None else profile[key] * .69
         if outer:
             # Flare the open hem, then taper the opening through the lapel.
-            width += .014 + .008 * (1 - j / 8)
+            width += .014 + .008 * (1 - j / 8) if j < 2 or j > 4 else 0
             depth += .013
             y += -.028 if j == 0 else 0
         layer = .023 if outer else -.008 if inner else 0
-        rows.append(grid_ring(builder, (0, y, z), (width + layer, depth + layer), 16, weights))
+        side = OUTER_SIDE[j] if outer else layer
+        rows.append(grid_ring(builder, (0, y, z), (width + side, depth + layer), 16, weights))
 
     holes = (14, 6)
     slots = {(start + step) % 16 for start in holes for step in range(4)}
@@ -115,6 +129,11 @@ def top(profile, style):
             colored_face(builder, (a[i], a[k], b[k], b[i]), color, shade)
 
     if inner:
+        # Draw the panel's side edges in, clear of the outer layer's underarm blend: the open
+        # front still shows only the panel's middle.
+        for row in rows:
+            for i in (2, 6):
+                row[i].co.x *= INNER_EDGE
         weights = dict(zip(builder.bm.verts, builder.weights))
         bmesh.ops.delete(builder.bm, geom=[v for v in builder.bm.verts if not v.link_faces], context="VERTS")
         builder.weights = [weights[v] for v in builder.bm.verts]
@@ -125,6 +144,16 @@ def top(profile, style):
         border = ( [rows[5][i] for i in indices] + [rows[6][indices[-1]]]
                  + [rows[7][i] for i in reversed(indices)] + [rows[6][indices[0]]] )
         u, s, f = (f"{part}.{tag}" for part in ("UpperArm", "Shoulder", "Forearm"))
+        if outer:
+            # Let the side panel under the armhole follow the arm a little, and the sleeve root
+            # the chest, so a lowered or swinging arm does not fold its sleeve into the panel.
+            order = {v: k for k, v in enumerate(builder.bm.verts)}
+            # Less at the front corner column, which also edges the inner top's front panel.
+            for row, blend in OUTER_UNDERARM:
+                for i in indices:
+                    share = OUTER_FRONT if math.sin(i * math.tau / 16) > .5 else 1
+                    builder.weights[order[rows[row][i]]] = {"Chest": 1 - share * sum(blend.values()),
+                                                            **{dict(u=u, s=s)[k]: share * w for k, w in blend.items()}}
         angles = [math.atan2(-v.co.y + .004, (v.co.z - 1.355) * .85) for v in border]
         sleeve_rows = [
             (.190, 1.339, .048, .053, {u: .87, s: .13}),
@@ -132,7 +161,7 @@ def top(profile, style):
         ]
         if outer:
             sleeve_rows = [
-                (.190, 1.339, .055, .060, {u: .87, s: .13}),
+                (.190, 1.339, .055, .060, {u: OUTER_ROOT[0], s: OUTER_ROOT[1], "Chest": 1 - sum(OUTER_ROOT)}),
                 (.210, 1.197, .046, .045, {u: .9, f: .1}),
                 (.220, 1.132, .038, .039, {u: .47, f: .53}),
                 (.221, 1.121, .040, .041, {u: .40, f: .60}),
@@ -164,6 +193,26 @@ def top(profile, style):
     return builder
 
 
+def striped_tee(profile):
+    """The foundation shirt's own surface, so it deforms exactly as the shirt it replaces, striped
+    with vertex colour: alternate torso bands dark, and the lower sleeve band."""
+    from humanoid_kit import shirt_surface
+    builder = shirt_surface({**profile, "top": WHITE})
+    builder.name = "Top_Breton"
+    weights = dict(zip(builder.bm.verts, builder.weights))
+    rows = sorted({round(v.co.z, 4) for v in builder.bm.verts if not any(k.startswith("UpperArm") for k in weights[v])})
+    for face in builder.bm.faces:
+        arm = [any(k.startswith("UpperArm") for k in weights[v]) for v in face.verts]
+        if any(arm):
+            dark = any(weights[v].get(k) == 1 for v in face.verts for k in weights[v] if k.startswith("UpperArm"))
+        else:
+            y = face.calc_center_median().z
+            dark = sum(1 for r in rows if r < y) % 2 == 0
+        for loop in face.loops:
+            loop[builder.col] = hex_rgba_linear(WHITE, .19 if dark else 1)
+    return builder
+
+
 def shorts(profile):
     # Reuse the welded pelvis and both thighs from the foundation topology.
     from humanoid_kit import pants_surface
@@ -177,11 +226,11 @@ def legs(profile, ankle):
     for sign, tag in SIDES:
         thigh, shin, foot = (f"{b}.{tag}" for b in ("Thigh", "Shin", "Foot"))
         shell = [
-            (.056, .101, -.008, .024, .030, {foot: .52, shin: .48}),
+            (*PATCH_FOOT, {foot: PATCH_FOOT_W, shin: 1 - PATCH_FOOT_W}),
             (.104, .101, -.008, .029, .032, {shin: .73, foot: .27}),
             (.124, .101, -.008, .027, .031, {shin: .80, foot: .20}),
         ] if ankle else [
-            (.056, .101, -.008, .024, .029, {foot: .52, shin: .48}),
+            (*PATCH_FOOT, {foot: PATCH_FOOT_W, shin: 1 - PATCH_FOOT_W}),
             (.115, .101, -.008, .029, .032, {shin: .75, foot: .25}),
             (.327, .100, -.004, .044, .047, {shin: 1}),
             (.481, .100, .008, .040, .043, {thigh: .27, shin: .73}),
@@ -219,7 +268,8 @@ def build(body, out):
     rig = create_armature()
     for builder, rough in [
         (hair(profile, False), .74), (hair(profile, True), .74),
-        *[(top(profile, style), .89) for style in ("Top_Breton", "Top_Breton_Inner", "Top_Default_Inner", "Outer_Overshirt")],
+        (striped_tee(profile), .89),
+        *[(top(profile, style), .89) for style in ("Top_Breton_Inner", "Top_Default_Inner", "Outer_Overshirt")],
         (shorts(profile), .87), (loafers(profile), .80), (legs(profile, False), .67), (legs(profile, True), .67),
     ]:
         finish(builder, rig, rough)

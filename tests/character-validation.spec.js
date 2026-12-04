@@ -212,6 +212,8 @@ test("three.js skinning matches the Blender-evaluated probe positions in clips, 
   await page.goto("/tools/character-preview/");
   const worst = await page.evaluate(async ({ rules, probes }) => {
     const loader = new THREE.GLTFLoader();
+    // Read the garments' byte attributes as the game does: wardrobe.js turns them into floats when a pack loads.
+    const { dequantize } = await import("/tools/character-preview/wardrobe.js");
     // GLTFLoader strips dots from node names (UpperArm.R -> UpperArmR), as the game's rig sees them.
     const aim = Object.fromEntries(Object.entries(rules.sampling.aim).filter(([k]) => k !== "_about")
       .map(([k, v]) => [THREE.PropertyBinding.sanitizeNodeName(k), v]));
@@ -219,6 +221,7 @@ test("three.js skinning matches the Blender-evaluated probe positions in clips, 
     for (const [body, rows] of Object.entries(probes)) {
       const found = await loader.loadAsync("/" + rules.foundation.replace("{body}", body));
       const pack = await loader.loadAsync("/" + rules.pack.replace("{body}", body));
+      pack.scene.traverse(o => { if (o.isSkinnedMesh) for (const name of ["normal", "color", "skinWeight"]) dequantize(o.geometry, name); });
       const clips = Object.fromEntries(found.animations.map(c => [c.name, c]));
       const scenes = [found.scene, pack.scene];
       const mixers = scenes.map(s => new THREE.AnimationMixer(s));

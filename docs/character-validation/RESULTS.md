@@ -10,25 +10,25 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 
 | Pair | Check | Covered vertices | Protrusion max (mm) | Bind | Animated | Failing poses | Status |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Top_Breton_Inner / Outer_Overshirt | contain | 16 | -14.53 | 0 | 0 | 0 | pass |
-| Top_Default_Inner / Outer_Overshirt | contain | 16 | -14.53 | 0 | 0 | 0 | pass |
-| BottomGarment / Outer_Overshirt | contain | 17 | -36.65 | 0 | 0 | 0 | pass |
-| Bottom_Shorts / Outer_Overshirt | contain | 17 | -36.65 | 0 | 0 | 0 | pass |
+| Top_Breton_Inner / Outer_Overshirt | contain | 26 | -22.19 | 0 | 0 | 0 | pass |
+| Top_Default_Inner / Outer_Overshirt | contain | 26 | -22.19 | 0 | 0 | 0 | pass |
+| BottomGarment / Outer_Overshirt | contain | 24 | -29.56 | 0 | 0 | 0 | pass |
+| Bottom_Shorts / Outer_Overshirt | contain | 24 | -29.56 | 0 | 0 | 0 | pass |
 | BottomGarment / TopGarment | contain | 32 | -5.65 | 0 | 0 | 0 | pass |
 | Bottom_Shorts / TopGarment | contain | 32 | -5.65 | 0 | 0 | 0 | pass |
-| BottomGarment / Top_Breton | contain | 16 | -8.39 | 0 | 0 | 0 | pass |
-| Bottom_Shorts / Top_Breton | contain | 16 | -8.39 | 0 | 0 | 0 | pass |
-| Skin.Masked / Outer_Overshirt | contain | 31 | -1.36 | 15 | 59 | 278 | known (bind-crossing known, crossing known) |
+| BottomGarment / Top_Breton | contain | 32 | -5.65 | 0 | 0 | 0 | pass |
+| Bottom_Shorts / Top_Breton | contain | 32 | -5.65 | 0 | 0 | 0 | pass |
+| Skin.Masked / Outer_Overshirt | contain | 32 | -1.08 | 0 | 49 | 265 | known (crossing known) |
 | Skin / TopGarment | contain | 23 | -1.39 | 0 | 17 | 268 | baseline (crossing baseline) |
-| Skin / Top_Breton | contain | 24 | -1.36 | 0 | 40 | 264 | inherited (crossing inherited) |
+| Skin / Top_Breton | contain | 23 | -1.39 | 0 | 17 | 268 | inherited (crossing inherited) |
 | Skin / Hair | contain | 172 | -0.12 | 0 | 0 | 0 | pass |
 | Skin / Hair_Crop | contain | 161 | -1.64 | 0 | 0 | 0 | pass |
 | Skin / Hair_Ponytail | contain | 163 | -0.66 | 30 | 0 | 0 | known (bind-crossing known) |
-| Skin_Ankles / BottomGarment | contain | 32 | 0.0 | 34 | 0 | 0 | known (bind-crossing known) |
+| Skin_Ankles / BottomGarment | contain | 20 | -6.62 | 0 | 0 | 0 | pass |
 | Skin_Legs / Bottom_Shorts | contain | 20 | -7.36 | 0 | 0 | 0 | pass |
-| Skin_Legs / Footwear | contain | 16 | -3.69 | 0 | 0 | 0 | pass |
-| Skin_Ankles / Shoes_Loafers | contain | 20 | -1.53 | 0 | 0 | 0 | pass |
-| Skin_Legs / Shoes_Loafers | contain | 20 | -1.87 | 0 | 0 | 0 | pass |
+| Skin_Legs / Footwear | contain | 16 | -4.34 | 0 | 0 | 0 | pass |
+| Skin_Ankles / Shoes_Loafers | contain | 16 | -3.29 | 0 | 0 | 0 | pass |
+| Skin_Legs / Shoes_Loafers | contain | 16 | -3.29 | 0 | 0 | 0 | pass |
 | Hair / Outer_Overshirt | cross |  |  | 0 | 0 | 0 | pass |
 | Hair_Crop / Outer_Overshirt | cross |  |  | 0 | 0 | 0 | pass |
 | Hair_Ponytail / Outer_Overshirt | cross |  |  | 0 | 0 | 0 | pass |
@@ -64,10 +64,10 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Hair_Crop / Hair_Crop | self |  |  | 0 | 0 | 0 | pass |
 | Hair_Ponytail / Hair_Ponytail | self |  |  | 24 | 0 | 0 | known (bind-crossing known) |
 | TopGarment / TopGarment | self |  |  | 10 | 31 | 284 | baseline (bind-crossing baseline, crossing baseline) |
-| Top_Breton / Top_Breton | self |  |  | 10 | 30 | 284 | inherited (bind-crossing inherited, crossing inherited) |
+| Top_Breton / Top_Breton | self |  |  | 10 | 31 | 284 | inherited (bind-crossing inherited, crossing inherited) |
 | Top_Breton_Inner / Top_Breton_Inner | self |  |  | 0 | 0 | 0 | pass |
 | Top_Default_Inner / Top_Default_Inner | self |  |  | 0 | 0 | 0 | pass |
-| Outer_Overshirt / Outer_Overshirt | self |  |  | 60 | 33 | 284 | known (bind-crossing known, crossing known) |
+| Outer_Overshirt / Outer_Overshirt | self |  |  | 39 | 7 | 75 | known (bind-crossing known, crossing known) |
 | BottomGarment / BottomGarment | self |  |  | 0 | 12 | 41 | baseline (crossing baseline) |
 | Bottom_Shorts / Bottom_Shorts | self |  |  | 0 | 12 | 41 | inherited (crossing inherited) |
 | Footwear / Footwear | self |  |  | 0 | 0 | 0 | pass |
@@ -115,7 +115,7 @@ Seat contact in the Sit clip: lowest point over the seat, above the rig's origin
 | TopGarment | 527 | 87 | 147 |
 | Bottom_Shorts | 406 | -34 | 26 |
 | Outer_Overshirt | 516 | 76 | 136 |
-| Top_Breton | 546 | 106 | 166 |
+| Top_Breton | 527 | 87 | 147 |
 | Top_Breton_Inner | 554 | 114 | 174 |
 | Top_Default_Inner | 554 | 114 | 174 |
 
@@ -127,25 +127,25 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 
 | Pair | Check | Covered vertices | Protrusion max (mm) | Bind | Animated | Failing poses | Status |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Top_Breton_Inner / Outer_Overshirt | contain | 16 | -15.92 | 0 | 0 | 0 | pass |
-| Top_Default_Inner / Outer_Overshirt | contain | 16 | -15.92 | 0 | 0 | 0 | pass |
-| BottomGarment / Outer_Overshirt | contain | 13 | -33.9 | 0 | 0 | 0 | pass |
-| Bottom_Shorts / Outer_Overshirt | contain | 13 | -33.9 | 0 | 0 | 0 | pass |
+| Top_Breton_Inner / Outer_Overshirt | contain | 26 | -20.32 | 0 | 0 | 0 | pass |
+| Top_Default_Inner / Outer_Overshirt | contain | 26 | -20.32 | 0 | 0 | 0 | pass |
+| BottomGarment / Outer_Overshirt | contain | 21 | -23.3 | 0 | 0 | 0 | pass |
+| Bottom_Shorts / Outer_Overshirt | contain | 21 | -23.3 | 0 | 0 | 0 | pass |
 | BottomGarment / TopGarment | contain | 32 | -5.46 | 0 | 0 | 0 | pass |
 | Bottom_Shorts / TopGarment | contain | 32 | -5.46 | 0 | 0 | 0 | pass |
-| BottomGarment / Top_Breton | contain | 16 | -11.33 | 0 | 0 | 0 | pass |
-| Bottom_Shorts / Top_Breton | contain | 16 | -11.33 | 0 | 0 | 0 | pass |
-| Skin.Masked / Outer_Overshirt | contain | 31 | -0.81 | 0 | 70 | 279 | known (crossing known) |
+| BottomGarment / Top_Breton | contain | 32 | -5.46 | 0 | 0 | 0 | pass |
+| Bottom_Shorts / Top_Breton | contain | 32 | -5.46 | 0 | 0 | 0 | pass |
+| Skin.Masked / Outer_Overshirt | contain | 32 | -0.72 | 0 | 44 | 261 | known (crossing known) |
 | Skin / TopGarment | contain | 25 | -0.78 | 0 | 16 | 78 | baseline (crossing baseline) |
-| Skin / Top_Breton | contain | 25 | -0.64 | 0 | 2 | 18 | inherited (crossing inherited) |
+| Skin / Top_Breton | contain | 25 | -0.78 | 0 | 16 | 78 | inherited (crossing inherited) |
 | Skin / Hair | contain | 179 | -0.11 | 40 | 0 | 0 | baseline (bind-crossing baseline) |
 | Skin / Hair_Crop | contain | 160 | -1.6 | 0 | 0 | 0 | pass |
 | Skin / Hair_Ponytail | contain | 163 | -0.72 | 30 | 0 | 0 | inherited (bind-crossing inherited) |
-| Skin_Ankles / BottomGarment | contain | 38 | 0.0 | 49 | 0 | 0 | known (bind-crossing known) |
+| Skin_Ankles / BottomGarment | contain | 20 | -6.24 | 0 | 0 | 0 | pass |
 | Skin_Legs / Bottom_Shorts | contain | 20 | -7.0 | 0 | 0 | 0 | pass |
-| Skin_Legs / Footwear | contain | 18 | -1.79 | 0 | 0 | 0 | pass |
-| Skin_Ankles / Shoes_Loafers | contain | 20 | 0.53 | 0 | 0 | 2 | known (protrusion known) |
-| Skin_Legs / Shoes_Loafers | contain | 20 | -0.13 | 0 | 4 | 12 | known (crossing known) |
+| Skin_Legs / Footwear | contain | 16 | -2.51 | 0 | 0 | 0 | pass |
+| Skin_Ankles / Shoes_Loafers | contain | 16 | -1.43 | 0 | 0 | 0 | pass |
+| Skin_Legs / Shoes_Loafers | contain | 16 | -1.43 | 0 | 0 | 0 | pass |
 | Hair / Outer_Overshirt | cross |  |  | 0 | 0 | 0 | pass |
 | Hair_Crop / Outer_Overshirt | cross |  |  | 0 | 0 | 0 | pass |
 | Hair_Ponytail / Outer_Overshirt | cross |  |  | 0 | 0 | 0 | pass |
@@ -181,10 +181,10 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Hair_Crop / Hair_Crop | self |  |  | 0 | 0 | 0 | pass |
 | Hair_Ponytail / Hair_Ponytail | self |  |  | 24 | 0 | 0 | inherited (bind-crossing inherited) |
 | TopGarment / TopGarment | self |  |  | 0 | 13 | 125 | baseline (crossing baseline) |
-| Top_Breton / Top_Breton | self |  |  | 0 | 22 | 214 | known (crossing known) |
+| Top_Breton / Top_Breton | self |  |  | 0 | 13 | 125 | inherited (crossing inherited) |
 | Top_Breton_Inner / Top_Breton_Inner | self |  |  | 0 | 0 | 0 | pass |
 | Top_Default_Inner / Top_Default_Inner | self |  |  | 0 | 0 | 0 | pass |
-| Outer_Overshirt / Outer_Overshirt | self |  |  | 32 | 49 | 284 | known (bind-crossing known, crossing known) |
+| Outer_Overshirt / Outer_Overshirt | self |  |  | 12 | 13 | 75 | known (bind-crossing known, crossing known) |
 | BottomGarment / BottomGarment | self |  |  | 0 | 10 | 37 | baseline (crossing baseline) |
 | Bottom_Shorts / Bottom_Shorts | self |  |  | 0 | 10 | 37 | inherited (crossing inherited) |
 | Footwear / Footwear | self |  |  | 0 | 0 | 0 | pass |
@@ -232,7 +232,7 @@ Seat contact in the Sit clip: lowest point over the seat, above the rig's origin
 | TopGarment | 527 | 87 | 147 |
 | Bottom_Shorts | 406 | -34 | 26 |
 | Outer_Overshirt | 516 | 76 | 136 |
-| Top_Breton | 546 | 106 | 166 |
+| Top_Breton | 527 | 87 | 147 |
 | Top_Breton_Inner | 554 | 114 | 174 |
 | Top_Default_Inner | 554 | 114 | 174 |
 

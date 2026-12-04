@@ -73,11 +73,11 @@ Every failing check gets one of these classes:
 
 A `known` entry that starts passing also fails the run, so the entry has to be removed. Never add an entry to make a run pass without a review. Reviews here used close-up Blender renders of the bind pose and of the worst sampled pose.
 
-Open asset defects carried as `known` until the Milestone 3B asset pass:
+The Milestone 3B asset pass reviewed its changes in three.js renders of the character preview's meshes (the same packs the game loads) at the worst sampled pose. It fixed two of the three asset defects found in Milestone 3A and narrowed the third:
 
-- **fem Breton**: pinches visibly at the underarm with the aim override, at more poses than the foundation shirt.
-- **Overshirt, both bodies**: the sleeve passes into the side panel at the armhole as the arm swings.
-- **fem leg and ankle patches**: touch the loafer collar at peak ankle flexion in Run (up to 4 triangles; 0.53 mm against a 0.5 mm limit).
+- **fem Breton** (fixed): the Breton is now cut on the foundation shirt's surface, so it fails only where the foundation shirt does (inherited, 125 poses).
+- **fem leg and ankle patches** (fixed): the patches' lowest ring now sits lower and narrower inside the shoe, below the loafer collar. This also closed the ankle patch's bind-pose seam with the trouser hem on both bodies.
+- **Overshirt, both bodies** (narrowed, still a `defect`): from all 284 sampled poses to the 75 with the aim override. A sliver of the side panel shows through the right sleeve's front armhole when the arm is raised forward, visible only under close zoom. The bomber's medial armhole weights are the planned fix.
 
 ## Integration notes found by the checks
 

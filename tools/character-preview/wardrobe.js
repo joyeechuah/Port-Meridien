@@ -45,7 +45,7 @@ const ARM_BONE = /^(UpperArm|Forearm|Shoulder)\.?([LR])$/;
 // attributes on the CPU as raw integers (boneTransform, the shirt tint), so they are turned back into floats once, at
 // load. Byte normals and colours arrive interleaved (padded to 4 bytes), so read them through the getters.
 const GETTERS = ["getX", "getY", "getZ", "getW"];
-function dequantize(geometry, name) {
+export function dequantize(geometry, name) {
   const a = geometry.getAttribute(name);
   if (!a.normalized || a.array instanceof Float32Array) return;
   const scale = a.array instanceof Int8Array ? 127 : a.array instanceof Uint8Array ? 255 : 0;
@@ -73,11 +73,17 @@ function armMask(skin, bones, outer, rule) {
     return getters.filter(get => sw[get](i) > 0).map(get => ARM_BONE.exec(bones[si[get](i)])?.[2] || null);
   };
   const inside = i => Math.abs(pos.getX(i)) > rule.absXAbove && pos.getY(i) >= rule.yFrom && pos.getY(i) < rule.yBelow;
-  // the sleeve's height on each side: the garment's corners that follow arm joints
+  // the sleeve's height on each side: the garment's corners that follow mostly that arm's joints. The body panel's
+  // underarm corners lean a little toward the arm as it swings, but they do not cover it.
   const sleeve = { L: [Infinity, -Infinity], R: [Infinity, -Infinity] };
-  const op = outer.getAttribute("position");
+  const op = outer.getAttribute("position"), osi = outer.getAttribute("skinIndex"), osw = outer.getAttribute("skinWeight");
   for (let i = 0; i < op.count; i++) {
-    const side = sidesOf(outer, i).find(Boolean);
+    const arm = { L: 0, R: 0 };
+    for (const get of getters) {
+      const s = ARM_BONE.exec(bones[osi[get](i)])?.[2];
+      if (s) arm[s] += osw[get](i);
+    }
+    const side = arm.L >= .5 ? "L" : arm.R >= .5 ? "R" : null;
     if (side) sleeve[side] = [Math.min(sleeve[side][0], op.getY(i)), Math.max(sleeve[side][1], op.getY(i))];
   }
   const index = skin.index.array, removed = new Set(), count = { L: 0, R: 0 };
