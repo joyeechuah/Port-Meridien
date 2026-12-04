@@ -430,8 +430,11 @@ def compatible(rules, a, b):
 
 def pair_list(rules, pieces):
     def members(slot):
+        """A check names a slot, or one piece by its mesh name (a skin patch that only one slot covers)."""
         if slot == "skin":
             return []
+        if slot in pieces:
+            return [pieces[slot]]
         return [p for p in pieces.values() if p.slot == slot and not is_skin(p)]
 
     pairs = []

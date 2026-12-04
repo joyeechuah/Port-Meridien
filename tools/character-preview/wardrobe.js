@@ -1,9 +1,10 @@
 export const CATALOGUE = Object.freeze({
-  hair: { crop: "Hair_Crop", ponytail: "Hair_Ponytail" },
-  top: { breton: "Top_Breton" },
+  hair: { crop: "Hair_Crop", ponytail: "Hair_Ponytail", swept: "Hair_Swept", parted: "Hair_Parted", bob: "Hair_Bob",
+    curly: "Hair_Curly" },
+  top: { breton: "Top_Breton", camp: "Top_Camp", polo: "Top_Polo", sleeveless: "Top_Sleeveless" },
   outer: { overshirt: "Outer_Overshirt" },
-  bottom: { shorts: "Bottom_Shorts" },
-  shoes: { loafers: "Shoes_Loafers" },
+  bottom: { shorts: "Bottom_Shorts", chinos: "Bottom_Chinos", skirt: "Bottom_Skirt" },
+  shoes: { loafers: "Shoes_Loafers", sneakers: "Shoes_Sneakers", boat: "Shoes_Boat" },
 });
 
 export const COASTAL_COLORS = Object.freeze({
@@ -18,15 +19,21 @@ const originalNames = { hair: "Hair", top: "TopGarment", bottom: "BottomGarment"
 // under outerwear counts as its _Inner style. tools/blender/wardrobe_validation_rules.json (worn_with) holds the same
 // table for the offline checks, and tests/character-hardening.spec.js keeps them equal.
 export const PATCHES = Object.freeze({
-  Skin_Legs: Object.freeze({ bottom: Object.freeze(["Bottom_Shorts"]) }),
-  Skin_Ankles: Object.freeze({ bottom: Object.freeze(["BottomGarment"]), shoes: Object.freeze(["Shoes_Loafers"]) }),
+  Skin_Legs: Object.freeze({ bottom: Object.freeze(["Bottom_Shorts", "Bottom_Skirt"]) }),
+  Skin_Ankles: Object.freeze({ bottom: Object.freeze(["BottomGarment", "Bottom_Chinos"]), shoes: Object.freeze(["Shoes_Loafers", "Shoes_Sneakers", "Shoes_Boat"]) }),
+  Skin_Thighs: Object.freeze({ bottom: Object.freeze(["Bottom_Skirt"]) }),
+  Skin_Shoulders: Object.freeze({ top: Object.freeze(["Top_Sleeveless"]), outer: Object.freeze(["None"]) }),
 });
 const required = [...slots.flatMap(slot => Object.values(CATALOGUE[slot])),
-  "Top_Breton_Inner", "Top_Default_Inner", ...Object.keys(PATCHES)];
+  ...Object.values(CATALOGUE.top).map(style => style + "_Inner"), "Top_Default_Inner", ...Object.keys(PATCHES)];
 const defaults = {
-  Hair_Crop: 0x533b2e, Hair_Ponytail: 0x3b2a22, Top_Breton: 0xc9d7ee,
-  Top_Breton_Inner: 0xc9d7ee, Outer_Overshirt: COASTAL_COLORS.olive,
-  Bottom_Shorts: COASTAL_COLORS.navy, Shoes_Loafers: COASTAL_COLORS.espresso,
+  Hair_Crop: 0x533b2e, Hair_Ponytail: 0x3b2a22, Hair_Swept: 0x4a3426, Hair_Parted: 0x2f2520, Hair_Bob: 0x5a3f2c,
+  Hair_Curly: 0x2a201c, Top_Breton: 0xc9d7ee,
+  Top_Breton_Inner: 0xc9d7ee, Top_Camp: COASTAL_COLORS.teal, Top_Camp_Inner: COASTAL_COLORS.teal,
+  Top_Polo: COASTAL_COLORS.ecru, Top_Polo_Inner: COASTAL_COLORS.ecru,
+  Top_Sleeveless: COASTAL_COLORS.ochre, Top_Sleeveless_Inner: COASTAL_COLORS.ochre, Outer_Overshirt: COASTAL_COLORS.olive,
+  Bottom_Shorts: COASTAL_COLORS.navy, Bottom_Chinos: COASTAL_COLORS.sand, Bottom_Skirt: COASTAL_COLORS.navy, Shoes_Loafers: COASTAL_COLORS.espresso,
+  Shoes_Sneakers: COASTAL_COLORS.ecru, Shoes_Boat: COASTAL_COLORS.terracotta,
 };
 const attributes = ["position", "normal", "color", "skinIndex", "skinWeight"];
 

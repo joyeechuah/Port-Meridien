@@ -72,7 +72,35 @@ ENCODE = {
 }
 
 
+def shortest(x):
+    """The shortest decimal that reads back as the same float32, so the JSON carries no float64 noise."""
+    target = struct.pack("<f", x)
+    for digits in range(1, 10):
+        y = float(f"{x:.{digits}g}")
+        if struct.pack("<f", y) == target:
+            return y
+    return x
+
+
+def tidy_numbers(doc):
+    for a in doc["accessors"]:
+        for key in ("min", "max"):
+            if key in a and a["componentType"] == FLOAT:
+                a[key] = [shortest(v) for v in a[key]]
+    for node in doc["nodes"]:
+        for key in ("translation", "rotation", "scale"):
+            if key in node:
+                node[key] = [shortest(v) for v in node[key]]
+    for m in doc["materials"]:
+        pbr = m.get("pbrMetallicRoughness", {})
+        for key in ("metallicFactor", "roughnessFactor"):
+            if key in pbr:
+                pbr[key] = shortest(pbr[key])
+
+
 def quantize(data):
+    """Re-encode the planned garment attributes, then pack the accessors into one buffer view per kind of data
+    instead of one view each: vertex attributes by element size (the view's stride), indices, bind matrices."""
     doc, blob = read_glb(data)
     plan = {}
     for mesh in doc["meshes"]:
@@ -82,9 +110,10 @@ def quantize(data):
             for name, index in prim["attributes"].items():
                 if name in ENCODE:
                     plan[index] = name
-    if len({a["bufferView"] for a in doc["accessors"]}) != len(doc["accessors"]) or             len(doc["accessors"]) != len(doc["bufferViews"]) or any(a.get("byteOffset") for a in doc["accessors"]):
+    if (len({a["bufferView"] for a in doc["accessors"]}) != len(doc["accessors"])
+            or len(doc["accessors"]) != len(doc["bufferViews"]) or any(a.get("byteOffset") for a in doc["accessors"])):
         raise ValueError("Expected one buffer view per accessor")
-    out, views = bytearray(), []
+    groups = {}
     for index, a in enumerate(doc["accessors"]):
         old = doc["bufferViews"][a["bufferView"]]
         if index in plan:
@@ -98,21 +127,37 @@ def quantize(data):
                 chunk += struct.pack("<" + CODE[ctype] * width, *encode(t)) + b"\0" * (stride - width)
             a["componentType"], a["normalized"] = ctype, True
             a.pop("min", None), a.pop("max", None)
-            view = {"buffer": 0, "byteLength": len(chunk), "target": ARRAY_BUFFER}
-            if stride != width:
-                view["byteStride"] = stride
+            key = (ARRAY_BUFFER, stride)
         else:
+            if old.get("byteStride"):
+                raise ValueError(f"Accessor {index} is already interleaved")
             start = old.get("byteOffset", 0)
             chunk = blob[start:start + old["byteLength"]]
-            view = {k: v for k, v in old.items() if k != "byteOffset"}
+            # Vertex attributes that share a view need its stride: one view per element size.
+            target = old.get("target")
+            key = (target, WIDTH[a["type"]] * SIZE[a["componentType"]] if target == ARRAY_BUFFER else None)
+        group = groups.setdefault(key, bytearray())
+        group += b"\0" * (-len(group) % 4)
+        a["bufferView"], a["byteOffset"] = key, len(group)
+        group += chunk
+    out, views, place = bytearray(), [], {}
+    for (target, stride), chunk in groups.items():
         out += b"\0" * (-len(out) % 4)
-        view["byteOffset"] = len(out)
+        view = {"buffer": 0, "byteOffset": len(out), "byteLength": len(chunk)}
+        if stride:
+            view["byteStride"] = stride
+        if target:
+            view["target"] = target
+        place[(target, stride)] = len(views)
+        views.append(view)
         out += chunk
-        a["bufferView"] = len(views)
-        a.pop("byteOffset", None)
-        views.append({"buffer": 0, "byteOffset": view.pop("byteOffset"), **view})
+    for a in doc["accessors"]:
+        a["bufferView"] = place[a["bufferView"]]
+        if not a["byteOffset"]:
+            a.pop("byteOffset")
     doc["bufferViews"] = views
     doc["buffers"] = [{"byteLength": len(out)}]
+    tidy_numbers(doc)
     if plan:
         doc["extensionsUsed"] = [EXTENSION]
         doc["extensionsRequired"] = [EXTENSION]

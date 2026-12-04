@@ -14,8 +14,10 @@
   "worn_with": {
     "_about": "Mirrors PATCHES in tools/character-preview/wardrobe.js, and tests/character-hardening.spec.js keeps them equal. A patch is worn when, for every slot it lists, the piece in that slot is one of the names given: a modular style, a foundation piece, or None for an empty outer slot. A top under outerwear counts as its own style. The checks pair a patch only with the pieces it is worn with.",
     "patches": {
-      "Skin_Legs": {"bottom": ["Bottom_Shorts"]},
-      "Skin_Ankles": {"bottom": ["BottomGarment"], "shoes": ["Shoes_Loafers"]}
+      "Skin_Legs": {"bottom": ["Bottom_Shorts", "Bottom_Skirt"]},
+      "Skin_Ankles": {"bottom": ["BottomGarment", "Bottom_Chinos"], "shoes": ["Shoes_Loafers", "Shoes_Sneakers", "Shoes_Boat"]},
+      "Skin_Thighs": {"bottom": ["Bottom_Skirt"]},
+      "Skin_Shoulders": {"top": ["Top_Sleeveless"], "outer": ["None"]}
     }
   },
   "arm_masks": {
@@ -23,7 +25,7 @@
     "Outer_Overshirt": {"abs_x_above": 0.15, "y_from": 1.1969, "y_below": 1.29}
   },
   "checks": {
-    "_about": "contain: each vertex of the first piece that the second covers at bind pose (a ray along its normal meets the back of the second within coverage_m) must stay behind that covering point, and no triangle may cross except the bind-pose tuck line where the first enters the second. cross: no triangle of one may intersect the other. uncovered: no vertex of the first may have the second in front of it within coverage_m.",
+    "_about": "Each entry names a slot, or a single piece by its mesh name. contain: each vertex of the first piece that the second covers at bind pose (a ray along its normal meets the back of the second within coverage_m) must stay behind that covering point, and no triangle may cross except the bind-pose tuck line where the first enters the second. cross: no triangle of one may intersect the other. uncovered: no vertex of the first may have the second in front of it within coverage_m.",
     "contain": [
       ["inner", "outer"],
       ["bottom", "outer"],
@@ -31,8 +33,12 @@
       ["skin", "outer"],
       ["skin", "top"],
       ["skin", "hair"],
-      ["patch", "bottom"],
-      ["patch", "shoes"]
+      ["Skin_Legs", "bottom"],
+      ["Skin_Ankles", "bottom"],
+      ["Skin_Thighs", "bottom"],
+      ["Skin_Legs", "shoes"],
+      ["Skin_Ankles", "shoes"],
+      ["Skin_Shoulders", "top"]
     ],
     "cross": [
       ["hair", "outer"],

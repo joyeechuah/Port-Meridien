@@ -10,8 +10,8 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from humanoid_kit import (FACE_ROWS, HEAD, PROFILES, ROOT, SIDES, colored_face,
-                          grid_ring, head_width, ring)
+from humanoid_kit import (FACE_ROWS, HEAD, PROFILES, ROOT, SIDES, cap, colored_face,
+                          grid_ring, head_width, join_rings, ring)
 from humanoid_proto import SkinnedMeshBuilder, create_armature, hex_rgba_linear, make_vcol_mat
 from glb_quantize import quantize
 
@@ -44,6 +44,27 @@ INNER_EDGE = .8
 # The skin patches' lowest ring, inside the shoe below the low shoes' collar: y, x, z, rx, rz, and its Foot weight.
 PATCH_FOOT = (.048, .101, -.008, .022, .027)
 PATCH_FOOT_W = .52
+# How far the bare-shoulder patch's top ring sits inside the sleeveless top's armhole: at the top, and more at the armpit.
+PATCH_INSET = (.002, .016)
+# The UpperArm weight the sleeveless armhole's ring gives up to the Chest at the armpit.
+ARMHOLE_MEDIAL = .5
+# The skirt's hem height, 0.396 m below its waistband (the owner's range is 0.36-0.40 m, mid-thigh to just above
+# the knee at y .50), and how much lower it is at the back.
+SKIRT_HEM = .585
+SKIRT_BACK = 0
+# The power that squares the skirt's cross-section below the hips (1 is an ellipse).
+SKIRT_SQUARE = 1
+# Half the width (m) across the front and back centre where the skirt blends from one thigh to the other.
+SKIRT_SPLIT = .035
+# How much of the thighs' share the skirt's row just under the hips gives up at the sides.
+SKIRT_SIDE_EASE = .25
+# How much narrower the sleeveless top is at the two torso rows under its armholes.
+SLEEVELESS_SIDE = .08
+# How far along the bare-shoulder patch its rings are for its weights: the armhole (0), the arm skin's top ring and
+# its second ring (1).
+PATCH_RINGS = (0, .5, 1)
+# How far outside the arm skin's rings the patch passes.
+PATCH_OVER = .0015
 
 def finish(builder, rig, rough=.88):
     bmesh.ops.recalc_face_normals(builder.bm, faces=builder.bm.faces[:])
@@ -98,6 +119,118 @@ def hair(profile, pony):
     return builder
 
 
+def smoothstep(lo, hi, x):
+    t = max(0.0, min(1.0, (x - lo) / (hi - lo)))
+    return t * t * (3 - 2 * t)
+
+
+def hair_shell(name, profile, edge, crest, lift, rows, segments=16, hang=None, shade=None):
+    """A hair cap lofted from its edge (height edge(a) at angle a, sin a toward the front) to its crown (crest(a)),
+    lying on the scalp and standing off it by lift(a, t, i, k) at column i of row k. rows are (t, shade) from the edge
+    up; shade(a, t, i, k), when given, multiplies the row's shade per vertex. Below hang (metres) the shell hangs
+    straight down from the head's outline there instead of following the jaw. The crown closes on one vertex."""
+    builder = SkinnedMeshBuilder(name)
+    grid = []
+    for k, (t, row_shade) in enumerate(rows):
+        row = []
+        for i in range(segments):
+            a = i * math.tau / segments
+            h = edge(a) + (crest(a) - edge(a)) * t
+            on = min(h, 1.743) if hang is None else max(hang, min(h, 1.743))
+            x, z = scalp_point(profile, a, on)
+            # Stand off along the head's normal (from its centre), so the volume also rounds the crown.
+            d = (x, h - HEAD_CENTRE[1], z - HEAD_CENTRE[2])
+            m = math.sqrt(sum(c * c for c in d))
+            out = lift(a, t, i, k) / m
+            value = row_shade * (shade(a, t, i, k) if shade else 1)
+            row.append((builder._add_vert(x + out * d[0], h + out * d[1], z + out * d[2], HEAD), value))
+        grid.append(row)
+    top = builder._add_vert(0, 1.743 + lift(math.pi / 2, 1, 0, len(rows)), -.014, HEAD)
+
+    def face(vs):
+        f = builder.bm.faces.new([v for v, _ in vs])
+        f.smooth = True
+        for loop, (_, value) in zip(f.loops, vs):
+            loop[builder.col] = hex_rgba_linear(WHITE, value)
+    for lo, hi in zip(grid, grid[1:]):
+        for i in range(segments):
+            k = (i + 1) % segments
+            face((lo[i], lo[k], hi[k], hi[i]))
+    crown = rows[-1][1]
+    for i in range(segments):
+        face((grid[-1][i], grid[-1][(i + 1) % segments], (top, crown)))
+    return builder
+
+
+HEAD_CENTRE = (0, 1.615, -.008)
+
+
+def crown(t):
+    """Hair volume from the edge (0) to the crown (1), so the top rounds off instead of closing to a point."""
+    return math.sin(math.pi * t / 2)
+
+
+def hair_swept(profile):
+    """Short sides and a quiff lifted at the front and swept back over the crown, streaked front to back."""
+    def edge(a):
+        front, back = max(0, math.sin(a)), max(0, -math.sin(a))
+        return 1.630 + .048 * front ** .55 - .036 * back - .012 * abs(math.cos(a))
+
+    def lift(a, t, i, k):
+        front = max(0, math.sin(a))
+        return .004 + crown(t) * .010 + .020 * front ** 2 * math.sin(math.pi * min(1, t * 1.4))
+    return hair_shell("Hair_Swept", profile, edge, lambda a: 1.751, lift,
+                      ((0, .78), (.25, .88), (.55, .98), (.8, 1), (1, .93)),
+                      shade=lambda a, t, i, k: .9 if i % 2 and t > .1 else 1)
+
+
+def hair_parted(profile):
+    """A side part on the left of the crown, shown as a dark line; the fuller right side falls lower across the brow."""
+    part = math.radians(58)
+
+    def near(a):
+        d = (a - part + math.pi) % math.tau - math.pi
+        return math.exp(-(d / .2) ** 2)
+
+    def edge(a):
+        front, back = max(0, math.sin(a)), max(0, -math.sin(a))
+        return 1.627 + .046 * front ** .55 - .038 * back - .012 * abs(math.cos(a)) - .014 * front * max(0, -math.cos(a))
+
+    def lift(a, t, i, k):
+        out = .004 + crown(t) * (.010 + .006 * max(0, -math.cos(a)))
+        return out * (1 - .8 * near(a) * smoothstep(.45, .8, t) * (1 - smoothstep(.85, 1, t)))
+    return hair_shell("Hair_Parted", profile, edge, lambda a: 1.751, lift,
+                      ((0, .78), (.22, .88), (.55, .99), (.82, .95), (1, .92)),
+                      shade=lambda a, t, i, k: 1 - .45 * near(a) * smoothstep(.4, .7, t))
+
+
+def hair_bob(profile):
+    """A chin-length bob: a hem at the jaw at the sides and back that rises to a fringe at the brow, hanging straight
+    from the head's widest row so the face stays open."""
+    def edge(a):
+        return 1.562 + .106 * smoothstep(.2, .72, math.sin(a))
+    return hair_shell("Hair_Bob", profile, edge, lambda a: 1.751,
+                      lambda a, t, i, k: .009 + .013 * (1 - t) ** 2 + crown(t) * .006,
+                      ((0, .70), (.12, .82), (.34, .93), (.6, 1), (.84, .97), (1, .92)), hang=1.623)
+
+
+def hair_curly(profile):
+    """Close curls: a cap quilted into knots, alternate vertices raised and lit, the rest set back and shaded (baked
+    occlusion). The knots fade out at the hairline so it stays clean."""
+    def edge(a):
+        front, back = max(0, math.sin(a)), max(0, -math.sin(a))
+        return 1.632 + .042 * front ** .6 - .034 * back - .010 * abs(math.cos(a))
+
+    def knot(i, k):
+        return (i + k) % 2 == 0
+
+    def lift(a, t, i, k):
+        return .006 + crown(t) * .012 + (.013 * smoothstep(0, .3, t) if knot(i, k) else 0)
+    rows = tuple((t, .9) for t in (0, .16, .33, .5, .67, .84))
+    return hair_shell("Hair_Curly", profile, edge, lambda a: 1.756, lift, rows, segments=20,
+                      shade=lambda a, t, i, k: 1 if knot(i, k) and t > 0 else .66)
+
+
 def top(profile, style):
     builder = SkinnedMeshBuilder(style)
     outer = style == "Outer_Overshirt"
@@ -125,6 +258,8 @@ def top(profile, style):
                 continue
             k = (i + 1) % 16
             shade = (.19 if row % 2 else 1) if stripe else (.83 if outer and i in (2, 5) else .99)
+            if i == 3 and "Polo" in style and row >= 5:
+                shade = .84
             color = profile["top"] if style == "Top_Default_Inner" else WHITE
             colored_face(builder, (a[i], a[k], b[k], b[i]), color, shade)
 
@@ -213,11 +348,233 @@ def striped_tee(profile):
     return builder
 
 
+def shade_faces(builder, shade, keep):
+    """Set the vertex colour of every face for which keep(face, weights) holds (white, darkened by shade)."""
+    weights = dict(zip(builder.bm.verts, builder.weights))
+    for face in builder.bm.faces:
+        if keep(face, [weights[v] for v in face.verts]):
+            for loop in face.loops:
+                loop[builder.col] = hex_rgba_linear(WHITE, shade)
+
+
+def placket_face(face, top=0.0):
+    """A face just right of the front centre line, at or above height top: the button placket."""
+    x, y, z = gltf_center(face)
+    return 0 < x < .035 and z > 0 and y >= top
+
+
+def gltf_center(face):
+    c = face.calc_center_median()
+    return c.x, c.z, -c.y
+
+
+def lay_collar(builder, profile, front=62, shade=.9):
+    """A flat collar on the foundation shirt's yoke: its inner edge stands just off the neck row (1.430 m), its outer
+    edge lies just outside the 1.416 row, and it opens at the front from `front` degrees either side of centre, where
+    the outer edge drops into a point. Weighted as the shirt rows it lies on."""
+    neck = profile["neck"] + .013
+    orx, orz, ocz = profile["shoulder"] * .69, .063, -.010
+    for sign, tag in SIDES:
+        inner, outer = [], []
+        steps = [-90 + (front + 90) * k / 7 for k in range(8)]
+        for k, deg in enumerate(steps):
+            a = math.radians(deg)
+            inner.append(builder._add_vert(sign * (neck + .010) * math.cos(a), 1.444, -.012 + (.063) * math.sin(a),
+                                           {"Chest": .69, "Neck": .31}))
+            # The front point drops onto the chest, between the 1.416 and 1.373 rows.
+            y, t = (1.389, .63) if k == 7 else (1.419, 0)
+            rx, rz, cz = (lo + (hi - lo) * t for lo, hi in ((orx, profile["shoulder"]), (orz, .074), (ocz, -.004)))
+            outer.append(builder._add_vert(sign * (rx + .008) * math.cos(a), y, cz + (rz + .008) * math.sin(a),
+                                           {"Chest": .95, "Neck": .05} if k < 7 else {"Chest": .89, "Neck": .03,
+                                                                                      "Shoulder.L": .04, "Shoulder.R": .04}))
+        for k in range(7):
+            quad = (inner[k], inner[k + 1], outer[k + 1], outer[k]) if sign > 0 else (inner[k + 1], inner[k], outer[k], outer[k + 1])
+            colored_face(builder, quad, WHITE, shade if k < 6 else shade - .04)
+
+
+def camp_shirt(profile):
+    """A short-sleeved camp-collar shirt on the foundation shirt's surface: a flat open collar and banded sleeve ends."""
+    from humanoid_kit import shirt_surface
+    builder = shirt_surface({**profile, "top": WHITE})
+    builder.name = "Top_Camp"
+    shade_faces(builder, .97, lambda f, w: True)
+    shade_faces(builder, .86, lambda f, w: all(x.get(k) == 1 for x in w for k in x if k.startswith("UpperArm")) and any(k.startswith("UpperArm") for x in w for k in x))
+    lay_collar(builder, profile, shade=.80)
+    return builder
+
+
+def polo(profile):
+    """A polo on the foundation shirt's surface: a ribbed collar band that turns down, a short placket and ribbed cuffs."""
+    from humanoid_kit import shirt_surface
+    builder = shirt_surface({**profile, "top": WHITE})
+    builder.name = "Top_Polo"
+    shade_faces(builder, .97, lambda f, w: True)
+    shade_faces(builder, .82, lambda f, w: placket_face(f, 1.30))
+    shade_faces(builder, .80, lambda f, w: all(x.get(k) == 1 for x in w for k in x if k.startswith("UpperArm")) and any(k.startswith("UpperArm") for x in w for k in x))
+    neck = profile["neck"] + .013
+    band = [(1.432, .004, .78), (1.462, .007, .92), (1.441, .017, .84)]
+    rows = []
+    for y, grow, _ in band:
+        # Twelve columns; the two at the front centre are left open for the placket.
+        rows.append([builder._add_vert((neck + grow) * math.cos(a), y, -.012 + (.053 + grow) * math.sin(a),
+                                       {"Chest": .55, "Neck": .45} if y > 1.45 else {"Chest": .65, "Neck": .35})
+                     for a in (i * math.tau / 12 for i in range(12))])
+    for (a, b), (_, _, shade) in zip(zip(rows, rows[1:]), band[1:]):
+        for i in range(12):
+            if i in (2, 3):
+                continue
+            k = (i + 1) % 12
+            colored_face(builder, (a[i], a[k], b[k], b[i]), WHITE, shade)
+    return builder
+
+
+def sleeveless(profile):
+    """A sleeveless coastal top: the foundation shirt's surface cut at each sleeve's root on the shoulder point,
+    the open armhole edged in a darker binding."""
+    from humanoid_kit import shirt_surface
+    builder = shirt_surface({**profile, "top": WHITE}, sleeve_rings=1)
+    builder.name = "Top_Sleeveless"
+    edge = {v for _, _, sleeve, _ in builder.armholes for v in sleeve[-1]}
+    order = {v: k for k, v in enumerate(builder.bm.verts)}
+    for v in builder.bm.verts:
+        # Take the sides in under the armholes, clear of the bare arm's inner side.
+        if any(abs(v.co.z - y) < 1e-4 for y in (1.225, 1.305)) and not any(k.startswith("UpperArm") for k in builder.weights[order[v]]):
+            v.co.x *= 1 - SLEEVELESS_SIDE
+    for sign, tag, sleeve, angles in builder.armholes:
+        for v, a in zip(sleeve[-1], angles):
+            builder.weights[order[v]] = armhole_weights(tag, a)
+    shade_faces(builder, .97, lambda f, w: True)
+    shade_faces(builder, .84, lambda f, w: any(v in edge for v in f.verts))
+    return builder
+
+
+def armhole_weights(tag, a):
+    """The sleeveless armhole's ring at angle a around the arm: the armpit side (cos a -1) follows the chest more."""
+    m = (1 - math.cos(a)) / 2
+    arm = .87 - ARMHOLE_MEDIAL * m
+    return {f"UpperArm.{tag}": arm, f"Shoulder.{tag}": .13, "Chest": .87 - arm} if m else {f"UpperArm.{tag}": .87, f"Shoulder.{tag}": .13}
+
+
+def shoulders(profile):
+    """The bare upper arm under the sleeveless top: a skin sleeve from just inside the armhole's ring (its weights
+    too) over the arm skin's top two rings. Along it the arm takes over, later on the armpit side,
+    so under a raised arm the armpit stretches with the chest instead of folding into the top."""
+    builder = SkinnedMeshBuilder("Skin_Shoulders")
+    p = profile["arm"]
+    from humanoid_kit import shirt_surface
+    for sign, tag, _, angles in shirt_surface(profile, sleeve_rings=1).armholes:
+        u, f = f"UpperArm.{tag}", f"Forearm.{tag}"
+        def inset(a):
+            # Deeper at the armpit (cos a -1), where the top's root band folds back to the torso's side.
+            return PATCH_INSET[0] + PATCH_INSET[1] * ((1 - math.cos(a)) / 2) ** 1.5
+        top = [(sign * (.190 + .79 * (.047 * p - inset(a)) * math.cos(a)), 1.339 + .61 * (.047 * p - inset(a)) * math.cos(a),
+                -.003 + (.053 * p - inset(a)) * math.sin(a)) for a in angles]
+        # Then just outside the arm skin's top two rings, so its top (shaded as a capped end) stays covered. It ends
+        # open at the second ring, with that ring's weights.
+        arm_rings = [[(sign * (x + (rx * p + grow) * math.cos(a)), y, z + (rz * p + grow) * math.sin(a)) for a in angles]
+                     for x, y, z, rx, rz, grow in ((.197, 1.275, -.003, .032, .034, PATCH_OVER),
+                                                   (.210, 1.197, -.010, .032, .032, PATCH_OVER))]
+        rows = []
+        for t, ring_ in zip(PATCH_RINGS, [top] + arm_rings):
+            row = []
+            for point, angle in zip(ring_, angles):
+                m = (1 - math.cos(angle)) / 2
+                start = armhole_weights(tag, angle)
+                arm = smoothstep(.3 * m, .6 + .35 * m, t) if t else 0
+                weights = {k: w * (1 - arm) for k, w in start.items()}
+                weights[u] += arm
+                if t == 1:
+                    weights = {u: .9, f: .1}
+                row.append(builder._add_vert(*point, weights))
+            rows.append(row)
+        for a, b in zip(rows, rows[1:]):
+            for i in range(len(a)):
+                k = (i + 1) % len(a)
+                colored_face(builder, (a[i], a[k], b[k], b[i]), profile["skin"])
+    return builder
+
+
 def shorts(profile):
     # Reuse the welded pelvis and both thighs from the foundation topology.
     from humanoid_kit import pants_surface
     builder = pants_surface({**profile, "bottom": WHITE}, short=True)
     builder.name = "Bottom_Shorts"
+    return builder
+
+
+def chinos(profile):
+    """The foundation trousers' surface, ending at the same height in a wider turned-up cuff."""
+    from humanoid_kit import pants_surface
+    builder = pants_surface({**profile, "bottom": WHITE}, hem=lambda thigh, shin, foot: (
+        (.126, .101, -.008, .040, .043, {shin: .78, foot: .22}),
+        (.104, .101, -.008, .041, .044, {shin: .73, foot: .27}),
+    ))
+    builder.name = "Bottom_Chinos"
+    shade_faces(builder, .97, lambda f, w: True)
+    shade_faces(builder, .84, lambda f, w: gltf_center(f)[1] < .126)
+    return builder
+
+
+def skirt(profile):
+    """The coastal skirt: an A-line on the trousers' waist rows to a hem just above the knee, a little lower at the
+    back, with an inner lip at the hem and a dark disc closing it under the hips. Lower down it follows the thighs,
+    each side its own."""
+    builder = SkinnedMeshBuilder("Bottom_Skirt")
+    hip, waist = profile["hip"], profile["waist"]
+    body = .158  # the lower rows hang from both thighs side by side, not from the hips
+    rows = [grid_ring(builder, (0, y, z), (width, depth), 16, weights) for y, z, width, depth, weights in (
+        (.981, -.008, waist + .004, .074, {"Hips": .82, "Spine": .18}),
+        (.945, -.007, hip - .013, .085, {"Hips": 1}),
+        (.893, -.006, hip - .008, .095, {"Hips": 1}),
+    )]
+    hem = SKIRT_HEM
+    inner = []
+    # Row height, extra half-width over the hips, front and back extent (z), and the thighs' share of its weights, as
+    # the trousers' legs blend from the hips. The back stays close to the trousers' line, so a seated skirt does not
+    # hang below the thighs; the room for a striding thigh is at the front.
+    for y, flare, front, back, leg in ((.80, hip - body - .010, .080, -.092, .40), (.70, .002, .082, -.086, .85),
+                                       (.62, .008, .086, -.074, 1), (hem, .020, .090, -.068, 1), (hem + .012, .012, .086, -.064, 1)):
+        ring_ = []
+        for i in range(16):
+            a = i * math.tau / 16
+            # Squared off (a superellipse), to clear the fronts and backs of both thighs side by side.
+            c, s_ = (math.copysign(abs(f(a)) ** SKIRT_SQUARE, f(a)) for f in (math.cos, math.sin))
+            x, z = c * (body + flare), s_ * (front if s_ > 0 else -back)
+            yy = y - SKIRT_BACK * max(0.0, -math.sin(a)) if y <= hem + .012 else y
+            # Each thigh owns the skirt over it; only the gap between them blends.
+            left = smoothstep(-SKIRT_SPLIT, SKIRT_SPLIT, x)
+            share = leg
+            if y == .80:
+                # Less at the sides, where the hands hang beside the hips, but not round the back, which sits on the seat.
+                share *= 1 - SKIRT_SIDE_EASE * math.cos(a) ** 2 * smoothstep(-.7, -.3, math.sin(a))
+            weights = {k: w for k, w in (("Hips", 1 - share), ("Thigh.L", share * left), ("Thigh.R", share * (1 - left)))
+                       if w > 1e-4}
+            ring_.append(builder._add_vert(x, yy, z, weights))
+            if y == hem:
+                # The lip's own copy of the hem, so the inside of the lip does not pull the hem's outer normals in.
+                inner.append(builder._add_vert(x, yy, z, weights))
+        rows.append(ring_)
+    *body_rows, lip = rows
+    join_rings(builder, body_rows, WHITE)
+    cap(builder, rows[0], WHITE)
+    colored_face(builder, rows[2][::-1], WHITE, .30)
+    for i in range(16):
+        k = (i + 1) % 16
+        colored_face(builder, (inner[i], inner[k], lip[k], lip[i]), WHITE, .72)
+    return builder
+
+
+def thighs(profile):
+    """Bare thighs under the skirt: from the leg patch's top ring (y .607) up into the skirt, where its dark closing
+    disc hides the rest."""
+    builder = SkinnedMeshBuilder("Skin_Thighs")
+    for sign, tag in SIDES:
+        thigh = f"Thigh.{tag}"
+        # The top ring has the skirt's weights at its height, so the two move together.
+        builder.add_ring_loft([ring(sign * x, y, z, rx * profile["leg"], rz * profile["leg"], 10, weights)
+                               for y, x, z, rx, rz, weights in ((.607, .100, .005, .045, .049, {thigh: 1}),
+                                                                (.70, .099, .000, .052, .056, {"Hips": .15, thigh: .85}))],
+                              profile["skin"], cap_top=False, cap_bottom=False)
     return builder
 
 
@@ -262,15 +619,46 @@ def loafers(profile):
     return builder
 
 
+def low_shoe(profile, name, sole, upper):
+    """A low shoe per foot: a sole loft from the ground (y, rx, rz, shade; Foot only) and an upper from the sole's
+    top ring to an open collar (y, z, rx, rz, Foot weight, shade). The collar is the rest of its weight on the Shin."""
+    builder = SkinnedMeshBuilder(name)
+    for sign, tag in SIDES:
+        s, f = (f"{b}.{tag}" for b in ("Shin", "Foot"))
+        p = profile["shoe"]
+        base = [ring(sign * .101, y, .050 * p, rx * p, rz * p, 10, {f: 1}, value) for y, rx, rz, value in sole]
+        builder.add_ring_loft(base, WHITE, cap_top=False)
+        builder.add_ring_loft([base[-1], *[
+            ring(sign * .101, y, z * p, rx * p, rz * p, 10, {f: w, s: 1 - w} if w < 1 else {f: 1}, value)
+            for y, z, rx, rz, w, value in upper]], WHITE, cap_bottom=False, cap_top=False)
+    return builder
+
+
+def sneakers(profile):
+    """Low-top sneakers: a deep cupsole lit pale against a darker upper, and a padded collar just under the ankle."""
+    return low_shoe(profile, "Shoes_Sneakers",
+                    ((0, .043, .111, .70), (.017, .045, .113, 1), (.031, .044, .112, 1)),
+                    ((.046, .041, .041, .097, 1, .62), (.061, .022, .038, .072, .9, .60), (.076, -.006, .030, .036, .6, .50)))
+
+
+def boat_shoes(profile):
+    """Boat shoes: a thin sole, a moccasin upper and a darker lace rim round the low collar."""
+    return low_shoe(profile, "Shoes_Boat",
+                    ((0, .041, .108, .55), (.012, .042, .109, .74)),
+                    ((.031, .045, .040, .101, 1, 1), (.049, .025, .037, .072, .94, .93), (.066, -.006, .028, .034, .62, .70)))
+
+
 def build(body, out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     profile = PROFILES[body]
     rig = create_armature()
     for builder, rough in [
-        (hair(profile, False), .74), (hair(profile, True), .74),
-        (striped_tee(profile), .89),
-        *[(top(profile, style), .89) for style in ("Top_Breton_Inner", "Top_Default_Inner", "Outer_Overshirt")],
-        (shorts(profile), .87), (loafers(profile), .80), (legs(profile, False), .67), (legs(profile, True), .67),
+        (hair(profile, False), .74), (hair(profile, True), .74), (hair_swept(profile), .72), (hair_parted(profile), .74),
+        (hair_bob(profile), .70), (hair_curly(profile), .82),
+        (striped_tee(profile), .89), (camp_shirt(profile), .86), (polo(profile), .9), (sleeveless(profile), .88),
+        *[(top(profile, style), .89) for style in ("Top_Breton_Inner", "Top_Camp_Inner", "Top_Polo_Inner", "Top_Sleeveless_Inner",
+                                                   "Top_Default_Inner", "Outer_Overshirt")],
+        (shorts(profile), .87), (chinos(profile), .88), (skirt(profile), .86), (loafers(profile), .80), (sneakers(profile), .78), (boat_shoes(profile), .74), (legs(profile, False), .67), (legs(profile, True), .67), (shoulders(profile), .67), (thighs(profile), .67),
     ]:
         finish(builder, rig, rough)
     out.mkdir(parents=True, exist_ok=True)
