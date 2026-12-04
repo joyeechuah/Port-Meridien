@@ -22,7 +22,7 @@ const appearance = {
 };
 const future = { extras: { note: "coast 🌊", pieces: [3, true, null] }, v: 9, body: "new-body", outfit: { hair: "unknown-hair" } };
 
-function game(raw = null) {
+function game(raw = null, withoutHasOwn = false) {
   const storage = { disk: raw, limit: Infinity, tries: [], now: 1000 };
   const globals = {
     TextEncoder,
@@ -53,6 +53,7 @@ function game(raw = null) {
   };
   const context = vm.createContext(globals);
   const run = (source) => vm.runInContext(source, context);
+  if (withoutHasOwn) run("Object.hasOwn = undefined");
   run(bootSource);
   run(restoreSource);
   run(payloadSource);
@@ -249,4 +250,20 @@ test("a retained appearance uses the existing ownership prompt before upload to 
   const withAppearance = game(JSON.stringify({ v: 3, char2: future }));
   expect(withAppearance.run("CL = { other: true }; clReconcile(null); CL.pick")).toEqual({ doc: null, cloud: null });
   expect(withAppearance.run("CL = { other: false }; clReconcile(null)")).toBe("uploaded");
+});
+
+test("save and cloud ownership checks work when Object.hasOwn is missing", () => {
+  const original = game(legacy, true);
+  expect(original.run("persist()")).toBe(2);
+  expect(createHash("sha256").update(original.storage.disk).digest("hex"))
+    .toBe("1d6116949c7580ba3fc52b300ef124a85e6d75a5ba0a49b8445678780dfeaf55");
+  expect(original.run("persistFull()")).toBe(2);
+
+  const fresh = game(null, true);
+  expect(fresh.run("clFresh(save)")).toBe(true);
+  const existing = game(JSON.stringify({ ...oldSave, char2: future }), true);
+  expect(existing.run("clFresh(save)")).toBe(false);
+  expect(existing.run("persist()")).toBe(2);
+  expect(existing.run("persistFull()")).toBe(2);
+  expect(JSON.parse(existing.storage.disk).char2).toEqual(future);
 });

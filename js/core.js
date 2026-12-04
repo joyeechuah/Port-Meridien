@@ -342,7 +342,7 @@ function char2Object(value) {
 // record is as opaque to those callers as a record from a future version.
 /** @param {any} raw */
 function char2StorageJSON(raw) {
-  if (!char2Object(raw) || !Object.hasOwn(raw, "v") || !Number.isSafeInteger(raw.v) || raw.v < 1) return null;
+  if (!char2Object(raw) || !Object.prototype.hasOwnProperty.call(raw, "v") || !Number.isSafeInteger(raw.v) || raw.v < 1) return null;
   try {
     const json = JSON.stringify(raw, (key, value) => {
       if (CHAR2_UNSAFE_KEYS.has(key) || (typeof value === "number" && !Number.isFinite(value))) {
@@ -418,7 +418,7 @@ function char2FromLegacy(snapshot, recipes) {
   const existing = char2Clean(snapshot.char2);
   if (existing) return existing;
   const outfit = snapshot.outfit;
-  return OUTFITS.some(item => item.id === outfit) && Object.hasOwn(recipes, outfit) ? char2Complete(recipes[outfit]) : null;
+  return OUTFITS.some(item => item.id === outfit) && Object.prototype.hasOwnProperty.call(recipes, outfit) ? char2Complete(recipes[outfit]) : null;
 }
 
 /**
@@ -470,7 +470,7 @@ try{
   if(s&&typeof s==="object"&&!Array.isArray(s)){
     // Only known fields enter the save. The appearance envelope is the one opaque field we carry.
     const old=!s.v;loadedV=+s.v||0;for(const k of Object.keys(save))if(Object.prototype.hasOwnProperty.call(s,k))save[k]=s[k];
-    if(Object.hasOwn(s,"char2")&&char2StorageJSON(s.char2)!==null)Object.assign(save,{char2:s.char2});
+    if(Object.prototype.hasOwnProperty.call(s,"char2")&&char2StorageJSON(s.char2)!==null)Object.assign(save,{char2:s.char2});
     if(old&&Array.isArray(save.owned)){save.v=2;STARTERS.forEach(id=>{if(!save.owned.includes(id))save.owned.push(id)});save.cr=Math.max(+save.cr||0,60000)}
   }
 }catch(e){}
@@ -577,7 +577,7 @@ function saveWrite(snapshot=save, restoring=false){
   const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
   const put=o=>{
     const stored=Object.assign({},o,{gen});
-    if(Object.hasOwn(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
+    if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;saveRaw=null;
   };
   if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
@@ -589,7 +589,7 @@ function saveWriteFull(snapshot=save){
   const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
   try{
     const stored=/** @type {typeof save & {char2?: unknown}} */ (Object.assign({},snapshot,{gen}));
-    if(Object.hasOwn(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
+    if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;saveRaw=null;SAVE.liteUntil=0;return 2;
   }
   catch{return 0}
