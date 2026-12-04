@@ -37,8 +37,15 @@ OUTER_SIDE = (.012, -.002, -.010, -.010, 0, .012, .023, .023, .023)
 # The overshirt's side-panel rows under each armhole (TORSO row, UpperArm "u" and Shoulder "s" weight; the rest
 # Chest), the share of that blend at the front corner column, and its sleeve root's UpperArm and Shoulder weight.
 OUTER_UNDERARM = ((3, {"u": .1}), (4, {"u": .45}), (5, {"u": .65, "s": .10}))
-OUTER_FRONT = .5
+# The front corner column's share of that blend, per row (row 5 follows the arm more, so an arm raised forward lifts
+# it clear of the armhole's front instead of into it).
+OUTER_FRONT = {3: .5, 4: .5, 5: .73}
 OUTER_ROOT = (.50, .10)
+# The lower half of the sleeve's first two rings is reshaped so the armpit is not a deep fold that collapses into the
+# chest panel when the arm is raised forward, per ring: outward, down (per body: the fem ring is smaller) and spread
+# front and back, each times how far round towards the armpit the ring is. The root ring moves out of the torso; the
+# next ring moves in and widens, so the arm stays clear of the sleeve's inside below the armhole.
+OUTER_ARMPIT = ((.030, {"masc": -.005, "fem": .005}, .010), (-.006, {"masc": 0, "fem": 0}, .016))
 # How far the inner tops' panel side edges are drawn in, clear of the overshirt's underarm blend.
 INNER_EDGE = .8
 # The skin patches' lowest ring, inside the shoe below the low shoes' collar: y, x, z, rx, rz, and its Foot weight.
@@ -286,7 +293,7 @@ def top(profile, style):
             # Less at the front corner column, which also edges the inner top's front panel.
             for row, blend in OUTER_UNDERARM:
                 for i in indices:
-                    share = OUTER_FRONT if math.sin(i * math.tau / 16) > .5 else 1
+                    share = OUTER_FRONT[row] if math.sin(i * math.tau / 16) > .5 else 1
                     builder.weights[order[rows[row][i]]] = {"Chest": 1 - share * sum(blend.values()),
                                                             **{dict(u=u, s=s)[k]: share * w for k, w in blend.items()}}
         angles = [math.atan2(-v.co.y + .004, (v.co.z - 1.355) * .85) for v in border]
@@ -302,11 +309,18 @@ def top(profile, style):
                 (.221, 1.121, .040, .041, {u: .40, f: .60}),
             ]
         shell = [border]
-        for x, y, width, depth, weights in sleeve_rows:
+        body = next(name for name, values in PROFILES.items() if values is profile)
+        for r, (x, y, width, depth, weights) in enumerate(sleeve_rows):
             p = profile["arm"]
-            shell.append([builder._add_vert(sign * (x + .79 * width * p * math.cos(a)),
-                                            y + .61 * width * p * math.cos(a),
-                                            -.005 + depth * p * math.sin(a), weights) for a in angles])
+            ring_ = []
+            for a in angles:
+                out, down, spread = OUTER_ARMPIT[r] if outer and r < len(OUTER_ARMPIT) else (0, {body: 0}, 0)
+                low = max(0.0, -math.cos(a))
+                ring_.append(builder._add_vert(sign * (x + .79 * width * p * math.cos(a) + out * low),
+                                               y + .61 * width * p * math.cos(a) + down[body] * low,
+                                               -.005 + depth * p * math.sin(a) + spread * low * math.sin(a),
+                                               weights))
+            shell.append(ring_)
         for k, (a, b) in enumerate(zip(shell, shell[1:])):
             shade = .78 if outer and k == len(shell) - 2 else (.25 if stripe and k % 2 == 1 else .98)
             for i, v in enumerate(a):
