@@ -328,6 +328,128 @@ function postcardsClean(raw){
   const ids=new Set(raw.slice(0,64));
   return POSTCARDS.filter(card=>ids.has(card.id)).map(card=>card.id);
 }
+const CHAR2_SLOTS = ["hair", "top", "outer", "bottom", "shoes"];
+const CHAR2_SHIRTS = new Set(["default", "light", "dark", "coral"]);
+const CHAR2_UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const CHAR2_MAX_BYTES = 2048;
+
+/** @param {unknown} value */
+function char2Object(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Boot and both snapshot writers use only this envelope check. In particular, a v1
+// record is as opaque to those callers as a record from a future version.
+/** @param {any} raw */
+function char2StorageJSON(raw) {
+  if (!char2Object(raw) || !Object.prototype.hasOwnProperty.call(raw, "v") || !Number.isSafeInteger(raw.v) || raw.v < 1) return null;
+  try {
+    const json = JSON.stringify(raw, (key, value) => {
+      if (CHAR2_UNSAFE_KEYS.has(key) || (typeof value === "number" && !Number.isFinite(value))) {
+        throw new TypeError("Invalid appearance JSON");
+      }
+      return value;
+    });
+    if (!json || json.length > CHAR2_MAX_BYTES || new TextEncoder().encode(json).length > CHAR2_MAX_BYTES) return null;
+    return json;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {unknown} value */
+function char2Id(value) {
+  return typeof value === "string" && /^[a-z][a-z0-9_-]{0,23}$/.test(value) && !CHAR2_UNSAFE_KEYS.has(value);
+}
+
+/** @param {any} raw */
+function char2Clean(raw) {
+  const json = char2StorageJSON(raw);
+  if (json === null) return null;
+  const record = JSON.parse(json);
+  if (record.v !== 1) return record;
+  if (record.body !== "masc" && record.body !== "fem") delete record.body;
+  if (!CHAR2_SHIRTS.has(record.shirt)) delete record.shirt;
+  if (!char2Object(record.outfit)) delete record.outfit;
+  if (!char2Object(record.colors)) delete record.colors;
+  for (const slot of CHAR2_SLOTS) {
+    if (record.outfit) {
+      const style = record.outfit[slot];
+      if (!char2Id(style) || (slot === "outer" ? style === "default" : style === "none")) {
+        delete record.outfit[slot];
+      }
+    }
+    if (record.colors && !char2Id(record.colors[slot])) delete record.colors[slot];
+  }
+  return record;
+}
+
+/**
+ * @param {any} raw
+ * @param {{styles: Record<string, Set<string>>, colors: Set<string>, fallback: {body: string, shirt: string, outfit: Record<string, string>, colors: Record<string, string>}}} availability
+ */
+function char2ResolveForRender(raw, { styles, colors, fallback }) {
+  const record = char2Clean(raw);
+  if (record?.v !== 1) return null;
+  const outfit = {}, resolvedColors = {};
+  for (const slot of CHAR2_SLOTS) {
+    const style = record.outfit?.[slot];
+    const color = record.colors?.[slot];
+    const baseStyle = slot === "outer" ? "none" : "default";
+    outfit[slot] = style === baseStyle || styles[slot]?.has(style) ? style : fallback.outfit[slot];
+    resolvedColors[slot] = color === "default" || colors.has(color) ? color : fallback.colors[slot];
+  }
+  return { v: 1, body: record.body ?? fallback.body, shirt: record.shirt ?? fallback.shirt, outfit, colors: resolvedColors };
+}
+
+/** @param {any} raw */
+function char2Complete(raw) {
+  const record = char2Clean(raw);
+  if (record?.v !== 1 || !record.body || !record.shirt ||
+      !CHAR2_SLOTS.every(slot => record.outfit?.[slot] && record.colors?.[slot])) return null;
+  return record;
+}
+
+/**
+ * @param {{outfit: string, char2?: unknown}} snapshot
+ * @param {Record<string, unknown>} recipes
+ */
+function char2FromLegacy(snapshot, recipes) {
+  const existing = char2Clean(snapshot.char2);
+  if (existing) return existing;
+  const outfit = snapshot.outfit;
+  return OUTFITS.some(item => item.id === outfit) && Object.prototype.hasOwnProperty.call(recipes, outfit) ? char2Complete(recipes[outfit]) : null;
+}
+
+/**
+ * @template {{char2?: unknown}} T
+ * @param {T} snapshot
+ * @param {unknown} appearance
+ */
+function buildChar2Candidate(snapshot, appearance) {
+  const next = char2Complete(appearance);
+  const existing = char2Clean(snapshot.char2);
+  if (!next || (existing && existing.v !== 1)) return null;
+  const char2 = {
+    ...existing,
+    ...next,
+    outfit: { ...existing?.outfit, ...next.outfit },
+    colors: { ...existing?.colors, ...next.colors },
+  };
+  return char2StorageJSON(char2) === null ? null : { ...snapshot, char2 };
+}
+
+/** @param {unknown} appearance */
+function commitChar2Appearance(appearance) {
+  if (tabIdle || CL?.applying) return "blocked";
+  const candidate = buildChar2Candidate(/** @type {typeof save & {char2?: unknown}} */ (save), appearance);
+  if (!candidate) return "invalid";
+  if (!saveWriteFull(candidate)) return "storage";
+  Object.assign(save, { char2: candidate.char2 });
+  SAVE.ok = true;
+  return "saved";
+}
+
 const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gifted:/** @type {number[]} */ ([]),traits:traitsClean(null),aspire:{v:1,claimed:{}},wants:wantsClean(null),home:{v:1,wall:"plaster",floor:"oak",items:[]},homeWait:{snack:0,play:0},work:workClean(null),v:2,outfit:"palms",nick:"",cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",armed:false,flash:true,violence:1,mods:{},rel:{},skills:skillsClean(null),photoDay:photoDayClean(null),needs:Object.assign({v:1},NEEDS_START)};
 let loadedV=0;
 // the save as this browser stored it, read as the game starts: until a save is written here, a backup's note of what
@@ -346,8 +468,9 @@ try{
   saveRaw=localStorage.getItem(SAVE_KEY);
   const s=JSON.parse(saveRaw||"null");
   if(s&&typeof s==="object"&&!Array.isArray(s)){
-    // only the fields the game knows, so stray keys in storage can't add anything to the save
+    // Only known fields enter the save. The appearance envelope is the one opaque field we carry.
     const old=!s.v;loadedV=+s.v||0;for(const k of Object.keys(save))if(Object.prototype.hasOwnProperty.call(s,k))save[k]=s[k];
+    if(Object.prototype.hasOwnProperty.call(s,"char2")&&char2StorageJSON(s.char2)!==null)Object.assign(save,{char2:s.char2});
     if(old&&Array.isArray(save.owned)){save.v=2;STARTERS.forEach(id=>{if(!save.owned.includes(id))save.owned.push(id)});save.cr=Math.max(+save.cr||0,60000)}
   }
 }catch(e){}
@@ -451,7 +574,12 @@ const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:save.gen,bootProg:""};
 // (an account's progress being restored, js/screens.js clApply, is tried whole first whatever the five minutes say,
 // and doesn't start them: it isn't the save the game goes on writing)
 function saveWrite(snapshot=save, restoring=false){
-  const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1),put=o=>{localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({},o,{gen})));SAVE.gen=save.gen=gen;saveRaw=null};
+  const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
+  const put=o=>{
+    const stored=Object.assign({},o,{gen});
+    if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
+    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;saveRaw=null;
+  };
   if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
   return 0}
@@ -459,7 +587,11 @@ const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined
 // Full-only save helpers (kept outside the function persist()..const paintOf VM slice): never strip on-disk ghosts or schedule cloud sync on failure.
 function saveWriteFull(snapshot=save){
   const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({},snapshot,{gen})));SAVE.gen=save.gen=gen;saveRaw=null;SAVE.liteUntil=0;return 2}
+  try{
+    const stored=/** @type {typeof save & {char2?: unknown}} */ (Object.assign({},snapshot,{gen}));
+    if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
+    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;saveRaw=null;SAVE.liteUntil=0;return 2;
+  }
   catch{return 0}
 }
 function persistFull(){
