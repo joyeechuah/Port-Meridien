@@ -110,6 +110,15 @@ def quantize(data):
             for name, index in prim["attributes"].items():
                 if name in ENCODE:
                     plan[index] = name
+    # A weight that becomes a zero byte keeps no joint: its joint index is set to 0, as the glTF validator expects.
+    joints = {}
+    for mesh in doc["meshes"]:
+        for prim in mesh["primitives"]:
+            at = prim["attributes"]
+            if at.get("WEIGHTS_0") in plan and "JOINTS_0" in at:
+                weights = [weight_bytes(t) for t in values(doc, blob, at["WEIGHTS_0"])]
+                joints[at["JOINTS_0"]] = [tuple(j if w else 0 for j, w in zip(js, ws))
+                                          for js, ws in zip(values(doc, blob, at["JOINTS_0"]), weights)]
     if (len({a["bufferView"] for a in doc["accessors"]}) != len(doc["accessors"])
             or len(doc["accessors"]) != len(doc["bufferViews"]) or any(a.get("byteOffset") for a in doc["accessors"])):
         raise ValueError("Expected one buffer view per accessor")
@@ -133,6 +142,11 @@ def quantize(data):
                 raise ValueError(f"Accessor {index} is already interleaved")
             start = old.get("byteOffset", 0)
             chunk = blob[start:start + old["byteLength"]]
+            if index in joints:
+                fmt = "<" + CODE[a["componentType"]] * WIDTH[a["type"]]
+                chunk = b"".join(struct.pack(fmt, *t) for t in joints[index])
+                if len(chunk) != old["byteLength"]:
+                    raise ValueError(f"Joints accessor {index} is padded")
             # Vertex attributes that share a view need its stride: one view per element size.
             target = old.get("target")
             key = (target, WIDTH[a["type"]] * SIZE[a["componentType"]] if target == ARRAY_BUFFER else None)

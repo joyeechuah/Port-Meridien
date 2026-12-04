@@ -222,8 +222,11 @@ test("both modular wardrobes stay within draw budgets and release instance resou
             });
             maxTriangles = Math.max(maxTriangles, triangles);
             maxDraws = Math.max(maxDraws, calls);
-            // Warm each combination once so the lifecycle test compares steady-state counts.
-            draw(actor);
+            // Warm the 3A combinations once so the lifecycle test below, which wears them, compares steady-state
+            // counts. Drawing all 1,680 would take minutes in CI's software renderer.
+            const warm = {hair:["default", "crop", "ponytail"], top:["default", "breton"], outer:["default", "overshirt"],
+              bottom:["default", "shorts"], shoes:["default", "loafers"]};
+            if (Object.entries({hair, top, outer, bottom, shoes}).every(([slot, key]) => warm[slot].includes(key))) draw(actor);
           }
         }
       }

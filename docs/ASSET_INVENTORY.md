@@ -103,5 +103,5 @@ Character Foundation assets. They are served by the local Character Studio.
 
 | Pack | Bytes | SHA-256 |
 | --- | ---: | --- |
-| wardrobe-masc-1.glb | 179672 | d00f3d8f5aad2dc453ea8986a20ebb64fa35ee641bb68f6a4cfdaa7e8b93880d |
-| wardrobe-fem-1.glb | 179704 | d8f51cacce7b23174a4f070c4d5c63f0623ad448f15c9a57c23846a60a9afc98 |
+| wardrobe-masc-1.glb | 179672 | 69db221afda220987eefa854bd8d9b0ab9687c7463671ce88071fdaf3d1e988d |
+| wardrobe-fem-1.glb | 179704 | 7252755acbd2050c2678e3751a620a52e2975137aafdda94d6d11112f8835c17 |
