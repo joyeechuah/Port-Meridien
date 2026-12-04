@@ -126,7 +126,7 @@ test("every catalogue combination shows the right slots, skin variant, rig and p
         for (const vs of masked) for (const i of vs) for (let k = 0; k < 4; k++) {
           const component = (attr, n) => [attr.getX, attr.getY, attr.getZ, attr.getW][k].call(attr, n);
           const bone = bones[component(si, i)];
-          if (component(sw, i) > 0 && !/^(UpperArm|Forearm|Shoulder)\.?[LR]$/.test(bone)) problems.push(`${body}: ${outer} masked vertex ${i} follows ${bone}`);
+          if (component(sw, i) > 0 && !/^(UpperArm|Forearm|Hand|Shoulder)\.?[LR]$/.test(bone)) problems.push(`${body}: ${outer} masked vertex ${i} follows ${bone}`);
         }
         if (!masked.length) problems.push(`${body}: ${outer} arm mask selects nothing`);
       }

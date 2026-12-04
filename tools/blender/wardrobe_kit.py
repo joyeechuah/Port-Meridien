@@ -46,6 +46,27 @@ OUTER_ROOT = (.50, .10)
 # front and back, each times how far round towards the armpit the ring is. The root ring moves out of the torso; the
 # next ring moves in and widens, so the arm stays clear of the sleeve's inside below the armhole.
 OUTER_ARMPIT = ((.030, {"masc": -.005, "fem": .005}, .010), (-.006, {"masc": 0, "fem": 0}, .016))
+# The bomber shares the overshirt's body and armpit. Its rib hem is gathered at the waistband, where the hanging forearm
+# clears the hips: y, z, half-width beyond the waist, depth and weights (as the bottoms' waistband at that height). Its
+# sides draw in above the hem (extra half-width per TORSO row).
+BOMBER_HEM = (.975, -.007, .020, .088, {"Hips": .85, "Spine": .15})
+BOMBER_SIDE = {1: -.010, 2: -.006}
+# The bomber's knit rib shade at the hem, cuff and collar. The cuff is a band of its own; the hem and collar shade
+# their outer edge only, so the rib fades into the body without splitting the vertices they share with it.
+BOMBER_RIB = .80
+# Below the overshirt's first two sleeve rings the bomber's sleeve continues to the wrist: x, y, width and depth (both
+# times the profile's arm), the ring's centre z, its weights, and how far it still leans with the upper arm (1 as the
+# overshirt's rings, 0 level). The arm skin under it is removed down to the wrist (ARM_MASKS), so the sleeve holds no
+# forearm: it stays full at the elbow and narrows to the wrist without reaching further in, towards the hips the
+# hanging hand passes, than the wrist itself. The cuff's last ring closes on the wrist with the wrist's own weights.
+BOMBER_SLEEVE = (
+    (.220, 1.132, .041, .042, -.005, "elbow", .5),
+    (.227, 1.065, .039, .041, -.003, "fore", 0),
+    (.242, .915, .0222, .027, .0096, "wrist", 0),
+    (.2385, .871, .0195, .0215, .013, "cuff", 0),
+)
+# The bomber's knit stand collar: its height above the neckline and how far it leans in towards the neck.
+BOMBER_COLLAR = (.030, .92)
 # How far the inner tops' panel side edges are drawn in, clear of the overshirt's underarm blend.
 INNER_EDGE = .8
 # The skin patches' lowest ring, inside the shoe below the low shoes' collar: y, x, z, rx, rz, and its Foot weight.
@@ -75,7 +96,7 @@ PATCH_OVER = .0015
 
 def finish(builder, rig, rough=.88):
     bmesh.ops.recalc_face_normals(builder.bm, faces=builder.bm.faces[:])
-    if builder.name == "Outer_Overshirt":
+    if builder.name.startswith("Outer_"):
         # An open shell has no signed volume for Blender to orient reliably.
         # Check a known front panel on the torso, then fix the main shell.
         centers = [(face, face.calc_center_median()) for face in builder.bm.faces]
@@ -86,6 +107,14 @@ def finish(builder, rig, rough=.88):
     obj = builder.to_skinned_object(rig, make_vcol_mat(builder.name + "Surface", rough, 0))
     obj.parent = None
     return obj
+
+
+def graded_face(builder, verts, color, shades):
+    """colored_face with a shade for each corner."""
+    face = builder.bm.faces.new(verts)
+    face.smooth = True
+    for loop, shade in zip(face.loops, shades):
+        loop[builder.col] = hex_rgba_linear(color, shade)
 
 
 def scalp_point(profile, a, y):
@@ -240,19 +269,24 @@ def hair_curly(profile):
 
 def top(profile, style):
     builder = SkinnedMeshBuilder(style)
-    outer = style == "Outer_Overshirt"
+    outer = style.startswith("Outer_")
+    bomber = style == "Outer_Bomber"
     inner = style.endswith("_Inner")
     stripe = "Breton" in style
     rows = []
     for j, (y, z, key, extra, depth, weights) in enumerate(TORSO):
+        if bomber and j == 0:
+            y, z, extra, depth, weights = BOMBER_HEM
+            rows.append(grid_ring(builder, (0, y, z), (profile["waist"] + extra, depth), 16, weights))
+            continue
         width = profile[key] + extra if extra is not None else profile[key] * .69
         if outer:
             # Flare the open hem, then taper the opening through the lapel.
             width += .014 + .008 * (1 - j / 8) if j < 2 or j > 4 else 0
-            depth += .013
             y += -.028 if j == 0 else 0
+            depth += .013
         layer = .023 if outer else -.008 if inner else 0
-        side = OUTER_SIDE[j] if outer else layer
+        side = OUTER_SIDE[j] + (BOMBER_SIDE.get(j, 0) if bomber else 0) if outer else layer
         rows.append(grid_ring(builder, (0, y, z), (width + side, depth + layer), 16, weights))
 
     holes = (14, 6)
@@ -264,11 +298,14 @@ def top(profile, style):
             if not inner and row in (5, 6) and i in slots:
                 continue
             k = (i + 1) % 16
-            shade = (.19 if row % 2 else 1) if stripe else (.83 if outer and i in (2, 5) else .99)
+            shade = (.19 if row % 2 else 1) if stripe else (.83 if outer and not bomber and i in (2, 5) else .99)
             if i == 3 and "Polo" in style and row >= 5:
                 shade = .84
             color = profile["top"] if style == "Top_Default_Inner" else WHITE
-            colored_face(builder, (a[i], a[k], b[k], b[i]), color, shade)
+            if bomber and row == 0:
+                graded_face(builder, (a[i], a[k], b[k], b[i]), color, (BOMBER_RIB, BOMBER_RIB, shade, shade))
+            else:
+                colored_face(builder, (a[i], a[k], b[k], b[i]), color, shade)
 
     if inner:
         # Draw the panel's side edges in, clear of the outer layer's underarm blend: the open
@@ -285,7 +322,7 @@ def top(profile, style):
         indices = [(start + i) % 16 for i in range(5)]
         border = ( [rows[5][i] for i in indices] + [rows[6][indices[-1]]]
                  + [rows[7][i] for i in reversed(indices)] + [rows[6][indices[0]]] )
-        u, s, f = (f"{part}.{tag}" for part in ("UpperArm", "Shoulder", "Forearm"))
+        u, s, f, h = (f"{part}.{tag}" for part in ("UpperArm", "Shoulder", "Forearm", "Hand"))
         if outer:
             # Let the side panel under the armhole follow the arm a little, and the sleeve root
             # the chest, so a lowered or swinging arm does not fold its sleeve into the panel.
@@ -308,25 +345,41 @@ def top(profile, style):
                 (.220, 1.132, .038, .039, {u: .47, f: .53}),
                 (.221, 1.121, .040, .041, {u: .40, f: .60}),
             ]
+        if bomber:
+            named = {"elbow": {u: .47, f: .53}, "fore": {f: 1}, "wrist": {f: .55, h: .45}, "cuff": {f: .42, h: .58}}
+            sleeve_rows = sleeve_rows[:2] + [(x, y, width, depth, named[w], z, lean)
+                                             for x, y, width, depth, z, w, lean in BOMBER_SLEEVE]
         shell = [border]
         body = next(name for name, values in PROFILES.items() if values is profile)
-        for r, (x, y, width, depth, weights) in enumerate(sleeve_rows):
+        for r, (x, y, width, depth, weights, *level) in enumerate(sleeve_rows):
             p = profile["arm"]
+            cz, (cx, cy) = (level[0], (math.cos(level[1] * math.atan2(.61, .79)), math.sin(level[1] * math.atan2(.61, .79)))
+                            ) if level else (-.005, (.79, .61))
             ring_ = []
             for a in angles:
                 out, down, spread = OUTER_ARMPIT[r] if outer and r < len(OUTER_ARMPIT) else (0, {body: 0}, 0)
                 low = max(0.0, -math.cos(a))
-                ring_.append(builder._add_vert(sign * (x + .79 * width * p * math.cos(a) + out * low),
-                                               y + .61 * width * p * math.cos(a) + down[body] * low,
-                                               -.005 + depth * p * math.sin(a) + spread * low * math.sin(a),
+                ring_.append(builder._add_vert(sign * (x + cx * width * p * math.cos(a) + out * low),
+                                               y + cy * width * p * math.cos(a) + down[body] * low,
+                                               cz + depth * p * math.sin(a) + spread * low * math.sin(a),
                                                weights))
             shell.append(ring_)
         for k, (a, b) in enumerate(zip(shell, shell[1:])):
-            shade = .78 if outer and k == len(shell) - 2 else (.25 if stripe and k % 2 == 1 else .98)
+            shade = (BOMBER_RIB if bomber else .78) if outer and k == len(shell) - 2 else (.25 if stripe and k % 2 == 1 else .99 if outer else .98)
             for i, v in enumerate(a):
                 j = (i + 1) % len(a)
                 colored_face(builder, (v, a[j], b[j], b[i]), WHITE, shade)
-    if outer:
+    if bomber:
+        # A knit stand collar rises from the neckline, open at the front like the body.
+        neck, z = rows[-1], TORSO[-1][1]
+        rise, lean = BOMBER_COLLAR
+        collar = [builder._add_vert(v.co.x * lean, v.co.z + rise, z + (-v.co.y - z) * lean, {"Chest": .6, "Neck": .4})
+                  for v in neck]
+        for i in range(16):
+            if i not in (3, 4):
+                k = (i + 1) % 16
+                graded_face(builder, (neck[i], neck[k], collar[k], collar[i]), WHITE, (.99, .99, BOMBER_RIB, BOMBER_RIB))
+    elif outer:
         # A folded collar attaches to the back neck and falls into two points.
         for sign, tag in SIDES:
             a, b, c, d, e = [builder._add_vert(sign * x, y, z, weights) for x, y, z, weights in (
@@ -671,7 +724,7 @@ def build(body, out):
         (hair_bob(profile), .70), (hair_curly(profile), .82),
         (striped_tee(profile), .89), (camp_shirt(profile), .86), (polo(profile), .9), (sleeveless(profile), .88),
         *[(top(profile, style), .89) for style in ("Top_Breton_Inner", "Top_Camp_Inner", "Top_Polo_Inner", "Top_Sleeveless_Inner",
-                                                   "Top_Default_Inner", "Outer_Overshirt")],
+                                                   "Top_Default_Inner", "Outer_Overshirt", "Outer_Bomber")],
         (shorts(profile), .87), (chinos(profile), .88), (skirt(profile), .86), (loafers(profile), .80), (sneakers(profile), .78), (boat_shoes(profile), .74), (legs(profile, False), .67), (legs(profile, True), .67), (shoulders(profile), .67), (thighs(profile), .67),
     ]:
         finish(builder, rig, rough)

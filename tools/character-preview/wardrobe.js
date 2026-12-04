@@ -2,7 +2,7 @@ export const CATALOGUE = Object.freeze({
   hair: { crop: "Hair_Crop", ponytail: "Hair_Ponytail", swept: "Hair_Swept", parted: "Hair_Parted", bob: "Hair_Bob",
     curly: "Hair_Curly" },
   top: { breton: "Top_Breton", camp: "Top_Camp", polo: "Top_Polo", sleeveless: "Top_Sleeveless" },
-  outer: { overshirt: "Outer_Overshirt" },
+  outer: { overshirt: "Outer_Overshirt", bomber: "Outer_Bomber" },
   bottom: { shorts: "Bottom_Shorts", chinos: "Bottom_Chinos", skirt: "Bottom_Skirt" },
   shoes: { loafers: "Shoes_Loafers", sneakers: "Shoes_Sneakers", boat: "Shoes_Boat" },
 });
@@ -32,6 +32,7 @@ const defaults = {
   Top_Breton_Inner: 0xc9d7ee, Top_Camp: COASTAL_COLORS.teal, Top_Camp_Inner: COASTAL_COLORS.teal,
   Top_Polo: COASTAL_COLORS.ecru, Top_Polo_Inner: COASTAL_COLORS.ecru,
   Top_Sleeveless: COASTAL_COLORS.ochre, Top_Sleeveless_Inner: COASTAL_COLORS.ochre, Outer_Overshirt: COASTAL_COLORS.olive,
+  Outer_Bomber: COASTAL_COLORS.navy,
   Bottom_Shorts: COASTAL_COLORS.navy, Bottom_Chinos: COASTAL_COLORS.sand, Bottom_Skirt: COASTAL_COLORS.navy, Shoes_Loafers: COASTAL_COLORS.espresso,
   Shoes_Sneakers: COASTAL_COLORS.ecru, Shoes_Boat: COASTAL_COLORS.terracotta,
 };
@@ -48,14 +49,16 @@ export function outfitSelection(value) {
 
 // The foundation skin each outer style replaces on the arms. A face is removed when all three corners lie more than
 // absXAbove from the centre line, at or above yFrom and below yBelow (glTF metres). The overshirt takes the foundation's
-// arm rows at 1.275 and 1.197; a sleeve's cuff covers the join, and the lower arm and fingers stay.
+// arm rows at 1.275 and 1.197, and the bomber also those at 1.132 and 1.065; a sleeve's cuff covers the join, and the
+// lower arm and fingers stay.
 // tools/blender/wardrobe_validation_rules.json (arm_masks) holds the same numbers for the offline checks, and
 // tests/character-hardening.spec.js keeps them equal.
 export const ARM_MASKS = Object.freeze({
   Outer_Overshirt: Object.freeze({ absXAbove: .15, yFrom: 1.1969, yBelow: 1.29 }),
+  Outer_Bomber: Object.freeze({ absXAbove: .15, yFrom: .873, yBelow: 1.29 }),
 });
 // r128's GLTFLoader drops the dot from joint names (UpperArm.R becomes UpperArmR)
-const ARM_BONE = /^(UpperArm|Forearm|Shoulder)\.?([LR])$/;
+const ARM_BONE = /^(UpperArm|Forearm|Hand|Shoulder)\.?([LR])$/;
 
 // Garments store normals, colours and skin weights as normalised bytes (tools/blender/glb_quantize.py). r128 reads such
 // attributes on the CPU as raw integers (boneTransform, the shirt tint), so they are turned back into floats once, at

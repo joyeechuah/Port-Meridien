@@ -5,8 +5,12 @@ const { validateBytes } = require("gltf-validator");
 const { test, expect } = require("@playwright/test");
 const root = path.join(__dirname, "..");
 const bodies = ["masc", "fem"];
-const names = ["Hair_Crop", "Hair_Ponytail", "Top_Breton", "Top_Breton_Inner",
-  "Top_Default_Inner", "Outer_Overshirt", "Bottom_Shorts", "Shoes_Loafers", "Skin_Legs", "Skin_Ankles"];
+// Every style in CATALOGUE (tools/character-preview/wardrobe.js), each top's _Inner panel, and the skin patches.
+const names = ["Hair_Crop", "Hair_Ponytail", "Hair_Swept", "Hair_Parted", "Hair_Bob", "Hair_Curly",
+  "Top_Breton", "Top_Camp", "Top_Polo", "Top_Sleeveless", "Top_Breton_Inner", "Top_Camp_Inner", "Top_Polo_Inner",
+  "Top_Sleeveless_Inner", "Top_Default_Inner", "Outer_Overshirt", "Outer_Bomber", "Bottom_Shorts", "Bottom_Chinos",
+  "Bottom_Skirt", "Shoes_Loafers", "Shoes_Sneakers", "Shoes_Boat", "Skin_Legs", "Skin_Ankles", "Skin_Thighs",
+  "Skin_Shoulders"];
 
 function decode(file) {
   const raw = fs.readFileSync(file);
@@ -92,6 +96,8 @@ test("both modular wardrobes stay within draw budgets and release instance resou
   await page.goto("/tools/character-preview/");
   const actual = await page.evaluate(async capture => {
     const {createAppearanceCache} = await import("/tools/character-preview/appearance.js");
+    const {CATALOGUE} = await import("/tools/character-preview/wardrobe.js");
+    const choices = slot => ["default", ...Object.keys(CATALOGUE[slot])];
     const loader = new THREE.GLTFLoader();
     let packRequests = 0;
     const cache = createAppearanceCache(url => {
@@ -153,29 +159,38 @@ test("both modular wardrobes stay within draw budgets and release instance resou
         actor.update(.36);
         drawPoses[clip] = draw(actor);
       }
-      const actorRig = jacket.skeleton;
-      const right = name => actorRig.bones.find(bone => bone.name.replace(".", "") === name + "R");
-      actorRig.pose();
-      const upperRest = right("UpperArm").quaternion.clone(), foreRest = right("Forearm").quaternion.clone();
-      actor.play("Idle");
-      actor.update(.1);
-      // Use the existing prototype's aim quaternions and Hand.R socket offset.
-      right("UpperArm").quaternion.copy(upperRest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.48,0,0)));
-      right("Forearm").quaternion.copy(foreRest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.08,0,0)));
-      actor.root.updateMatrixWorld(true);
-      const socket = right("Hand").localToWorld(new THREE.Vector3(0,.06,.02));
-      const jacketPos = jacket.geometry.getAttribute("position"), ji = jacket.geometry.index.array;
-      const triangle = new THREE.Triangle(), nearest = new THREE.Vector3();
-      let aimClearance = Infinity;
-      for (let i = 0; i < ji.length; i += 3) {
-        for (const [j, out] of [triangle.a, triangle.b, triangle.c].entries()) {
-          const k = ji[i + j];
-          out.fromBufferAttribute(jacketPos, k);
-          jacket.boneTransform(k, out);
-          jacket.localToWorld(out);
+      // The closest jacket triangle to the right hand's socket, with the prototype's aim quaternions and Hand.R
+      // socket offset.
+      const aimClearanceOf = (who, mesh) => {
+        const rig = mesh.skeleton;
+        const right = name => rig.bones.find(bone => bone.name.replace(".", "") === name + "R");
+        rig.pose();
+        const upperRest = right("UpperArm").quaternion.clone(), foreRest = right("Forearm").quaternion.clone();
+        who.play("Idle");
+        who.update(.1);
+        right("UpperArm").quaternion.copy(upperRest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.48,0,0)));
+        right("Forearm").quaternion.copy(foreRest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.08,0,0)));
+        who.root.updateMatrixWorld(true);
+        const socket = right("Hand").localToWorld(new THREE.Vector3(0,.06,.02));
+        const meshPos = mesh.geometry.getAttribute("position"), mi = mesh.geometry.index.array;
+        const triangle = new THREE.Triangle(), nearest = new THREE.Vector3();
+        let clearance = Infinity;
+        for (let i = 0; i < mi.length; i += 3) {
+          for (const [j, out] of [triangle.a, triangle.b, triangle.c].entries()) {
+            const k = mi[i + j];
+            out.fromBufferAttribute(meshPos, k);
+            mesh.boneTransform(k, out);
+            mesh.localToWorld(out);
+          }
+          clearance = Math.min(clearance, triangle.closestPointToPoint(socket, nearest).distanceTo(socket));
         }
-        aimClearance = Math.min(aimClearance, triangle.closestPointToPoint(socket, nearest).distanceTo(socket));
-      }
+        return clearance;
+      };
+      const aimClearance = {overshirt: aimClearanceOf(actor, jacket)};
+      const bomberActor = await cache.create({body});
+      await bomberActor.setOutfit({outer:"bomber"});
+      aimClearance.bomber = aimClearanceOf(bomberActor, bomberActor.root.getObjectByName("Outer_Bomber"));
+      bomberActor.dispose();
       const idle = actor.mixer.clipAction(actor.clips.find(clip => clip.name === "Idle"));
       const walk = actor.mixer.clipAction(actor.clips.find(clip => clip.name === "Walk"));
       walk.reset().play().crossFadeFrom(idle,.18,false);
@@ -192,10 +207,11 @@ test("both modular wardrobes stay within draw budgets and release instance resou
         jacket.material !== refJacket.material;
       let disposed = 0;
       jacket.material.addEventListener("dispose", () => disposed++);
-      let maxTriangles = 0, maxDraws = 0;
-      for (const hair of ["default", "crop", "ponytail"]) for (const top of ["default", "breton"]) {
-        for (const outer of ["default", "overshirt"]) for (const bottom of ["default", "shorts"]) {
-          for (const shoes of ["default", "loafers"]) {
+      let maxTriangles = 0, maxDraws = 0, combinations = 0;
+      for (const hair of choices("hair")) for (const top of choices("top")) {
+        for (const outer of choices("outer")) for (const bottom of choices("bottom")) {
+          for (const shoes of choices("shoes")) {
+            combinations++;
             await actor.setOutfit({hair, top, outer, bottom, shoes});
             let calls = 0, triangles = 0;
             actor.root.traverseVisible(mesh => {
@@ -254,7 +270,8 @@ test("both modular wardrobes stay within draw budgets and release instance resou
       const retained = draw(ref);
       ref.dispose();
       results.push({body, baseDraw, drawPoses, retained, maxTriangles, maxDraws, steady, cycles,
-        masked, hidden, independent, shared, tinted, disposed, restored, restMin, geometryBytes, legacyTinted, legacyRestored, aimClearance, transition});
+        masked, hidden, independent, shared, tinted, disposed, restored, restMin, geometryBytes, legacyTinted, legacyRestored, aimClearance, transition,
+        combinations});
     }
     cache.dispose();
     const final = memory(), error = renderer.getContext().getError();
@@ -269,12 +286,14 @@ test("both modular wardrobes stay within draw budgets and release instance resou
   expect(actual.packRequests).toBe(2);
   for (const row of actual.results) {
     expect(row).toMatchObject({masked:true, hidden:true, independent:true, shared:true, tinted:true, restored:true, disposed:1, legacyTinted:true, legacyRestored:true});
-    expect(row.aimClearance).toBeGreaterThanOrEqual(.035);
+    expect(row.aimClearance.overshirt).toBeGreaterThanOrEqual(.035);
+    expect(row.aimClearance.bomber).toBeGreaterThanOrEqual(.035);
     expect(row.transition).toEqual(row.drawPoses.Idle);
     expect(row.restMin).toBeGreaterThanOrEqual(-.005);
     expect(row.restMin).toBeLessThanOrEqual(.015);
     expect(row.maxTriangles).toBeLessThanOrEqual(3200);
     expect(row.maxDraws).toBeLessThanOrEqual(7);
+    expect(row.combinations).toBe(7 * 5 * 3 * 4 * 4);
     for (const pose of Object.values(row.drawPoses)) {
       expect(pose.calls).toBe(7);
       expect(pose.triangles).toBeLessThanOrEqual(3200);
