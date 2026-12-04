@@ -1,7 +1,7 @@
 {
  "blender": "5.3.0",
  "quick": false,
- "rules_sha256": "e9feafc069ea13d3ab9e6b7b89efb171e22ce41cf5b0ff763b28d4d106fab68c",
+ "rules_sha256": "de7688fe5b5d9e6a74993f860118bdbaad646e3f2a71b1ac96c7cef152acf10d",
  "fixtures": {
   "crossing_detected": true,
   "separated_not_crossing": true,
@@ -24,7 +24,7 @@
    "assets": {
     "foundation": [
      "assets/models/characters/body-masc-1.glb",
-     "1fa19be4bd88eeb9404f7a32f5f1c55a770d605a42bd0b02387c10714b1d80b3"
+     "5b4d31a85113d69821e173071944c93e770f50abeafdc8fab7967d3441768739"
     ],
     "pack": [
      "tools/character-preview/packs/wardrobe-masc-1.glb",
@@ -98,11 +98,11 @@
       1.2
      ],
      "UpperArm.L": [
-      7.9,
+      5.5,
       0.5333
      ],
      "UpperArm.R": [
-      7.7,
+      5.1,
       0.5333
      ],
      "Forearm.L": [
@@ -156,12 +156,12 @@
       0.2
      ],
      "UpperArm.L": [
-      19.4,
+      18.7,
       0.25
      ],
      "UpperArm.R": [
-      19.4,
-      0.25
+      18.7,
+      0.2
      ],
      "Forearm.L": [
       29.7,
@@ -169,7 +169,7 @@
      ],
      "Forearm.R": [
       29.7,
-      0.25
+      0.2
      ],
      "Thigh.L": [
       358.8,
@@ -214,11 +214,11 @@
       0.5
      ],
      "UpperArm.L": [
-      44.5,
+      44.1,
       0.2
      ],
      "UpperArm.R": [
-      46.5,
+      46.1,
       0.5
      ],
      "Forearm.L": [
@@ -758,8 +758,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02219,
-     "min_protrusion_m": -0.03049,
+     "max_protrusion_m": -0.02348,
+     "min_protrusion_m": -0.03054,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -787,8 +787,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02219,
-     "min_protrusion_m": -0.03049,
+     "max_protrusion_m": -0.02348,
+     "min_protrusion_m": -0.03054,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -816,8 +816,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02219,
-     "min_protrusion_m": -0.03049,
+     "max_protrusion_m": -0.02348,
+     "min_protrusion_m": -0.03054,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -845,8 +845,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02219,
-     "min_protrusion_m": -0.03049,
+     "max_protrusion_m": -0.02348,
+     "min_protrusion_m": -0.03054,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -874,8 +874,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02219,
-     "min_protrusion_m": -0.03049,
+     "max_protrusion_m": -0.02348,
+     "min_protrusion_m": -0.03054,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -1681,18 +1681,18 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00167,
-     "min_protrusion_m": -0.00312,
+     "max_protrusion_m": -0.00182,
+     "min_protrusion_m": -0.00329,
      "pose_invariant": false,
-     "failing_poses": 265,
+     "failing_poses": 155,
      "worst": {
       "crossing": [
-       "Run@0.2667",
-       49,
+       "Run@0.1333",
+       16,
        [
-        0.1765,
-        1.20128,
-        -0.07693
+        0.19736,
+        1.22187,
+        -0.10932
        ]
       ]
      },
@@ -1721,18 +1721,18 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00139,
-     "min_protrusion_m": -0.00208,
+     "max_protrusion_m": -0.00164,
+     "min_protrusion_m": -0.00233,
      "pose_invariant": false,
-     "failing_poses": 268,
+     "failing_poses": 261,
      "worst": {
       "crossing": [
-       "Run@0.3233>Sit@0.0900 w=0.50",
-       17,
+       "Idle@0.1350>Sit@0.1350 w=0.75",
+       13,
        [
-        0.16152,
-        1.08724,
-        0.02428
+        0.15689,
+        0.98218,
+        0.01794
        ]
       ]
      },
@@ -1761,18 +1761,18 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00139,
-     "min_protrusion_m": -0.00208,
+     "max_protrusion_m": -0.00165,
+     "min_protrusion_m": -0.00234,
      "pose_invariant": false,
-     "failing_poses": 268,
+     "failing_poses": 261,
      "worst": {
       "crossing": [
-       "Run@0.3233>Sit@0.0900 w=0.50",
-       17,
+       "Idle@0.1350>Sit@0.1350 w=0.75",
+       13,
        [
-        0.16152,
-        1.08724,
-        0.02428
+        0.15689,
+        0.98218,
+        0.01794
        ]
       ]
      },
@@ -1802,18 +1802,18 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00139,
-     "min_protrusion_m": -0.00208,
+     "max_protrusion_m": -0.00165,
+     "min_protrusion_m": -0.00234,
      "pose_invariant": false,
-     "failing_poses": 268,
+     "failing_poses": 261,
      "worst": {
       "crossing": [
-       "Run@0.3233>Sit@0.0900 w=0.50",
-       17,
+       "Idle@0.1350>Sit@0.1350 w=0.75",
+       13,
        [
-        0.16152,
-        1.08724,
-        0.02428
+        0.15689,
+        0.98218,
+        0.01794
        ]
       ]
      },
@@ -1843,18 +1843,18 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00139,
-     "min_protrusion_m": -0.00208,
+     "max_protrusion_m": -0.00165,
+     "min_protrusion_m": -0.00234,
      "pose_invariant": false,
-     "failing_poses": 268,
+     "failing_poses": 261,
      "worst": {
       "crossing": [
-       "Run@0.3233>Sit@0.0900 w=0.50",
-       17,
+       "Idle@0.1350>Sit@0.1350 w=0.75",
+       13,
        [
-        0.16152,
-        1.08724,
-        0.02428
+        0.15689,
+        0.98218,
+        0.01794
        ]
       ]
      },
@@ -1885,7 +1885,7 @@
      "max_protrusion_m": -0.01167,
      "min_protrusion_m": -0.01167,
      "pose_invariant": true,
-     "failing_poses": 125,
+     "failing_poses": 48,
      "worst": {
       "crossing": [
        "Sit@1.2000",
@@ -3967,22 +3967,10 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 6,
-     "worst": {
-      "crossing": [
-       "Run@0.1350>Idle@0.1350 w=0.75",
-       12,
-       [
-        0.16769,
-        0.79627,
-        0.0067
-       ]
-      ]
-     },
-     "checks": {
-      "crossing": "baseline"
-     },
-     "status": "baseline"
+     "failing_poses": 0,
+     "worst": {},
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Bottom_Chinos|cross",
@@ -3995,23 +3983,11 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 6,
-     "worst": {
-      "crossing": [
-       "Run@0.1350>Idle@0.1350 w=0.75",
-       12,
-       [
-        0.16769,
-        0.79627,
-        0.0067
-       ]
-      ]
-     },
+     "failing_poses": 0,
+     "worst": {},
      "counterpart": "Skin|BottomGarment|cross",
-     "checks": {
-      "crossing": "inherited"
-     },
-     "status": "inherited"
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Bottom_Shorts|cross",
@@ -4024,23 +4000,11 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 6,
-     "worst": {
-      "crossing": [
-       "Run@0.1350>Idle@0.1350 w=0.75",
-       12,
-       [
-        0.16769,
-        0.79627,
-        0.0067
-       ]
-      ]
-     },
+     "failing_poses": 0,
+     "worst": {},
      "counterpart": "Skin|BottomGarment|cross",
-     "checks": {
-      "crossing": "inherited"
-     },
-     "status": "inherited"
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Bottom_Skirt|cross",
@@ -4806,7 +4770,7 @@
        -0.00909
       ]
      },
-     "failing_poses": 284,
+     "failing_poses": 263,
      "worst": {
       "bind-crossing": [
        "bind",
@@ -4819,7 +4783,7 @@
       ],
       "crossing": [
        "Run@0.5000+aim",
-       31,
+       30,
        [
         -0.13548,
         1.30374,
@@ -4848,7 +4812,7 @@
        -0.00909
       ]
      },
-     "failing_poses": 284,
+     "failing_poses": 263,
      "worst": {
       "bind-crossing": [
        "bind",
@@ -4861,7 +4825,7 @@
       ],
       "crossing": [
        "Run@0.5000+aim",
-       31,
+       30,
        [
         -0.13548,
         1.30374,
@@ -4891,7 +4855,7 @@
        0.0232
       ]
      },
-     "failing_poses": 284,
+     "failing_poses": 263,
      "worst": {
       "bind-crossing": [
        "bind",
@@ -4904,7 +4868,7 @@
       ],
       "crossing": [
        "Run@0.5000+aim",
-       31,
+       30,
        [
         -0.13548,
         1.30374,
@@ -4934,7 +4898,7 @@
        -0.01909
       ]
      },
-     "failing_poses": 284,
+     "failing_poses": 263,
      "worst": {
       "bind-crossing": [
        "bind",
@@ -4947,7 +4911,7 @@
       ],
       "crossing": [
        "Run@0.5000+aim",
-       31,
+       30,
        [
         -0.13138,
         1.30148,
@@ -5879,7 +5843,7 @@
    "assets": {
     "foundation": [
      "assets/models/characters/body-fem-1.glb",
-     "9778bdcef93013af5db5d82091582ba02cc371169c8729e2de7956fa0a182c7c"
+     "4249b10a53ddfa7e8d326c0c9f027568c6ab9396596a53ba407e21ad1cc38e5c"
     ],
     "pack": [
      "tools/character-preview/packs/wardrobe-fem-1.glb",
@@ -5953,11 +5917,11 @@
       1.2
      ],
      "UpperArm.L": [
-      7.9,
+      5.5,
       0.5333
      ],
      "UpperArm.R": [
-      7.7,
+      5.1,
       0.5333
      ],
      "Forearm.L": [
@@ -6011,12 +5975,12 @@
       0.2
      ],
      "UpperArm.L": [
-      19.4,
+      18.7,
       0.25
      ],
      "UpperArm.R": [
-      19.4,
-      0.25
+      18.7,
+      0.2
      ],
      "Forearm.L": [
       29.7,
@@ -6024,7 +5988,7 @@
      ],
      "Forearm.R": [
       29.7,
-      0.25
+      0.2
      ],
      "Thigh.L": [
       358.8,
@@ -6069,11 +6033,11 @@
       0.5
      ],
      "UpperArm.L": [
-      44.5,
+      44.1,
       0.2
      ],
      "UpperArm.R": [
-      46.5,
+      46.1,
       0.5
      ],
      "Forearm.L": [
@@ -6171,7 +6135,7 @@
    "coordinates": {
     "rest_vs_gltf_m": 4e-07,
     "sampler_vs_blender_action_m": 1.3e-06,
-    "lbs_vs_blender_m": 4.6e-06,
+    "lbs_vs_blender_m": 4.5e-06,
     "action_samples": [
      [
       "Walk",
@@ -6464,9 +6428,9 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
+     "max_protrusion_m": -0.0224,
      "min_protrusion_m": -0.0224,
-     "pose_invariant": false,
+     "pose_invariant": true,
      "failing_poses": 0,
      "worst": {},
      "checks": {},
@@ -6494,9 +6458,9 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
+     "max_protrusion_m": -0.0224,
      "min_protrusion_m": -0.0224,
-     "pose_invariant": false,
+     "pose_invariant": true,
      "failing_poses": 0,
      "worst": {},
      "checks": {},
@@ -6524,9 +6488,9 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
+     "max_protrusion_m": -0.0224,
      "min_protrusion_m": -0.0224,
-     "pose_invariant": false,
+     "pose_invariant": true,
      "failing_poses": 0,
      "worst": {},
      "checks": {},
@@ -6554,9 +6518,9 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
+     "max_protrusion_m": -0.0224,
      "min_protrusion_m": -0.0224,
-     "pose_invariant": false,
+     "pose_invariant": true,
      "failing_poses": 0,
      "worst": {},
      "checks": {},
@@ -6584,9 +6548,9 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
+     "max_protrusion_m": -0.0224,
      "min_protrusion_m": -0.0224,
-     "pose_invariant": false,
+     "pose_invariant": true,
      "failing_poses": 0,
      "worst": {},
      "checks": {},
@@ -6613,8 +6577,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
-     "min_protrusion_m": -0.02821,
+     "max_protrusion_m": -0.02271,
+     "min_protrusion_m": -0.02827,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -6642,8 +6606,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
-     "min_protrusion_m": -0.02821,
+     "max_protrusion_m": -0.02271,
+     "min_protrusion_m": -0.02827,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -6671,8 +6635,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
-     "min_protrusion_m": -0.02821,
+     "max_protrusion_m": -0.02271,
+     "min_protrusion_m": -0.02827,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -6700,8 +6664,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
-     "min_protrusion_m": -0.02821,
+     "max_protrusion_m": -0.02271,
+     "min_protrusion_m": -0.02827,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -6729,8 +6693,8 @@
       "Shoulder.R",
       "Spine"
      ],
-     "max_protrusion_m": -0.02142,
-     "min_protrusion_m": -0.02821,
+     "max_protrusion_m": -0.02271,
+     "min_protrusion_m": -0.02827,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -6758,22 +6722,10 @@
      "max_protrusion_m": -0.01408,
      "min_protrusion_m": -0.01419,
      "pose_invariant": false,
-     "failing_poses": 5,
-     "worst": {
-      "crossing": [
-       "Run@0.1350>Idle@0.1350 w=0.75",
-       6,
-       [
-        0.15999,
-        0.91298,
-        -0.02391
-       ]
-      ]
-     },
-     "checks": {
-      "crossing": "known"
-     },
-     "status": "known"
+     "failing_poses": 0,
+     "worst": {},
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Bottom_Chinos|Outer_Bomber|contain",
@@ -6796,22 +6748,10 @@
      "max_protrusion_m": -0.01408,
      "min_protrusion_m": -0.01418,
      "pose_invariant": false,
-     "failing_poses": 5,
-     "worst": {
-      "crossing": [
-       "Run@0.1350>Idle@0.1350 w=0.75",
-       6,
-       [
-        0.15999,
-        0.91298,
-        -0.02391
-       ]
-      ]
-     },
-     "checks": {
-      "crossing": "known"
-     },
-     "status": "known"
+     "failing_poses": 0,
+     "worst": {},
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Bottom_Shorts|Outer_Bomber|contain",
@@ -6834,22 +6774,10 @@
      "max_protrusion_m": -0.01408,
      "min_protrusion_m": -0.01418,
      "pose_invariant": false,
-     "failing_poses": 5,
-     "worst": {
-      "crossing": [
-       "Run@0.1350>Idle@0.1350 w=0.75",
-       6,
-       [
-        0.15999,
-        0.91298,
-        -0.02391
-       ]
-      ]
-     },
-     "checks": {
-      "crossing": "known"
-     },
-     "status": "known"
+     "failing_poses": 0,
+     "worst": {},
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Bottom_Skirt|Outer_Bomber|contain",
@@ -7573,17 +7501,17 @@
       "UpperArm.R"
      ],
      "max_protrusion_m": -0.00199,
-     "min_protrusion_m": -0.00313,
+     "min_protrusion_m": -0.0032,
      "pose_invariant": false,
-     "failing_poses": 261,
+     "failing_poses": 212,
      "worst": {
       "crossing": [
-       "Run@0.4000",
-       44,
+       "Run@0.2667",
+       29,
        [
-        -0.17388,
-        1.1789,
-        -0.06841
+        0.19176,
+        1.19944,
+        -0.07722
        ]
       ]
      },
@@ -7612,25 +7540,13 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00078,
-     "min_protrusion_m": -0.00138,
+     "max_protrusion_m": -0.001,
+     "min_protrusion_m": -0.00161,
      "pose_invariant": false,
-     "failing_poses": 78,
-     "worst": {
-      "crossing": [
-       "Run@0.4000",
-       16,
-       [
-        -0.16274,
-        0.96576,
-        0.00031
-       ]
-      ]
-     },
-     "checks": {
-      "crossing": "baseline"
-     },
-     "status": "baseline"
+     "failing_poses": 0,
+     "worst": {},
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Top_Breton|contain",
@@ -7652,26 +7568,14 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00078,
-     "min_protrusion_m": -0.00138,
+     "max_protrusion_m": -0.00101,
+     "min_protrusion_m": -0.00161,
      "pose_invariant": false,
-     "failing_poses": 78,
-     "worst": {
-      "crossing": [
-       "Run@0.4000",
-       16,
-       [
-        -0.16274,
-        0.96576,
-        0.00031
-       ]
-      ]
-     },
+     "failing_poses": 0,
+     "worst": {},
      "counterpart": "Skin|TopGarment|contain",
-     "checks": {
-      "crossing": "inherited"
-     },
-     "status": "inherited"
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Top_Camp|contain",
@@ -7693,26 +7597,14 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00078,
-     "min_protrusion_m": -0.00138,
+     "max_protrusion_m": -0.00101,
+     "min_protrusion_m": -0.00161,
      "pose_invariant": false,
-     "failing_poses": 78,
-     "worst": {
-      "crossing": [
-       "Run@0.4000",
-       16,
-       [
-        -0.16274,
-        0.96576,
-        0.00031
-       ]
-      ]
-     },
+     "failing_poses": 0,
+     "worst": {},
      "counterpart": "Skin|TopGarment|contain",
-     "checks": {
-      "crossing": "inherited"
-     },
-     "status": "inherited"
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Top_Polo|contain",
@@ -7734,26 +7626,14 @@
       "UpperArm.L",
       "UpperArm.R"
      ],
-     "max_protrusion_m": -0.00078,
-     "min_protrusion_m": -0.00138,
+     "max_protrusion_m": -0.00101,
+     "min_protrusion_m": -0.00161,
      "pose_invariant": false,
-     "failing_poses": 78,
-     "worst": {
-      "crossing": [
-       "Run@0.4000",
-       16,
-       [
-        -0.16274,
-        0.96576,
-        0.00031
-       ]
-      ]
-     },
+     "failing_poses": 0,
+     "worst": {},
      "counterpart": "Skin|TopGarment|contain",
-     "checks": {
-      "crossing": "inherited"
-     },
-     "status": "inherited"
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Top_Sleeveless|contain",
@@ -7776,23 +7656,11 @@
      "max_protrusion_m": -0.01167,
      "min_protrusion_m": -0.01167,
      "pose_invariant": true,
-     "failing_poses": 78,
-     "worst": {
-      "crossing": [
-       "Run@0.4000",
-       16,
-       [
-        -0.16274,
-        0.96576,
-        0.00031
-       ]
-      ]
-     },
+     "failing_poses": 0,
+     "worst": {},
      "counterpart": "Skin|TopGarment|contain",
-     "checks": {
-      "crossing": "inherited"
-     },
-     "status": "inherited"
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Hair|contain",
@@ -8360,7 +8228,7 @@
       "UpperArm.R"
      ],
      "max_protrusion_m": -0.00481,
-     "min_protrusion_m": -0.01121,
+     "min_protrusion_m": -0.01122,
      "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
@@ -9874,22 +9742,10 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 10,
-     "worst": {
-      "crossing": [
-       "Idle@0.7900>Run@0.0900 w=0.50",
-       75,
-       [
-        0.16508,
-        0.97443,
-        -0.03957
-       ]
-      ]
-     },
-     "checks": {
-      "crossing": "baseline"
-     },
-     "status": "baseline"
+     "failing_poses": 0,
+     "worst": {},
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Bottom_Chinos|cross",
@@ -9902,23 +9758,11 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 10,
-     "worst": {
-      "crossing": [
-       "Idle@0.7900>Run@0.0900 w=0.50",
-       75,
-       [
-        0.16508,
-        0.97443,
-        -0.03957
-       ]
-      ]
-     },
+     "failing_poses": 0,
+     "worst": {},
      "counterpart": "Skin|BottomGarment|cross",
-     "checks": {
-      "crossing": "inherited"
-     },
-     "status": "inherited"
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Bottom_Shorts|cross",
@@ -9931,23 +9775,11 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 10,
-     "worst": {
-      "crossing": [
-       "Idle@0.7900>Run@0.0900 w=0.50",
-       75,
-       [
-        0.16508,
-        0.97443,
-        -0.03957
-       ]
-      ]
-     },
+     "failing_poses": 0,
+     "worst": {},
      "counterpart": "Skin|BottomGarment|cross",
-     "checks": {
-      "crossing": "inherited"
-     },
-     "status": "inherited"
+     "checks": {},
+     "status": "pass"
     },
     {
      "id": "Skin|Bottom_Skirt|cross",
@@ -10725,15 +10557,15 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 125,
+     "failing_poses": 122,
      "worst": {
       "crossing": [
-       "Run@0.4667+aim",
+       "Run@0.5000+aim",
        13,
        [
-        -0.12895,
-        1.2893,
-        0.15272
+        -0.1287,
+        1.27941,
+        0.15295
        ]
       ]
      },
@@ -10753,15 +10585,15 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 125,
+     "failing_poses": 122,
      "worst": {
       "crossing": [
-       "Run@0.4667+aim",
+       "Run@0.5000+aim",
        13,
        [
-        -0.12894,
-        1.28932,
-        0.15273
+        -0.1287,
+        1.27943,
+        0.15296
        ]
       ]
      },
@@ -10782,15 +10614,15 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 125,
+     "failing_poses": 122,
      "worst": {
       "crossing": [
-       "Run@0.4667+aim",
+       "Run@0.5000+aim",
        13,
        [
-        -0.12894,
-        1.28932,
-        0.15273
+        -0.1287,
+        1.27943,
+        0.15296
        ]
       ]
      },
@@ -10811,15 +10643,15 @@
       "crossings": 0,
       "where": null
      },
-     "failing_poses": 125,
+     "failing_poses": 122,
      "worst": {
       "crossing": [
-       "Run@0.4667+aim",
+       "Run@0.5000+aim",
        13,
        [
-        -0.12125,
-        1.31032,
-        0.16162
+        -0.12101,
+        1.30044,
+        0.16181
        ]
       ]
      },
@@ -12331,9 +12163,9 @@
      0.0
     ],
     "position": [
-     0.1685,
-     1.12988,
-     0.01507
+     0.18208,
+     1.12923,
+     0.01656
     ]
    },
    {
@@ -12631,9 +12463,9 @@
      0.0
     ],
     "position": [
-     0.17145,
-     1.33244,
-     -0.03803
+     0.17312,
+     1.33184,
+     -0.03785
     ]
    },
    {
@@ -13726,9 +13558,9 @@
      1.6
     ],
     "position": [
-     0.1699,
-     1.13011,
-     0.01711
+     0.1835,
+     1.12968,
+     0.01861
     ]
    },
    {
@@ -14026,9 +13858,9 @@
      1.6
     ],
     "position": [
-     0.16936,
-     1.333,
-     -0.0387
+     0.17105,
+     1.33243,
+     -0.03853
     ]
    },
    {
@@ -15121,9 +14953,9 @@
      0.533333
     ],
     "position": [
-     0.16917,
-     1.14863,
-     0.04974
+     0.18249,
+     1.14797,
+     0.05104
     ]
    },
    {
@@ -15421,9 +15253,9 @@
      0.533333
     ],
     "position": [
-     0.17222,
-     1.3503,
-     -0.01091
+     0.17398,
+     1.3497,
+     -0.01079
     ]
    },
    {
@@ -16117,9 +15949,9 @@
      0.25
     ],
     "position": [
-     -0.19635,
-     1.27595,
-     0.04635
+     -0.20277,
+     1.27661,
+     0.04707
     ]
    },
    {
@@ -16639,9 +16471,9 @@
      0.25
     ],
     "position": [
-     0.16893,
-     1.13396,
-     0.01554
+     0.18249,
+     1.13331,
+     0.01704
     ]
    },
    {
@@ -16999,9 +16831,9 @@
      0.25
     ],
     "position": [
-     0.17125,
-     1.3374,
-     -0.03164
+     0.17292,
+     1.33679,
+     -0.03147
     ]
    },
    {
@@ -17017,9 +16849,9 @@
      0.25
     ],
     "position": [
-     -0.17329,
-     1.33639,
-     0.03971
+     -0.17499,
+     1.336,
+     0.03988
     ]
    },
    {
@@ -17035,9 +16867,9 @@
      0.25
     ],
     "position": [
-     -0.19704,
-     1.20229,
-     0.02889
+     -0.20715,
+     1.203,
+     0.03001
     ]
    },
    {
@@ -17143,9 +16975,9 @@
      0.25
     ],
     "position": [
-     -0.19635,
-     1.27595,
-     0.04635
+     -0.20277,
+     1.27661,
+     0.04707
     ]
    },
    {
@@ -17521,9 +17353,9 @@
      0.25
     ],
     "position": [
-     -0.19676,
-     1.35319,
-     0.05515
+     -0.19853,
+     1.35357,
+     0.05536
     ]
    },
    {
@@ -17791,9 +17623,9 @@
      0.5
     ],
     "position": [
-     -0.19532,
-     1.28017,
-     0.1135
+     -0.20097,
+     1.28067,
+     0.11408
     ]
    },
    {
@@ -18313,9 +18145,9 @@
      0.5
     ],
     "position": [
-     0.17688,
-     1.17271,
-     -0.05336
+     0.18951,
+     1.1716,
+     -0.05178
     ]
    },
    {
@@ -18673,9 +18505,9 @@
      0.5
     ],
     "position": [
-     0.17165,
-     1.35411,
-     0.01469
+     0.17291,
+     1.35347,
+     0.01474
     ]
    },
    {
@@ -18691,9 +18523,9 @@
      0.5
     ],
     "position": [
-     -0.17496,
-     1.33661,
-     0.09262
+     -0.17635,
+     1.33619,
+     0.09264
     ]
    },
    {
@@ -18709,9 +18541,9 @@
      0.5
     ],
     "position": [
-     -0.19314,
-     1.20394,
-     0.09844
+     -0.20266,
+     1.20436,
+     0.09932
     ]
    },
    {
@@ -18817,9 +18649,9 @@
      0.5
     ],
     "position": [
-     -0.19532,
-     1.28017,
-     0.1135
+     -0.20097,
+     1.28067,
+     0.11408
     ]
    },
    {
@@ -19195,9 +19027,9 @@
      0.5
     ],
     "position": [
-     -0.1989,
-     1.35432,
-     0.11095
+     -0.20017,
+     1.35465,
+     0.11113
     ]
    },
    {
@@ -19465,9 +19297,9 @@
      0.75
     ],
     "position": [
-     -0.18836,
-     0.98452,
-     0.09282
+     -0.18959,
+     0.98458,
+     0.09296
     ]
    },
    {
@@ -19987,9 +19819,9 @@
      0.75
     ],
     "position": [
-     0.15125,
-     0.83531,
-     0.04234
+     0.15459,
+     0.8349,
+     0.04284
     ]
    },
    {
@@ -20347,9 +20179,9 @@
      0.75
     ],
     "position": [
-     0.16866,
-     1.02877,
-     -0.0186
+     0.16899,
+     1.0286,
+     -0.01851
     ]
    },
    {
@@ -20365,9 +20197,9 @@
      0.75
     ],
     "position": [
-     -0.17226,
-     1.03404,
-     0.0563
+     -0.17253,
+     1.03392,
+     0.05631
     ]
    },
    {
@@ -20383,9 +20215,9 @@
      0.75
     ],
     "position": [
-     -0.18184,
+     -0.18401,
      0.90701,
-     0.09468
+     0.0949
     ]
    },
    {
@@ -20491,9 +20323,9 @@
      0.75
     ],
     "position": [
-     -0.18836,
-     0.98452,
-     0.09282
+     -0.18959,
+     0.98458,
+     0.09296
     ]
    },
    {
@@ -20869,9 +20701,9 @@
      0.75
     ],
     "position": [
-     -0.19609,
-     1.05482,
-     0.0725
+     -0.19631,
+     1.05489,
+     0.07254
     ]
    },
    {
@@ -21103,9 +20935,9 @@
      0.0
     ],
     "position": [
-     -0.19586,
-     1.27263,
-     0.04058
+     -0.2023,
+     1.27331,
+     0.0413
     ]
    },
    {
@@ -21538,9 +21370,9 @@
      0.0
     ],
     "position": [
-     0.1685,
-     1.12988,
-     0.01507
+     0.18208,
+     1.12923,
+     0.01656
     ]
    },
    {
@@ -21838,9 +21670,9 @@
      0.0
     ],
     "position": [
-     0.17145,
-     1.33244,
-     -0.03803
+     0.17312,
+     1.33184,
+     -0.03785
     ]
    },
    {
@@ -21853,9 +21685,9 @@
      0.0
     ],
     "position": [
-     -0.17285,
-     1.33313,
-     0.03343
+     -0.17456,
+     1.33275,
+     0.03361
     ]
    },
    {
@@ -21868,9 +21700,9 @@
      0.0
     ],
     "position": [
-     -0.19654,
-     1.19875,
-     0.02426
+     -0.20666,
+     1.19946,
+     0.02539
     ]
    },
    {
@@ -21958,9 +21790,9 @@
      0.0
     ],
     "position": [
-     -0.19586,
-     1.27263,
-     0.04058
+     -0.2023,
+     1.27331,
+     0.0413
     ]
    },
    {
@@ -22273,9 +22105,9 @@
      0.0
     ],
     "position": [
-     -0.19629,
-     1.35012,
-     0.04852
+     -0.19808,
+     1.3505,
+     0.04872
     ]
    },
    {
@@ -22498,9 +22330,9 @@
      0.033333
     ],
     "position": [
-     -0.19776,
-     1.28254,
-     0.05976
+     -0.20418,
+     1.28322,
+     0.06052
     ]
    },
    {
@@ -22933,9 +22765,9 @@
      0.033333
     ],
     "position": [
-     0.1706,
-     1.14399,
-     0.02429
+     0.18409,
+     1.14335,
+     0.02578
     ]
    },
    {
@@ -23233,9 +23065,9 @@
      0.033333
     ],
     "position": [
-     0.17136,
-     1.34885,
-     -0.01218
+     0.17303,
+     1.34825,
+     -0.01204
     ]
    },
    {
@@ -23248,9 +23080,9 @@
      0.033333
     ],
     "position": [
-     -0.17385,
-     1.34322,
-     0.05767
+     -0.17556,
+     1.34283,
+     0.05781
     ]
    },
    {
@@ -23263,9 +23095,9 @@
      0.033333
     ],
     "position": [
-     -0.19907,
-     1.21039,
-     0.03663
+     -0.20918,
+     1.2111,
+     0.03778
     ]
    },
    {
@@ -23353,9 +23185,9 @@
      0.033333
     ],
     "position": [
-     -0.19776,
-     1.28254,
-     0.05976
+     -0.20418,
+     1.28322,
+     0.06052
     ]
    },
    {
@@ -23668,9 +23500,9 @@
      0.033333
     ],
     "position": [
-     -0.19738,
-     1.35898,
-     0.07416
+     -0.19915,
+     1.35936,
+     0.07439
     ]
    },
    {
@@ -23893,9 +23725,9 @@
      0.033333
     ],
     "position": [
-     -0.19237,
-     1.27375,
-     0.10557
+     -0.1988,
+     1.27401,
+     0.10634
     ]
    },
    {
@@ -24328,9 +24160,9 @@
      0.033333
     ],
     "position": [
-     0.16653,
-     1.17633,
-     -0.00585
+     0.17933,
+     1.17484,
+     -0.00473
     ]
    },
    {
@@ -24628,9 +24460,9 @@
      0.033333
     ],
     "position": [
-     0.17145,
-     1.35913,
-     0.04728
+     0.17293,
+     1.35845,
+     0.04724
     ]
    },
    {
@@ -24643,9 +24475,9 @@
      0.033333
     ],
     "position": [
-     -0.17225,
-     1.3339,
-     0.11667
+     -0.17393,
+     1.33343,
+     0.11669
     ]
    },
    {
@@ -24658,9 +24490,9 @@
      0.033333
     ],
     "position": [
-     -0.19086,
-     1.20748,
-     0.06134
+     -0.20112,
+     1.20754,
+     0.06244
     ]
    },
    {
@@ -24748,9 +24580,9 @@
      0.033333
     ],
     "position": [
-     -0.19237,
-     1.27375,
-     0.10557
+     -0.1988,
+     1.27401,
+     0.10634
     ]
    },
    {
@@ -25063,9 +24895,9 @@
      0.033333
     ],
     "position": [
-     -0.19575,
-     1.3452,
-     0.13609
+     -0.19752,
+     1.34546,
+     0.13637
     ]
    },
    {
@@ -27120,9 +26952,9 @@
      0.0
     ],
     "position": [
-     0.17152,
-     1.13035,
-     0.01062
+     0.18508,
+     1.12983,
+     0.01211
     ]
    },
    {
@@ -27420,9 +27252,9 @@
      0.0
     ],
     "position": [
-     0.17423,
-     1.33422,
-     -0.03226
+     0.17586,
+     1.3337,
+     -0.03209
     ]
    },
    {
@@ -28515,9 +28347,9 @@
      1.6
     ],
     "position": [
-     0.17292,
-     1.13065,
-     0.01266
+     0.18649,
+     1.13035,
+     0.01416
     ]
    },
    {
@@ -28815,9 +28647,9 @@
      1.6
     ],
     "position": [
-     0.17212,
-     1.33482,
-     -0.03293
+     0.17377,
+     1.33433,
+     -0.03276
     ]
    },
    {
@@ -29910,9 +29742,9 @@
      0.533333
     ],
     "position": [
-     0.17216,
-     1.1487,
-     0.04527
+     0.18548,
+     1.14817,
+     0.04659
     ]
    },
    {
@@ -30210,9 +30042,9 @@
      0.533333
     ],
     "position": [
-     0.17505,
-     1.35186,
-     -0.00509
+     0.17675,
+     1.35134,
+     -0.00497
     ]
    },
    {
@@ -30906,9 +30738,9 @@
      0.25
     ],
     "position": [
-     -0.195,
-     1.27511,
-     0.04099
+     -0.20148,
+     1.27568,
+     0.04172
     ]
    },
    {
@@ -31428,9 +31260,9 @@
      0.25
     ],
     "position": [
-     0.17195,
-     1.1345,
-     0.01111
+     0.1855,
+     1.13398,
+     0.01261
     ]
    },
    {
@@ -31788,9 +31620,9 @@
      0.25
     ],
     "position": [
-     0.17402,
-     1.33904,
-     -0.02582
+     0.17564,
+     1.33852,
+     -0.02565
     ]
    },
    {
@@ -31806,9 +31638,9 @@
      0.25
     ],
     "position": [
-     -0.17568,
-     1.3381,
-     0.03368
+     -0.17735,
+     1.33775,
+     0.03385
     ]
    },
    {
@@ -31824,9 +31656,9 @@
      0.25
     ],
     "position": [
-     -0.19587,
-     1.20231,
-     0.02491
+     -0.20598,
+     1.20293,
+     0.02603
     ]
    },
    {
@@ -31932,9 +31764,9 @@
      0.25
     ],
     "position": [
-     -0.195,
-     1.27511,
-     0.04099
+     -0.20148,
+     1.27568,
+     0.04172
     ]
    },
    {
@@ -32310,9 +32142,9 @@
      0.25
     ],
     "position": [
-     -0.19531,
-     1.35228,
-     0.04854
+     -0.19713,
+     1.35258,
+     0.04875
     ]
    },
    {
@@ -32580,9 +32412,9 @@
      0.5
     ],
     "position": [
-     -0.19374,
-     1.27893,
-     0.10829
+     -0.19951,
+     1.27933,
+     0.10885
     ]
    },
    {
@@ -33102,9 +32934,9 @@
      0.5
     ],
     "position": [
-     0.17998,
-     1.17425,
-     -0.05718
+     0.19258,
+     1.17326,
+     -0.05558
     ]
    },
    {
@@ -33462,9 +33294,9 @@
      0.5
     ],
     "position": [
-     0.17423,
-     1.35372,
-     0.02068
+     0.1755,
+     1.35316,
+     0.02074
     ]
    },
    {
@@ -33480,9 +33312,9 @@
      0.5
     ],
     "position": [
-     -0.17719,
-     1.33855,
-     0.08668
+     -0.17858,
+     1.33817,
+     0.08671
     ]
    },
    {
@@ -33498,9 +33330,9 @@
      0.5
     ],
     "position": [
-     -0.1918,
-     1.20347,
-     0.09466
+     -0.20139,
+     1.20381,
+     0.09551
     ]
    },
    {
@@ -33606,9 +33438,9 @@
      0.5
     ],
     "position": [
-     -0.19374,
-     1.27893,
-     0.10829
+     -0.19951,
+     1.27933,
+     0.10885
     ]
    },
    {
@@ -33984,9 +33816,9 @@
      0.5
     ],
     "position": [
-     -0.19721,
-     1.35343,
-     0.10444
+     -0.19858,
+     1.35368,
+     0.10461
     ]
    },
    {
@@ -34254,9 +34086,9 @@
      0.75
     ],
     "position": [
-     -0.18676,
-     0.98223,
-     0.08799
+     -0.18802,
+     0.98227,
+     0.08812
     ]
    },
    {
@@ -34776,9 +34608,9 @@
      0.75
     ],
     "position": [
-     0.15434,
-     0.83414,
-     0.0384
+     0.15767,
+     0.83376,
+     0.03889
     ]
    },
    {
@@ -35136,9 +34968,9 @@
      0.75
     ],
     "position": [
-     0.17142,
-     1.03034,
-     -0.01276
+     0.17176,
+     1.03019,
+     -0.01267
     ]
    },
    {
@@ -35154,9 +34986,9 @@
      0.75
     ],
     "position": [
-     -0.17457,
-     1.03486,
-     0.05022
+     -0.17485,
+     1.03475,
+     0.05023
     ]
    },
    {
@@ -35172,9 +35004,9 @@
      0.75
     ],
     "position": [
-     -0.18054,
-     0.90576,
-     0.09109
+     -0.18273,
+     0.90573,
+     0.09131
     ]
    },
    {
@@ -35280,9 +35112,9 @@
      0.75
     ],
     "position": [
-     -0.18676,
-     0.98223,
-     0.08799
+     -0.18802,
+     0.98227,
+     0.08812
     ]
    },
    {
@@ -35658,9 +35490,9 @@
      0.75
     ],
     "position": [
-     -0.19441,
-     1.05277,
-     0.0663
+     -0.19466,
+     1.05282,
+     0.06633
     ]
    },
    {
@@ -35892,9 +35724,9 @@
      0.0
     ],
     "position": [
-     -0.19452,
-     1.27173,
-     0.03523
+     -0.20101,
+     1.27231,
+     0.03596
     ]
    },
    {
@@ -36327,9 +36159,9 @@
      0.0
     ],
     "position": [
-     0.17152,
-     1.13035,
-     0.01062
+     0.18508,
+     1.12983,
+     0.01211
     ]
    },
    {
@@ -36627,9 +36459,9 @@
      0.0
     ],
     "position": [
-     0.17423,
-     1.33422,
-     -0.03226
+     0.17586,
+     1.3337,
+     -0.03209
     ]
    },
    {
@@ -36642,9 +36474,9 @@
      0.0
     ],
     "position": [
-     -0.17526,
-     1.33473,
-     0.02737
+     -0.17693,
+     1.33439,
+     0.02755
     ]
    },
    {
@@ -36657,9 +36489,9 @@
      0.0
     ],
     "position": [
-     -0.19537,
-     1.19873,
-     0.02028
+     -0.2055,
+     1.19936,
+     0.0214
     ]
    },
    {
@@ -36747,9 +36579,9 @@
      0.0
     ],
     "position": [
-     -0.19452,
-     1.27173,
-     0.03523
+     -0.20101,
+     1.27231,
+     0.03596
     ]
    },
    {
@@ -37062,9 +36894,9 @@
      0.0
     ],
     "position": [
-     -0.19486,
-     1.3491,
-     0.04192
+     -0.19668,
+     1.34941,
+     0.04212
     ]
    },
    {
@@ -37287,9 +37119,9 @@
      0.033333
     ],
     "position": [
-     -0.1964,
-     1.28208,
-     0.05436
+     -0.20288,
+     1.28266,
+     0.05511
     ]
    },
    {
@@ -37722,9 +37554,9 @@
      0.033333
     ],
     "position": [
-     0.17363,
-     1.14461,
-     0.01989
+     0.18711,
+     1.1441,
+     0.02139
     ]
    },
    {
@@ -38022,9 +37854,9 @@
      0.033333
     ],
     "position": [
-     0.1741,
-     1.35014,
-     -0.00626
+     0.17574,
+     1.34963,
+     -0.00612
     ]
    },
    {
@@ -38037,9 +37869,9 @@
      0.033333
     ],
     "position": [
-     -0.17623,
-     1.34535,
-     0.05176
+     -0.17791,
+     1.34501,
+     0.05191
     ]
    },
    {
@@ -38052,9 +37884,9 @@
      0.033333
     ],
     "position": [
-     -0.19789,
-     1.21066,
-     0.03266
+     -0.20801,
+     1.21129,
+     0.03381
     ]
    },
    {
@@ -38142,9 +37974,9 @@
      0.033333
     ],
     "position": [
-     -0.1964,
-     1.28208,
-     0.05436
+     -0.20288,
+     1.28266,
+     0.05511
     ]
    },
    {
@@ -38457,9 +38289,9 @@
      0.033333
     ],
     "position": [
-     -0.19593,
-     1.35853,
-     0.0675
+     -0.19774,
+     1.35883,
+     0.06773
     ]
    },
    {
@@ -38682,9 +38514,9 @@
      0.033333
     ],
     "position": [
-     -0.19094,
-     1.27453,
-     0.10022
+     -0.19742,
+     1.2747,
+     0.10097
     ]
    },
    {
@@ -39117,9 +38949,9 @@
      0.033333
     ],
     "position": [
-     0.16944,
-     1.17648,
-     -0.00963
+     0.1823,
+     1.17511,
+     -0.00846
     ]
    },
    {
@@ -39417,9 +39249,9 @@
      0.033333
     ],
     "position": [
-     0.17417,
-     1.35849,
-     0.05327
+     0.17563,
+     1.3579,
+     0.05325
     ]
    },
    {
@@ -39432,9 +39264,9 @@
      0.033333
     ],
     "position": [
-     -0.17461,
-     1.33726,
-     0.11137
+     -0.17626,
+     1.33683,
+     0.1114
     ]
    },
    {
@@ -39447,9 +39279,9 @@
      0.033333
     ],
     "position": [
-     -0.18961,
-     1.20835,
-     0.05769
+     -0.1999,
+     1.20834,
+     0.05877
     ]
    },
    {
@@ -39537,9 +39369,9 @@
      0.033333
     ],
     "position": [
-     -0.19094,
-     1.27453,
-     0.10022
+     -0.19742,
+     1.2747,
+     0.10097
     ]
    },
    {
@@ -39852,9 +39684,9 @@
      0.033333
     ],
     "position": [
-     -0.19423,
-     1.34627,
-     0.12952
+     -0.19604,
+     1.34645,
+     0.12977
     ]
    },
    {

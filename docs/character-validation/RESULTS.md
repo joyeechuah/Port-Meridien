@@ -15,11 +15,11 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Top_Default_Inner / Outer_Bomber | contain | 26 | -20.13 | 0 | 0 | 0 | pass |
 | Top_Polo_Inner / Outer_Bomber | contain | 26 | -20.13 | 0 | 0 | 0 | pass |
 | Top_Sleeveless_Inner / Outer_Bomber | contain | 26 | -20.13 | 0 | 0 | 0 | pass |
-| Top_Breton_Inner / Outer_Overshirt | contain | 26 | -22.19 | 0 | 0 | 0 | pass |
-| Top_Camp_Inner / Outer_Overshirt | contain | 26 | -22.19 | 0 | 0 | 0 | pass |
-| Top_Default_Inner / Outer_Overshirt | contain | 26 | -22.19 | 0 | 0 | 0 | pass |
-| Top_Polo_Inner / Outer_Overshirt | contain | 26 | -22.19 | 0 | 0 | 0 | pass |
-| Top_Sleeveless_Inner / Outer_Overshirt | contain | 26 | -22.19 | 0 | 0 | 0 | pass |
+| Top_Breton_Inner / Outer_Overshirt | contain | 26 | -23.48 | 0 | 0 | 0 | pass |
+| Top_Camp_Inner / Outer_Overshirt | contain | 26 | -23.48 | 0 | 0 | 0 | pass |
+| Top_Default_Inner / Outer_Overshirt | contain | 26 | -23.48 | 0 | 0 | 0 | pass |
+| Top_Polo_Inner / Outer_Overshirt | contain | 26 | -23.48 | 0 | 0 | 0 | pass |
+| Top_Sleeveless_Inner / Outer_Overshirt | contain | 26 | -23.48 | 0 | 0 | 0 | pass |
 | BottomGarment / Outer_Bomber | contain | 12 | -13.49 | 0 | 0 | 0 | pass |
 | Bottom_Chinos / Outer_Bomber | contain | 12 | -13.48 | 0 | 0 | 0 | pass |
 | Bottom_Shorts / Outer_Bomber | contain | 12 | -13.48 | 0 | 0 | 0 | pass |
@@ -49,12 +49,12 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Bottom_Shorts / Top_Sleeveless | contain | 32 | -5.65 | 0 | 0 | 0 | pass |
 | Bottom_Skirt / Top_Sleeveless | contain | 32 | -5.65 | 0 | 0 | 0 | pass |
 | Skin.Masked.Outer_Bomber / Outer_Bomber | contain | 34 | -0.67 | 0 | 0 | 0 | pass |
-| Skin.Masked.Outer_Overshirt / Outer_Overshirt | contain | 32 | -1.67 | 0 | 49 | 265 | known (crossing known) |
-| Skin / TopGarment | contain | 23 | -1.39 | 0 | 17 | 268 | baseline (crossing baseline) |
-| Skin / Top_Breton | contain | 23 | -1.39 | 0 | 17 | 268 | inherited (crossing inherited) |
-| Skin / Top_Camp | contain | 23 | -1.39 | 0 | 17 | 268 | inherited (crossing inherited) |
-| Skin / Top_Polo | contain | 23 | -1.39 | 0 | 17 | 268 | inherited (crossing inherited) |
-| Skin / Top_Sleeveless | contain | 12 | -11.67 | 0 | 19 | 125 | inherited (crossing inherited) |
+| Skin.Masked.Outer_Overshirt / Outer_Overshirt | contain | 32 | -1.82 | 0 | 16 | 155 | known (crossing known) |
+| Skin / TopGarment | contain | 23 | -1.64 | 0 | 13 | 261 | baseline (crossing baseline) |
+| Skin / Top_Breton | contain | 23 | -1.65 | 0 | 13 | 261 | inherited (crossing inherited) |
+| Skin / Top_Camp | contain | 23 | -1.65 | 0 | 13 | 261 | inherited (crossing inherited) |
+| Skin / Top_Polo | contain | 23 | -1.65 | 0 | 13 | 261 | inherited (crossing inherited) |
+| Skin / Top_Sleeveless | contain | 12 | -11.67 | 0 | 19 | 48 | inherited (crossing inherited) |
 | Skin / Hair | contain | 172 | -0.12 | 0 | 0 | 0 | pass |
 | Skin / Hair_Bob | contain | 222 | -8.27 | 0 | 0 | 0 | pass |
 | Skin / Hair_Crop | contain | 161 | -1.64 | 0 | 0 | 0 | pass |
@@ -166,9 +166,9 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Face / Hair_Parted | cross |  |  | 0 | 0 | 0 | pass |
 | Face / Hair_Ponytail | cross |  |  | 0 | 0 | 0 | pass |
 | Face / Hair_Swept | cross |  |  | 0 | 0 | 0 | pass |
-| Skin / BottomGarment | cross |  |  | 0 | 12 | 6 | baseline (crossing baseline) |
-| Skin / Bottom_Chinos | cross |  |  | 0 | 12 | 6 | inherited (crossing inherited) |
-| Skin / Bottom_Shorts | cross |  |  | 0 | 12 | 6 | inherited (crossing inherited) |
+| Skin / BottomGarment | cross |  |  | 0 | 0 | 0 | pass |
+| Skin / Bottom_Chinos | cross |  |  | 0 | 0 | 0 | pass |
+| Skin / Bottom_Shorts | cross |  |  | 0 | 0 | 0 | pass |
 | Skin / Bottom_Skirt | cross |  |  | 0 | 0 | 0 | pass |
 | Skin_Ankles / Outer_Bomber | cross |  |  | 0 | 0 | 0 | pass |
 | Skin_Legs / Outer_Bomber | cross |  |  | 0 | 0 | 0 | pass |
@@ -210,10 +210,10 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Hair_Parted / Hair_Parted | self |  |  | 0 | 0 | 0 | pass |
 | Hair_Ponytail / Hair_Ponytail | self |  |  | 24 | 0 | 0 | known (bind-crossing known) |
 | Hair_Swept / Hair_Swept | self |  |  | 0 | 0 | 0 | pass |
-| TopGarment / TopGarment | self |  |  | 10 | 31 | 284 | baseline (bind-crossing baseline, crossing baseline) |
-| Top_Breton / Top_Breton | self |  |  | 10 | 31 | 284 | inherited (bind-crossing inherited, crossing inherited) |
-| Top_Camp / Top_Camp | self |  |  | 10 | 31 | 284 | inherited (bind-crossing inherited, crossing inherited) |
-| Top_Polo / Top_Polo | self |  |  | 10 | 31 | 284 | inherited (bind-crossing inherited, crossing inherited) |
+| TopGarment / TopGarment | self |  |  | 10 | 30 | 263 | baseline (bind-crossing baseline, crossing baseline) |
+| Top_Breton / Top_Breton | self |  |  | 10 | 30 | 263 | inherited (bind-crossing inherited, crossing inherited) |
+| Top_Camp / Top_Camp | self |  |  | 10 | 30 | 263 | inherited (bind-crossing inherited, crossing inherited) |
+| Top_Polo / Top_Polo | self |  |  | 10 | 30 | 263 | inherited (bind-crossing inherited, crossing inherited) |
 | Top_Sleeveless / Top_Sleeveless | self |  |  | 0 | 0 | 0 | pass |
 | Top_Breton_Inner / Top_Breton_Inner | self |  |  | 0 | 0 | 0 | pass |
 | Top_Camp_Inner / Top_Camp_Inner | self |  |  | 0 | 0 | 0 | pass |
@@ -323,19 +323,19 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 
 | Pair | Check | Covered vertices | Protrusion max (mm) | Bind | Animated | Failing poses | Status |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Top_Breton_Inner / Outer_Bomber | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Camp_Inner / Outer_Bomber | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Default_Inner / Outer_Bomber | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Polo_Inner / Outer_Bomber | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Sleeveless_Inner / Outer_Bomber | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Breton_Inner / Outer_Overshirt | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Camp_Inner / Outer_Overshirt | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Default_Inner / Outer_Overshirt | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Polo_Inner / Outer_Overshirt | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| Top_Sleeveless_Inner / Outer_Overshirt | contain | 26 | -21.42 | 0 | 0 | 0 | pass |
-| BottomGarment / Outer_Bomber | contain | 12 | -14.08 | 0 | 6 | 5 | known (crossing known) |
-| Bottom_Chinos / Outer_Bomber | contain | 12 | -14.08 | 0 | 6 | 5 | known (crossing known) |
-| Bottom_Shorts / Outer_Bomber | contain | 12 | -14.08 | 0 | 6 | 5 | known (crossing known) |
+| Top_Breton_Inner / Outer_Bomber | contain | 26 | -22.4 | 0 | 0 | 0 | pass |
+| Top_Camp_Inner / Outer_Bomber | contain | 26 | -22.4 | 0 | 0 | 0 | pass |
+| Top_Default_Inner / Outer_Bomber | contain | 26 | -22.4 | 0 | 0 | 0 | pass |
+| Top_Polo_Inner / Outer_Bomber | contain | 26 | -22.4 | 0 | 0 | 0 | pass |
+| Top_Sleeveless_Inner / Outer_Bomber | contain | 26 | -22.4 | 0 | 0 | 0 | pass |
+| Top_Breton_Inner / Outer_Overshirt | contain | 26 | -22.71 | 0 | 0 | 0 | pass |
+| Top_Camp_Inner / Outer_Overshirt | contain | 26 | -22.71 | 0 | 0 | 0 | pass |
+| Top_Default_Inner / Outer_Overshirt | contain | 26 | -22.71 | 0 | 0 | 0 | pass |
+| Top_Polo_Inner / Outer_Overshirt | contain | 26 | -22.71 | 0 | 0 | 0 | pass |
+| Top_Sleeveless_Inner / Outer_Overshirt | contain | 26 | -22.71 | 0 | 0 | 0 | pass |
+| BottomGarment / Outer_Bomber | contain | 12 | -14.08 | 0 | 0 | 0 | pass |
+| Bottom_Chinos / Outer_Bomber | contain | 12 | -14.08 | 0 | 0 | 0 | pass |
+| Bottom_Shorts / Outer_Bomber | contain | 12 | -14.08 | 0 | 0 | 0 | pass |
 | Bottom_Skirt / Outer_Bomber | contain | 12 | -14.08 | 0 | 0 | 0 | pass |
 | BottomGarment / Outer_Overshirt | contain | 21 | -23.3 | 0 | 0 | 0 | pass |
 | Bottom_Chinos / Outer_Overshirt | contain | 21 | -23.3 | 0 | 0 | 0 | pass |
@@ -362,12 +362,12 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Bottom_Shorts / Top_Sleeveless | contain | 32 | -5.46 | 0 | 0 | 0 | pass |
 | Bottom_Skirt / Top_Sleeveless | contain | 32 | -5.46 | 0 | 0 | 0 | pass |
 | Skin.Masked.Outer_Bomber / Outer_Bomber | contain | 38 | -0.62 | 0 | 0 | 0 | pass |
-| Skin.Masked.Outer_Overshirt / Outer_Overshirt | contain | 32 | -1.99 | 0 | 44 | 261 | known (crossing known) |
-| Skin / TopGarment | contain | 25 | -0.78 | 0 | 16 | 78 | baseline (crossing baseline) |
-| Skin / Top_Breton | contain | 25 | -0.78 | 0 | 16 | 78 | inherited (crossing inherited) |
-| Skin / Top_Camp | contain | 25 | -0.78 | 0 | 16 | 78 | inherited (crossing inherited) |
-| Skin / Top_Polo | contain | 25 | -0.78 | 0 | 16 | 78 | inherited (crossing inherited) |
-| Skin / Top_Sleeveless | contain | 12 | -11.67 | 0 | 16 | 78 | inherited (crossing inherited) |
+| Skin.Masked.Outer_Overshirt / Outer_Overshirt | contain | 32 | -1.99 | 0 | 29 | 212 | known (crossing known) |
+| Skin / TopGarment | contain | 25 | -1.0 | 0 | 0 | 0 | pass |
+| Skin / Top_Breton | contain | 25 | -1.01 | 0 | 0 | 0 | pass |
+| Skin / Top_Camp | contain | 25 | -1.01 | 0 | 0 | 0 | pass |
+| Skin / Top_Polo | contain | 25 | -1.01 | 0 | 0 | 0 | pass |
+| Skin / Top_Sleeveless | contain | 12 | -11.67 | 0 | 0 | 0 | pass |
 | Skin / Hair | contain | 179 | -0.11 | 40 | 0 | 0 | baseline (bind-crossing baseline) |
 | Skin / Hair_Bob | contain | 222 | -8.26 | 0 | 0 | 0 | pass |
 | Skin / Hair_Crop | contain | 160 | -1.6 | 0 | 0 | 0 | pass |
@@ -479,9 +479,9 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Face / Hair_Parted | cross |  |  | 0 | 0 | 0 | pass |
 | Face / Hair_Ponytail | cross |  |  | 0 | 0 | 0 | pass |
 | Face / Hair_Swept | cross |  |  | 0 | 0 | 0 | pass |
-| Skin / BottomGarment | cross |  |  | 0 | 75 | 10 | baseline (crossing baseline) |
-| Skin / Bottom_Chinos | cross |  |  | 0 | 75 | 10 | inherited (crossing inherited) |
-| Skin / Bottom_Shorts | cross |  |  | 0 | 75 | 10 | inherited (crossing inherited) |
+| Skin / BottomGarment | cross |  |  | 0 | 0 | 0 | pass |
+| Skin / Bottom_Chinos | cross |  |  | 0 | 0 | 0 | pass |
+| Skin / Bottom_Shorts | cross |  |  | 0 | 0 | 0 | pass |
 | Skin / Bottom_Skirt | cross |  |  | 0 | 0 | 0 | pass |
 | Skin_Ankles / Outer_Bomber | cross |  |  | 0 | 0 | 0 | pass |
 | Skin_Legs / Outer_Bomber | cross |  |  | 0 | 0 | 0 | pass |
@@ -523,10 +523,10 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Hair_Parted / Hair_Parted | self |  |  | 0 | 0 | 0 | pass |
 | Hair_Ponytail / Hair_Ponytail | self |  |  | 24 | 0 | 0 | inherited (bind-crossing inherited) |
 | Hair_Swept / Hair_Swept | self |  |  | 0 | 0 | 0 | pass |
-| TopGarment / TopGarment | self |  |  | 0 | 13 | 125 | baseline (crossing baseline) |
-| Top_Breton / Top_Breton | self |  |  | 0 | 13 | 125 | inherited (crossing inherited) |
-| Top_Camp / Top_Camp | self |  |  | 0 | 13 | 125 | inherited (crossing inherited) |
-| Top_Polo / Top_Polo | self |  |  | 0 | 13 | 125 | inherited (crossing inherited) |
+| TopGarment / TopGarment | self |  |  | 0 | 13 | 122 | baseline (crossing baseline) |
+| Top_Breton / Top_Breton | self |  |  | 0 | 13 | 122 | inherited (crossing inherited) |
+| Top_Camp / Top_Camp | self |  |  | 0 | 13 | 122 | inherited (crossing inherited) |
+| Top_Polo / Top_Polo | self |  |  | 0 | 13 | 122 | inherited (crossing inherited) |
 | Top_Sleeveless / Top_Sleeveless | self |  |  | 0 | 0 | 0 | pass |
 | Top_Breton_Inner / Top_Breton_Inner | self |  |  | 0 | 0 | 0 | pass |
 | Top_Camp_Inner / Top_Camp_Inner | self |  |  | 0 | 0 | 0 | pass |

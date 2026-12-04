@@ -44,9 +44,9 @@ Found in passing, not fixed: the wardrobe's hair, bottom and footwear colours al
 - Twelve styles in both packs, each checked by the harness on both bodies. The three 3A asset defects are fixed (fem Breton, fem patches, the overshirt's sleeve passing into its side panel).
 - Packs are 179,672 B (masc) and 179,704 B (fem), under the 180,000 B limit. The largest combination is 3,030 triangles and every combination is 7 draws or fewer.
 - The bomber's arm mask removes the arm skin down to the wrist, so its sleeve holds no forearm. The mask's safety check counts the Hand joint as part of the arm.
-- One open `defect`: on fem, the bomber's cuff passes up to 4.4 mm into the bottoms at five Idle, Walk and Run blends, all poses where the foundation's own wrist already crosses them (3.9 mm, the `Skin|BottomGarment` baseline). The fix is the fem arm swing in those blends, a foundation animation change. It needs the owner's decision before 3B merges.
+- The foundation's Idle, Walk and Run hold both upper arms 0.05 rad further from the body (owner decision, 5 December 2026), on both bodies so they keep shared tracks. The bare wrist had crossed the bottoms in clip crossfades (fem 10 poses, masc 6), and on fem the bomber's cuff with it. Both now pass, and no `defect` entry is open. The foundation GLBs have new hashes; their geometry and the Sit clip are unchanged.
 
-The details are in `docs/character-validation/README.md`. A `defect` entry in `tools/blender/wardrobe_validation_rules.json` must be removed when it's fixed.
+The details are in `docs/character-validation/README.md`.
 
 ## Before the foundation bodies go live in the game
 
@@ -64,6 +64,6 @@ The details are in `docs/character-validation/README.md`. A `defect` entry in `t
 
 ## Next actions
 
-1. The owner decides on the fem bomber cuff entry, then merges this PR after review.
+1. The owner reviews and merges this PR.
 2. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue.
 3. Foundation pieces take their slot colours (Claude Code, after 3B).

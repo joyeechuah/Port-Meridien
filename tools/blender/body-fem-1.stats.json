@@ -1,8 +1,8 @@
 {
   "asset": "body-fem-1.glb",
   "blender_version": "5.3.0",
-  "bytes": 198956,
-  "sha256": "9778bdcef93013af5db5d82091582ba02cc371169c8729e2de7956fa0a182c7c",
+  "bytes": 198684,
+  "sha256": "4249b10a53ddfa7e8d326c0c9f027568c6ab9396596a53ba407e21ad1cc38e5c",
   "bones": 19,
   "meshes": 5,
   "triangles": 2878,

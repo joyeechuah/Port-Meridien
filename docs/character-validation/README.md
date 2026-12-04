@@ -75,14 +75,19 @@ A `known` entry that starts passing also fails the run, so the entry has to be r
 
 The Milestone 3B asset pass reviewed its changes in three.js renders of the character preview's meshes (the same packs the game loads) at the worst sampled pose. It fixed the three asset defects found in Milestone 3A:
 
-- **fem Breton**: the Breton is now cut on the foundation shirt's surface, so it fails only where the foundation shirt does (inherited, 125 poses).
+- **fem Breton**: the Breton is now cut on the foundation shirt's surface, so it fails only where the foundation shirt does (inherited, 122 poses).
 - **fem leg and ankle patches**: the patches' lowest ring now sits lower and narrower inside the shoe, below the loafer collar. This also closed the ankle patch's bind-pose seam with the trouser hem on both bodies.
-- **Overshirt, both bodies**: the sleeve no longer passes into the side panel in any sampled pose. The lower half of the sleeve's first two rings is reshaped (`OUTER_ARMPIT` in `tools/blender/wardrobe_kit.py`): the root ring moves out of the torso and the next ring moves in and widens. Covered arm vertices keep at least 1.67 mm (masc) and 1.99 mm (fem) inside the sleeve, up from 1.08 and 0.72 mm. The bomber shares this armpit.
+- **Overshirt, both bodies**: the sleeve no longer passes into the side panel in any sampled pose. The lower half of the sleeve's first two rings is reshaped (`OUTER_ARMPIT` in `tools/blender/wardrobe_kit.py`): the root ring moves out of the torso and the next ring moves in and widens. Covered arm vertices keep at least 1.82 mm (masc) and 1.99 mm (fem) inside the sleeve, up from 1.08 and 0.72 mm. The bomber shares this armpit.
 
 The 3B styles added these reviewed entries:
 
 - **Bomber, masc** (`hidden`, bind-crossing): the sleeve's lower wall folds under the armhole's bottom edge inside the armpit, as on the masc overshirt (whose `authored` entry now names that fold as well as the collar points). It is not visible in front, oblique, walking, running or raised-arm renders.
-- **Bomber, fem** (`defect`, crossing with the foundation trousers, chinos and shorts): at five Idle, Walk and Run blends the cuff's inner front passes into the hip. Every one of those poses is one where the fem foundation's own wrist already crosses the bottoms (`Skin|BottomGarment`, a baseline failure at 10 poses): the bare hand reaches 3.9 mm into them and the cuff that wraps it 4.4 mm. No sleeve that covers the wrist can clear it, so the fix is the fem arm swing in those blends, a foundation animation change that would also clear the baseline. It was not checked in a render: the preview cannot pose a blend.
+
+The foundation's arm swing was also changed, because the bare wrist crossed the bottoms in clip crossfades: fem at 10 sampled poses (up to 3.9 mm into them), masc at 6. On fem the bomber's cuff, which wraps that wrist, crossed the trousers, chinos and shorts at 5 of those poses (4.4 mm). `ARM_SPREAD` in `tools/blender/humanoid_kit.py` now holds both upper arms 0.05 rad further from the body in Idle, Walk and Run, on both bodies, so they keep shared animation tracks. Sit is unchanged. Then:
+
+- `Skin|BottomGarment` passes on both bodies, as do its chinos and shorts counterparts, and the fem bomber cuff passes against all three bottoms. 0.015 rad already cleared every sampled pose, and the larger value leaves room between samples.
+- The fem foundation's `Skin|TopGarment` baseline (78 poses) also clears, so the modular tops' inherited entries pass too. The masc shirt baselines drop from 268 to 261 poses (skin) and from 284 to 263 (self).
+- Feet, seating and the right hand measure the same as before. Renders of Idle, Walk and Run, and of the overshirt's cuff at its new worst poses (masc Run 0.1333 s, fem Run 0.2667 s), show nothing new.
 
 The bomber's arm mask removes the arm skin under the whole sleeve, down to the wrist ring (y 0.873), so the sleeve holds no forearm. The cuff's last ring closes on the wrist with the wrist's own weights, and no arm skin crosses the bomber at bind.
 
