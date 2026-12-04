@@ -61,6 +61,7 @@ test.describe("on foot", () => {
     expect(a.fromCar).toBeLessThan(2.6);
     await expect(page.locator("#speedo")).toBeHidden();
     await expect(page.locator("#chFoot")).toBeHidden();
+    await expect(page.locator("#footStick")).toBeHidden();
     // 2 s walking: about 1.9 m/s, and the car hasn't moved
     const walk = await footMove(game, 120, { w: true });
     const walked = Math.hypot(walk.after.x - walk.before.x, walk.after.z - walk.before.z);
@@ -382,19 +383,128 @@ test.describe("the character", () => {
   });
 });
 
-test.describe("on foot, on a phone", () => {
+for (const [orientation, viewport] of Object.entries({ portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } })) {
+  test.describe(`on foot, on a phone in ${orientation}`, () => {
+    test.use({ viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+    test("the left stick replaces the driving pads and moves toward screen right at walking or running speed", async ({ game, page }) => {
+      await parked(game);
+      const stick = page.locator("#footStick");
+      const drivePads = ["#bL", "#bR", "#bG", "#bB", "#bH"];
+      for (const pad of drivePads) await expect(page.locator(pad)).toBeVisible();
+      await expect(stick).toBeHidden();
+      await page.locator("#chFoot").tap();
+      expect((await foot(game)).on).toBe(true);
+      for (const pad of drivePads) await expect(page.locator(pad)).toBeHidden();
+      await expect(stick).toBeVisible();
+      const bounds = await stick.boundingBox();
+      expect(bounds.x + bounds.width).toBeLessThan(viewport.width / 2);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+      await expect(page.locator("#prompt")).toBeVisible();
+      await page.locator("#prompt").tap();
+      expect((await foot(game)).on).toBe(false);
+      for (const pad of drivePads) await expect(page.locator(pad)).toBeVisible();
+      await expect(page.locator("#bG")).toHaveText("GAS");
+      await expect(stick).toBeHidden();
+      await page.locator("#chFoot").tap();
+
+      const result = await game.eval(() => {
+        const T = __T, F = T.FOOT, P = T.P;
+        P.x += 50;
+        F.car = [P.x, P.z];
+        const el = document.getElementById("footStick");
+        const box = el.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+        const point = (type, right, up = 0) => el.dispatchEvent(new PointerEvent(type, {
+          pointerType: "touch", pointerId: 41, clientX: cx + right * box.width / 2, clientY: cy - up * box.height / 2,
+          bubbles: true, cancelable: true,
+        }));
+        const step = n => { for (let i = 0; i < n; i++) T.driveUpdate(1 / 60); };
+        const pitch = (type, dy) => document.getElementById("c").dispatchEvent(new PointerEvent(type, {
+          pointerType: "touch", pointerId: 42, clientX: innerWidth * 0.66, clientY: innerHeight * 0.4 + dy,
+          bubbles: true, cancelable: true,
+        }));
+        const right = new THREE.Vector3().setFromMatrixColumn(T.camera.matrixWorld, 0);
+        const x = F.x, z = F.z;
+        point("pointerdown", 0);
+        point("pointermove", 0.5);
+        step(18);
+        const walked = [(F.x - x) * right.x + (F.z - z) * right.z, F.v];
+        const afterWalk = { x: F.x, z: F.z };
+        // Tilt the view with a second finger while the chase camera is already turning.
+        pitch("pointerdown", 0);
+        pitch("pointermove", 32);
+        point("pointermove", 1, 0.22);
+        step(24);
+        const ran = [(F.x - x) * right.x + (F.z - z) * right.z, F.v];
+        const turn = Math.atan2(F.x - afterWalk.x, F.z - afterWalk.z) - Math.atan2(afterWalk.x - x, afterWalk.z - z);
+        const changedBearing = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+        pitch("pointerup", 32);
+        point("pointercancel", 1);
+        step(30);
+        return { walked, ran, changedBearing, stopped: F.v };
+      });
+      expect(result.walked[0]).toBeGreaterThan(0.2);
+      expect(result.walked[1]).toBeCloseTo(1.9);
+      expect(result.ran[0]).toBeGreaterThan(result.walked[0] + 1);
+      expect(result.ran[1]).toBeGreaterThan(4.5);
+      expect(result.changedBearing).toBeGreaterThan(0.1);
+      expect(result.changedBearing).toBeLessThan(0.4);
+      expect(result.stopped).toBe(0);
+    });
+  });
+}
+
+test.describe("on-foot camera touch gestures", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
-  test("GET OUT is a button, and the pads say WALK, BACK and RUN while you're out", async ({ game, page }) => {
+  test("a right drag orbits while stationary and the camera eases behind the walker after 1.5 seconds", async ({ game, page }) => {
     await parked(game);
-    await expect(page.locator("#chFoot")).toBeVisible();
     await page.locator("#chFoot").tap();
-    expect((await foot(game)).on).toBe(true);
-    expect(await game.eval(() => ["bG", "bB", "bH"].map((id) => document.getElementById(id).textContent))).toEqual(["WALK", "BACK", "RUN"]);
-    await expect(page.locator("#prompt")).toBeVisible();
-    await page.locator("#prompt").tap();
-    expect((await foot(game)).on).toBe(false);
-    expect(await game.eval(() => document.getElementById("bH").textContent)).toBe("HANDBRAKE");
+    const result = await game.eval(() => {
+      const T = __T, F = T.FOOT, P = T.P, canvas = document.getElementById("c");
+      P.x += 50;
+      F.car = [P.x, P.z];
+      const step = n => { for (let i = 0; i < n; i++) T.driveUpdate(1 / 60); };
+      const send = (element, type, id, x, y) => element.dispatchEvent(new PointerEvent(type, {
+        pointerType: "touch", pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true,
+      }));
+      const angleDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      const yaw = () => F.cy, pitch = () => T.camera.position.y - F.y;
+      step(45);
+      const originalYaw = yaw(), originalPitch = pitch(), originalHeading = F.h;
+      send(canvas, "pointerdown", 51, 100, 160);
+      send(canvas, "pointermove", 51, 240, 215);
+      send(canvas, "pointerup", 51, 240, 215);
+      step(30);
+      const leftDrag = angleDiff(yaw(), originalYaw);
+      send(canvas, "pointerdown", 52, 535, 160);
+      send(canvas, "pointermove", 52, 675, 215);
+      step(45);
+      const lookedYaw = yaw(), pitchDelta = pitch() - originalPitch;
+      step(120);
+      const idleDrift = angleDiff(yaw(), lookedYaw), turn = angleDiff(F.h, originalHeading);
+      const stick = document.getElementById("footStick");
+      const b = stick.getBoundingClientRect();
+      send(stick, "pointerdown", 53, b.x + b.width * 0.25, b.y + b.height / 2);
+      step(80);
+      const beforeReturn = angleDiff(yaw(), lookedYaw), startedOffCenter = angleDiff(F.h, yaw());
+      step(27);
+      const returning = angleDiff(F.h, yaw());
+      step(60);
+      const centered = angleDiff(F.h, yaw());
+      send(canvas, "pointerup", 52, 675, 215);
+      send(stick, "pointerup", 53, b.x + b.width * 0.25, b.y + b.height / 2);
+      return { leftDrag, look: angleDiff(lookedYaw, originalYaw), pitchDelta, turn, idleDrift, beforeReturn, startedOffCenter, returning, centered };
+    });
+    expect(result.leftDrag).toBeLessThan(0.02);
+    expect(result.look).toBeGreaterThan(0.55);
+    expect(result.pitchDelta).toBeGreaterThan(0.15);
+    expect(result.turn).toBeLessThan(0.02);
+    expect(result.idleDrift).toBeLessThan(0.03);
+    expect(result.beforeReturn).toBeLessThan(0.03);
+    expect(result.startedOffCenter).toBeGreaterThan(0.9);
+    expect(result.returning).toBeLessThan(result.startedOffCenter - 0.3);
+    expect(result.centered).toBeLessThan(0.06);
   });
 });
 
