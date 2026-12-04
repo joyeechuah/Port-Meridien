@@ -365,6 +365,13 @@ def gltf(v):
     return [round(v.x, 5), round(v.z, 5), round(-v.y, 5)]
 
 
+MASKED = "Skin.Masked."
+
+
+def is_skin(p):
+    return p.name == "Skin" or p.name.startswith(MASKED)
+
+
 def in_arm_mask(rule, v):
     x, y = v.x, v.z
     return abs(x) > rule["abs_x_above"] and rule["y_from"] <= y < rule["y_below"]
@@ -380,10 +387,13 @@ def build_pieces(scene, rules, rest, topo):
         if name.startswith("Body_"):
             skin = [t for t, m in tris_all if not mats[m].startswith("FaceDetails")]
             face = [t for t, m in tris_all if mats[m].startswith("FaceDetails")]
-            mask = rules["arm_mask"]
-            masked = [t for t in skin if not all(in_arm_mask(mask, rest[name][i]) for i in t)]
             pieces["Skin"] = Piece("Skin", "skin", name, skin, rest[name], groups, False)
-            pieces["Skin.Masked"] = Piece("Skin.Masked", "skin", name, masked, rest[name], groups, False)
+            # The skin each outer style is worn over: its arm faces removed (runtime ARM_MASKS).
+            for outer, mask in rules["arm_masks"].items():
+                if outer.startswith("_"):
+                    continue
+                masked = [t for t in skin if not all(in_arm_mask(mask, rest[name][i]) for i in t)]
+                pieces[MASKED + outer] = Piece(MASKED + outer, "skin", name, masked, rest[name], groups, False)
             pieces["Face"] = Piece("Face", "face", name, face, rest[name], groups, False)
             continue
         tris = [t for t, _ in tris_all]
@@ -400,13 +410,13 @@ def build_pieces(scene, rules, rest, topo):
 
 
 def patch_allowed(rules, patch, other):
+    """A patch is worn with a piece unless its worn_with entry lists that piece's slot without it."""
     need = rules["worn_with"]["patches"].get(patch.name)
     if need is None:
         return True
-    want = need.get(other.slot)
-    if want is None:
-        return True
-    return other.modular == (want == "modular")
+    slot = "top" if other.slot == "inner" else other.slot
+    want = need.get(slot)
+    return want is None or other.name in want
 
 
 def compatible(rules, a, b):
@@ -422,13 +432,13 @@ def pair_list(rules, pieces):
     def members(slot):
         if slot == "skin":
             return []
-        return [p for p in pieces.values() if p.slot == slot and p.name not in ("Skin", "Skin.Masked")]
+        return [p for p in pieces.values() if p.slot == slot and not is_skin(p)]
 
     pairs = []
     for kind in ("contain", "cross"):
         for inside, outside in rules["checks"][kind]:
             for b in members(outside):
-                skins = [pieces["Skin.Masked" if outside == "outer" else "Skin"]] if inside == "skin" else members(inside)
+                skins = [pieces.get(MASKED + b.name, pieces["Skin"])] if inside == "skin" else members(inside)
                 for a in skins:
                     if a is not b and compatible(rules, a, b):
                         pairs.append((kind, a.name, b.name))
@@ -959,7 +969,7 @@ def hand_clearance(scene, pieces, rules, poses):
     sits in the hand, so skin weighted mostly to the hand or fingers is left out."""
     rule = rules["hand_r"]
     rig = scene.rig
-    worn = [p for p in pieces.values() if p.slot not in ("face",) and p.name != "Skin.Masked"]
+    worn = [p for p in pieces.values() if p.slot not in ("face",) and not p.name.startswith(MASKED)]
     keep = {}
     for p in worn:
         if p.slot == "skin":
@@ -1017,7 +1027,7 @@ def seating(scene, pieces, rules):
         scene.set_pose(local)
         coords = scene.evaluate()
         for p in pieces.values():
-            if p.slot not in ("skin", "patch", "bottom", "top", "inner", "outer") or p.name == "Skin.Masked":
+            if p.slot not in ("skin", "patch", "bottom", "top", "inner", "outer") or p.name.startswith(MASKED):
                 continue
             c = coords[p.obj]
             ys = [c[v].z for v in p.probes

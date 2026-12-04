@@ -88,7 +88,7 @@ These are not failures of the modular assets:
 
 ## Validating Milestone 3B styles
 
-1. Build the new meshes into the packs with the existing names and prefixes. Add a rule only for something new: a slot, a patch, or a mask (for example sleeveless tops need a shoulder mask in both the runtime and `arm_mask`).
+1. Build the new meshes into the packs with the existing names and prefixes. Add a rule only for something new: a slot, a patch, or a mask (in both the runtime and the rules: `PATCHES` and `worn_with`, `ARM_MASKS` and `arm_masks`).
 2. Run the harness for both bodies and read `RESULTS.md`. Every new piece is paired automatically with the pieces it can be worn with.
 3. Fix the asset for each `fail`. For something that looks acceptable, render the bind pose and the worst pose and look. Add a `known` entry only with a class and the reason the renders support.
 4. Run `npx playwright test tests/character-validation.spec.js`. The combination count grows with the catalogue.

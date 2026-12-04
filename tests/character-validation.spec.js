@@ -96,7 +96,6 @@ test("every catalogue combination shows the right slots, skin variant, rig and p
     const problems = [];
     const foundationNames = rules.slots.foundation;
     const originalOf = Object.fromEntries(Object.entries(foundationNames).map(([name, slot]) => [slot, name]));
-    const mask = rules.arm_mask;
     const isBody = mesh => mesh.isSkinnedMesh && /^Body_(Masc|Fem)Surface$/.test(mesh.material.name);
     const bodyOf = actor => {
       const found = [];
@@ -114,19 +113,23 @@ test("every catalogue combination shows the right slots, skin variant, rig and p
       if (!skin || extra.length) problems.push(`${body}: expected one body skin mesh by material, found ${extra.length + !!skin}`);
       const base = skin.geometry, basePos = base.getAttribute("position"), baseTris = base.index.count / 3;
       const bind = actor.root.getObjectByName("TopGarment").bindMatrix;
-      // Predicted arm removal from the rules, and its bone ownership.
-      const masked = [];
-      for (let t = 0; t < base.index.count; t += 3) {
-        const vs = [0, 1, 2].map(k => base.index.getX(t + k));
-        if (vs.every(i => Math.abs(basePos.getX(i)) > mask.abs_x_above && basePos.getY(i) >= mask.y_from && basePos.getY(i) < mask.y_below)) masked.push(vs);
-      }
+      // Predicted arm removal for each outer style from the rules, and its bone ownership.
       const bones = skin.skeleton.bones.map(b => b.name), si = base.getAttribute("skinIndex"), sw = base.getAttribute("skinWeight");
-      for (const vs of masked) for (const i of vs) for (let k = 0; k < 4; k++) {
-        const component = (attr, n) => [attr.getX, attr.getY, attr.getZ, attr.getW][k].call(attr, n);
-        const bone = bones[component(si, i)];
-        if (component(sw, i) > 0 && !/^(UpperArm|Forearm|Shoulder)\.?[LR]$/.test(bone)) problems.push(`${body}: masked vertex ${i} follows ${bone}`);
+      const maskedBy = {};
+      for (const [outer, mask] of Object.entries(rules.arm_masks)) {
+        if (outer === "_about") continue;
+        const masked = maskedBy[outer] = [];
+        for (let t = 0; t < base.index.count; t += 3) {
+          const vs = [0, 1, 2].map(k => base.index.getX(t + k));
+          if (vs.every(i => Math.abs(basePos.getX(i)) > mask.abs_x_above && basePos.getY(i) >= mask.y_from && basePos.getY(i) < mask.y_below)) masked.push(vs);
+        }
+        for (const vs of masked) for (const i of vs) for (let k = 0; k < 4; k++) {
+          const component = (attr, n) => [attr.getX, attr.getY, attr.getZ, attr.getW][k].call(attr, n);
+          const bone = bones[component(si, i)];
+          if (component(sw, i) > 0 && !/^(UpperArm|Forearm|Shoulder)\.?[LR]$/.test(bone)) problems.push(`${body}: ${outer} masked vertex ${i} follows ${bone}`);
+        }
+        if (!masked.length) problems.push(`${body}: ${outer} arm mask selects nothing`);
       }
-      if (!masked.length) problems.push(`${body}: arm mask selects nothing`);
       for (const combo of combos) {
         await actor.setOutfit(combo);
         checked++;
@@ -147,25 +150,29 @@ test("every catalogue combination shows the right slots, skin variant, rig and p
           if (m.skeleton !== skin.skeleton) problems.push(`${tag}: ${m.name} is not on the instance rig`);
           if (!m.bindMatrix.equals(bind)) problems.push(`${tag}: ${m.name} bind matrix differs`);
         }
-        // Skin variant: arm faces removed only under outerwear; one patch chosen as equipWardrobe documents.
-        // The first patch whose worn_with conditions hold, in rules order (as equipWardrobe picks one).
-        const patchName = Object.entries(rules.worn_with.patches).find(([name, need]) => name !== "_about" &&
-          Object.entries(need).every(([slot, kind]) => (kind === "modular") === !!chosen[slot]))?.[0] || null;
-        const patch = patchName && packMesh(patchName);
+        // Skin variant: arm faces removed only under outerwear, and every patch whose worn_with lists hold, in rules
+        // order, appended to the skin. A top under outerwear counts as its _Inner style, and None is no outerwear.
+        const wornIn = slot => [...expected].find(n => (n.endsWith(rules.slots.inner_suffix) ? "top" : rules.slots.prefixes[Object.keys(rules.slots.prefixes).find(p => n.startsWith(p))] || foundationNames[n]) === slot) || "None";
+        const patchNames = Object.entries(rules.worn_with.patches).filter(([name, need]) => name !== "_about" &&
+          Object.entries(need).every(([slot, names]) => names.includes(wornIn(slot)))).map(([name]) => name);
+        const patches = patchNames.map(packMesh);
         const g = skin.geometry;
-        const wantTris = baseTris - (chosen.outer ? masked.length : 0) + (patch ? patch.geometry.index.count / 3 : 0);
+        const wantTris = baseTris - (chosen.outer ? maskedBy[chosen.outer].length : 0) + patches.reduce((n, p) => n + p.geometry.index.count / 3, 0);
         if (g.index.count / 3 !== wantTris) problems.push(`${tag}: skin has ${g.index.count / 3} triangles, expected ${wantTris}`);
-        if ((g === base) !== (!chosen.outer && !patch)) problems.push(`${tag}: skin geometry variant`);
-        if (patch) {
-          const pp = patch.geometry.getAttribute("position"), gp = g.getAttribute("position");
+        if ((g === base) !== (!chosen.outer && !patches.length)) problems.push(`${tag}: skin geometry variant`);
+        if (patches.length) {
+          const gp = g.getAttribute("position");
           for (const name of ["position", "normal", "color", "skinIndex", "skinWeight"]) {
             const a = g.getAttribute(name), b = base.getAttribute(name);
             if (a.array.constructor !== b.array.constructor || a.itemSize !== b.itemSize || a.normalized !== b.normalized) problems.push(`${tag}: ${name} format changed`);
           }
-          for (const i of [0, pp.count - 1]) {
-            const k = basePos.count + i;
-            if (Math.abs(gp.getY(k) - pp.getY(i)) > 1e-6) problems.push(`${tag}: ${patchName} not appended to the skin`);
-          }
+          let k = basePos.count;
+          patches.forEach((patch, n) => {
+            const pp = patch.geometry.getAttribute("position");
+            for (const i of [0, pp.count - 1]) if (Math.abs(gp.getY(k + i) - pp.getY(i)) > 1e-6) problems.push(`${tag}: ${patchNames[n]} not appended to the skin`);
+            k += pp.count;
+          });
+          if (k !== gp.count) problems.push(`${tag}: skin has ${gp.count - k} vertices beyond its patches`);
         }
         // Exposed band between the lowest visible bottom hem and the shoe top must be skin.
         const minY = m => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.min.y; };
@@ -173,7 +180,7 @@ test("every catalogue combination shows the right slots, skin variant, rig and p
         const bottom = meshes.find(m => m.name === (chosen.bottom || originalOf.bottom)), shoe = meshes.find(m => m.name === (chosen.shoes || originalOf.shoes));
         const hem = minY(bottom), top = maxY(shoe);
         if (hem > top + .001) {
-          if (!patch || minY(patch) > top || maxY(patch) < hem) problems.push(`${tag}: ${(hem - top).toFixed(3)} m of leg between ${bottom.name} and ${shoe.name} has no skin`);
+          if (!patches.some(p => minY(p) <= top && maxY(p) >= hem)) problems.push(`${tag}: ${(hem - top).toFixed(3)} m of leg between ${bottom.name} and ${shoe.name} has no skin`);
         }
       }
       // Garment and palette independence on the full layered outfit.

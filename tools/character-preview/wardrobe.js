@@ -13,8 +13,16 @@ export const COASTAL_COLORS = Object.freeze({
 
 const slots = Object.keys(CATALOGUE);
 const originalNames = { hair: "Hair", top: "TopGarment", bottom: "BottomGarment", shoes: "Footwear" };
+// Skin patches complete the foundation body where a style shows it. A patch is worn when, for every slot it lists, the
+// piece in that slot is one of the names given: a modular style, the foundation piece, or None for no outerwear. A top
+// under outerwear counts as its _Inner style. tools/blender/wardrobe_validation_rules.json (worn_with) holds the same
+// table for the offline checks, and tests/character-hardening.spec.js keeps them equal.
+export const PATCHES = Object.freeze({
+  Skin_Legs: Object.freeze({ bottom: Object.freeze(["Bottom_Shorts"]) }),
+  Skin_Ankles: Object.freeze({ bottom: Object.freeze(["BottomGarment"]), shoes: Object.freeze(["Shoes_Loafers"]) }),
+});
 const required = [...slots.flatMap(slot => Object.values(CATALOGUE[slot])),
-  "Top_Breton_Inner", "Top_Default_Inner", "Skin_Legs", "Skin_Ankles"];
+  "Top_Breton_Inner", "Top_Default_Inner", ...Object.keys(PATCHES)];
 const defaults = {
   Hair_Crop: 0x533b2e, Hair_Ponytail: 0x3b2a22, Top_Breton: 0xc9d7ee,
   Top_Breton_Inner: 0xc9d7ee, Outer_Overshirt: COASTAL_COLORS.olive,
@@ -31,10 +39,11 @@ export function outfitSelection(value) {
   return chosen;
 }
 
-// The foundation skin an outer style replaces on the upper arms. A face is removed when all three corners lie more than
-// absXAbove from the centre line, at or above yFrom and below yBelow (glTF metres): the foundation's arm rows at 1.275 and
-// 1.197. The cuff covers the join, and the lower arm and fingers stay. tools/blender/wardrobe_validation_rules.json
-// (arm_mask) holds the same numbers for the offline checks, and tests/character-hardening.spec.js keeps them equal.
+// The foundation skin each outer style replaces on the arms. A face is removed when all three corners lie more than
+// absXAbove from the centre line, at or above yFrom and below yBelow (glTF metres). The overshirt takes the foundation's
+// arm rows at 1.275 and 1.197; a sleeve's cuff covers the join, and the lower arm and fingers stay.
+// tools/blender/wardrobe_validation_rules.json (arm_masks) holds the same numbers for the offline checks, and
+// tests/character-hardening.spec.js keeps them equal.
 export const ARM_MASKS = Object.freeze({
   Outer_Overshirt: Object.freeze({ absXAbove: .15, yFrom: 1.1969, yBelow: 1.29 }),
 });
@@ -133,32 +142,38 @@ export function prepareWardrobe(scene, foundation) {
 
 // Merge indexed skin patches without adding a material group. Use copies
 // only for the cached combination, and retain the source buffers untouched.
-function skinMask(pack, foundationSkin, outer, patch, ownGeometry) {
+function skinMask(pack, foundationSkin, outer, patches, ownGeometry) {
   const removed = outer ? pack.armMasks.get(outer) : null;
-  if (!removed && !patch) return foundationSkin;
-  const key = (removed ? outer : "open") + "/" + (patch || "none");
+  if (!removed && !patches.length) return foundationSkin;
+  const key = (removed ? outer : "open") + "/" + (patches.join("+") || "none");
   if (pack.masks.has(key)) return pack.masks.get(key);
-  const patchGeometry = patch && pack.meshes.get(patch).geometry;
+  const parts = [foundationSkin, ...patches.map(name => pack.meshes.get(name).geometry)];
   const masked = new THREE.BufferGeometry();
   for (const name of attributes) {
-    const a = foundationSkin.getAttribute(name), b = patchGeometry && patchGeometry.getAttribute(name);
-    if (!b) {
+    const a = foundationSkin.getAttribute(name);
+    if (parts.length === 1) {
       // An attribute object can be uploaded by more than one geometry, but
       // r128 has no reference counting for disposal of its backing buffer.
       masked.setAttribute(name, a.clone());
       continue;
     }
-    const values = new a.array.constructor(a.array.length + b.array.length);
-    values.set(a.array);
-    values.set(b.array, a.array.length);
+    const values = new a.array.constructor(parts.reduce((n, g) => n + g.getAttribute(name).array.length, 0));
+    let offset = 0;
+    for (const g of parts) {
+      values.set(g.getAttribute(name).array, offset);
+      offset += g.getAttribute(name).array.length;
+    }
     masked.setAttribute(name, new THREE.BufferAttribute(values, a.itemSize, a.normalized));
   }
-  const basePos = foundationSkin.getAttribute("position");
   const index = foundationSkin.index.array, indices = [];
   for (let i = 0; i < index.length; i += 3) {
     if (!removed?.has(i)) indices.push(index[i], index[i + 1], index[i + 2]);
   }
-  if (patchGeometry) for (const i of patchGeometry.index.array) indices.push(i + basePos.count);
+  let base = foundationSkin.getAttribute("position").count;
+  for (const g of parts.slice(1)) {
+    for (const i of g.index.array) indices.push(i + base);
+    base += g.getAttribute("position").count;
+  }
   masked.setIndex(indices);
   pack.masks.set(key, masked);
   ownGeometry(masked);
@@ -171,10 +186,11 @@ export function equipWardrobe(root, rig, bodySurface, pack, chosen, colors, ownG
   const overlays = [], hidden = [];
   let baseInner;
   const baseSkin = bodySurface.geometry;
-  const patch = chosen.bottom ? "Skin_Legs" : chosen.shoes ? "Skin_Ankles" : null;
-  bodySurface.geometry = skinMask(pack, baseSkin, chosen.outer, patch, ownGeometry);
   const active = { ...chosen };
   if (active.outer) active.top = chosen.top ? chosen.top + "_Inner" : "Top_Default_Inner";
+  const worn = slot => active[slot] || originalNames[slot] || "None";
+  const patches = Object.keys(PATCHES).filter(name => Object.entries(PATCHES[name]).every(([slot, names]) => names.includes(worn(slot))));
+  bodySurface.geometry = skinMask(pack, baseSkin, chosen.outer, patches, ownGeometry);
   for (const slot of slots) {
     const style = active[slot];
     if (!style) continue;
