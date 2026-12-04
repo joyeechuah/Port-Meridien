@@ -13,7 +13,7 @@ Each step ships as its own pull requests, with tests. Earlier steps are playable
 
 Character & Wardrobe 2.0 Phase 2.5a begins with isolated Character Foundation assets and previews. The isolated shared appearance builder now supports both bodies and a shirt palette, and a first modular wardrobe (two hairstyles, a Breton top, an overshirt, shorts and loafers) is checked across 284 animated poses per body by an independent validation suite (`docs/character-validation/`). The builder recovers from model requests that fail or never arrive, and refuses packs whose skin patches or arm masks don't fit the body. Twelve more styles, the live Wardrobe, saving and physical-device profiling are later milestones (`docs/CHARACTER_HANDOVER.md`).
 
-Milestone 5A has a [character persistence schema proposal](docs/CHARACTER_PERSISTENCE.md) awaiting review. Live wardrobe saving and cloud reconciliation follow in Milestone 5B.
+Milestone 5A [character persistence](docs/CHARACTER_PERSISTENCE.md) is underway alongside 3B. Milestone 5B follows Milestone 4 and adds live wardrobe saving and cloud reconciliation.
 
 Also playable, outside the steps: PLAY TOGETHER rooms for up to four players, the contract career (`docs/CONTRACT_CAREER.md`), postcards (`docs/POSTCARDS.md`) and the class championships.
 

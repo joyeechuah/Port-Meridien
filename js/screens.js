@@ -1487,6 +1487,8 @@ const clProg=sv=>{const o={};for(const k in sv)if(k!=="home"&&k!=="work"&&k!=="g
 const clPayload=sv=>{const o=Object.assign({},sv);delete o.ghost;delete o.gen;return o};
 // a save with nothing earned yet (the starting credits and cars, no records, landmarks, contracts, cups or customisation)
 function clFresh(sv){if(!sv)return true;const e=o=>!o||!Object.keys(o).length;
+  // Even an otherwise fresh save can carry another account's appearance.
+  if(Object.hasOwn(sv,"char2"))return false;
   if(sv.postcards?.length&&postcardsClean(sv.postcards).length)return false;
   // (an aspiration step paid is progress, even with the credits spent back to the start: js/progress.js; and so is
   // anyone ever given a gift, as the progress check has it)

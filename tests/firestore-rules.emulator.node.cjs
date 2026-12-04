@@ -209,3 +209,26 @@ test("existing pre-wave2 backups remain readable, updatable, and deletable by th
   // Owner can delete existing backup
   assert.equal((await deleteDoc("saves/u1", u1)).status, 200);
 });
+
+test("opaque char2 round-trips only inside the owner save string at sequential revisions", async () => {
+  const char2 = {
+    v: 7,
+    shirt: "future-palette",
+    outfit: { hair: "future-style" },
+    extension: { label: "coast 🌊" },
+  };
+  const save = JSON.stringify({ v: 3, cr: 120000, owned: ["golf"], xp: 0, char2 });
+  const payload = validPayload(1, { save });
+  assert.equal((await writeDoc("saves/u1", { ...payload, char2 }, u1)).status, 403);
+  assert.equal((await writeDoc("saves/u1", { ...payload, summary: { ...payload.summary, char2 } }, u1)).status, 403);
+  assert.equal((await writeDoc("saves/u1", payload, u1)).status, 200);
+  assert.equal((await writeDoc("saves/u1", payload, u1)).status, 403);
+  assert.equal((await writeDoc("saves/u1", { ...payload, rev: 2 }, u2)).status, 403);
+  assert.equal((await getDoc("saves/u1", u2)).status, 403);
+  assert.equal((await writeDoc("saves/u1", { ...payload, rev: 2 }, u1)).status, 200);
+  const backup = await getDoc("saves/u1", u1);
+  assert.equal(backup.status, 200);
+  const { fields } = await backup.json();
+  assert.equal(fields.rev.integerValue, "2");
+  assert.equal(fields.save.stringValue, save);
+});
