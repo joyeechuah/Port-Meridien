@@ -31,8 +31,11 @@ function floatData({json, data}, index, components) {
 function rig({json}) {
   const parents = new Map(json.nodes.flatMap((n, i) => (n.children || []).map(j => [j, i])));
   return json.skins[0].joints.map(i => {
+    // glTF stores these as float32. The pack's quantizer writes each as the shortest decimal that reads back as the
+    // same float32, so compare float32 values rather than the JSON text.
+    const f32 = v => v && v.map(Math.fround);
     const {name, translation, rotation, scale} = json.nodes[i];
-    return {name, translation, rotation, scale, parent: json.nodes[parents.get(i)]?.name};
+    return {name, translation: f32(translation), rotation: f32(rotation), scale: f32(scale), parent: json.nodes[parents.get(i)]?.name};
   });
 }
 
@@ -80,7 +83,9 @@ test("modular packs match their manifest, foundation rigs and asset limits", asy
         // normalised bytes: every vertex's four weights sum to exactly 255
         const a = json.accessors[attributes.WEIGHTS_0], v = json.bufferViews[a.bufferView];
         expect([a.componentType, a.normalized]).toEqual([5121, true]);
-        const bytes = pack.data.subarray(v.byteOffset || 0, (v.byteOffset || 0) + a.count * 4);
+        const start = (v.byteOffset || 0) + (a.byteOffset || 0), stride = v.byteStride || 4;
+        expect(stride, mesh.name + " weight stride").toBe(4);
+        const bytes = pack.data.subarray(start, start + a.count * 4);
         const sums = new Set();
         for (let i = 0; i < bytes.length; i += 4) sums.add(bytes[i] + bytes[i + 1] + bytes[i + 2] + bytes[i + 3]);
         expect([...sums], mesh.name + " weight sums").toEqual([255]);
