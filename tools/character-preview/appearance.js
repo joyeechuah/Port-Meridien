@@ -36,24 +36,28 @@ function linearRGB(hex) {
   });
 }
 
-function makeNeutralShirt(shirt) {
-  const source = shirt.geometry.getAttribute("color");
+// The exporter has already transformed and quantized the baked RGB. Recover relative shading in the original color
+// layer, without reusing its hue: one brightness per vertex.
+function bakedLuminance(mesh) {
+  const source = mesh.geometry.getAttribute("color");
   if (!source || source.itemSize !== 3 || !(source.array instanceof Float32Array) ||
-      source.normalized || !shirt.material.vertexColors) {
-    throw new Error("Invalid foundation shirt material");
+      source.normalized || !mesh.material.vertexColors) {
+    throw new Error("Invalid foundation " + mesh.name + " material");
   }
-  // The exporter has already transformed and quantized the baked RGB. Recover
-  // relative shading in the original color layer, without reusing its hue.
   const undoExportCurve = v => v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055;
   const luminance = [];
-  let brightest = 0;
   for (let i = 0; i < source.count; i++) {
     const value = .2126 * undoExportCurve(source.getX(i)) +
       .7152 * undoExportCurve(source.getY(i)) + .0722 * undoExportCurve(source.getZ(i));
-    if (!Number.isFinite(value) || value < 0) throw new Error("Invalid shirt vertex color");
+    if (!Number.isFinite(value) || value < 0) throw new Error("Invalid " + mesh.name + " vertex color");
     luminance.push(value);
-    brightest = Math.max(brightest, value);
   }
+  return luminance;
+}
+
+function makeNeutralShirt(shirt) {
+  const luminance = bakedLuminance(shirt);
+  const brightest = Math.max(0, ...luminance);
   if (brightest <= 0) throw new Error("Missing shirt shading");
 
   const neutral = shirt.geometry.clone();
@@ -64,6 +68,47 @@ function makeNeutralShirt(shirt) {
   }
   return neutral;
 }
+
+// The foundation pieces besides the top that take their slot's colour while no pack style replaces them.
+const FOUNDATION_PIECES = Object.freeze({ hair: "Hair", bottom: "BottomGarment", shoes: "Footwear" });
+
+/**
+ * Each vertex's share of the piece's brightest shade, or -1 for a vertex that keeps its baked colour. A piece with a
+ * second band far lighter or darker than the rest (the Footwear's soles) keeps that band as it is: the bands split at
+ * the widest step in brightness when it is over 2x (3.7x on the shoes, 1.3x at most within any other piece), and the
+ * slot colour reaches the band with more vertices.
+ */
+function pieceShading(mesh) {
+  const luminance = bakedLuminance(mesh);
+  const sorted = luminance.slice().sort((a, b) => a - b);
+  let widest = 2, cut = -1;
+  for (let i = 1; i < sorted.length; i++) {
+    const step = sorted[i] / Math.max(sorted[i - 1], 1e-6);
+    if (step > widest) {
+      widest = step;
+      cut = sorted[i];
+    }
+  }
+  const darker = cut < 0 ? 0 : luminance.filter(v => v < cut).length;
+  const tinted = cut < 0 ? () => true : darker * 2 >= luminance.length ? v => v < cut : v => v >= cut;
+  const brightest = Math.max(0, ...luminance.filter(tinted));
+  if (brightest <= 0) throw new Error("Missing " + mesh.name + " shading");
+  return Float32Array.from(luminance, v => tinted(v) ? v / brightest : -1);
+}
+
+/** The piece's geometry with its shading in the colour hex, baked into the vertex colours. */
+function tintPiece(mesh, shades, hex) {
+  const geometry = mesh.geometry.clone();
+  const color = geometry.getAttribute("color");
+  const [r, g, b] = linearRGB(hex);
+  shades.forEach((shade, i) => {
+    if (shade >= 0) color.setXYZ(i, r * shade, g * shade, b * shade);
+  });
+  return geometry;
+}
+
+/** @param {unknown} value a COASTAL_COLORS name */
+const coastalHex = value => typeof value === "string" && Object.hasOwn(COASTAL_COLORS, value) ? COASTAL_COLORS[value] : undefined;
 
 
 function prepare(gltf, body) {
@@ -102,7 +147,13 @@ function prepare(gltf, body) {
       throw new Error("Mismatched character skin");
     }
   });
-  return { scene, clips: Object.freeze(animations.slice()), sourceRig, skin, body, neutralShirt: makeNeutralShirt(shirt) };
+  // Each foundation piece's shading, and its geometry in each slot colour once worn (shared by every instance).
+  const pieces = new Map();
+  for (const name of Object.values(FOUNDATION_PIECES)) {
+    const mesh = scene.getObjectByName(name);
+    if (mesh?.isMesh) pieces.set(name, { mesh, shades: pieceShading(mesh), tints: new Map() });
+  }
+  return { scene, clips: Object.freeze(animations.slice()), sourceRig, skin, body, neutralShirt: makeNeutralShirt(shirt), pieces };
 }
 
 /**
@@ -165,6 +216,29 @@ function instantiate(asset, palette, released, loadWardrobe, ownGeometry) {
   }
   const top = root.getObjectByName("TopGarment");
   const originalShirt = {geometry: top.geometry, color: top.material.color.clone()};
+  // The foundation hair, bottom and shoes, with the geometry each started with.
+  const pieces = [];
+  for (const [slot, name] of Object.entries(FOUNDATION_PIECES)) {
+    const source = asset.pieces.get(name);
+    const mesh = source && mapped.get(source.mesh);
+    if (mesh) pieces.push({ slot, mesh, source, geometry: mesh.geometry });
+  }
+  /**
+   * @param {{mesh: any, source: any, geometry: any}} piece
+   * @param {number | undefined} hex
+   */
+  const paintPiece = ({ mesh, source, geometry }, hex) => {
+    if (hex === undefined) {
+      mesh.geometry = geometry;
+      return;
+    }
+    if (!source.tints.has(hex)) {
+      const tinted = tintPiece(source.mesh, source.shades, hex);
+      source.tints.set(hex, tinted);
+      ownGeometry(tinted);
+    }
+    mesh.geometry = source.tints.get(hex);
+  };
   const bodySurface = asset.skin ? mapped.get(asset.skin) : null;
   const mixer = new THREE.AnimationMixer(root);
   let playing, disposed = false, revision = 0, equipped = null;
@@ -221,9 +295,11 @@ function instantiate(asset, palette, released, loadWardrobe, ownGeometry) {
       if (disposed || id !== revision) return false;
       equipped?.dispose();
       equipped = pack ? equipWardrobe(root, rig, bodySurface, pack, selection, colors, ownGeometry, linearRGB) : null;
-      const topColor = colors?.top;
-      topHex = !selection.top && typeof topColor === "string" && Object.hasOwn(COASTAL_COLORS, topColor) ? COASTAL_COLORS[topColor] : undefined;
+      topHex = selection.top ? undefined : coastalHex(colors?.top);
       paintTop();
+      // A foundation hair, bottom or shoes piece takes its slot's colour too; a pack style worn in its place hides it,
+      // and it goes back to its own colours.
+      for (const piece of pieces) paintPiece(piece, selection[piece.slot] ? undefined : coastalHex(colors?.[piece.slot]));
       return !hasModules || !!pack;
     },
     /** @param {unknown} name */

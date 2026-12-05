@@ -61,12 +61,12 @@ function boot() {
   function selectedColors() {
     return Object.fromEntries(colorMenus.map(menu => [menu.dataset.color, menu.value]));
   }
-  // Each slot's colour menu sits beside its style menu. Foundation pieces (and no outerwear) keep their own
-  // colours, so the menu is off until a pack style is chosen; it keeps its choice for the next style.
+  // Each slot's colour menu sits beside its style menu, and colours the foundation piece as well as a pack style.
+  // Only the outerwear menu is off while no outerwear is worn; it keeps its choice for the next style.
   function syncColorMenus() {
     for (const menu of colorMenus) {
       const slot = slots.find(s => s.dataset.slot === menu.dataset.color);
-      menu.disabled = !slot || slot.value === "default";
+      menu.disabled = !slot || (menu.dataset.color === "outer" && slot.value === "default");
     }
   }
   function setView(actor) {
