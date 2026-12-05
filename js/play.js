@@ -664,6 +664,10 @@ function drawMini(){
 const mapc=$("mapc"),mpx=mapc.getContext("2d");
 const MV={z:1,cx:0,cz:0,s:1,ox:0,oy:0};
 function mapBase(){const w=innerWidth,h=innerHeight,side=w>700?250:0;return{w,h,side,s0:Math.min((w-side)/(MAPX*1.7),h/(MAPX*1.7)),ox:side+(w-side)/2,oy:h/2}}
+// the scale and offsets mapToWorld reads, for the screen as it is now. Set when the map opens as well as on each frame:
+// they were only set by the first frame, so a click before it (a slow CI runner's test) landed by the starting scale,
+// out at sea (main CI, 5 Dec 2026)
+function mapLayout(){const b=mapBase();MV.s=b.s0*MV.z;MV.ox=b.ox;MV.oy=b.oy;return b}
 function mapToWorld(sx,sy){return{x:(sx-MV.ox)/MV.s+MV.cx,z:(sy-MV.oy)/MV.s+MV.cz}}
 function mapZoomAt(f,sx,sy){const before=mapToWorld(sx,sy);MV.z=clamp(MV.z*f,1,10);const b=mapBase();MV.s=b.s0*MV.z;const after=mapToWorld(sx,sy);MV.cx+=before.x-after.x;MV.cz+=before.z-after.z;clampMap()}
 // as far out as the boat can go, not just the island: ME on a boat in the outer water centred the map over a kilometre
@@ -684,9 +688,8 @@ function mapMarkers(){
   return list;
 }
 function drawMap(){
-  const d=Math.min(devicePixelRatio,2),b=mapBase();
+  const d=Math.min(devicePixelRatio,2),b=mapLayout(),s=MV.s;
   if(mapc.width!==Math.round(b.w*d)||mapc.height!==Math.round(b.h*d)){mapc.width=Math.round(b.w*d);mapc.height=Math.round(b.h*d)}
-  MV.s=b.s0*MV.z;MV.ox=b.ox;MV.oy=b.oy;const s=MV.s;
   const c=mpx;c.setTransform(d,0,0,d,0,0);c.fillStyle="#163450";c.fillRect(0,0,b.w,b.h);
   c.save();c.translate(MV.ox,MV.oy);c.scale(s,s);c.translate(-MV.cx,-MV.cz);
   c.imageSmoothingEnabled=true;c.drawImage(mapImg,-MAPX,-MAPX,MAPX*2,MAPX*2);

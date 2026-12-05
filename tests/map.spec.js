@@ -256,3 +256,23 @@ test.describe("map on a phone", () => {
     expect(Math.hypot(t.x - p.wx, t.z - p.wz)).toBeLessThan(25);
   });
 });
+
+// The map's scale and offsets were only set by its first drawn frame: on a slow CI runner the waypoint test read them
+// before that frame, aimed by the starting scale, and clicked the sea (main CI on a5a5811, 5 Dec 2026)
+test("the map's screen-to-world mapping is right as soon as it opens, before its first frame", async ({ game }) => {
+  await game.open();
+  await game.driveOut();
+  await game.park();
+  const pts = await game.eval(() => {
+    const T = __T, at = [[innerWidth * 0.6, innerHeight * 0.3], [innerWidth * 0.75, innerHeight * 0.7], [innerWidth - 80, 80]];
+    T.openMap();
+    // the same task: no frame can have drawn the map yet
+    return { state: T.state, before: at.map(([x, y]) => T.mapToWorld(x, y)), at };
+  });
+  expect(pts.state).toBe("MAP");
+  await game.frames(3);
+  const after = await game.eval((at) => at.map(([x, y]) => __T.mapToWorld(x, y)), pts.at);
+  for (let i = 0; i < after.length; i++) {
+    expect(Math.hypot(pts.before[i].x - after[i].x, pts.before[i].z - after[i].z), `point ${i}`).toBeLessThan(0.01);
+  }
+});
