@@ -7,8 +7,7 @@ const close = /** @type {HTMLButtonElement} */ (document.getElementById("close")
 const reopen = /** @type {HTMLButtonElement} */ (document.getElementById("reopen"));
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("canvas"));
 const slots = Array.from(document.querySelectorAll("select[data-slot]"), el => /** @type {HTMLSelectElement} */ (el));
-const colorSlot = /** @type {HTMLSelectElement} */ (document.getElementById("color-slot"));
-const slotColor = /** @type {HTMLSelectElement} */ (document.getElementById("slot-color"));
+const colorMenus = Array.from(document.querySelectorAll("select[data-color]"), el => /** @type {HTMLSelectElement} */ (el));
 const view = /** @type {HTMLSelectElement} */ (document.getElementById("view"));
 const status = document.getElementById("status");
 
@@ -55,9 +54,20 @@ function boot() {
   resize.observe(canvas);
 
   let character, reference, requestId = 0, outfitId = 0, ended = false, frameId = 0;
-  const colors = {};
   function selectedSlots() {
     return Object.fromEntries(slots.map(slot => [slot.dataset.slot, slot.value]));
+  }
+  // Read from the menus each time: after a reload the browser may restore their choices without a change event.
+  function selectedColors() {
+    return Object.fromEntries(colorMenus.map(menu => [menu.dataset.color, menu.value]));
+  }
+  // Each slot's colour menu sits beside its style menu. Foundation pieces (and no outerwear) keep their own
+  // colours, so the menu is off until a pack style is chosen; it keeps its choice for the next style.
+  function syncColorMenus() {
+    for (const menu of colorMenus) {
+      const slot = slots.find(s => s.dataset.slot === menu.dataset.color);
+      menu.disabled = !slot || slot.value === "default";
+    }
   }
   function setView(actor) {
     actor.root.rotation.y = {front: 0, "three-quarter": -.68, side: -Math.PI / 2, rear: Math.PI}[view.value];
@@ -70,7 +80,8 @@ function boot() {
   async function refreshOutfit() {
     if (!character) return;
     const actor = character, id = ++outfitId;
-    const available = await actor.setOutfit(selectedSlots(), colors);
+    syncColorMenus();
+    const available = await actor.setOutfit(selectedSlots(), selectedColors());
     if (actor === character && id === outfitId) setStatus(actor, available);
   }
   const pending = new Set();
@@ -121,12 +132,8 @@ function boot() {
   const updateOutfit = () => void track(refreshOutfit()).catch(() => {
     if (character && !ended) status.textContent = "Modular preview unavailable.";
   });
-  for (const slot of slots) slot.addEventListener("change", updateOutfit);
-  colorSlot.addEventListener("change", () => { slotColor.value = colors[colorSlot.value] || "default"; });
-  slotColor.addEventListener("change", () => {
-    colors[colorSlot.value] = slotColor.value;
-    updateOutfit();
-  });
+  for (const select of [...slots, ...colorMenus]) select.addEventListener("change", () => { syncColorMenus(); updateOutfit(); });
+  syncColorMenus();
   close.addEventListener("click", () => {
     requestId++;
     character?.dispose();

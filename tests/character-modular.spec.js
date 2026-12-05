@@ -5,8 +5,12 @@ const { validateBytes } = require("gltf-validator");
 const { test, expect } = require("@playwright/test");
 const root = path.join(__dirname, "..");
 const bodies = ["masc", "fem"];
-const names = ["Hair_Crop", "Hair_Ponytail", "Top_Breton", "Top_Breton_Inner",
-  "Top_Default_Inner", "Outer_Overshirt", "Bottom_Shorts", "Shoes_Loafers", "Skin_Legs", "Skin_Ankles"];
+// Every style in CATALOGUE (tools/character-preview/wardrobe.js), each top's _Inner panel, and the skin patches.
+const names = ["Hair_Crop", "Hair_Ponytail", "Hair_Swept", "Hair_Parted", "Hair_Bob", "Hair_Curly",
+  "Top_Breton", "Top_Camp", "Top_Polo", "Top_Sleeveless", "Top_Breton_Inner", "Top_Camp_Inner", "Top_Polo_Inner",
+  "Top_Sleeveless_Inner", "Top_Default_Inner", "Outer_Overshirt", "Outer_Bomber", "Bottom_Shorts", "Bottom_Chinos",
+  "Bottom_Skirt", "Shoes_Loafers", "Shoes_Sneakers", "Shoes_Boat", "Skin_Legs", "Skin_Ankles", "Skin_Thighs",
+  "Skin_Shoulders"];
 
 function decode(file) {
   const raw = fs.readFileSync(file);
@@ -27,8 +31,11 @@ function floatData({json, data}, index, components) {
 function rig({json}) {
   const parents = new Map(json.nodes.flatMap((n, i) => (n.children || []).map(j => [j, i])));
   return json.skins[0].joints.map(i => {
+    // glTF stores these as float32. The pack's quantizer writes each as the shortest decimal that reads back as the
+    // same float32, so compare float32 values rather than the JSON text.
+    const f32 = v => v && v.map(Math.fround);
     const {name, translation, rotation, scale} = json.nodes[i];
-    return {name, translation, rotation, scale, parent: json.nodes[parents.get(i)]?.name};
+    return {name, translation: f32(translation), rotation: f32(rotation), scale: f32(scale), parent: json.nodes[parents.get(i)]?.name};
   });
 }
 
@@ -47,7 +54,9 @@ test("modular packs match their manifest, foundation rigs and asset limits", asy
     const {issues} = await validateBytes(raw, {uri:"wardrobe-" + body + "-1.glb"});
     expect(issues).toMatchObject({numErrors:0, numWarnings:0});
     expect(base.raw.length).toBeLessThanOrEqual(200_000);
-    for (const key of ["extensionsUsed", "extensionsRequired", "images", "textures", "animations"]) expect(json[key] || []).toEqual([]);
+    // Garment normals are bytes (KHR_mesh_quantization, which r128's GLTFLoader decodes); nothing else is allowed.
+    for (const key of ["extensionsUsed", "extensionsRequired"]) expect(json[key]).toEqual(["KHR_mesh_quantization"]);
+    for (const key of ["images", "textures", "animations"]) expect(json[key] || []).toEqual([]);
     expect(json.buffers).toHaveLength(1);
     expect(json.buffers[0].uri).toBeUndefined();
     expect(json.skins).toHaveLength(1);
@@ -60,15 +69,27 @@ test("modular packs match their manifest, foundation rigs and asset limits", asy
       const {attributes} = mesh.primitives[0];
       expect(attributes.JOINTS_1).toBeUndefined();
       expect(attributes.WEIGHTS_1).toBeUndefined();
-      const values = floatData(pack, attributes.WEIGHTS_0, 4);
-      let error = 0, minimum = 1;
-      for (let i = 0; i < values.length; i += 16) {
-        const w = [0, 4, 8, 12].map(j => values.readFloatLE(i + j));
-        error = Math.max(error, Math.abs(w.reduce((a, b) => a + b, 0) - 1));
-        minimum = Math.min(minimum, ...w);
+      if (mesh.name.startsWith("Skin_")) {
+        const values = floatData(pack, attributes.WEIGHTS_0, 4);
+        let error = 0, minimum = 1;
+        for (let i = 0; i < values.length; i += 16) {
+          const w = [0, 4, 8, 12].map(j => values.readFloatLE(i + j));
+          error = Math.max(error, Math.abs(w.reduce((a, b) => a + b, 0) - 1));
+          minimum = Math.min(minimum, ...w);
+        }
+        expect(error).toBeLessThan(.00001);
+        expect(minimum).toBeGreaterThanOrEqual(0);
+      } else {
+        // normalised bytes: every vertex's four weights sum to exactly 255
+        const a = json.accessors[attributes.WEIGHTS_0], v = json.bufferViews[a.bufferView];
+        expect([a.componentType, a.normalized]).toEqual([5121, true]);
+        const start = (v.byteOffset || 0) + (a.byteOffset || 0), stride = v.byteStride || 4;
+        expect(stride, mesh.name + " weight stride").toBe(4);
+        const bytes = pack.data.subarray(start, start + a.count * 4);
+        const sums = new Set();
+        for (let i = 0; i < bytes.length; i += 4) sums.add(bytes[i] + bytes[i + 1] + bytes[i + 2] + bytes[i + 3]);
+        expect([...sums], mesh.name + " weight sums").toEqual([255]);
       }
-      expect(error).toBeLessThan(.00001);
-      expect(minimum).toBeGreaterThanOrEqual(0);
       if (mesh.name === "Shoes_Loafers") expect(json.accessors[attributes.POSITION].min[1]).toBeCloseTo(0, 6);
     }
   }
@@ -80,6 +101,8 @@ test("both modular wardrobes stay within draw budgets and release instance resou
   await page.goto("/tools/character-preview/");
   const actual = await page.evaluate(async capture => {
     const {createAppearanceCache} = await import("/tools/character-preview/appearance.js");
+    const {CATALOGUE} = await import("/tools/character-preview/wardrobe.js");
+    const choices = slot => ["default", ...Object.keys(CATALOGUE[slot])];
     const loader = new THREE.GLTFLoader();
     let packRequests = 0;
     const cache = createAppearanceCache(url => {
@@ -141,29 +164,38 @@ test("both modular wardrobes stay within draw budgets and release instance resou
         actor.update(.36);
         drawPoses[clip] = draw(actor);
       }
-      const actorRig = jacket.skeleton;
-      const right = name => actorRig.bones.find(bone => bone.name.replace(".", "") === name + "R");
-      actorRig.pose();
-      const upperRest = right("UpperArm").quaternion.clone(), foreRest = right("Forearm").quaternion.clone();
-      actor.play("Idle");
-      actor.update(.1);
-      // Use the existing prototype's aim quaternions and Hand.R socket offset.
-      right("UpperArm").quaternion.copy(upperRest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.48,0,0)));
-      right("Forearm").quaternion.copy(foreRest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.08,0,0)));
-      actor.root.updateMatrixWorld(true);
-      const socket = right("Hand").localToWorld(new THREE.Vector3(0,.06,.02));
-      const jacketPos = jacket.geometry.getAttribute("position"), ji = jacket.geometry.index.array;
-      const triangle = new THREE.Triangle(), nearest = new THREE.Vector3();
-      let aimClearance = Infinity;
-      for (let i = 0; i < ji.length; i += 3) {
-        for (const [j, out] of [triangle.a, triangle.b, triangle.c].entries()) {
-          const k = ji[i + j];
-          out.fromBufferAttribute(jacketPos, k);
-          jacket.boneTransform(k, out);
-          jacket.localToWorld(out);
+      // The closest jacket triangle to the right hand's socket, with the prototype's aim quaternions and Hand.R
+      // socket offset.
+      const aimClearanceOf = (who, mesh) => {
+        const rig = mesh.skeleton;
+        const right = name => rig.bones.find(bone => bone.name.replace(".", "") === name + "R");
+        rig.pose();
+        const upperRest = right("UpperArm").quaternion.clone(), foreRest = right("Forearm").quaternion.clone();
+        who.play("Idle");
+        who.update(.1);
+        right("UpperArm").quaternion.copy(upperRest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.48,0,0)));
+        right("Forearm").quaternion.copy(foreRest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.08,0,0)));
+        who.root.updateMatrixWorld(true);
+        const socket = right("Hand").localToWorld(new THREE.Vector3(0,.06,.02));
+        const meshPos = mesh.geometry.getAttribute("position"), mi = mesh.geometry.index.array;
+        const triangle = new THREE.Triangle(), nearest = new THREE.Vector3();
+        let clearance = Infinity;
+        for (let i = 0; i < mi.length; i += 3) {
+          for (const [j, out] of [triangle.a, triangle.b, triangle.c].entries()) {
+            const k = mi[i + j];
+            out.fromBufferAttribute(meshPos, k);
+            mesh.boneTransform(k, out);
+            mesh.localToWorld(out);
+          }
+          clearance = Math.min(clearance, triangle.closestPointToPoint(socket, nearest).distanceTo(socket));
         }
-        aimClearance = Math.min(aimClearance, triangle.closestPointToPoint(socket, nearest).distanceTo(socket));
-      }
+        return clearance;
+      };
+      const aimClearance = {overshirt: aimClearanceOf(actor, jacket)};
+      const bomberActor = await cache.create({body});
+      await bomberActor.setOutfit({outer:"bomber"});
+      aimClearance.bomber = aimClearanceOf(bomberActor, bomberActor.root.getObjectByName("Outer_Bomber"));
+      bomberActor.dispose();
       const idle = actor.mixer.clipAction(actor.clips.find(clip => clip.name === "Idle"));
       const walk = actor.mixer.clipAction(actor.clips.find(clip => clip.name === "Walk"));
       walk.reset().play().crossFadeFrom(idle,.18,false);
@@ -180,10 +212,11 @@ test("both modular wardrobes stay within draw budgets and release instance resou
         jacket.material !== refJacket.material;
       let disposed = 0;
       jacket.material.addEventListener("dispose", () => disposed++);
-      let maxTriangles = 0, maxDraws = 0;
-      for (const hair of ["default", "crop", "ponytail"]) for (const top of ["default", "breton"]) {
-        for (const outer of ["default", "overshirt"]) for (const bottom of ["default", "shorts"]) {
-          for (const shoes of ["default", "loafers"]) {
+      let maxTriangles = 0, maxDraws = 0, combinations = 0;
+      for (const hair of choices("hair")) for (const top of choices("top")) {
+        for (const outer of choices("outer")) for (const bottom of choices("bottom")) {
+          for (const shoes of choices("shoes")) {
+            combinations++;
             await actor.setOutfit({hair, top, outer, bottom, shoes});
             let calls = 0, triangles = 0;
             actor.root.traverseVisible(mesh => {
@@ -194,8 +227,11 @@ test("both modular wardrobes stay within draw budgets and release instance resou
             });
             maxTriangles = Math.max(maxTriangles, triangles);
             maxDraws = Math.max(maxDraws, calls);
-            // Warm each combination once so the lifecycle test compares steady-state counts.
-            draw(actor);
+            // Warm the 3A combinations once so the lifecycle test below, which wears them, compares steady-state
+            // counts. Drawing all 1,680 would take minutes in CI's software renderer.
+            const warm = {hair:["default", "crop", "ponytail"], top:["default", "breton"], outer:["default", "overshirt"],
+              bottom:["default", "shorts"], shoes:["default", "loafers"]};
+            if (Object.entries({hair, top, outer, bottom, shoes}).every(([slot, key]) => warm[slot].includes(key))) draw(actor);
           }
         }
       }
@@ -242,7 +278,8 @@ test("both modular wardrobes stay within draw budgets and release instance resou
       const retained = draw(ref);
       ref.dispose();
       results.push({body, baseDraw, drawPoses, retained, maxTriangles, maxDraws, steady, cycles,
-        masked, hidden, independent, shared, tinted, disposed, restored, restMin, geometryBytes, legacyTinted, legacyRestored, aimClearance, transition});
+        masked, hidden, independent, shared, tinted, disposed, restored, restMin, geometryBytes, legacyTinted, legacyRestored, aimClearance, transition,
+        combinations});
     }
     cache.dispose();
     const final = memory(), error = renderer.getContext().getError();
@@ -257,12 +294,14 @@ test("both modular wardrobes stay within draw budgets and release instance resou
   expect(actual.packRequests).toBe(2);
   for (const row of actual.results) {
     expect(row).toMatchObject({masked:true, hidden:true, independent:true, shared:true, tinted:true, restored:true, disposed:1, legacyTinted:true, legacyRestored:true});
-    expect(row.aimClearance).toBeGreaterThanOrEqual(.035);
+    expect(row.aimClearance.overshirt).toBeGreaterThanOrEqual(.035);
+    expect(row.aimClearance.bomber).toBeGreaterThanOrEqual(.035);
     expect(row.transition).toEqual(row.drawPoses.Idle);
     expect(row.restMin).toBeGreaterThanOrEqual(-.005);
     expect(row.restMin).toBeLessThanOrEqual(.015);
     expect(row.maxTriangles).toBeLessThanOrEqual(3200);
     expect(row.maxDraws).toBeLessThanOrEqual(7);
+    expect(row.combinations).toBe(7 * 5 * 3 * 4 * 4);
     for (const pose of Object.values(row.drawPoses)) {
       expect(pose.calls).toBe(7);
       expect(pose.triangles).toBeLessThanOrEqual(3200);
@@ -283,6 +322,15 @@ test("Character Studio swaps wardrobes and shows a foundation when its pack is m
   await page.goto("/tools/character-preview/");
   await expect(page.getByRole("status")).toHaveText("Ready");
   await page.getByText("Modular wardrobe", {exact:true}).click();
+  // One colour menu beside each slot, off while the slot shows a foundation piece (or no outerwear).
+  for (const name of ["Hair", "Top", "Outerwear", "Bottom", "Footwear"]) await expect(page.getByLabel(`${name} color`)).toBeDisabled();
+  await page.locator("[data-slot=top]").selectOption("polo");
+  await expect(page.getByLabel("Top color")).toBeEnabled();
+  await page.getByLabel("Top color").selectOption("navy");
+  await expect(page.getByRole("status")).toHaveText("Ready");
+  await page.locator("[data-slot=top]").selectOption("default");
+  await expect(page.getByLabel("Top color")).toBeDisabled();
+  await expect(page.getByLabel("Top color")).toHaveValue("navy");
   await page.locator("[data-slot=hair]").selectOption("crop");
   await page.locator("[data-slot=top]").selectOption("breton");
   await page.locator("[data-slot=outer]").selectOption("overshirt");

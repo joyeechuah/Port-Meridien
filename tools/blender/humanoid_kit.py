@@ -248,7 +248,7 @@ def cap(builder, row, color):
     colored_face(builder, row, color, .92)
 
 
-def pants_surface(profile, short=False):
+def pants_surface(profile, short=False, hem=None):
     pants = SkinnedMeshBuilder("BottomGarment")
     hip = profile["hip"]
     color = profile["bottom"]
@@ -284,6 +284,9 @@ def pants_surface(profile, short=False):
             (.332, .100, -.004, .050, .051, {shin: 1}),
             (.104, .101, -.008, .035, .038, {shin: .73, foot: .27}),
         )
+        if hem:
+            # A modular style's own hem replaces the lowest row (tools/blender/wardrobe_kit.py).
+            leg_rows = leg_rows[:-1] + hem(thigh, shin, foot)
         if short:
             leg_rows = leg_rows[:2] + (
                 (.610, .100, .004, .053, .058, {thigh: 1}),
@@ -301,7 +304,9 @@ def pants_surface(profile, short=False):
     return pants
 
 
-def shirt_surface(profile):
+def shirt_surface(profile, sleeve_rings=2):
+    """The foundation shirt. With sleeve_rings=1 each sleeve stops open at its root ring on the shoulder.
+    `armholes` keeps each side's sleeve rings, from the torso border, and their angles around the upper arm."""
     shirt = SkinnedMeshBuilder("TopGarment")
     chest, waist, hip, shoulder = (profile[k] for k in ("chest", "waist", "hip", "shoulder"))
     color = profile["top"]
@@ -320,6 +325,7 @@ def shirt_surface(profile):
     slots = {(start + step) % 16 for start in holes for step in range(4)}
     join_rings(shirt, rows, color, lambda j, i: j in (4, 5) and i in slots)
     cap(shirt, rows[0], color)
+    shirt.armholes = []
     # The sleeves use the torso's open border. Project it around the angled
     # upper arm to preserve the correspondence from the shoulder to the cuff.
     for (sign, tag), start in zip(SIDES[::-1], holes):
@@ -339,13 +345,15 @@ def shirt_surface(profile):
         for x, y, width, depth, weights in (
             (.190, 1.339, .047, .053, {upper: .87, shoulder_bone: .13}),
             (.201, 1.263, .043, .043, {upper: 1}),
-        ):
+        )[:sleeve_rings]:
             sleeve.append([shirt._add_vert(sign * (x + axis_x * width * p * math.cos(a)),
                                             y + axis_y * width * p * math.cos(a),
                                             -.003 + depth * p * math.sin(a), weights)
                            for a in angles])
         join_rings(shirt, sleeve, color)
-        cap(shirt, sleeve[-1], color)
+        if sleeve_rings == 2:
+            cap(shirt, sleeve[-1], color)
+        shirt.armholes.append((sign, tag, sleeve, angles))
     bmesh.ops.recalc_face_normals(shirt.bm, faces=shirt.bm.faces[:])
     return shirt
 
@@ -414,7 +422,48 @@ def build(variant):
     # glTF skin meshes are scene roots; the rig is referenced by the Armature modifier.
     for obj in objects:
         obj.parent = None
-    return rig, objects, create_animation_clips(rig)
+    actions = create_animation_clips(rig)
+    spread_arms(rig, actions)
+    return rig, objects, actions
+
+
+# Extra upper-arm abduction (radians, away from the body) for the foundation clips, the same on both bodies so they
+# keep shared tracks. With the prototype's swing the wrist crossed the trousers in Idle/Walk/Run crossfades (fem at
+# 10 sampled poses, masc at 6); 0.015 rad already clears every sampled pose, and 0.05 leaves room between samples.
+# Sit keeps the prototype's pose (the seat attachments and the foundation spec rely on it).
+ARM_SPREAD = {"Idle": .05, "Walk": .05, "Run": .05}
+
+
+def spread_arms(rig, actions):
+    """Add ARM_SPREAD to both upper arms' authored keys, at the same frames, so the clips keep their size.
+    A negative Z rotation moves the left upper arm away from the body and a positive one the right."""
+    animation = rig.animation_data
+    for track in animation.nla_tracks:
+        track.mute = True
+    bones = rig.pose.bones
+    for action in actions:
+        extra = ARM_SPREAD.get(action.name, 0)
+        if not extra:
+            continue
+        animation.action = action
+        frames = sorted({round(key.co.x) for curve in action_curves(action)
+                         if curve.data_path == 'pose.bones["UpperArm.L"].rotation_euler' and curve.array_index == 2
+                         for key in curve.keyframe_points})
+        for frame in frames:
+            bpy.context.scene.frame_set(frame)
+            for side, sign in (("L", -1), ("R", 1)):
+                bone = bones[f"UpperArm.{side}"]
+                bone.rotation_euler.z += sign * extra
+                bone.keyframe_insert(data_path="rotation_euler", index=2, frame=frame)
+    animation.action = None
+    for track in animation.nla_tracks:
+        track.mute = False
+    bpy.context.scene.frame_set(0)
+
+
+def action_curves(action):
+    """F-curves of a single-slot action (Blender 4.4+ keeps them in a layer's channel bag)."""
+    return action.layers[0].strips[0].channelbag(action.slots[0]).fcurves
 
 
 

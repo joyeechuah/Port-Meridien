@@ -12,21 +12,21 @@
     "foundation_bottom": "BottomGarment"
   },
   "worn_with": {
-    "_about": "Patch selection mirrors equipWardrobe: a modular bottom adds the leg patch, otherwise modular shoes add the ankle patch. A patch with no entry is paired with every piece.",
+    "_about": "Mirrors PATCHES in tools/character-preview/wardrobe.js, and tests/character-hardening.spec.js keeps them equal. A patch is worn when, for every slot it lists, the piece in that slot is one of the names given: a modular style, a foundation piece, or None for an empty outer slot. A top under outerwear counts as its own style. The checks pair a patch only with the pieces it is worn with.",
     "patches": {
-      "Skin_Legs": {"bottom": "modular"},
-      "Skin_Ankles": {"bottom": "foundation", "shoes": "modular"}
+      "Skin_Legs": {"bottom": ["Bottom_Shorts", "Bottom_Skirt"]},
+      "Skin_Ankles": {"bottom": ["BottomGarment", "Bottom_Chinos"], "shoes": ["Shoes_Loafers", "Shoes_Sneakers", "Shoes_Boat"]},
+      "Skin_Thighs": {"bottom": ["Bottom_Skirt"]},
+      "Skin_Shoulders": {"top": ["Top_Sleeveless"], "outer": ["None"]}
     }
   },
-  "arm_mask": {
-    "_about": "Mirrors ARM_MASKS.Outer_Overshirt in tools/character-preview/wardrobe.js (glTF metres). tests/character-hardening.spec.js keeps the numbers equal, and tests/character-validation.spec.js checks the runtime removes exactly this set.",
-    "abs_x_above": 0.15,
-    "y_from": 1.1969,
-    "y_below": 1.29,
-    "applies_with": "outer"
+  "arm_masks": {
+    "_about": "Mirrors ARM_MASKS in tools/character-preview/wardrobe.js (glTF metres): the foundation arm faces each outer style removes, all three corners more than abs_x_above from the centre line, at or above y_from and below y_below. tests/character-hardening.spec.js keeps the numbers equal, and tests/character-validation.spec.js checks the runtime removes exactly this set.",
+    "Outer_Overshirt": {"abs_x_above": 0.15, "y_from": 1.1969, "y_below": 1.29},
+    "Outer_Bomber": {"abs_x_above": 0.15, "y_from": 0.873, "y_below": 1.29}
   },
   "checks": {
-    "_about": "contain: each vertex of the first piece that the second covers at bind pose (a ray along its normal meets the back of the second within coverage_m) must stay behind that covering point, and no triangle may cross except the bind-pose tuck line where the first enters the second. cross: no triangle of one may intersect the other. uncovered: no vertex of the first may have the second in front of it within coverage_m.",
+    "_about": "Each entry names a slot, or a single piece by its mesh name. contain: each vertex of the first piece that the second covers at bind pose (a ray along its normal meets the back of the second within coverage_m) must stay behind that covering point, and no triangle may cross except the bind-pose tuck line where the first enters the second. cross: no triangle of one may intersect the other. uncovered: no vertex of the first may have the second in front of it within coverage_m.",
     "contain": [
       ["inner", "outer"],
       ["bottom", "outer"],
@@ -34,8 +34,12 @@
       ["skin", "outer"],
       ["skin", "top"],
       ["skin", "hair"],
-      ["patch", "bottom"],
-      ["patch", "shoes"]
+      ["Skin_Legs", "bottom"],
+      ["Skin_Ankles", "bottom"],
+      ["Skin_Thighs", "bottom"],
+      ["Skin_Legs", "shoes"],
+      ["Skin_Ankles", "shoes"],
+      ["Skin_Shoulders", "top"]
     ],
     "cross": [
       ["hair", "outer"],
@@ -92,18 +96,11 @@
     "entries": [
       {"body": "masc", "id": "Skin|Hair_Ponytail|contain", "check": "bind-crossing", "class": "hidden", "reason": "Scalp meets the shell under the ponytail lock at the back of the head (y 1.62-1.70 m). Not visible in back or oblique renders; the fem foundation Hair has the same seam."},
       {"body": "masc", "id": "Hair_Ponytail|Hair_Ponytail|self", "check": "bind-crossing", "class": "hidden", "reason": "The lock's root is set into the hair shell, as in the fem foundation Hair."},
-      {"body": "masc", "id": "Skin_Ankles|BottomGarment|contain", "check": "bind-crossing", "class": "hidden", "reason": "The ankle patch's top ring meets the closed trouser hem rim at y 0.105-0.11 m; the hem covers the seam in renders."},
-      {"body": "fem", "id": "Skin_Ankles|BottomGarment|contain", "check": "bind-crossing", "class": "hidden", "reason": "The ankle patch's top ring meets the closed trouser hem rim at y 0.105-0.11 m; the hem covers the seam in renders."},
-      {"body": "masc", "id": "Outer_Overshirt|Outer_Overshirt|self", "check": "bind-crossing", "class": "authored", "reason": "The two collar points overlap the back collar at the neck (y 1.445 m)."},
+      {"body": "masc", "id": "Outer_Overshirt|Outer_Overshirt|self", "check": "bind-crossing", "class": "authored", "reason": "The two collar points overlap the back collar at the neck (y 1.445 m), and the sleeve's lower wall folds under the armhole's bottom edge inside the armpit (y 1.17-1.31 m)."},
       {"body": "fem", "id": "Outer_Overshirt|Outer_Overshirt|self", "check": "bind-crossing", "class": "authored", "reason": "The two collar points overlap the back collar at the neck (y 1.445 m)."},
-      {"body": "masc", "id": "Outer_Overshirt|Outer_Overshirt|self", "check": "crossing", "class": "defect", "reason": "Sleeve passes into the side panel at the armhole as the arm swings (worst in Run to Sit fades). Fix in the Milestone 3B asset pass: deeper armhole or sleeve weights blended toward Chest."},
-      {"body": "fem", "id": "Outer_Overshirt|Outer_Overshirt|self", "check": "crossing", "class": "defect", "reason": "Sleeve passes into the side panel at the armhole as the arm swings (worst in Sit to Idle fades). Fix in the Milestone 3B asset pass."},
-      {"body": "fem", "id": "Top_Breton|Top_Breton|self", "check": "crossing", "class": "defect", "reason": "Visible underarm pinch with the aim override, at 219 sampled poses against 125 for the foundation TopGarment. Fix in the Milestone 3B asset pass."},
-      {"body": "fem", "id": "Skin_Legs|Shoes_Loafers|contain", "check": "crossing", "class": "defect", "reason": "Up to 4 leg-patch triangles cross the loafer collar at peak ankle flexion in Run (12 poses). Not visible at game scale in renders; fix with the patch's lower ring in Milestone 3B."},
-      {"body": "fem", "id": "Skin_Ankles|Shoes_Loafers|contain", "check": "protrusion", "class": "defect", "reason": "0.53 mm past the loafer collar at Run 0.5 s (2 poses), against a 0.5 mm limit. Fix with the patch's lower ring in Milestone 3B."},
-      {"body": "masc", "id": "Skin.Masked|Outer_Overshirt|contain", "check": "bind-crossing", "class": "hidden", "reason": "The kept arm rows meet the overshirt's closed cuff rim at y 1.175-1.21 m, as the overshirt arm mask intends (the cuff covers the join). Clean in renders; no covered arm vertex passes the sleeve."},
-      {"body": "masc", "id": "Skin.Masked|Outer_Overshirt|contain", "check": "crossing", "class": "hidden", "reason": "The arm turns against the closed cuff rim as it swings (worst Run 0.0167 s). Covered arm vertices keep at least 1.4 mm clearance at every sampled pose; clean in renders."},
-      {"body": "fem", "id": "Skin.Masked|Outer_Overshirt|contain", "check": "crossing", "class": "hidden", "reason": "The arm turns against the closed cuff rim as it swings (worst Run 0 s). Covered arm vertices keep at least 0.8 mm clearance at every sampled pose; clean in renders."}
+      {"body": "masc", "id": "Outer_Bomber|Outer_Bomber|self", "check": "bind-crossing", "class": "hidden", "reason": "The sleeve's lower wall folds under the armhole's bottom edge inside the armpit (y 1.17-1.31 m), as on the masc overshirt. Not visible in front, oblique, walking, running or raised-arm renders."},
+      {"body": "masc", "id": "Skin.Masked.Outer_Overshirt|Outer_Overshirt|contain", "check": "crossing", "class": "hidden", "reason": "The arm turns against the closed cuff rim as it swings (worst Run 0.1333 s). Covered arm vertices keep at least 1.8 mm clearance at every sampled pose; clean in renders."},
+      {"body": "fem", "id": "Skin.Masked.Outer_Overshirt|Outer_Overshirt|contain", "check": "crossing", "class": "hidden", "reason": "The arm turns against the closed cuff rim as it swings (worst Run 0.2667 s). Covered arm vertices keep at least 1.9 mm clearance at every sampled pose; clean in renders."}
     ]
   }
 }

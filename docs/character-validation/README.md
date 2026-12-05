@@ -53,7 +53,7 @@ A validator that misses any of these stops the run.
 
 ### Other measurements
 
-- **Slots and skin variants**: `tests/character-validation.spec.js` equips every catalogue combination on both bodies (48 each). It compares the visible meshes, the skin variant, the triangle counts, the patch's attribute formats, rig and bind identity, the arm mask's bone ownership, the bare leg between hem and shoe, and material independence against an oracle written from the rules.
+- **Slots and skin variants**: `tests/character-validation.spec.js` equips every catalogue combination on both bodies (1,680 each). It compares the visible meshes, the skin variant, the triangle counts, the patch's attribute formats, rig and bind identity, the arm mask's bone ownership, the bare leg between hem and shoe, and material independence against an oracle written from the rules.
 - **Feet**: sole height in each clip, and horizontal sliding as its own measurement: the planted foot's backward speed and its spread, against the game's walk and run speeds, plus sideways speed.
 - **Hand.R**: the pistol as `js/people.js` holds it, against every worn piece in the aim poses. Skin weighted mostly to the hand holds the grip and is left out.
 - **Seating**: in the Sit clip, the lowest point of each piece over the seat, against the heights the game seats the rig at (benches 0.44 m above the rig's origin, the boat's helm cushion 0.38 m). A new garment may not sit more than 10 mm lower than the foundation trousers.
@@ -73,11 +73,23 @@ Every failing check gets one of these classes:
 
 A `known` entry that starts passing also fails the run, so the entry has to be removed. Never add an entry to make a run pass without a review. Reviews here used close-up Blender renders of the bind pose and of the worst sampled pose.
 
-Open asset defects carried as `known` until the Milestone 3B asset pass:
+The Milestone 3B asset pass reviewed its changes in three.js renders of the character preview's meshes (the same packs the game loads) at the worst sampled pose. It fixed the three asset defects found in Milestone 3A:
 
-- **fem Breton**: pinches visibly at the underarm with the aim override, at more poses than the foundation shirt.
-- **Overshirt, both bodies**: the sleeve passes into the side panel at the armhole as the arm swings.
-- **fem leg and ankle patches**: touch the loafer collar at peak ankle flexion in Run (up to 4 triangles; 0.53 mm against a 0.5 mm limit).
+- **fem Breton**: the Breton is now cut on the foundation shirt's surface, so it fails only where the foundation shirt does (inherited, 122 poses).
+- **fem leg and ankle patches**: the patches' lowest ring now sits lower and narrower inside the shoe, below the loafer collar. This also closed the ankle patch's bind-pose seam with the trouser hem on both bodies.
+- **Overshirt, both bodies**: the sleeve no longer passes into the side panel in any sampled pose. The lower half of the sleeve's first two rings is reshaped (`OUTER_ARMPIT` in `tools/blender/wardrobe_kit.py`): the root ring moves out of the torso and the next ring moves in and widens. Covered arm vertices keep at least 1.82 mm (masc) and 1.99 mm (fem) inside the sleeve, up from 1.08 and 0.72 mm. The bomber shares this armpit.
+
+The 3B styles added these reviewed entries:
+
+- **Bomber, masc** (`hidden`, bind-crossing): the sleeve's lower wall folds under the armhole's bottom edge inside the armpit, as on the masc overshirt (whose `authored` entry now names that fold as well as the collar points). It is not visible in front, oblique, walking, running or raised-arm renders.
+
+The foundation's arm swing was also changed, because the bare wrist crossed the bottoms in clip crossfades: fem at 10 sampled poses (up to 3.9 mm into them), masc at 6. On fem the bomber's cuff, which wraps that wrist, crossed the trousers, chinos and shorts at 5 of those poses (4.4 mm). `ARM_SPREAD` in `tools/blender/humanoid_kit.py` now holds both upper arms 0.05 rad further from the body in Idle, Walk and Run, on both bodies, so they keep shared animation tracks. Sit is unchanged. Then:
+
+- `Skin|BottomGarment` passes on both bodies, as do its chinos and shorts counterparts, and the fem bomber cuff passes against all three bottoms. 0.015 rad already cleared every sampled pose, and the larger value leaves room between samples.
+- The fem foundation's `Skin|TopGarment` baseline (78 poses) also clears, so the modular tops' inherited entries pass too. The masc shirt baselines drop from 268 to 261 poses (skin) and from 284 to 263 (self).
+- Feet, seating and the right hand measure the same as before. Renders of Idle, Walk and Run, and of the overshirt's cuff at its new worst poses (masc Run 0.1333 s, fem Run 0.2667 s), show nothing new.
+
+The bomber's arm mask removes the arm skin under the whole sleeve, down to the wrist ring (y 0.873), so the sleeve holds no forearm. The cuff's last ring closes on the wrist with the wrist's own weights, and no arm skin crosses the bomber at bind.
 
 ## Integration notes found by the checks
 
@@ -88,10 +100,11 @@ These are not failures of the modular assets:
 
 ## Validating Milestone 3B styles
 
-1. Build the new meshes into the packs with the existing names and prefixes. Add a rule only for something new: a slot, a patch, or a mask (for example sleeveless tops need a shoulder mask in both the runtime and `arm_mask`).
+1. Build the new meshes into the packs with the existing names and prefixes. Add a rule only for something new: a slot, a patch, or a mask (in both the runtime and the rules: `PATCHES` and `worn_with`, `ARM_MASKS` and `arm_masks`).
 2. Run the harness for both bodies and read `RESULTS.md`. Every new piece is paired automatically with the pieces it can be worn with.
 3. Fix the asset for each `fail`. For something that looks acceptable, render the bind pose and the worst pose and look. Add a `known` entry only with a class and the reason the renders support.
 4. Run `npx playwright test tests/character-validation.spec.js`. The combination count grows with the catalogue.
+   A bind intersection between the arm skin and an outer style is not reported for a contain pair when the skin triangle has an uncovered corner, so also count the raw bind crossings between `Skin.Masked.<style>` and the style, and look at where they are.
 5. Commit the regenerated `results.json` and `RESULTS.md` with the assets.
 
 Physical-device measurement is a separate procedure: [DEVICE_PROCEDURE.md](DEVICE_PROCEDURE.md). Nothing here measures device performance, and SwiftShader timings in CI are not device evidence.

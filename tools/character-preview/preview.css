@@ -16,4 +16,7 @@ canvas { display: block; width: 100%; height: clamp(340px, 64vw, 485px); }
 
 .wardrobe { margin: 0 0 14px; }
 .wardrobe summary { color: #dce9e9; cursor: pointer; width: fit-content; }
-.wardrobe .controls { margin: 10px 0 0; }
+.wardrobe .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 15rem)); gap: 9px 19px; margin: 10px 0 0; }
+.wardrobe select { width: 100%; }
+.wardrobe select:disabled { opacity: .5; cursor: not-allowed; }
+.hint { grid-column: 1 / -1; margin: 0; color: #a5bec0; font-size: .8rem; }

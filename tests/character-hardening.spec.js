@@ -60,7 +60,7 @@ test("the appearance cache survives requests that never settle, fail, arrive lat
     await wait(50);
     try { cache.dispose(); out.disposedWhileLoading = true; } catch (e) { out.disposedWhileLoading = e.message; }
     out.createdAfterDispose = await creating;
-    await wait(1200);
+    for (let t = 0; t < 100 && !(late.scenes && late.disposed); t++) await wait(100);
     out.lateArrival = { ...late };
 
     // a pack that arrives after its timeout is released, not kept
@@ -69,7 +69,8 @@ test("the appearance cache survives requests that never settle, fail, arrive lat
     late.scenes = late.disposed = 0;
     plan.push(["/packs/", 800]);
     out.slowOutfit = await actor.setOutfit(outfit);
-    await wait(900);
+    // the late pack arrives 800 ms after the request plus its load time, which varies with machine load
+    for (let t = 0; t < 100 && !(late.scenes && late.disposed); t++) await wait(100);
     out.slowPack = { ...late };
     out.afterSlow = await actor.setOutfit(outfit);
 
@@ -134,12 +135,12 @@ test("the body skin is found by its material, and unsafe patches and arm masks a
   await page.goto("/tools/character-preview/");
   const r = await page.evaluate(async () => {
     const { createAppearanceCache } = await import("/tools/character-preview/appearance.js");
-    const { ARM_MASKS } = await import("/tools/character-preview/wardrobe.js");
+    const { ARM_MASKS, PATCHES } = await import("/tools/character-preview/wardrobe.js");
     const loader = new THREE.GLTFLoader();
     let alter = null;
     const cacheWith = fn => { alter = fn; return createAppearanceCache(url => loader.loadAsync(url).then(g => { if (alter) alter(url, g); return g; })); };
     const outfit = { outer: "overshirt", bottom: "shorts" };
-    const out = { masks: ARM_MASKS };
+    const out = { masks: ARM_MASKS, patches: PATCHES };
     const skinOf = actor => { const s = []; actor.root.traverse(o => { if (o.isSkinnedMesh && /^Body_(Masc|Fem)Surface$/.test(o.material.name)) s.push(o); }); return s; };
 
     // the body moved after the garments: the first skinned mesh is now a garment, which used to receive the mask
@@ -206,9 +207,10 @@ test("the body skin is found by its material, and unsafe patches and arm masks a
   expect([r.badPatch, r.badPatchFoundation]).toEqual([false, true]);
   expect(r.shortSleeves).toBe(false);
   expect(r.shortSleevesSkin).toBeGreaterThan(0);
-  // the runtime's arm region and the offline validator's are the same numbers
-  const mask = rules.arm_mask;
-  expect(r.masks).toEqual({ Outer_Overshirt: { absXAbove: mask.abs_x_above, yFrom: mask.y_from, yBelow: mask.y_below } });
+  // the runtime's arm regions and patch table and the offline validator's are the same
+  const masks = Object.entries(rules.arm_masks).filter(([name]) => name !== "_about");
+  expect(r.masks).toEqual(Object.fromEntries(masks.map(([name, m]) => [name, { absXAbove: m.abs_x_above, yFrom: m.y_from, yBelow: m.y_below }])));
+  expect(r.patches).toEqual(rules.worn_with.patches);
 });
 
 test("the wardrobe's top colour reaches the foundation top and its plain inner top @webgl", async ({ page }) => {
