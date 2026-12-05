@@ -9,6 +9,8 @@ const overlap = (a, b) => a && b && a.left < b.right - 1 && b.left < a.right - 1
 
 for (const [name, w, h] of [
   ["portrait", 390, 844],
+  ["412 portrait", 412, 860],
+  ["360 portrait", 360, 780],
   ["landscape", 844, 390],
   ["small landscape", 740, 360],
   ["iPhone SE landscape", 667, 375],
@@ -118,6 +120,10 @@ for (const [name, w, h] of [
           return b.width && b.height && getComputedStyle(e).display !== "none" ? b : null;
         };
         return {
+          vw: innerWidth,
+          vh: innerHeight,
+          page: document.documentElement.scrollWidth,
+          pads: ["#bL", "#bR", "#bF", "#bH", "#bG", "#bB"].map((s) => [s, box(s)]),
           tl: ["#tl .money", "#saveHud", "#damageHud", "#tl .lvl", "#tl .loc", "#wanted"].map((s) => [s, box(s)]),
           streak: box("#streak"),
           beside: ["#tl .money", "#saveHud", "#damageHud", "#tl .lvl", "#tl .loc", "#wanted", "#gunHud", "#speedo", "#mini", "#chMap", "#chCam", "#chFoot", "#chRear", "#chPhoto", "#chPause"].map((s) => [s, box(s)]).filter(([, b]) => b),
@@ -131,5 +137,14 @@ for (const [name, w, h] of [
       // the score: on screen, readable, and over none of it
       expect(r.streak && r.streak.width, "the score is on screen").toBeGreaterThanOrEqual(100);
       expect(r.beside.filter(([, b]) => overlap(b, r.streak)).map(([s]) => s), "the score sits over nothing").toEqual([]);
+      // the pistol is ready, so FIRE is among the pedals: every pad whole on screen and clear of the others (in one row
+      // the six needed 412 px, and on a 360-411 px phone GAS and BRAKE ran off the right edge; phone playtest)
+      expect(r.pads.map(([s, b]) => s + ":" + !!b), "all six pads are shown").toEqual(["#bL:true", "#bR:true", "#bF:true", "#bH:true", "#bG:true", "#bB:true"]);
+      const off = r.pads.filter(([, b]) => b.left < 0 || b.top < 0 || b.right > r.vw + 0.5 || b.bottom > r.vh + 0.5).map(([s]) => s);
+      expect(off, "no pad is cut off by the screen's edge").toEqual([]);
+      const touching = [];
+      for (const [a, x] of r.pads) for (const [b, y] of r.pads) if (a < b && overlap(x, y)) touching.push(a + " on " + b);
+      expect(touching, "no pad covers another").toEqual([]);
+      expect(r.page, "the page is no wider than the screen").toBeLessThanOrEqual(r.vw);
     });
   });

@@ -317,6 +317,9 @@ body.walking #hud>#prompt{left:auto;right:calc(14px + var(--sr));top:calc(62px +
 /* touch pads */
 #pads{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:0 calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
 .pz{display:flex;gap:12px;align-items:flex-end;pointer-events:auto}
+/* FIRE stands above HANDBRAKE, not beside it: in one row the six pads needed 412 px, so on a 360-411 px phone GAS and
+   BRAKE ran off the right edge whenever the pistol was ready (phone playtest). Stacked, the row needs 342 px */
+#pads>.pz:nth-child(2){flex-direction:column;align-items:center}
 .pb{border-radius:50%;background:rgba(18,25,31,.68);border:2px solid rgba(255,255,255,.64);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:11px;letter-spacing:.06em;touch-action:none;backdrop-filter:blur(6px)}
 .pb.on{background:rgba(21,68,79,.9);border-color:#fff;color:#fff;transform:scale(.94)}
 #bL,#bR{width:76px;height:76px;font-size:24px}

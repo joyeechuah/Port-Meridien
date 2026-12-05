@@ -342,6 +342,57 @@ test.describe("races and time trials", () => {
     expect(paid).toBeGreaterThanOrEqual(cr0);
   });
 
+  // a rival cutting across right behind you filled the bottom of the screen for a second (phone playtest)
+  test("a rival between the chase camera and your car isn't drawn; one beside you, or in the bumper view, is", async ({ game }) => {
+    await ready(game);
+    await clearRoadTraffic(game);
+    const r = await game.eval(() => {
+      const T = __T, ev = (T.startEvent(T.EVENTS.find((e) => e.type === "race")), T.ev), a = ev.ai[0], me = ev.lanes[1], was = camMode;
+      // the countdown: you and the rivals stand still where they are put
+      const at = (s, lat, frames = 20) => {
+        a.s = s; a.lat = a.lane = lat;
+        for (let i = 0; i < frames; i++) T.driveUpdate(1 / 60);
+        return a.m.G.visible;
+      };
+      const out = {
+        grid: ev.ai.map((b) => b.m.G.visible),
+        behind: at(14 - 4.8, me),
+        beside: at(14, ev.lanes[0]),
+        behindAgain: at(14 - 4.8, me),
+        // just clear of the view again: drawn once a quarter of a second has passed, not before
+        clearSoon: at(14, ev.lanes[0], 6),
+        clearLater: at(14, ev.lanes[0], 20),
+      };
+      camMode = 2;
+      out.bumper = at(14 - 4.8, me);
+      camMode = was;
+      T.endEvent();
+      return out;
+    });
+    expect(r).toEqual({ grid: [true, true, true], behind: false, beside: true, behindAgain: false, clearSoon: false, clearLater: true, bumper: true });
+  });
+
+  // one rival always drove your own car, and in the first car in the list two did, same paint and plate (phone playtest)
+  test("no race rival drives your car, and the three drive three different cars", async ({ game }) => {
+    await ready(game);
+    const r = await game.eval(() => {
+      const T = __T, race = T.EVENTS.find((e) => e.type === "race"), out = {}, was = curId;
+      for (const id of [T.CARS[0].id, "m3", T.CARS[T.CARS.length - 1].id]) {
+        curId = id;
+        T.startEvent(race);
+        const me = T.curCar();
+        out[id] = { me: me.mk + " " + me.md, rivals: T.ev.ai.map((a) => a.name) };
+        T.endEvent();
+      }
+      curId = was;
+      return out;
+    });
+    for (const [id, { me, rivals }] of Object.entries(r)) {
+      expect(rivals, `rivals when you drive ${id}`).not.toContain(me);
+      expect(new Set(rivals).size, `rivals when you drive ${id}: ${rivals.join(", ")}`).toBe(3);
+    }
+  });
+
   test("race rivals never drive through each other or jump back", async ({ game }) => {
     test.setTimeout(400_000);
     await ready(game);

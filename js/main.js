@@ -25,7 +25,7 @@ function driveUpdate(dt){
   if(state!=="DRIVE")return;
   if(testDrive){testDrive.t-=dt;if(testDrive.t<=0){testDrive.t=1e9;toast("TEST DRIVE OVER","Taking the car back to the dealer");endTestDrive()}}
   updateStreak(dt);updateRadars(dt);updatePassport();jobTick(dt);if(state!=="DRIVE")return;updateGPS(dt);updatePrompt();gunCar(dt);
-  placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);updateCam(dt);updateHUD(dt);drawMini();
+  placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);updateCam(dt);if(ev)rivalsClearView(dt);updateHUD(dt);drawMini();
   // every visit to the sea gets the same 0.6 s: the count starts again at the reset and whenever the car is out
   // of the water (it used to be left at -1 after a reset, so every later visit took 1.6 s). Nothing moves during
   // the fade, so the reset can't fire twice

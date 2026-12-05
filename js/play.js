@@ -197,9 +197,13 @@ function startEvent(E,cup){
     // second row far enough back that the chase camera is not inside the car behind you
     const grid=[[14,L1],[3,L2],[3,L1]],used=new Set();ev.lanes=[L1,L2];AIM.forEach(m=>m&&(m.G.visible=false));
     // in a championship the rivals drive cars of the cup's class
+    // otherwise the three cars beside yours in the list (the next one up first), never your own: one rival always drove
+    // your car, and two did in the first car, with the same paint and plate, so it was hard to tell which was you
+    // (phone playtest)
     const pool=cup?CARS.filter(c=>c.cls===cup.cls&&c.id!==me.id):[];
+    const near=CARS.map((c,i)=>({c,i})).filter(o=>o.c.id!==me.id).sort((a,b)=>Math.abs(a.i-idx)-Math.abs(b.i-idx)||b.i-a.i).map(o=>o.c);
     for(let i=0;i<3;i++){
-      const pick=pool.length?pool[i%pool.length]:CARS[clamp(idx+[1,-1,0][i],0,CARS.length-1)];
+      const pick=pool.length?pool[i%pool.length]:near[i];
       let key,k=0;do key=pick.id+"#"+(k++);while(used.has(key));used.add(key);
       const m=rivalModel(pick,key);AIM[i]=m;
       m.G.visible=true;showDamageSmoke(m,0);
@@ -210,6 +214,19 @@ function startEvent(E,cup){
   streakReset();snapCam();
 }
 function endEvent(){ev=null;evDirs=null;ghostHide();AIM.forEach(m=>m&&(m.G.visible=false));gates.forEach(g=>g.g.visible=false);$("evhud").classList.add("hide");$("wrong").classList.add("hide");$("count").classList.add("hide");locked=false}
+// a rival between the chase camera and your car (one cutting across right behind you) isn't drawn until it is clear of
+// the view, and for a quarter of a second after: it filled the bottom of the screen for a second (phone playtest). It
+// is still there to hit. Only the chase views; never one beside or ahead of you
+function rivalsClearView(dt){
+  const c=camera.position,p=pc.G.position,sx=p.x-c.x,sz=p.z-c.z,l2=sx*sx+sz*sz,chase=camMode<2&&!lookingBehind&&l2>1;
+  for(const a of ev.ai){
+    let block=false;
+    if(chase){const t=((a.x-c.x)*sx+(a.z-c.z)*sz)/l2;
+      block=t>-.15&&t<1&&Math.hypot(a.x-p.x,a.z-p.z)>2.5&&Math.hypot(a.x-c.x-sx*t,a.z-c.z-sz*t)<2.4}
+    a.hideT=block?.25:Math.max(0,(a.hideT||0)-dt);
+    a.m.G.visible=!(a.hideT>0);
+  }
+}
 function updateEvent(dt){
   const R=ev.R,E=ev.E;
   ev.t+=dt;
