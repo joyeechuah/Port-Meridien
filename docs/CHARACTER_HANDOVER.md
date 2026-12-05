@@ -73,5 +73,5 @@ The details are in `docs/character-validation/README.md`.
    - Sit: the forearms point forward, so the hands vanish in front views;
    - face: slit pupils and no blink; the owner chose a more realistic style with a blink.
    Any byte limit it needs raised goes to the owner with measured costs first. Changing the arms means refitting and re-validating every garment.
-3. Foundation pieces take their slot colours, and the Studio gets one colour menu per slot in place of the linked Color slot and Slot color menus (Claude Code, after 3B).
+3. Foundation pieces take their slot colours (Claude Code, after 3B). The Studio already has one colour menu beside each slot, in place of the linked Color slot and Slot color menus; it is off while the slot shows a foundation piece. The Body menu reads Male and Female, and the View menu says Angled for three-quarter.
 4. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue.
