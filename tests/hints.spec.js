@@ -68,11 +68,12 @@ test("a hint learnt in another tab isn't shown again here, nor wiped out by this
   await game.open({ hints: true });
   const r = await game.eval(() => {
     const T = __T;
-    // another tab of the game has since shown the kitchen's
-    localStorage.setItem(T.HINT_KEY, JSON.stringify({ kitchen: 1 }));
+    // another tab of the game has since shown the kitchen's. It has the garage's too: this tab shows NEW AT HOME 1.5 s
+    // after its garage opens, which raced this check (the stored flags had home in them about half the time)
+    localStorage.setItem(T.HINT_KEY, JSON.stringify({ kitchen: 1, home: 1 }));
     return { kitchen: T.hint("kitchen"), you: T.hint("you"), stored: JSON.parse(localStorage.getItem(T.HINT_KEY)) };
   });
-  expect(r).toEqual({ kitchen: false, you: true, stored: { kitchen: 1, you: 1 } });
+  expect(r).toEqual({ kitchen: false, you: true, stored: { kitchen: 1, home: 1, you: 1 } });
 });
 
 test("a hint isn't used up in a hidden tab, and NEW AT HOME waits while Customise or Design Home is open", async ({ game, page }) => {
@@ -117,4 +118,43 @@ test("driving up to a postcard points out that it's collected on foot, once", as
     __T.postcardTick(0);
   });
   expect(await shown(game)).not.toContain("A POSTCARD");
+});
+
+test("the first ghost car met is explained once on this device; with GHOST CAR off, it isn't", async ({ game }) => {
+  await game.open({ hints: true });
+  await game.driveOut();
+  // a record on the first time trial, driven at 30 m/s, so the next attempt has a ghost
+  const race = (ghostOn) => game.eval((ghostOn) => {
+    const T = __T, R = T.EVENTS[0].route, d = [];
+    for (const L of T.LANDMARKS) T.save.found[L.id] = 1;
+    T.save.passBonus = true;
+    for (const r of T.RADARS) T.save.radar[r.id] = 999;
+    for (let k = 0; k * 3 < R.len; k++) {
+      const q = T.edgePos(R, k * 3);
+      d.push(+q.x.toFixed(1), +q.z.toFixed(1), +Math.atan2(q.dx, q.dz).toFixed(2), k * 3);
+    }
+    T.save.ghost.cubells = { c: "golf", t: R.len / 30, d };
+    T.save.ghostOn = ghostOn;
+    document.getElementById("toasts").replaceChildren();
+    T.startEvent(T.EVENTS[0]);
+    for (let i = 0; i < 30; i++) T.driveUpdate(1 / 60);
+    return T.GH.m ? T.GH.m.G.visible : false;
+  }, ghostOn);
+  await game.park();
+  // switched off: no ghost, so nothing to explain, and the hint isn't used up
+  expect(await race(false)).toBe(false);
+  expect(await shown(game)).not.toContain("GHOST CAR");
+  expect(await game.eval(() => JSON.parse(localStorage.getItem(__T.HINT_KEY) || "{}").ghost)).toBeUndefined();
+  await game.eval(() => __T.endEvent());
+  // on: the ghost shows and is explained, once
+  expect(await race(true)).toBe(true);
+  await expect.poll(() => shown(game)).toContain("GHOST CAR");
+  expect(await game.eval(() => JSON.parse(localStorage.getItem(__T.HINT_KEY)).ghost)).toBe(1);
+  // on the same device later: the ghost is still there, the explanation doesn't come back
+  await game.reload();
+  await game.driveOut();
+  await game.park();
+  expect(await race(true)).toBe(true);
+  await new Promise((r) => setTimeout(r, 1500));
+  expect(await shown(game)).not.toContain("GHOST CAR");
 });

@@ -327,6 +327,9 @@ function updateEvent(dt){
     for(const w of m.wheels)w.rotation.x+=(at?30:0)*dt/.36;
     // the gap: how much later than the ghost you reached the point you're at (+ behind, − ahead)
     let gap=null;if(ev.fin)gap=ev.fin.t-g.t;else if(ev.phase==="run"){const tg=ghostTimeAt(g,ev.s);if(tg!==null)gap=ev.t-tg}
+    // a player meeting the ghost for the first time is told what it is, once on this device (HINTS is checked first:
+    // hint() reads the stored flags each call, too slow for every frame)
+    if(at&&!HINTS.ghost)hint("ghost");
     show("evGhost",true);const el=$("evGap");el.textContent=gap===null?"--":(gap>=0?"+":"\u2212")+Math.abs(gap).toFixed(1);el.classList.toggle("ahead",gap!==null&&gap<0);el.classList.toggle("behind",gap!==null&&gap>0)}
   else ghostHide();
   // over the line, the panel holds the time and place you finished with
