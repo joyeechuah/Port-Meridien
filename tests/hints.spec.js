@@ -68,11 +68,12 @@ test("a hint learnt in another tab isn't shown again here, nor wiped out by this
   await game.open({ hints: true });
   const r = await game.eval(() => {
     const T = __T;
-    // another tab of the game has since shown the kitchen's
-    localStorage.setItem(T.HINT_KEY, JSON.stringify({ kitchen: 1 }));
+    // another tab of the game has since shown the kitchen's. It has the garage's too: this tab shows NEW AT HOME 1.5 s
+    // after its garage opens, which raced this check (the stored flags had home in them about half the time)
+    localStorage.setItem(T.HINT_KEY, JSON.stringify({ kitchen: 1, home: 1 }));
     return { kitchen: T.hint("kitchen"), you: T.hint("you"), stored: JSON.parse(localStorage.getItem(T.HINT_KEY)) };
   });
-  expect(r).toEqual({ kitchen: false, you: true, stored: { kitchen: 1, you: 1 } });
+  expect(r).toEqual({ kitchen: false, you: true, stored: { kitchen: 1, home: 1, you: 1 } });
 });
 
 test("a hint isn't used up in a hidden tab, and NEW AT HOME waits while Customise or Design Home is open", async ({ game, page }) => {
