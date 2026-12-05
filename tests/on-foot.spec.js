@@ -457,6 +457,54 @@ for (const [orientation, viewport] of Object.entries({ portrait: { width: 390, h
 test.describe("on-foot camera touch gestures", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
+  test("real touch hits the right-hand canvas and the left stick keeps capture outside its ring", async ({ game, page }) => {
+    await parked(game);
+    await page.locator("#chFoot").tap();
+    const startYaw = await game.eval(() => {
+      const { FOOT, P } = __T;
+      P.x += 50;
+      FOOT.car = [P.x, P.z];
+      return FOOT.cy;
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints = []) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const look = { x: 530, y: 205, id: 1 };
+    await touch("touchStart", [look]);
+    try {
+      await touch("touchMove", [{ ...look, x: 670 }]);
+      const turn = await game.eval((startYaw) => {
+        for (let i = 0; i < 45; i++) __T.driveUpdate(1 / 60);
+        const delta = __T.FOOT.cy - startYaw;
+        return Math.atan2(Math.sin(delta), Math.cos(delta));
+      }, startYaw);
+      expect(turn).toBeLessThan(-0.55);
+    } finally {
+      await touch("touchEnd");
+    }
+
+    const box = await page.locator("#footStick").boundingBox();
+    const stick = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 2 };
+    const before = await game.eval(() => {
+      const { FOOT, camera } = __T;
+      const forward = camera.getWorldDirection(new THREE.Vector3());
+      return { x: FOOT.x, z: FOOT.z, fx: forward.x, fz: forward.z };
+    });
+    await touch("touchStart", [stick]);
+    try {
+      await touch("touchMove", [{ ...stick, y: box.y - 8 }]);
+      const motion = await game.eval(({ x, z, fx, fz }) => {
+        for (let i = 0; i < 30; i++) __T.driveUpdate(1 / 60);
+        const { FOOT } = __T;
+        return { forward: (FOOT.x - x) * fx + (FOOT.z - z) * fz, speed: FOOT.v };
+      }, before);
+      expect(motion.forward).toBeGreaterThan(1);
+      expect(motion.speed).toBeGreaterThan(4.5);
+    } finally {
+      await touch("touchEnd");
+      await cdp.detach();
+    }
+  });
+
   test("a right drag orbits while stationary and the camera eases behind the walker after 1.5 seconds", async ({ game, page }) => {
     await parked(game);
     await page.locator("#chFoot").tap();

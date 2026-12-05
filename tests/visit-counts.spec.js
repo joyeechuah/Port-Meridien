@@ -7,7 +7,7 @@ const path = require("path");
 const vm = require("vm");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-const loader = html.match(/<script>\n(\/\/ Visit counts:[\s\S]*?)<\/script>/)[1];
+const loader = html.match(/<script>\r?\n(\/\/ Visit counts:[\s\S]*?)<\/script>/)[1];
 
 function run({ host = "joyeechuah.github.io", gpc = false, dnt = null } = {}) {
   const added = [];

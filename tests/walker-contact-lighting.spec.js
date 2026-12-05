@@ -18,6 +18,9 @@ function walker(peds, footClear) {
   const step = gameFunction("people.js", "footUpdate", {
     FOOT: F, P: { x: 0, z: 0 }, FOOT_V: { walk: 1.9, run: 5.4, back: 1.2, turn: 2.5 },
     PEDS: peds, keys: {}, locked: false, state: "DRIVE", pc: {}, TALK: { p: null }, SIT: { on: false },
+    footPanelOpen: () => false, pageZoomed: false, footTouchReset: noop,
+    FOOT_TOUCH: { stick: null, drag: null, yaw: null, pitch: 0, walkTime: 0 },
+    FOOT_STICK_DEAD: 0.16, FOOT_STICK_RUN: 0.82, FOOT_LOOK_DELAY: 1.5,
     clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), wrapA: v => v,
     footClear, footGround: () => 0, steerIn: () => 0, kH: () => false,
     gasIn: () => input.gas, brakeIn: () => input.brake,
