@@ -424,12 +424,6 @@ def shade_faces(builder, shade, keep):
                 loop[builder.col] = hex_rgba_linear(WHITE, shade)
 
 
-def placket_face(face, top=0.0):
-    """A face just right of the front centre line, at or above height top: the button placket."""
-    x, y, z = gltf_center(face)
-    return 0 < x < .035 and z > 0 and y >= top
-
-
 def gltf_center(face):
     c = face.calc_center_median()
     return c.x, c.z, -c.y
@@ -470,28 +464,74 @@ def camp_shirt(profile):
     return builder
 
 
+# The polo's collar: half the front opening (degrees either side of centre), how far the fall lies out from the neck
+# row towards the 1.416 m yoke row, and its number of segments. The placket's half width, its bottom and how far it stands off the shirt.
+POLO_COLLAR = (14, .45, 12)
+POLO_CROWD = .5  # how much the collar's columns crowd towards its points (0 even, 1 none at the very ends)
+POLO_PLACKET = (.013, 1.335, .003)
+
+
 def polo(profile):
-    """A polo on the foundation shirt's surface: a ribbed collar band that turns down, a short placket and ribbed cuffs."""
+    """A polo on the foundation shirt's surface: a collar turned down from a fold just above the neckline onto the
+    yoke all round, its two points falling either side of a centred placket, and ribbed cuffs. The collar is one
+    sheet from the fold outwards: the stand under it would never show, and folding the sheet back on itself would
+    leave the validation harness no clear outward side."""
     from humanoid_kit import shirt_surface
     builder = shirt_surface({**profile, "top": WHITE})
     builder.name = "Top_Polo"
     shade_faces(builder, .97, lambda f, w: True)
-    shade_faces(builder, .82, lambda f, w: placket_face(f, 1.30))
     shade_faces(builder, .80, lambda f, w: all(x.get(k) == 1 for x in w for k in x if k.startswith("UpperArm")) and any(k.startswith("UpperArm") for x in w for k in x))
-    neck = profile["neck"] + .013
-    band = [(1.432, .004, .78), (1.462, .007, .92), (1.441, .017, .84)]
-    rows = []
-    for y, grow, _ in band:
-        # Twelve columns; the two at the front centre are left open for the placket.
-        rows.append([builder._add_vert((neck + grow) * math.cos(a), y, -.012 + (.053 + grow) * math.sin(a),
-                                       {"Chest": .55, "Neck": .45} if y > 1.45 else {"Chest": .65, "Neck": .35})
-                     for a in (i * math.tau / 12 for i in range(12))])
-    for (a, b), (_, _, shade) in zip(zip(rows, rows[1:]), band[1:]):
-        for i in range(12):
-            if i in (2, 3):
-                continue
-            k = (i + 1) % 12
-            colored_face(builder, (a[i], a[k], b[k], b[i]), WHITE, shade)
+    neck, shoulder = profile["neck"] + .013, profile["shoulder"]
+    opening, reach, segments = POLO_COLLAR
+    # The shirt's rows near the neck, as (y, centre z, half width, half depth): the 1.373, 1.416 and 1.430 m rows.
+    chest, yoke, top = (1.373, -.004, shoulder, .074), (1.416, -.010, shoulder * .69, .063), (1.430, -.012, neck, .053)
+
+    def on_row(row, a):
+        y, cz, rx, rz = row
+        return rx * math.cos(a), y, cz + rz * math.sin(a)
+
+    def front_z(x, y):
+        """The shirt's front at (x, y) between the chest and yoke rows: each row's ellipse, blended by height."""
+        t = (y - chest[0]) / (yoke[0] - chest[0])
+        _, cz, rx, rz = (u + (v - u) * t for u, v in zip(chest, yoke))
+        return cz + rz * math.sqrt(1 - (x / rx) ** 2)
+
+    def between(p, q, t, lift=0.0):
+        x, y, z = (u + (v - u) * t for u, v in zip(p, q))
+        return x, y + lift, z
+
+    # One ring of columns from the left front point round the back to the right one, open at the front. The columns
+    # crowd towards the points (half the spacing there), where the collar's edge runs over the chest's curve and a
+    # long straight edge would dip under the shirt; the back, flatter, takes the wider spacing.
+    angles = [math.radians(90 + opening + (360 - 2 * opening) * (k / segments - POLO_CROWD * math.sin(
+        2 * math.pi * k / segments) / (2 * math.pi))) for k in range(segments + 1)]
+    fold, fall = [], []
+    for k, a in enumerate(angles):
+        fold.append(builder._add_vert((neck + .008) * math.cos(a), 1.458, -.012 + .061 * math.sin(a),
+                                      {"Chest": .55, "Neck": .45}))
+        if k in (0, segments):
+            # The points drop onto the chest beside the placket, a quarter of the way from the yoke row to the chest's,
+            # and stand off the shirt where they land: drawn in towards the centre, they meet more of the chest's curve.
+            x, y, _ = between(on_row(yoke, a), on_row(chest, a), .256)
+            x, y = x * .75, y - .011
+            fall.append(builder._add_vert(x, y, front_z(x, y) + .005,
+                                          {"Chest": .89, "Neck": .03, "Shoulder.L": .04, "Shoulder.R": .04}))
+        else:
+            x, y, z = between(on_row(top, a), on_row(yoke, a), reach, lift=.005)
+            grow = 1 + .004 / math.hypot(x, z + .011)
+            fall.append(builder._add_vert(x * grow, y, -.011 + (z + .011) * grow, {"Chest": .92, "Neck": .08}))
+    for i in range(segments):
+        colored_face(builder, (fold[i], fold[i + 1], fall[i + 1], fall[i]), WHITE, .95)
+    # The placket: a strip on the front centre line, standing just off the shirt, from the neckline down.
+    half, bottom, lift = POLO_PLACKET
+    weights = {1.430: {"Chest": .69, "Neck": .31}, 1.416: {"Chest": .95, "Neck": .05}, 1.373: {"Chest": .83,
+               "Shoulder.L": .085, "Shoulder.R": .085}, bottom: {"Chest": 1}}
+    centre = {1.430: -.012 + .053, 1.416: -.010 + .063, 1.373: -.004 + .074,
+              bottom: .003 + .100 + (-.004 + .074 - .003 - .100) * (bottom - 1.305) / (1.373 - 1.305)}
+    strip = [[builder._add_vert(side * half, y, centre[y] + lift, weights[y]) for side in (-1, 1)]
+             for y in (1.430, 1.416, 1.373, bottom)]
+    for (left, right), (lower_left, lower_right) in zip(strip, strip[1:]):
+        colored_face(builder, (left, lower_left, lower_right, right), WHITE, .88)
     return builder
 
 

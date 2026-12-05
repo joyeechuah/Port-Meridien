@@ -18,7 +18,8 @@ Updated 5 December 2026. Keep this short and current; it holds no credentials, a
 | Item 7: runtime hardening of the #178 review findings | Merged (#182) |
 | 5A: persistence foundation (`save.char2` schema, sanitiser, passive retention) | Merged (#183), owned by Codex: [CHARACTER_PERSISTENCE.md](CHARACTER_PERSISTENCE.md) |
 | 3B: twelve styles (Swept, Parted, Bob, Curly; Camp Shirt, Polo, Sleeveless Coastal Top; Bomber; Chinos, Coastal Skirt; Low-top Sneakers, Boat Shoes) | This PR |
-| 4 Wardrobe UI | Not started (Codex). Waits for 3B to merge with green CI |
+| Base-character look pass: arms and hands, Walk/Run, Sit, a more realistic face with a blink | Not started (Claude Code). Owner review of 5 December 2026; before Milestone 4 |
+| 4 Wardrobe UI | Not started (Codex). Waits for 3B and the base-character look pass |
 | 5B: production persistence (Apply, local and cloud sync, reconciliation, rollout) | Not started (Codex). Waits for Milestone 4 and the final catalogue |
 | 6 device validation | Not started. Waits for 5B |
 
@@ -42,7 +43,8 @@ Found in passing, not fixed: the wardrobe's hair, bottom and footwear colours al
 ## Milestone 3B
 
 - Twelve styles in both packs, each checked by the harness on both bodies. The three 3A asset defects are fixed (fem Breton, fem patches, the overshirt's sleeve passing into its side panel).
-- Packs are 179,672 B (masc) and 179,704 B (fem), under the 180,000 B limit. The largest combination is 3,030 triangles and every combination is 7 draws or fewer.
+- Packs are 179,108 B (masc) and 179,140 B (fem), under the 180,000 B limit. The largest combination is 3,030 triangles and every combination is 7 draws or fewer.
+- The Polo was rebuilt after the owner's Studio review (5 December 2026): a collar turned down onto the yoke all round, its points either side of a centred placket. Before, it had two upright collar tabs and a shaded patch to one side of the centre line.
 - The bomber's arm mask removes the arm skin down to the wrist, so its sleeve holds no forearm. The mask's safety check counts the Hand joint as part of the arm.
 - The foundation's Idle, Walk and Run hold both upper arms 0.05 rad further from the body (owner decision, 5 December 2026), on both bodies so they keep shared tracks. The bare wrist had crossed the bottoms in clip crossfades (fem 10 poses, masc 6), and on fem the bomber's cuff with it. Both now pass, and no `defect` entry is open. The foundation GLBs have new hashes; their geometry and the Sit clip are unchanged.
 
@@ -60,10 +62,16 @@ The details are in `docs/character-validation/README.md`.
 - No device measurements exist yet. Use `docs/character-validation/DEVICE_PROCEDURE.md`.
 - Coverage checks follow the point that covered each vertex at bind pose. A garment that slides far over the body could escape the check. Triangle crossings remain the backstop.
 - A new outer style needs its own `ARM_MASKS` entry. Without one it removes nothing; with a wrong one, the pack is refused.
-- The packs have about 300 B left under the 180,000 B limit. Another style needs savings elsewhere or a reviewed budget.
+- The packs have about 860 B left under the 180,000 B limit. Another style needs savings elsewhere or a reviewed budget.
 
 ## Next actions
 
 1. The owner reviews and merges this PR.
-2. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue.
-3. Foundation pieces take their slot colours (Claude Code, after 3B).
+2. The base-character look pass (Claude Code), from the owner's review of 5 December 2026:
+   - arms: thin tubes with tiny hands;
+   - Walk and Run: too wide a stance, and an extreme run stride;
+   - Sit: the forearms point forward, so the hands vanish in front views;
+   - face: slit pupils and no blink; the owner chose a more realistic style with a blink.
+   Any byte limit it needs raised goes to the owner with measured costs first. Changing the arms means refitting and re-validating every garment.
+3. Foundation pieces take their slot colours, and the Studio gets one colour menu per slot in place of the linked Color slot and Slot color menus (Claude Code, after 3B).
+4. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue.

@@ -53,7 +53,7 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Skin / TopGarment | contain | 23 | -1.64 | 0 | 13 | 261 | baseline (crossing baseline) |
 | Skin / Top_Breton | contain | 23 | -1.65 | 0 | 13 | 261 | inherited (crossing inherited) |
 | Skin / Top_Camp | contain | 23 | -1.65 | 0 | 13 | 261 | inherited (crossing inherited) |
-| Skin / Top_Polo | contain | 23 | -1.65 | 0 | 13 | 261 | inherited (crossing inherited) |
+| Skin / Top_Polo | contain | 42 | -1.65 | 0 | 13 | 261 | inherited (crossing inherited) |
 | Skin / Top_Sleeveless | contain | 12 | -11.67 | 0 | 19 | 48 | inherited (crossing inherited) |
 | Skin / Hair | contain | 172 | -0.12 | 0 | 0 | 0 | pass |
 | Skin / Hair_Bob | contain | 222 | -8.27 | 0 | 0 | 0 | pass |
@@ -366,7 +366,7 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Skin / TopGarment | contain | 25 | -1.0 | 0 | 0 | 0 | pass |
 | Skin / Top_Breton | contain | 25 | -1.01 | 0 | 0 | 0 | pass |
 | Skin / Top_Camp | contain | 25 | -1.01 | 0 | 0 | 0 | pass |
-| Skin / Top_Polo | contain | 25 | -1.01 | 0 | 0 | 0 | pass |
+| Skin / Top_Polo | contain | 44 | -1.01 | 0 | 0 | 0 | pass |
 | Skin / Top_Sleeveless | contain | 12 | -11.67 | 0 | 0 | 0 | pass |
 | Skin / Hair | contain | 179 | -0.11 | 40 | 0 | 0 | baseline (bind-crossing baseline) |
 | Skin / Hair_Bob | contain | 222 | -8.26 | 0 | 0 | 0 | pass |
