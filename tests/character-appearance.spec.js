@@ -245,3 +245,93 @@ test("the local preview swaps both bodies and uses the prototype when a foundati
   await expect(page.getByRole("status")).toHaveText("Preview assets unavailable.");
   expect(bad).toEqual([]);
 });
+
+test("the foundation blinks at a resting rate, and its lids still close over a masked and patched skin @webgl", async ({ page }) => {
+  await page.route("**/character-preview/preview.js", route => route.fulfill({ contentType: "text/javascript", body: "" }));
+  expect((await page.goto(preview)).status()).toBe(200);
+  const proof = await page.evaluate(async previewPath => {
+    const { createAppearanceCache, BLINK } = await import(previewPath + "appearance.js");
+    const gltf = new THREE.GLTFLoader();
+    const cache = createAppearanceCache(url => gltf.loadAsync(url));
+    const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+    renderer.setSize(120, 200);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 1));
+    const camera = new THREE.OrthographicCamera(-.45, .45, 1.85, -.05, .1, 10);
+    camera.position.set(0, .9, 3);
+    const gl = renderer.getContext();
+    // Pixels that are not the clear colour: a skin drawn shrunken while the lids close would lose most of them.
+    const coverage = () => {
+      renderer.render(scene, camera);
+      const data = new Uint8Array(120 * 200 * 4);
+      gl.readPixels(0, 0, 120, 200, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] || data[i + 1] || data[i + 2]) n++;
+      return n;
+    };
+    const result = {};
+    for (const body of ["masc", "fem"]) {
+      const actor = await cache.create({ body });
+      scene.add(actor.root);
+      const lids = [];
+      actor.root.traverse(o => { if (o.morphTargetDictionary?.Blink !== undefined) lids.push(o); });
+      const weight = () => Math.max(...lids.map(o => o.morphTargetInfluences[o.morphTargetDictionary.Blink]));
+      // One simulated minute at 60 frames a second, in Idle.
+      actor.play("Idle");
+      const starts = [], peaks = [];
+      let last = 0, peak = 0;
+      for (let frame = 1; frame <= 3600; frame++) {
+        actor.update(1 / 60);
+        const w = weight();
+        if (w > 0 && last === 0) starts.push(frame / 60);
+        if (w > 0) peak = Math.max(peak, w);
+        if (w === 0 && last > 0) { peaks.push(peak); peak = 0; }
+        last = w;
+      }
+      const gaps = starts.slice(1).map((t, i) => t - starts[i]);
+      // Shorts show the legs (patches), and the overshirt removes the upper arms' skin: the body skin is rebuilt.
+      const skin = lids.find(o => o.material.name.startsWith("Body_"));
+      const own = skin.geometry, ownCount = own.getAttribute("position").count;
+      await actor.setOutfit({ bottom: "shorts", outer: "overshirt" });
+      const g = skin.geometry, target = g.morphAttributes.position?.[0];
+      let patchOffset = 0;
+      for (let i = 0; i < (target?.count || 0); i++) {
+        const d = Math.abs(target.getX(i)) + Math.abs(target.getY(i)) + Math.abs(target.getZ(i));
+        if (i >= ownCount) patchOffset = Math.max(patchOffset, d);
+      }
+      const set = w => lids.forEach(o => { o.morphTargetInfluences[o.morphTargetDictionary.Blink] = w; });
+      actor.root.position.x = 0;
+      set(0);
+      const open = coverage();
+      set(1);
+      const shut = coverage();
+      set(0);
+      result[body] = { lids: lids.length, first: starts[0], blinks: starts.length, minGap: Math.min(...gaps),
+        maxGap: Math.max(...gaps), peaks: [Math.min(...peaks), Math.max(...peaks)], rebuilt: g !== own,
+        patched: g.getAttribute("position").count > ownCount, relative: g.morphTargetsRelative, targetCount: target?.count,
+        positionCount: g.getAttribute("position").count, patchOffset, open, shut };
+      actor.dispose();
+    }
+    cache.dispose();
+    renderer.dispose();
+    return { result, BLINK, error: gl.getError() };
+  }, preview);
+  const { close, hold, open } = proof.BLINK;
+  for (const body of ["masc", "fem"]) {
+    const r = proof.result[body];
+    expect(r.lids, body).toBe(2);
+    expect(r.first).toBeGreaterThanOrEqual(proof.BLINK.gap[0]);
+    expect(r.blinks).toBeGreaterThanOrEqual(8);
+    expect(r.blinks).toBeLessThanOrEqual(28);
+    expect(r.minGap).toBeGreaterThanOrEqual(proof.BLINK.gap[0] + close + hold + open - .02);
+    expect(r.maxGap).toBeLessThanOrEqual(proof.BLINK.gap[1] + close + hold + open + .02);
+    expect(r.peaks[0]).toBeGreaterThan(.9);
+    expect(r.rebuilt && r.patched).toBe(true);
+    expect(r.relative).toBe(true);
+    expect(r.targetCount).toBe(r.positionCount);
+    expect(r.patchOffset).toBe(0);
+    expect(r.shut).toBeGreaterThan(r.open * .98);
+    expect(r.shut).toBeLessThan(r.open * 1.02);
+  }
+  expect(proof.error).toBe(0);
+});

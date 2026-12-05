@@ -452,8 +452,10 @@ def build_modular_meshes(arm_obj):
     return objs
 
 
-def create_animation_clips(arm_obj):
-    """Create 4 clean looping glTF animation actions (Idle, Walk, Run, Sit) pushed to NLA tracks."""
+def create_animation_clips(arm_obj, adjust=None):
+    """Create 4 clean looping glTF animation actions (Idle, Walk, Run, Sit) pushed to NLA tracks.
+    adjust(name, t, rots, hips_loc) may return changed (rots, hips_loc) for a clip's key at phase t; the prototype
+    passes none, and the Character Foundation (tools/blender/humanoid_kit.py) uses it for its own gait and sitting."""
     bpy.context.view_layer.objects.active = arm_obj
     bpy.ops.object.mode_set(mode="POSE")
     pb = arm_obj.pose.bones
@@ -486,6 +488,8 @@ def create_animation_clips(arm_obj):
         for fr in frames:
             t = (fr / total_frames) * math.tau
             rots, hloc = eval_fn(t)
+            if adjust:
+                rots, hloc = adjust(name, t, rots, hloc)
             key_pose(fr, rots, hloc)
         # Push into an NLA track so glTF exporter exports ALL 4 clips cleanly!
         track = arm_obj.animation_data.nla_tracks.new()
@@ -623,6 +627,8 @@ def export_humanoid(arm_obj, meshes, actions, out_path, stats_path):
         export_animations=True,
         export_animation_mode="NLA_TRACKS",
         export_draco_mesh_compression_enable=False,
+        # Only the foundation bodies have a shape key (Blink); its normals barely change, so they are left out.
+        export_morph_normal=False,
     )
 
     with open(out_path, "rb") as f:

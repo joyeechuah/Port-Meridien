@@ -185,6 +185,20 @@ function skinMask(pack, foundationSkin, outer, patches, ownGeometry) {
     base += g.getAttribute("position").count;
   }
   masked.setIndex(indices);
+  // The body's morphs (the Blink that closes the lids) carry over, as offsets of nil on the patches' vertices. Without
+  // them r128 would weight the base positions by 1 minus the blink and draw the skin shrunken while the eyes close.
+  for (const [name, targets] of Object.entries(foundationSkin.morphAttributes)) {
+    masked.morphAttributes[name] = targets.map(target => {
+      const values = new Float32Array(base * target.itemSize);
+      for (let i = 0; i < target.count; i++) {
+        for (let k = 0; k < target.itemSize; k++) values[i * target.itemSize + k] = target[GETTERS[k]](i);
+      }
+      const copy = new THREE.BufferAttribute(values, target.itemSize);
+      copy.name = target.name;
+      return copy;
+    });
+  }
+  masked.morphTargetsRelative = foundationSkin.morphTargetsRelative;
   pack.masks.set(key, masked);
   ownGeometry(masked);
   return masked;

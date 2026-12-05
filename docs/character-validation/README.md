@@ -16,7 +16,7 @@ The rules live in `tools/blender/wardrobe_validation_rules.json`, not in the cod
 
 ### Poses
 
-The script samples the glTF clips the way three.js r128 plays them: linear and slerp keys, looping, 0.18 s crossfades, and the game's right-arm aim override from `js/people.js`. It then lets Blender's Armature modifier deform every mesh. There are 284 poses per body:
+The script samples the glTF clips the way three.js r128 plays them: linear and slerp keys, looping, 0.18 s crossfades, and the game's right-arm aim override from `js/people.js`. It then lets Blender's Armature modifier deform every mesh. There are 281 poses per body (284 before the base-character look pass, whose gait puts more joints' peak flexion on the same keys):
 
 - every authored key of Walk and Run, and every third key of Idle and Sit;
 - the half-key either side of each joint's peak flexion;
@@ -91,12 +91,19 @@ The foundation's arm swing was also changed, because the bare wrist crossed the 
 
 The bomber's arm mask removes the arm skin under the whole sleeve, down to the wrist ring (y 0.873), so the sleeve holds no forearm. The cuff's last ring closes on the wrist with the wrist's own weights, and no arm skin crosses the bomber at bind.
 
+The base-character look pass (5 December 2026) reshaped the foundation's arms and hands, narrowed Walk and Run, shortened the Run stride and rested the hands on the thighs in Sit. No garment needed refitting: the packs are byte for byte the same, and the run has no failures. Along the way:
+
+- **Sit, first solve**: the forearm turned 1.02 rad sideways at the elbow as well as bending. That sheared the elbow's skin through the overshirt's sleeve; three.js close-ups showed a spike of skin above the sleeve's rim, and the arm skin's clearance under the sleeve fell to 0.28 mm (masc) and -0.11 mm (fem). A solve with no sideways turn cleared the sleeve but bent the wrist so far that fem's wrist crossed the bomber's cuff (4 triangles in every Sit pose, a `fail`). The shipped solve allows 0.4 rad. Both sleeves then pass in close-ups, and covered arm vertices keep 2.73 mm (masc) and 3.03 mm (fem) inside the overshirt, up from 1.82 and 1.99 mm.
+- **Overshirt arm, both bodies** (`known`, `hidden`): the worst crossing is still the arm turning against the cuff rim in Run (16 triangles masc, 28 fem; fem's worst time moved from 0.2667 s to 0.1833 s). The Sit elbow's inner fold now also touches the rim, so 203 (masc) and 234 (fem) poses report it, up from 155 and 212. Both entries' reasons were updated to say so; their class is unchanged.
+- **Baselines**: the masc shirt's skin baseline drops from 261 to 215 poses and its self baseline from 263 to 252; fem's self baseline from 122 to 87.
+- **Feet and seating**: in Walk the planted foot's backward speed is within 0.011 m/s of before; its sideways speed peaks at 0.36 m/s (masc) and 0.47-0.51 m/s (fem), against 0.35 and 0.35-0.64 before, as the narrower stance swings the foot in. Run's soles now stay 1.9-7.2 mm above the ground at their lowest, so there is no planted foot to measure in Run. The trousers' seat contact is unchanged; in Sit the skin's lowest point is 7 mm lower than before (the hands on the thighs), still 165 mm above the bench.
+
 ## Integration notes found by the checks
 
 These are not failures of the modular assets:
 
 - **Seating**: the foundation trousers' seat contact is 0.406 m above the rig's origin in the Sit clip. `sitPose` assumes about 0.44 m for the current prototype, so the new bodies would sink 34 mm into benches. At the boat helm they would float 26 mm above the cushion. The seat offset belongs to the rig and should come from the body when the foundation goes live.
-- **Foot sliding**: in Walk the planted foot moves back at 1.26 m/s (masc) and 1.39-1.46 m/s (fem), while the game moves the walker at 1.9 m/s. Feet slide 0.44-0.65 m/s. The masc foundation shoes measure 5.70 m/s in Run against the game's 5.4 m/s. The clips play at the same rate for every speed (`js/people.js`).
+- **Foot sliding**: in Walk the planted foot moves back at 1.26-1.27 m/s (masc) and 1.40-1.47 m/s (fem), while the game moves the walker at 1.9 m/s. Feet slide 0.43-0.64 m/s. Since the look pass the Run soles come no lower than 1.9-7.2 mm above the ground (the shorter stride keeps a 0.09 m flight), so no planted foot is measured in Run. The clips play at the same rate for every speed (`js/people.js`).
 
 ## Validating Milestone 3B styles
 

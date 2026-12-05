@@ -215,3 +215,158 @@ test("Character Foundation rigs render and cross-fade through the real r128 GLTF
     expect(body.sampled.Sit[0]).toBeCloseTo(prototype.sampled.Sit[0], 2);
   }
 });
+
+// Review sheets for the base-character look pass: the Studio's straight-on views of each clip, where a wide stance
+// and hidden hands show, and the face large enough to judge the eyes, nose and lips (open, and closed by the Blink
+// morph when the body has one). Written only when CHAR_FOUNDATION_PREVIEWS names a directory.
+test("Character Foundation look sheets @webgl", async ({ page }) => {
+  test.skip(!process.env.CHAR_FOUNDATION_PREVIEWS, "set CHAR_FOUNDATION_PREVIEWS to write the sheets");
+  await openPreview(page);
+  const sheets = await page.evaluate(async ({ assets, names }) => {
+    const T = THREE;
+    const loader = new T.GLTFLoader();
+    const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.outputEncoding = T.sRGBEncoding;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.17;
+    const scene = new T.Scene();
+    scene.background = new T.Color(0x243337);
+    scene.add(new T.HemisphereLight(0xf4f4fc, 0x93aaab, 1.35));
+    for (const [color, intensity, x, y, z] of [[0xffe8d4, 2.0, -2.4, 4, 4], [0xdfeefa, 1.05, 3, 1.5, 2], [0xcbe7fb, 1.95, 1, 3, -4]]) {
+      const key = new T.DirectionalLight(color, intensity);
+      key.position.set(x, y, z);
+      scene.add(key);
+    }
+    const ground = new T.Mesh(new T.PlaneGeometry(100, 100), new T.MeshStandardMaterial({ color: 0x354649, roughness: .95 }));
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+    const seat = new T.Mesh(new T.BoxGeometry(.68, .07, .34), new T.MeshStandardMaterial({ color: 0x566765, roughness: .9 }));
+    seat.position.set(0, .417, -.088);
+    scene.add(seat);
+    const out = [];
+    for (const [i, url] of assets.entries()) {
+      const { scene: model, animations } = await loader.loadAsync(url);
+      scene.add(model);
+      const meshes = [];
+      model.traverse(o => {
+        if (!o.isSkinnedMesh) return;
+        o.frustumCulled = false;
+        meshes.push(o);
+      });
+      const mixer = new T.AnimationMixer(model);
+      const blink = value => meshes.forEach(m => {
+        const k = m.morphTargetDictionary?.Blink;
+        if (k !== undefined) m.morphTargetInfluences[k] = value;
+      });
+      const hasBlink = meshes.some(m => m.morphTargetDictionary?.Blink !== undefined);
+      function pose(name, time) {
+        mixer.stopAllAction();
+        for (const m of meshes) m.skeleton.pose();
+        if (name) {
+          const clip = animations.find(c => c.name === name);
+          mixer.clipAction(clip).reset().play();
+          mixer.setTime(clip.duration * time);
+        }
+        model.updateMatrixWorld(true);
+      }
+      const cells = [
+        ["Idle front", "Idle", .25, 0], ["Walk front", "Walk", .25, 0], ["Walk front, passing", "Walk", .5, 0],
+        ["Run front", "Run", .25, 0], ["Run side", "Run", .25, 90], ["Walk side", "Walk", .25, 90],
+        ["Sit front", "Sit", .25, 0], ["Sit angled", "Sit", .25, 32],
+      ];
+      const cw = 300, ch = 360, face = 600;
+      const sheet = document.createElement("canvas");
+      sheet.width = cw * 4 + face;
+      sheet.height = 70 + ch * 3;
+      const ctx = sheet.getContext("2d");
+      ctx.fillStyle = "#162225";
+      ctx.fillRect(0, 0, sheet.width, sheet.height);
+      ctx.fillStyle = "#f1eee5";
+      ctx.font = "600 26px Segoe UI";
+      ctx.fillText(names[i], 18, 39);
+      ctx.fillStyle = "#a9b9ba";
+      ctx.font = "15px Segoe UI";
+      ctx.fillText("Port Meridien / Character Foundation look sheet", 18, 60);
+      const label = (text, x, y) => {
+        ctx.font = "15px Segoe UI";
+        ctx.fillStyle = "#142123";
+        ctx.fillRect(x + 9, y - 16, ctx.measureText(text).width + 19, 22);
+        ctx.fillStyle = "#f1eee5";
+        ctx.fillText(text, x + 18, y);
+      };
+      // The Studio's orthographic framing, one character per cell.
+      renderer.setSize(cw, ch);
+      const ortho = new T.OrthographicCamera(-.78, .78, .98, -.89, .02, 100);
+      for (const [cell, [text, name, time, angle]] of cells.entries()) {
+        pose(name, time);
+        const sit = name === "Sit";
+        seat.visible = sit;
+        ground.position.y = sit ? -.39 : -.0005;
+        const yaw = angle * Math.PI / 180;
+        const drop = sit ? .2 : 0;
+        ortho.position.set(Math.sin(yaw) * 5.8, 1.44 - drop, Math.cos(yaw) * 5.8);
+        ortho.lookAt(0, .9 - drop, 0);
+        renderer.render(scene, ortho);
+        const x = cell % 4 * cw, y = 70 + Math.floor(cell / 4) * ch;
+        ctx.drawImage(renderer.domElement, x, y, cw, ch);
+        label(text, x, y + ch - 12);
+      }
+      // The face: the head straight on and from the side, and the eyes open and closed by the Blink morph.
+      seat.visible = false;
+      ground.position.y = -.0005;
+      pose("", 0);
+      const cam = new T.PerspectiveCamera(24, 1, .02, 20);
+      const shoot = (yaw, distance, size, y = 1.615, fov = 24) => {
+        renderer.setSize(size[0], size[1]);
+        cam.fov = fov;
+        cam.aspect = size[0] / size[1];
+        cam.updateProjectionMatrix();
+        cam.position.set(Math.sin(yaw) * distance, y + .005, Math.cos(yaw) * distance);
+        cam.lookAt(0, y, .02);
+        renderer.render(scene, cam);
+        return renderer.domElement;
+      };
+      const half = face / 2;
+      ctx.drawImage(shoot(.12, .82, [half, ch]), cw * 4, 70);
+      label("Face", cw * 4, 70 + ch - 12);
+      ctx.drawImage(shoot(.85, .82, [half, ch]), cw * 4 + half, 70);
+      label("Face angled", cw * 4 + half, 70 + ch - 12);
+      ctx.drawImage(shoot(.12, .40, [face, ch / 2], 1.618, 7), cw * 4, 70 + ch);
+      label("Eyes open", cw * 4, 70 + ch * 1.5 - 12);
+      blink(1);
+      ctx.drawImage(shoot(.12, .40, [face, ch / 2], 1.618, 7), cw * 4, 70 + ch * 1.5);
+      label(hasBlink ? "Blink" : "No blink", cw * 4, 70 + ch * 2 - 12);
+      blink(0);
+      // Close views of the left arm and hand, standing and seated.
+      const near = [
+        ["Arm", "Idle", .25, [.75, 1.05, 1.25], [.22, 1.02, 0], 30],
+        ["Hand, outside", "Idle", .25, [.72, .80, .10], [.24, .80, .03], 30],
+        ["Hand, front", "Idle", .25, [.30, .82, .60], [.24, .80, .03], 30],
+        ["Sit hands", "Sit", .25, [0, 1.0, 1.25], [0, .62, .2], 30],
+      ];
+      for (const [cell, [text, name, time, from, at, fov]] of near.entries()) {
+        pose(name, time);
+        seat.visible = name === "Sit";
+        ground.position.y = seat.visible ? -.39 : -.0005;
+        renderer.setSize(cw, ch);
+        cam.fov = fov;
+        cam.aspect = cw / ch;
+        cam.updateProjectionMatrix();
+        cam.position.set(...from);
+        cam.lookAt(...at);
+        renderer.render(scene, cam);
+        const x = cell * cw, y = 70 + ch * 2;
+        ctx.drawImage(renderer.domElement, x, y, cw, ch);
+        label(text, x, y + ch - 12);
+      }
+      out.push(sheet.toDataURL("image/png").split(",")[1]);
+      scene.remove(model);
+    }
+    renderer.dispose();
+    return out;
+  }, { assets: assets.slice(1), names: names.slice(1) });
+  fs.mkdirSync(process.env.CHAR_FOUNDATION_PREVIEWS, { recursive: true });
+  for (const [i, png] of sheets.entries()) {
+    fs.writeFileSync(path.join(process.env.CHAR_FOUNDATION_PREVIEWS, files[i + 1] + "-look.png"), Buffer.from(png, "base64"));
+  }
+});

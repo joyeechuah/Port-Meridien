@@ -33,6 +33,8 @@ function hierarchy({ gltf }) {
   });
 }
 
+const SIT_ARMS = /^(UpperArm|Forearm|Hand)\.[LR]$/;
+
 function animationTracks(asset) {
   const { gltf } = asset;
   return gltf.animations.map(clip => [
@@ -62,7 +64,7 @@ test("both Character Foundation GLBs match their digests, budgets, bind rig and 
     expect(sha).toBe(stats.sha256);
     expect(inventory).toContain(sha);
     expect(raw.length).toBe(stats.bytes);
-    expect(raw.length).toBeLessThanOrEqual(200_000);
+    expect(raw.length).toBeLessThanOrEqual(205_000);
     expect(gltf.extensionsRequired || []).toEqual([]);
     expect(gltf.extensionsUsed || []).toEqual([]);
     expect(gltf.images || []).toEqual([]);
@@ -93,7 +95,13 @@ test("both Character Foundation GLBs match their digests, budgets, bind rig and 
     expect(gltf.accessors[foot.primitives[0].attributes.POSITION].min[1]).toBeCloseTo(0, 6);
     expect(gltf.animations.map(a => a.name).sort()).toEqual(["Idle", "Run", "Sit", "Walk"]);
     const tracks = animationTracks(asset);
-    expect(tracks.find(([clip]) => clip === "Sit")).toEqual(animationTracks(proto).find(([clip]) => clip === "Sit"));
+    // Sit keeps the prototype's hips, spine, head, shoulders and legs, so the seat attachments still fit.
+    // Its arms differ by the owner's decision of 5 December 2026: the hands rest on the thighs.
+    const sit = list => list.find(([clip]) => clip === "Sit")[1];
+    const seated = list => sit(list).filter(t => !SIT_ARMS.test(t.joint));
+    expect(seated(tracks)).toEqual(seated(animationTracks(proto)));
+    // Only the six arm joints are left out, three channels each.
+    expect(sit(tracks).length - seated(tracks).length).toBe(18);
     if (shared) expect(tracks).toEqual(shared);
     else shared = tracks;
   }
