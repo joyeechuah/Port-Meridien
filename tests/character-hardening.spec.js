@@ -275,3 +275,87 @@ test("the wardrobe's top colour reaches the foundation top and its plain inner t
   expect(r.breton.tee).toBe("#3e7f7b");
   expect(r.breton.top).not.toBe("#3e7f7b");
 });
+
+// The slot colours used to reach only pack styles, and the Studio's colour menus were off while a slot showed its
+// foundation piece. The foundation hair, bottom and shoes take them now; the shoes' lighter soles keep their own.
+test("the wardrobe's hair, bottom and footwear colours reach the foundation pieces @webgl", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route("**/character-preview/preview.js", r => r.fulfill({ contentType: "text/javascript", body: "" }));
+  await page.goto("/tools/character-preview/");
+  const r = await page.evaluate(async () => {
+    const { createAppearanceCache } = await import("/tools/character-preview/appearance.js");
+    const loader = new THREE.GLTFLoader(), cache = createAppearanceCache(u => loader.loadAsync(u));
+    const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true });
+    renderer.setSize(120, 160);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, .75, .01, 20);
+    // the whole figure, shoes included
+    camera.position.set(0, .9, 4.4);
+    camera.lookAt(0, .9, 0);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+    const shot = actor => {
+      scene.add(actor.root); renderer.render(scene, camera); scene.remove(actor.root);
+      const gl = renderer.getContext(), px = new Uint8Array(120 * 160 * 4);
+      gl.readPixels(0, 0, 120, 160, gl.RGBA, gl.UNSIGNED_BYTE, px); return px;
+    };
+    const changed = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) n++; return n; };
+    const linear = hex => [16, 8, 0].map(shift => { const v = ((hex >> shift) & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+    const slots = { hair: "Hair", bottom: "BottomGarment", shoes: "Footwear" };
+    // How a piece's vertex colours compare with its baked ones and with the colour: vertices that kept their baked
+    // colour, vertices in the colour's hue, and the brightest of those as a share of the colour.
+    const read = (mesh, baked, rgb) => {
+      const now = mesh.geometry.getAttribute("color"), was = baked.getAttribute("color");
+      let kept = 0, hue = 0, peak = 0;
+      for (let i = 0; i < now.count; i++) {
+        const c = [now.getX(i), now.getY(i), now.getZ(i)];
+        if (c.every((v, k) => v === [was.getX(i), was.getY(i), was.getZ(i)][k])) kept++;
+        const share = c[1] / rgb[1];
+        if (c.every((v, k) => Math.abs(v - rgb[k] * share) < 1e-5)) { hue++; peak = Math.max(peak, share); }
+      }
+      return { count: now.count, kept, hue, peak: +peak.toFixed(5) };
+    };
+    const out = {};
+    for (const body of ["masc", "fem"]) {
+      const actor = await cache.create({ body }), other = await cache.create({ body });
+      const meshes = Object.fromEntries(Object.entries(slots).map(([slot, name]) => [slot, actor.root.getObjectByName(name)]));
+      const baked = Object.fromEntries(Object.entries(meshes).map(([slot, mesh]) => [slot, mesh.geometry]));
+      const white = Object.fromEntries(Object.entries(meshes).map(([slot, mesh]) => [slot, mesh.material.color.getHex()]));
+      await actor.setOutfit({});
+      const plain = shot(actor);
+      const row = out[body] = {};
+      for (const [slot, mesh] of Object.entries(meshes)) {
+        await actor.setOutfit({}, { [slot]: "terracotta" });
+        row[slot] = { pixels: changed(plain, shot(actor)), ...read(mesh, baked[slot], linear(0xc2624a)), swapped: mesh.geometry !== baked[slot],
+          material: mesh.material.color.getHex() === white[slot] };
+      }
+      // every instance of a body shares one geometry per piece and colour
+      await actor.setOutfit({}, { hair: "teal", bottom: "teal", shoes: "teal" });
+      await other.setOutfit({}, { hair: "teal", bottom: "teal", shoes: "teal" });
+      row.shared = Object.keys(slots).every(slot => meshes[slot].geometry === other.root.getObjectByName(slots[slot]).geometry);
+      // "Style default" brings the baked colours back
+      await actor.setOutfit({}, { hair: "default", bottom: "default", shoes: "default" });
+      row.back = Object.keys(slots).every(slot => meshes[slot].geometry === baked[slot]) && changed(plain, shot(actor)) === 0;
+      // a pack style worn in the slot takes the colour itself; the hidden foundation piece keeps its own
+      await actor.setOutfit({ hair: "crop", bottom: "shorts", shoes: "loafers" }, { hair: "teal", bottom: "teal", shoes: "teal" });
+      row.packWorn = Object.keys(slots).map(slot => ({ visible: meshes[slot].visible, baked: meshes[slot].geometry === baked[slot] }));
+      actor.dispose();
+      other.dispose();
+    }
+    cache.dispose();
+    renderer.dispose();
+    return out;
+  });
+  for (const body of ["masc", "fem"]) {
+    const row = r[body];
+    for (const slot of ["hair", "bottom", "shoes"]) {
+      expect(row[slot]).toMatchObject({ swapped: true, material: true, peak: 1 });
+      expect(row[slot].pixels, `${body} ${slot}: ${JSON.stringify(row[slot])}`).toBeGreaterThan(slot === "bottom" ? 400 : 30);
+    }
+    // the hair and bottom take the colour all over; the shoes' uppers take it and their soles keep their baked colours
+    for (const slot of ["hair", "bottom"]) expect(row[slot]).toMatchObject({ kept: 0, hue: row[slot].count });
+    expect(row.shoes).toMatchObject({ count: 144, kept: 42, hue: 102 });
+    expect(row.shared).toBe(true);
+    expect(row.back).toBe(true);
+    expect(row.packWorn).toEqual(Array(3).fill({ visible: false, baked: true }));
+  }
+});

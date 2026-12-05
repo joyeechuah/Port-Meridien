@@ -5,8 +5,8 @@ Updated 5 December 2026. Keep this short and current; it holds no credentials, a
 ## Owner and state
 
 - **Development owner**: Claude Code (taken over from Codex on 3 December 2026).
-- **Latest main**: `a5a5811` (#184, Milestone 3B).
-- **Active branch**: `claude/base-look-pass`, the base-character look pass (this document's PR).
+- **Latest main**: `3a16d3f` (#188 look pass, #189 on-foot fixes, #190 driving fixes).
+- **Active branch**: `claude/foundation-slot-colours`, foundation pieces taking their slot colours (this document's PR).
 - **Ownership**: Claude Code owns the character assets, Blender pipeline, rig, animation, garment validation and character runtime. Codex owns persistence, the Wardrobe UI (Milestone 4) and multiplayer appearance sync.
 
 ## Milestones
@@ -18,8 +18,9 @@ Updated 5 December 2026. Keep this short and current; it holds no credentials, a
 | Item 7: runtime hardening of the #178 review findings | Merged (#182) |
 | 5A: persistence foundation (`save.char2` schema, sanitiser, passive retention) | Merged (#183), owned by Codex: [CHARACTER_PERSISTENCE.md](CHARACTER_PERSISTENCE.md) |
 | 3B: twelve styles (Swept, Parted, Bob, Curly; Camp Shirt, Polo, Sleeveless Coastal Top; Bomber; Chinos, Coastal Skirt; Low-top Sneakers, Boat Shoes) | Merged (#184) |
-| Base-character look pass: arms and hands, Walk/Run, Sit, a more realistic face with a blink | This PR (Claude Code). Owner review of 5 December 2026; before Milestone 4 |
-| 4 Wardrobe UI | Not started (Codex). Waits for the base-character look pass |
+| Base-character look pass: arms and hands, Walk/Run, Sit, a more realistic face with a blink | Merged (#188). Owner review of 5 December 2026 |
+| Foundation slot colours: the foundation hair, bottom and footwear take their slot colours | This PR (Claude Code); before Milestone 4 |
+| 4 Wardrobe UI | Not started (Codex). Waits for the foundation slot colours |
 | 5B: production persistence (Apply, local and cloud sync, reconciliation, rollout) | Not started (Codex). Waits for Milestone 4 and the final catalogue |
 | 6 device validation | Not started. Waits for 5B |
 
@@ -38,7 +39,7 @@ All in `tools/character-preview/` (`appearance.js`, `wardrobe.js`), with regress
 
 Kept working, and now covered by the same spec: corrupt and rejected packs fall back to the foundation and are retried, overlapping outfit changes keep only the last, and disposing an instance during a load leaves nothing behind. The existing specs still cover palette independence, shared geometry and steady resource counts.
 
-Found in passing, not fixed: the wardrobe's hair, bottom and footwear colours also do nothing on foundation pieces, only on modular styles. The owner decided (4 December 2026) that foundation pieces take their slot colours, with the controls left enabled. Claude Code makes that runtime change after 3B.
+Found in passing: the wardrobe's hair, bottom and footwear colours also did nothing on foundation pieces, only on modular styles. The owner decided (4 December 2026) that foundation pieces take their slot colours, with the controls left enabled. See Foundation slot colours below.
 
 ## Milestone 3B
 
@@ -64,6 +65,15 @@ From the owner's Studio review of 5 December 2026. Both bodies keep identical an
   - `tests/character-foundation.spec.js` compares only Sit's non-arm tracks with the prototype, so the arms can differ and the hands show.
   - The packs are unchanged. The largest combination is now 3,188 triangles (masc) and 3,194 (fem) against 3,200, at 7 draws.
 
+## Foundation slot colours
+
+The owner's decision of 4 December 2026, made after 3B. All in `tools/character-preview/` (`appearance.js`, `preview.js`, `index.html`).
+
+- **Runtime**: with no pack style in its slot, the foundation `Hair`, `BottomGarment` and `Footwear` take the slot's coastal colour, as the foundation top already did. Their baked shading is kept and the colour replaces its hue, the same way as the top. The colour is baked into a copy of the piece's vertex colours, made once per body, piece and colour and shared by every instance; the cache releases it when it is disposed. "Style default" brings back the baked colours. A pack style worn in the slot takes the colour itself and hides the foundation piece, which keeps its own colours.
+- **Soles**: the footwear's soles keep their baked colours. A piece splits into two bands where its vertex brightness jumps by more than 2x, and the colour reaches the band with more vertices. Only the footwear has such a jump: 3.7x between the uppers (102 vertices) and the soles (42), against at most 1.3x within any other piece, the prototype's included.
+- **Studio**: each slot's colour menu stays on while the slot shows its foundation piece. Only the outerwear's is off, while no outerwear is worn.
+- **Unchanged**: the palette IDs, the catalogue IDs, the `save.char2` schema, the assets and every budget. `tests/character-hardening.spec.js` checks both bodies: each piece's pixels and vertex colours, the soles, shared geometry, the return to baked colours, and the hidden piece under a pack style.
+
 ## Before the foundation bodies go live in the game
 
 - **Seating**: the foundation's seat contact is 0.406 m above the rig's origin, not the 0.44 m that `sitPose` and `boatSeatPose` assume. The bodies would sink 34 mm into benches and float 26 mm above the boat's helm cushion. The offset belongs to the rig.
@@ -83,5 +93,4 @@ From the owner's Studio review of 5 December 2026. Both bodies keep identical an
 ## Next actions
 
 1. The owner reviews and merges this PR.
-2. Foundation pieces take their slot colours (Claude Code, after 3B). The Studio already has one colour menu beside each slot, in place of the linked Color slot and Slot color menus; it is off while the slot shows a foundation piece. The Body menu reads Male and Female, and the View menu says Angled for three-quarter.
-3. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue.
+2. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue. The Studio has one colour menu beside each slot, and each colours the foundation piece as well as the pack styles. The Body menu reads Male and Female, and the View menu says Angled for three-quarter.

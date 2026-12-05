@@ -330,18 +330,20 @@ test("Character Studio swaps wardrobes and shows a foundation when its pack is m
   await page.goto("/tools/character-preview/");
   await expect(page.getByRole("status")).toHaveText("Ready");
   await page.getByText("Modular wardrobe", {exact:true}).click();
-  // One colour menu beside each slot, off while the slot shows a foundation piece (or no outerwear).
-  for (const name of ["Hair", "Top", "Outerwear", "Bottom", "Footwear"]) await expect(page.getByLabel(`${name} color`)).toBeDisabled();
+  // One colour menu beside each slot. It colours a foundation piece too, so only Outerwear's is off, while none is worn.
+  for (const name of ["Hair", "Top", "Bottom", "Footwear"]) await expect(page.getByLabel(`${name} color`)).toBeEnabled();
+  await expect(page.getByLabel("Outerwear color")).toBeDisabled();
   await page.locator("[data-slot=top]").selectOption("polo");
   await expect(page.getByLabel("Top color")).toBeEnabled();
   await page.getByLabel("Top color").selectOption("navy");
   await expect(page.getByRole("status")).toHaveText("Ready");
   await page.locator("[data-slot=top]").selectOption("default");
-  await expect(page.getByLabel("Top color")).toBeDisabled();
+  await expect(page.getByLabel("Top color")).toBeEnabled();
   await expect(page.getByLabel("Top color")).toHaveValue("navy");
   await page.locator("[data-slot=hair]").selectOption("crop");
   await page.locator("[data-slot=top]").selectOption("breton");
   await page.locator("[data-slot=outer]").selectOption("overshirt");
+  await expect(page.getByLabel("Outerwear color")).toBeEnabled();
   await page.locator("[data-slot=bottom]").selectOption("shorts");
   await page.locator("[data-slot=shoes]").selectOption("loafers");
   await expect(page.getByRole("status")).toHaveText("Ready");
