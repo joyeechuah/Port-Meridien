@@ -1037,7 +1037,8 @@ function parkAll(except){
 /* ================================================================ INPUT */
 const keys={},pad={};
 const PAD_OWN=[];   // touch pointers held on each group of on-screen pads (set up with the pads)
-function clearInput(){if(typeof workClose==="function")workClose();for(const k in keys)keys[k]=false;for(const k in pad)pad[k]=false;PAD_OWN.forEach(m=>m.clear());document.querySelectorAll(".pb.on").forEach(e=>e.classList.remove("on"))}
+function clearPads(){for(const k in pad)pad[k]=false;PAD_OWN.forEach(m=>m.clear());document.querySelectorAll(".pb.on").forEach(e=>e.classList.remove("on"))}
+function clearInput(){if(typeof workClose==="function")workClose();for(const k in keys)keys[k]=false;clearPads();if(typeof footTouchReset==="function")footTouchReset()}
 let locked=false,autoHold=false;
 // a game controller (the first one connected, standard layout): left stick steers, right trigger is the gas, left
 // trigger the brake, A the handbrake; Start pauses, View/Back opens the map, Y changes camera, X is the prompt key

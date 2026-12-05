@@ -321,6 +321,11 @@ body.walking #hud>#prompt{left:auto;right:calc(14px + var(--sr));top:calc(62px +
 .pb.on{background:rgba(21,68,79,.9);border-color:#fff;color:#fff;transform:scale(.94)}
 #bL,#bR{width:76px;height:76px;font-size:24px}
 #bG{width:84px;height:84px} #bB{width:66px;height:66px} #bB.rev{font-size:10px;letter-spacing:.02em} #bH{width:58px;height:58px;font-size:10px}
+#footStick{display:none;width:clamp(84px,23vmin,112px);aspect-ratio:1;place-items:center;touch-action:none;border-radius:50%;background:rgba(18,25,31,.55);border:2px solid rgba(255,255,255,.64)}
+#footStickThumb{width:43%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.29);border:1px solid rgba(255,255,255,.78);pointer-events:none}
+#footStick.on #footStickThumb{background:rgba(90,176,184,.8)}
+body.walking #footStick{display:grid}
+body.walking :is(#bL,#bR,#bH),body.walking #pads>.pz:last-child{display:none}
 
 /* overlays */
 /* the cloud save's dialog and chooser over everything but the "playing in another tab" screen: opened from the loading
@@ -912,7 +917,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 </div>
 
 <div id="pads" class="hide">
-  <div class="pz"><div class="pb" id="bL">&#9664;</div><div class="pb" id="bR">&#9654;</div></div>
+  <div class="pz"><div class="pb" id="bL">&#9664;</div><div class="pb" id="bR">&#9654;</div><div id="footStick" aria-hidden="true"><div id="footStickThumb"></div></div></div>
   <div class="pz"><div class="pb hide" id="bF">FIRE</div><div class="pb" id="bH">HAND<br>BRAKE</div></div>
   <div class="pz" style="flex-direction:column-reverse;gap:10px"><div class="pb" id="bG">GAS</div><div class="pb" id="bB">BRAKE</div></div>
 </div>

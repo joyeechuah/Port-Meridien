@@ -24,7 +24,7 @@ function kitchen(stored) {
     part(screens,"function clWork(","// Your needs"),
     part(screens,"function fastTravel(","/* ---------- cameras"),part(screens,"function goGarage(","function gunSync"),
     part(people,"function hurt(","function drawDamageEdge"),part(people,"function copCaught(","function wantedHud"),
-    part(people,"function footEnter(","// what the screen shows"),
+    part(people,"function footEnter(","const DRIVE_KEYS="),
     "({WORK,workServe,workStart,workOpen,workClose,workCancel,workTick,workClean,clProg,clWork,goGarage,fastTravel,hurt,copCaught,footEnter})"
   ].join("\n"),g);
   return Object.assign(g,api);

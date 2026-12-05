@@ -684,7 +684,7 @@ function footEnd(){
   if(!FOOT.on)return;workCancel();talkClose();sitEnd();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
-// what the screen shows on foot: no speedometer or streak, and the pads say what they do now
+// On foot the touch HUD swaps the driving pads for the stick and keeps contextual controls.
 // The keys along the bottom on a computer, for driving or for walking, with F to get out, and G whenever the pistol
 // can fire. G was only in the README, so on a laptop there seemed to be no way to shoot (Jo Yee, 21 Nov)
 const DRIVE_KEYS=$("keys").innerHTML+" &nbsp; <kbd>F</kbd> get out";
@@ -694,12 +694,83 @@ const gunReady=()=>save.armed&&state==="DRIVE"&&!BOAT.on&&(FOOT.on||(!ev&&!testD
 function keyHints(foot){const h=(foot?FOOT_KEYS:DRIVE_KEYS)+(gunReady()?" &nbsp; <kbd>G</kbd> fire":"");if(h!==keysShown){keysShown=h;$("keys").innerHTML=h}}
 function footHud(on){
   keyHints(on);
+  const walking=on&&FOOT.on;
   document.body.classList.toggle("outsideCar",on);
-  document.body.classList.toggle("walking",on&&FOOT.on);
+  document.body.classList.toggle("walking",walking);
   show("speedo",!on);show("streak",!on);show("chFoot",!on);show("chRear",!on);show("chCam",!on);
-  $("bG").textContent=on?"WALK":"GAS";$("bH").innerHTML=on?"RUN":"HAND<br>BRAKE";
-  const b=$("bB");if(on){b.textContent="BACK";b.classList.remove("rev")}
+  if(walking)clearPads();
+  else footTouchReset();
+  if(!on){$("bG").textContent="GAS";$("bH").innerHTML="HAND<br>BRAKE"}
+  if(on)$("bB").classList.remove("rev");
   show("bH",true);
+}
+const footStick=$("footStick"),footStickThumb=$("footStickThumb"),footLookSurface=$("c");
+/** @type {{stick: {id:number, angle:number, heading:number, amount:number} | null, drag: {id:number, x:number, y:number} | null, yaw: number | null, pitch: number, walkTime: number}} */
+const FOOT_TOUCH={stick:null,drag:null,yaw:null,pitch:0,walkTime:0};
+const FOOT_STICK_DEAD=.16,FOOT_STICK_RUN=.82,FOOT_LOOK_DELAY=1.5;
+const footPanelOpen=()=>typeof WORK!=="undefined"&&WORK.panel||typeof partyOpen==="function"&&partyOpen();
+const footTouchAllowed=()=>isTouch&&state==="DRIVE"&&FOOT.on&&!locked&&!TALK.p&&!footPanelOpen()&&!pageZoomed;
+const footViewYaw=()=>Math.atan2(FOOT.cl.x-FOOT.cp.x,FOOT.cl.z-FOOT.cp.z);
+function footStickEnd(){
+  const id=FOOT_TOUCH.stick?.id;FOOT_TOUCH.stick=null;
+  if(id!==undefined&&footStick.hasPointerCapture(id))footStick.releasePointerCapture(id);
+  footStick.classList.remove("on");footStickThumb.style.transform="";
+}
+function footLookEnd(){
+  const id=FOOT_TOUCH.drag?.id;FOOT_TOUCH.drag=null;
+  if(id!==undefined&&footLookSurface.hasPointerCapture(id))footLookSurface.releasePointerCapture(id);
+}
+function footTouchReset(){
+  footStickEnd();footLookEnd();FOOT_TOUCH.yaw=null;FOOT_TOUCH.pitch=FOOT_TOUCH.walkTime=0;
+}
+function footStickMove(e){
+  const stick=FOOT_TOUCH.stick;
+  if(stick?.id!==e.pointerId||!footTouchAllowed())return;
+  const r=footStick.getBoundingClientRect(),radius=r.width/2;
+  if(!radius)return;
+  const x=(e.clientX-r.left-radius)/radius,y=(e.clientY-r.top-radius)/radius;
+  const distance=Math.hypot(x,y),scale=r.width*.28/Math.max(1,distance),angle=Math.atan2(x,-y);
+  footStickThumb.style.transform=`translate(${x*scale}px,${y*scale}px)`;
+  // Sample the view when the stick leaves center. While held, steer relative to that sample so the
+  // chase camera swinging behind the character cannot turn a small thumb adjustment into a sharp turn.
+  const fromCenter=stick.amount<=FOOT_STICK_DEAD;
+  if(distance>FOOT_STICK_DEAD&&(fromCenter||Math.abs(wrapA(angle-stick.angle))>.10)){
+    const viewYaw=fromCenter?footViewYaw():stick.heading+stick.angle;
+    stick.angle=angle;stick.heading=wrapA(viewYaw-angle);
+  }
+  stick.amount=Math.min(1,distance);
+}
+footStick.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="touch"||FOOT_TOUCH.stick||!footTouchAllowed())return;
+  e.preventDefault();try{footStick.setPointerCapture(e.pointerId)}catch(_){}
+  FOOT_TOUCH.stick={id:e.pointerId,angle:0,heading:FOOT.h,amount:0};
+  footStick.classList.add("on");footStickMove(e);
+});
+footStick.addEventListener("pointermove",footStickMove);
+footStick.addEventListener("contextmenu",e=>e.preventDefault());
+footLookSurface.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="touch"||FOOT_TOUCH.drag||!footTouchAllowed()||e.clientX<innerWidth/2)return;
+  e.preventDefault();try{footLookSurface.setPointerCapture(e.pointerId)}catch(_){}
+  FOOT_TOUCH.drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+footLookSurface.addEventListener("pointermove",e=>{
+  const drag=FOOT_TOUCH.drag;
+  if(drag?.id!==e.pointerId||!footTouchAllowed())return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!dx&&!dy)return;
+  drag.x=e.clientX;drag.y=e.clientY;
+  const yawChange=-dx*.007;
+  FOOT_TOUCH.yaw=wrapA((FOOT_TOUCH.yaw??FOOT.cy)+yawChange);
+  // Only deliberate horizontal look steers a held stick. Chase movement and pitch-only drags
+  // must not reinterpret the current thumb position against a different heading.
+  const stick=FOOT_TOUCH.stick;
+  if(stick?.amount>FOOT_STICK_DEAD)stick.heading=wrapA(stick.heading+yawChange);
+  FOOT_TOUCH.pitch=clamp(FOOT_TOUCH.pitch+dy*.006,-.24,.24);
+  FOOT_TOUCH.walkTime=0;
+});
+for(const type of ["pointerup","pointercancel","lostpointercapture"]){
+  footStick.addEventListener(type,e=>{if(FOOT_TOUCH.stick?.id===e.pointerId)footStickEnd()});
+  footLookSurface.addEventListener(type,e=>{if(FOOT_TOUCH.drag?.id===e.pointerId)footLookEnd()});
 }
 // the prompt for whichever car is within reach: "Get in" for yours and those left standing, "Take this car" for traffic
 function footPrompt(){const tg=TALK.p?null:footTarget();promptAct=tg?tg.a:null;show("prompt",!!tg);if(tg)$("promptTxt").textContent=tg.t}
@@ -739,12 +810,14 @@ function carClearY(x,z){
 }
 // behind and above the walker, coming in closer when a wall or tree is in the way, and over a car standing there
 function footCam(dt,snap){
-  FOOT.cy+=wrapA(FOOT.h-FOOT.cy)*(snap?1:1-Math.exp(-dt*5));
+  const follow=snap?1:1-Math.exp(-dt*5);
+  FOOT.cy+=wrapA((FOOT_TOUCH.yaw??FOOT.h)-FOOT.cy)*follow;
+  if(FOOT_TOUCH.yaw===null)FOOT_TOUCH.pitch*=1-follow;
   const fx=Math.sin(FOOT.cy),fz=Math.cos(FOOT.cy),p={x:FOOT.x,y:FOOT.y,z:FOOT.z};
   const l=houseLocal(p.x,p.z),edge=Math.max(Math.abs(l.x)-23.6,-l.z,l.z-30,0);
   // Across the driveway the same open doorway remains visible from either side.
   const outside=clamp((edge-1)/4,0,1),back=3.9+(boomClear(p.x,p.z,fx,fz,3.9)-3.9)*outside;
-  const px=p.x-fx*back,pz=p.z-fz*back,base=p.y+2.05+(3.9-back)*.2;
+  const px=p.x-fx*back,pz=p.z-fz*back,base=p.y+2.05+(3.9-back)*.2+FOOT_TOUCH.pitch*back;
   const ground=outside?Math.max(base,camFloor(px,pz,p)):base;
   const py=Math.max(base+(ground-base)*outside,carClearY(px,pz));
   const k=snap?1:1-Math.exp(-dt*10),eye=new V3(p.x,p.y+1.1,p.z);
@@ -767,19 +840,24 @@ function footUpdate(dt){
   if(state!=="DRIVE")return;
   // a panel open over you (the party's invitations, the kitchen's): no walking or turning behind it, tilt included (a
   // tilted phone turned you round behind the invitations; Codex's audit)
-  const panel=typeof WORK!=="undefined"&&WORK.panel||typeof partyOpen==="function"&&partyOpen();
-  const go=panel?0:gasIn()>0?1:brakeIn()>0?-1:0,run=!locked&&(keys.shift||kH());
+  const panel=footPanelOpen(),touchBlocked=panel||TALK.p||locked||pageZoomed;
+  if(touchBlocked&&(FOOT_TOUCH.stick||FOOT_TOUCH.drag))footTouchReset();
+  const stick=FOOT_TOUCH.stick?.amount>FOOT_STICK_DEAD?FOOT_TOUCH.stick:null;
+  const go=panel?0:stick||gasIn()>0?1:brakeIn()>0?-1:0,run=!locked&&(stick?stick.amount>=FOOT_STICK_RUN:keys.shift||kH());
   // on a bench (js/life.js), walking or turning gets you up first
   if(SIT.on&&!panel&&(go||Math.abs(steerIn())>.3))sitEnd();
   if(SIT.on&&!document.hidden)sitTick(dt);   // movement and danger interrupt the final fraction of a rest interval too
   const still=TALK.p||SIT.on||panel,want=still?0:go>0?(run?FOOT_V.run:FOOT_V.walk):go<0?-FOOT_V.back:0;
   FOOT.v+=clamp(want-FOOT.v,-18*dt,12*dt);
-  // right turns right, as in the car: the heading decreases (it was the wrong way round, on foot and on the boat)
-  if(!still)FOOT.h=wrapA(FOOT.h-steerIn()*FOOT_V.turn*dt);
+  if(!still){
+    if(stick)FOOT.h=wrapA(FOOT.h+clamp(wrapA(stick.heading-FOOT.h),-15*dt,15*dt));
+    else FOOT.h=wrapA(FOOT.h-steerIn()*FOOT_V.turn*dt);
+  }
   let strideSpeed=0;
   if(SIT.on)FOOT.v=0;
   else if(Math.abs(FOOT.v)>.01){
-    let nx=FOOT.x+Math.sin(FOOT.h)*FOOT.v*dt,nz=FOOT.z+Math.cos(FOOT.h)*FOOT.v*dt;
+    const heading=stick&&!still?stick.heading:FOOT.h;
+    let nx=FOOT.x+Math.sin(heading)*FOOT.v*dt,nz=FOOT.z+Math.cos(heading)*FOOT.v*dt;
     [nx,nz]=footClear(nx,nz,FOOT.y);
     // Pedestrians already yield when approaching a walker. Also stop the walker
     // from entering their space from behind, allowing a sideways step or retreat.
@@ -813,6 +891,10 @@ function footUpdate(dt){
   audioUpd(0,0,0,0,0,0,0,0);
   FOOT.hudT-=dt;if(FOOT.hudT<=0){FOOT.hudT=.4;$("zone").textContent=zoneAt(FOOT.x,FOOT.z);hudClock()}
   // the GPS follows you on foot too (it stood still while you walked: the drive's update never ran)
+  if(FOOT_TOUCH.yaw!==null){
+    FOOT_TOUCH.walkTime=strideSpeed>.05?FOOT_TOUCH.walkTime+dt:0;
+    if(FOOT_TOUCH.walkTime>=FOOT_LOOK_DELAY)FOOT_TOUCH.yaw=null;
+  }
   placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);footCam(dt);if(typeof updateGPS==="function")updateGPS(dt);drawMini();
 }
 /* ================================================================ POLICE
