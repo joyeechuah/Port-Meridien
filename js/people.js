@@ -319,6 +319,8 @@ const CHAR_GLB={on:MODEL_STATE.mode==="world",ready:false,root:null,mixer:null,
   handSocket:null,bones:/** @type {Record<string, any>} */({}),restQ:/** @type {Record<string, any>} */({})};
 const CHAR_AIM_UPPER_Q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.48,0,0));
 const CHAR_AIM_FORE_Q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.08,0,0));
+const CHAR_AIM_YAW_Q=new THREE.Quaternion(),CHAR_AIM_PARENT_Q=new THREE.Quaternion(),CHAR_AIM_UP=new V3();
+const CHAR_AIM_ANIM={upper:new THREE.Quaternion(),fore:new THREE.Quaternion(),overridden:false};
 function charGlbDress(o){
   if(!o||!CHAR_GLB.ready)return;
   if(CHAR_GLB.topM)CHAR_GLB.topM.color.setHex(o.shirt);
@@ -334,6 +336,13 @@ function charGlbPlay(name,fade=.18){
 }
 function charGlbUpdate(dt,speed){
   if(!CHAR_GLB.ready||!CHAR_GLB.mixer)return;
+  if(CHAR_AIM_ANIM.overridden){
+    // The mixer skips unchanged samples, so restore its pose before stepping a possibly static track.
+    const {upperArmR,forearmR}=CHAR_GLB.bones;
+    upperArmR.quaternion.copy(CHAR_AIM_ANIM.upper);
+    if(forearmR)forearmR.quaternion.copy(CHAR_AIM_ANIM.fore);
+    CHAR_AIM_ANIM.overridden=false;
+  }
   const want=(SIT.on||BOAT.on)?"Sit":speed>=3.4?"Run":speed>=.35?"Walk":"Idle";
   charGlbPlay(want,.18);
   CHAR_GLB.mixer.update(Math.min(.05,Math.max(0,dt)));
@@ -705,7 +714,7 @@ function footHud(on){
   show("bH",true);
 }
 const footStick=$("footStick"),footStickThumb=$("footStickThumb"),footLookSurface=$("c");
-/** @type {{stick: {id:number, angle:number, heading:number, amount:number} | null, drag: {id:number, x:number, y:number} | null, yaw: number | null, pitch: number, walkTime: number}} */
+/** @type {{stick: {id:number, angle:number, amount:number} | null, drag: {id:number, x:number, y:number} | null, yaw: number | null, pitch: number, walkTime: number}} */
 const FOOT_TOUCH={stick:null,drag:null,yaw:null,pitch:0,walkTime:0};
 const FOOT_STICK_DEAD=.16,FOOT_STICK_RUN=.82,FOOT_LOOK_DELAY=1.5;
 const footPanelOpen=()=>typeof WORK!=="undefined"&&WORK.panel||typeof partyOpen==="function"&&partyOpen();
@@ -729,21 +738,15 @@ function footStickMove(e){
   const r=footStick.getBoundingClientRect(),radius=r.width/2;
   if(!radius)return;
   const x=(e.clientX-r.left-radius)/radius,y=(e.clientY-r.top-radius)/radius;
-  const distance=Math.hypot(x,y),scale=r.width*.28/Math.max(1,distance),angle=Math.atan2(x,-y);
+  const distance=Math.hypot(x,y),scale=r.width*.28/Math.max(1,distance);
   footStickThumb.style.transform=`translate(${x*scale}px,${y*scale}px)`;
-  // Sample the view when the stick leaves center. While held, steer relative to that sample so the
-  // chase camera swinging behind the character cannot turn a small thumb adjustment into a sharp turn.
-  const fromCenter=stick.amount<=FOOT_STICK_DEAD;
-  if(distance>FOOT_STICK_DEAD&&(fromCenter||Math.abs(wrapA(angle-stick.angle))>.10)){
-    const viewYaw=fromCenter?footViewYaw():stick.heading+stick.angle;
-    stick.angle=angle;stick.heading=wrapA(viewYaw-angle);
-  }
+  stick.angle=Math.atan2(x,-y);
   stick.amount=Math.min(1,distance);
 }
 footStick.addEventListener("pointerdown",e=>{
   if(e.pointerType!=="touch"||FOOT_TOUCH.stick||!footTouchAllowed())return;
   e.preventDefault();try{footStick.setPointerCapture(e.pointerId)}catch(_){}
-  FOOT_TOUCH.stick={id:e.pointerId,angle:0,heading:FOOT.h,amount:0};
+  FOOT_TOUCH.stick={id:e.pointerId,angle:0,amount:0};
   footStick.classList.add("on");footStickMove(e);
 });
 footStick.addEventListener("pointermove",footStickMove);
@@ -759,12 +762,7 @@ footLookSurface.addEventListener("pointermove",e=>{
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!dx&&!dy)return;
   drag.x=e.clientX;drag.y=e.clientY;
-  const yawChange=-dx*.007;
-  FOOT_TOUCH.yaw=wrapA((FOOT_TOUCH.yaw??FOOT.cy)+yawChange);
-  // Only deliberate horizontal look steers a held stick. Chase movement and pitch-only drags
-  // must not reinterpret the current thumb position against a different heading.
-  const stick=FOOT_TOUCH.stick;
-  if(stick?.amount>FOOT_STICK_DEAD)stick.heading=wrapA(stick.heading+yawChange);
+  FOOT_TOUCH.yaw=wrapA((FOOT_TOUCH.yaw??FOOT.cy)-dx*.007);
   FOOT_TOUCH.pitch=clamp(FOOT_TOUCH.pitch+dy*.006,-.24,.24);
   FOOT_TOUCH.walkTime=0;
 });
@@ -809,9 +807,12 @@ function carClearY(x,z){
   return y;
 }
 // behind and above the walker, coming in closer when a wall or tree is in the way, and over a car standing there
-function footCam(dt,snap){
+function footCam(dt,snap,holdYaw=false){
   const follow=snap?1:1-Math.exp(-dt*5);
-  FOOT.cy+=wrapA((FOOT_TOUCH.yaw??FOOT.h)-FOOT.cy)*follow;
+  // A held stick uses the current view as its axes. Following the walker would make a sideways push
+  // turn the view as well. Drag-to-look still sets the yaw explicitly.
+  const yaw=FOOT_TOUCH.yaw??(holdYaw?FOOT.cy:FOOT.h);
+  FOOT.cy+=wrapA(yaw-FOOT.cy)*follow;
   if(FOOT_TOUCH.yaw===null)FOOT_TOUCH.pitch*=1-follow;
   const fx=Math.sin(FOOT.cy),fz=Math.cos(FOOT.cy),p={x:FOOT.x,y:FOOT.y,z:FOOT.z};
   const l=houseLocal(p.x,p.z),edge=Math.max(Math.abs(l.x)-23.6,-l.z,l.z-30,0);
@@ -848,16 +849,15 @@ function footUpdate(dt){
   if(SIT.on&&!panel&&(go||Math.abs(steerIn())>.3))sitEnd();
   if(SIT.on&&!document.hidden)sitTick(dt);   // movement and danger interrupt the final fraction of a rest interval too
   const still=TALK.p||SIT.on||panel,want=still?0:go>0?(run?FOOT_V.run:FOOT_V.walk):go<0?-FOOT_V.back:0;
+  const stickHeading=stick&&!still?wrapA(footViewYaw()-stick.angle):null;
+  if(stickHeading!==null)FOOT.v=Math.max(0,FOOT.v);
   FOOT.v+=clamp(want-FOOT.v,-18*dt,12*dt);
-  if(!still){
-    if(stick)FOOT.h=wrapA(FOOT.h+clamp(wrapA(stick.heading-FOOT.h),-15*dt,15*dt));
-    else FOOT.h=wrapA(FOOT.h-steerIn()*FOOT_V.turn*dt);
-  }
+  if(stickHeading!==null)FOOT.h=stickHeading;
+  else if(!still)FOOT.h=wrapA(FOOT.h-steerIn()*FOOT_V.turn*dt);
   let strideSpeed=0;
   if(SIT.on)FOOT.v=0;
   else if(Math.abs(FOOT.v)>.01){
-    const heading=stick&&!still?stick.heading:FOOT.h;
-    let nx=FOOT.x+Math.sin(heading)*FOOT.v*dt,nz=FOOT.z+Math.cos(heading)*FOOT.v*dt;
+    let nx=FOOT.x+Math.sin(FOOT.h)*FOOT.v*dt,nz=FOOT.z+Math.cos(FOOT.h)*FOOT.v*dt;
     [nx,nz]=footClear(nx,nz,FOOT.y);
     // Pedestrians already yield when approaching a walker. Also stop the walker
     // from entering their space from behind, allowing a sideways step or retreat.
@@ -884,7 +884,7 @@ function footUpdate(dt){
   FOOT.y=Math.max(g,FOOT.y+(g-FOOT.y)*Math.min(1,dt*14));
   FOOT.ph+=strideSpeed*dt*3.1;if(strideSpeed<.05)FOOT.ph+=(Math.round(FOOT.ph/Math.PI)*Math.PI-FOOT.ph)*Math.min(1,dt*10);
   if(SIT.on)sitPose(dt);else footPlace(dt,strideSpeed);
-  gunFoot(dt);
+  gunFoot(dt,stickHeading!==null);
   footPrompt();
   // the car you left is switched off: its engine and tyres are silent (they used to hum on at whatever they were
   // doing when you got out, however far you walked), and the district and the clock keep up with you
@@ -895,7 +895,7 @@ function footUpdate(dt){
     FOOT_TOUCH.walkTime=strideSpeed>.05?FOOT_TOUCH.walkTime+dt:0;
     if(FOOT_TOUCH.walkTime>=FOOT_LOOK_DELAY)FOOT_TOUCH.yaw=null;
   }
-  placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);footCam(dt);if(typeof updateGPS==="function")updateGPS(dt);drawMini();
+  placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);footCam(dt,false,stickHeading!==null);if(typeof updateGPS==="function")updateGPS(dt);drawMini();
 }
 /* ================================================================ POLICE
    Two patrol cars drive with the traffic. Commit a crime where one of them can see it and you are wanted: one star,
@@ -1359,7 +1359,7 @@ function gunCar(dt){
   const q=GUN.lock;GUN.ring.visible=!!q;if(q){GUN.ring.position.set(q.x,footGround(q.x,q.z)+(q.k==="car"||q.k==="cop"?2.1:2.05),q.z);GUN.ring.rotation.z+=dt*2}
 }
 // on foot, every frame: the pistol in your hand, the lock, firing, the right arm raised to aim
-function gunFoot(dt){
+function gunFoot(dt,followStick=false){
   const on=save.armed&&FOOT.on;GUN.m.visible=on;GUN.cool-=dt;GUN.flashT-=dt;GUN.aimT-=dt;GUN.flash.visible=GUN.flashT>0&&save.flash;
   // talking or sitting on a bench (js/life.js) holds the pistol: no aim and no fire, and a fire button still held at
   // goodbye (or on getting up) waits to be let go
@@ -1367,13 +1367,30 @@ function gunFoot(dt){
   GUN.lock=on&&!talking?gunPick():null;
   if(on&&!talking&&!TALK.fireHold&&gunWant()&&GUN.cool<=0)gunFire();
   const q=GUN.lock;GUN.ring.visible=!!q;if(q){const by=q.k==="car"||q.k==="cop"?surfH(q.x,q.z):q.o.y;GUN.ring.position.set(q.x,by+(q.k==="car"||q.k==="cop"?2.1:2.05),q.z);GUN.ring.rotation.z+=dt*2}
-  if(on&&(q||GUN.aimT>0)){const m=FOOT.m;
+  const m=FOOT.m,arm=m?.arms[0];
+  if(arm)arm.rotation.y=0;
+  if(on&&(q||GUN.aimT>0)){
+    const yaw=q?wrapA(Math.atan2(q.x-FOOT.x,q.z-FOOT.z)-FOOT.h):0;
+    const armYaw=followStick?yaw:0;
     if(CHAR_GLB.ready&&CHAR_GLB.bones.upperArmR&&CHAR_GLB.restQ.upperArmR){
-      CHAR_GLB.bones.upperArmR.quaternion.copy(CHAR_GLB.restQ.upperArmR).multiply(CHAR_AIM_UPPER_Q);
-      if(CHAR_GLB.bones.forearmR&&CHAR_GLB.restQ.forearmR)CHAR_GLB.bones.forearmR.quaternion.copy(CHAR_GLB.restQ.forearmR).multiply(CHAR_AIM_FORE_Q);
-    }else{m.arms[0].rotation.x=-1.45;m.elbows[0].rotation.x=-.05}
-    // turn a little towards the target while aiming, so the arm points at it
-    if(q)FOOT.h+=wrapA(Math.atan2(q.x-FOOT.x,q.z-FOOT.z)-FOOT.h)*Math.min(1,dt*6);m.G.rotation.y=FOOT.h}
+      const {upperArmR:shoulder,forearmR}=CHAR_GLB.bones;
+      if(!CHAR_AIM_ANIM.overridden){
+        CHAR_AIM_ANIM.upper.copy(shoulder.quaternion);
+        if(forearmR)CHAR_AIM_ANIM.fore.copy(forearmR.quaternion);
+        CHAR_AIM_ANIM.overridden=true;
+      }
+      shoulder.quaternion.copy(CHAR_GLB.restQ.upperArmR).multiply(CHAR_AIM_UPPER_Q);
+      if(armYaw){
+        // The prototype's shoulder parent axes are rotated. Express world up in that parent's frame.
+        const up=CHAR_AIM_UP.set(0,1,0).applyQuaternion(shoulder.parent.getWorldQuaternion(CHAR_AIM_PARENT_Q).invert());
+        shoulder.quaternion.premultiply(CHAR_AIM_YAW_Q.setFromAxisAngle(up,armYaw));
+      }
+      if(forearmR&&CHAR_GLB.restQ.forearmR)forearmR.quaternion.copy(CHAR_GLB.restQ.forearmR).multiply(CHAR_AIM_FORE_Q);
+    }else{arm.rotation.set(-1.45,armYaw,arm.rotation.z,"YXZ");m.elbows[0].rotation.x=-.05}
+    // With the stick engaged only the arm aims. Keyboard and controller keep the original body turn.
+    if(q&&!followStick)FOOT.h+=yaw*Math.min(1,dt*6);
+    m.G.rotation.y=FOOT.h;
+  }
   if(on)gunSyncTransform();
 }
 // First-aid kits at four fixed places: walk or drive over one for +50 health (up to 100). Each comes back 2 minutes
