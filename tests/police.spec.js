@@ -661,10 +661,11 @@ test.describe("police", () => {
       // once they're within 15 m, a shot
       while (O.on && Math.hypot(O.x - F.x, O.z - F.z) > 15 && n++ < 60 * 40) T.driveUpdate(1 / 60);
       F.h = F.cy = Math.atan2(O.x - F.x, O.z - F.z);
-      T.driveUpdate(1 / 60);
-      if (!T.GUN.lock || T.GUN.lock.k !== "officer") return { locked: false };
       T.GUN.cool = 0;
-      T.gunFire();
+      T.keys.g = true;
+      T.driveUpdate(1 / 60);
+      T.keys.g = false;
+      if (!T.GUN.lock || T.GUN.lock.k !== "officer") return { locked: false };
       const hit = { down: O.down > 0, out: !!O.out };
       // 9 s on, with you still there: they used to get up after 6 s and walk back to the car
       for (let i = 0; i < 60 * 9; i++) T.driveUpdate(1 / 60);
@@ -720,10 +721,11 @@ test.describe("police", () => {
       while (!O.on && n++ < 60 * 20) T.driveUpdate(1 / 60);
       while (O.on && Math.hypot(O.x - F.x, O.z - F.z) > 15 && n++ < 60 * 40) T.driveUpdate(1 / 60);
       F.h = F.cy = Math.atan2(O.x - F.x, O.z - F.z);
-      T.driveUpdate(1 / 60);
-      out.locked = !!T.GUN.lock && T.GUN.lock.k === "officer";
       T.GUN.cool = 0;
-      T.gunFire();
+      T.keys.g = true;
+      T.driveUpdate(1 / 60);
+      T.keys.g = false;
+      out.locked = !!T.GUN.lock && T.GUN.lock.k === "officer";
       for (let i = 0; i < 60 * 3; i++) T.driveUpdate(1 / 60);
       out.shot = { down: O.down > 0, pool: O.pool.visible };
       // a fresh officer, beside the car: you drive into them at 8 m/s
