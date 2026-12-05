@@ -707,8 +707,10 @@ function footHud(on){
   document.body.classList.toggle("outsideCar",on);
   document.body.classList.toggle("walking",walking);
   show("speedo",!on);show("streak",!on);show("chFoot",!on);show("chRear",!on);show("chCam",!on);
-  if(walking)clearPads();
-  else footTouchReset();
+  if(walking){
+    clearPads();GUN.aimT=0;GUN.lock=null;
+    if(GUN.ring)GUN.ring.visible=false;
+  }else footTouchReset();
   if(!on){$("bG").textContent="GAS";$("bH").innerHTML="HAND<br>BRAKE"}
   if(on)$("bB").classList.remove("rev");
   show("bH",true);
@@ -1268,6 +1270,7 @@ function copSiren(dt){
    knocked out and wake at home, 10% of your credits poorer (at most 5,000). The VIOLENCE setting: LOW nobody falls,
    STANDARD people fall, STRONG hits leave a red mark that fades. */
 const GUN={max:48,ammo:0,cool:0,range:40,cone:.6,dmg:12,lock:null,flashT:0,m:null,flash:null,ring:null,sparks:[],marks:[],aimT:0,hudT:0};
+const FOOT_AIM_RELEASE=.5;
 const HEALTH={hp:100,max:100,calm:99,hurtT:0};
 function initGun(){
   // the pistol in the right hand (the walker's right is its arm on the -x side), a flash at the muzzle, a ring
@@ -1334,7 +1337,7 @@ function gunSound(){if(!AU||!save.sound)return;const s=AC.createBufferSource();s
   const g=AC.createGain(),t=AC.currentTime;g.gain.setValueAtTime(.45,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);s.connect(f);f.connect(g);g.connect(AU.master);s.start(0,Math.random()*.5);s.stop(t+.18)}
 function gunFire(){
   if(GUN.ammo<=0){toastOnce("gun",["OUT OF ROUNDS","Refill at your house"]);GUN.cool=.4;return false}
-  GUN.ammo--;GUN.cool=.32;GUN.flashT=.06;GUN.aimT=1.2;gunSound();
+  GUN.ammo--;GUN.cool=.32;GUN.flashT=.06;gunSound();
   const F=gunFrom(),q=GUN.lock;
   if(!FOOT.on)gunMuzzle(F.x,F.y,F.z);   // from the car: the flash at the bonnet
   if(!q){const x=F.x+Math.sin(F.h)*25,z=F.z+Math.cos(F.h)*25;gunSpark(x,footGround(x,z)+.2,z);crime("fire",F.x,F.z);return true}
@@ -1353,23 +1356,27 @@ function gunFire(){
 }
 // in the car, every frame: the lock ahead and firing (the pistol itself isn't seen). Not in a race or a test drive
 function gunCar(dt){
-  const on=save.armed&&!ev&&!testDrive;GUN.cool-=dt;GUN.flashT-=dt;GUN.aimT-=dt;GUN.m.visible=false;GUN.flash.visible=false;
+  const on=save.armed&&!ev&&!testDrive;GUN.cool-=dt;GUN.flashT-=dt;GUN.m.visible=false;GUN.flash.visible=false;
   GUN.lock=on?gunPick():null;
   if(on&&gunWant()&&GUN.cool<=0)gunFire();
   const q=GUN.lock;GUN.ring.visible=!!q;if(q){GUN.ring.position.set(q.x,footGround(q.x,q.z)+(q.k==="car"||q.k==="cop"?2.1:2.05),q.z);GUN.ring.rotation.z+=dt*2}
 }
 // on foot, every frame: the pistol in your hand, the lock, firing, the right arm raised to aim
 function gunFoot(dt,followStick=false){
-  const on=save.armed&&FOOT.on;GUN.m.visible=on;GUN.cool-=dt;GUN.flashT-=dt;GUN.aimT-=dt;GUN.flash.visible=GUN.flashT>0&&save.flash;
+  const on=save.armed&&FOOT.on;GUN.m.visible=on;GUN.cool-=dt;GUN.flashT-=dt;GUN.flash.visible=GUN.flashT>0&&save.flash;
   // talking or sitting on a bench (js/life.js) holds the pistol: no aim and no fire, and a fire button still held at
   // goodbye (or on getting up) waits to be let go
-  const talking=!!TALK.p||SIT.on||WORK.panel;if(TALK.fireHold&&!talking&&!gunWant())TALK.fireHold=false;
-  GUN.lock=on&&!talking?gunPick():null;
-  if(on&&!talking&&!TALK.fireHold&&gunWant()&&GUN.cool<=0)gunFire();
+  const talking=!!TALK.p||SIT.on||WORK.panel,want=gunWant();
+  if(TALK.fireHold&&!talking&&!want)TALK.fireHold=false;
+  const canAim=on&&!talking&&!TALK.fireHold&&!locked,holdingFire=canAim&&want;
+  GUN.aimT=canAim?(holdingFire?FOOT_AIM_RELEASE:Math.max(0,GUN.aimT-dt)):0;
+  const aiming=GUN.aimT>0;
+  GUN.lock=aiming?gunPick():null;
+  if(holdingFire&&GUN.cool<=0)gunFire();
   const q=GUN.lock;GUN.ring.visible=!!q;if(q){const by=q.k==="car"||q.k==="cop"?surfH(q.x,q.z):q.o.y;GUN.ring.position.set(q.x,by+(q.k==="car"||q.k==="cop"?2.1:2.05),q.z);GUN.ring.rotation.z+=dt*2}
   const m=FOOT.m,arm=m?.arms[0];
   if(arm)arm.rotation.y=0;
-  if(on&&(q||GUN.aimT>0)){
+  if(aiming){
     const yaw=q?wrapA(Math.atan2(q.x-FOOT.x,q.z-FOOT.z)-FOOT.h):0;
     const armYaw=followStick?yaw:0;
     if(CHAR_GLB.ready&&CHAR_GLB.bones.upperArmR&&CHAR_GLB.restQ.upperArmR){

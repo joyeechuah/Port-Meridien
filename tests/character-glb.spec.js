@@ -194,15 +194,15 @@ test.describe("experimental rigged humanoid runtime (?models=glb&char=glb)", () 
 
       // Aiming raises GLB right arm and moves pistol with GLB Hand.R (not hidden procedural arm)
       const beforeAimY = T.GUN.m.position.y;
-      T.GUN.aimT = 0.8;
+      T.keys.g = true;
       T.driveUpdate(1 / 60);
+      T.keys.g = false;
       T.FOOT.m.G.updateMatrixWorld(true);
       const aimSocketPos = worldPos(C.handSocket);
       const aimProcPos = worldPos(T.GUN.hand);
       const aimDistSocket = T.GUN.m.position.distanceTo(aimSocketPos);
       const aimLiftY = T.GUN.m.position.y - beforeAimY;
       const aimDiffFromProc = aimSocketPos.distanceTo(aimProcPos);
-      T.GUN.aimT = 0;
 
       // Vehicle entry hides pistol synchronously; exit restores it locked to GLB Hand.R
       T.FOOT.x = T.P.x; T.FOOT.z = T.P.z;

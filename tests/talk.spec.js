@@ -263,12 +263,12 @@ test.describe("talking to people", () => {
     await meet(game, 0, 6);
     const r = await game.eval(() => {
       const T = __T,
-        p = T.PEDS[0],
-        q = T.gunPick();
-      if (!q || q.o !== p) return { locked: false };
+        p = T.PEDS[0];
       T.GUN.cool = 0;
-      T.gunFire();
+      T.keys.g = true;
       T.driveUpdate(1 / 60);
+      T.keys.g = false;
+      if (T.GUN.lock?.o !== p) return { locked: false };
       const down = { st: p.st, f: T.save.rel[0].f, label: T.relLabel(T.save.rel[0]), talkable: T.talkable(p) };
       for (let i = 0; i < 60 * 7; i++) T.driveUpdate(1 / 60);
       const still = p.st;

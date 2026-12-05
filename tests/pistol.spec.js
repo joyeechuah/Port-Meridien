@@ -108,8 +108,18 @@ test.describe("pistol", () => {
         q = T.gunPick();
       return { k: q && q.k, same: !!q && q.o === T.TRAFFIC[k], ring: T.GUN.ring.visible };
     }, k);
-    expect(lock).toEqual({ k: "car", same: true, ring: true });
-    expect(await fire(game, 3)).toBe(45);
+    expect(lock).toEqual({ k: "car", same: true, ring: false });
+    const firstShot = await game.eval(k => {
+      const T = __T;
+      T.keys.g = true;
+      T.driveUpdate(1 / 60);
+      T.keys.g = false;
+      const shot = { ammo: T.GUN.ammo, ring: T.GUN.lock?.o === T.TRAFFIC[k] && T.GUN.ring.visible };
+      for (let i = 0; i < 20; i++) T.driveUpdate(1 / 60);
+      return shot;
+    }, k);
+    expect(firstShot).toEqual({ ammo: 47, ring: true });
+    expect(await fire(game, 2)).toBe(45);
     expect(await game.eval((k) => Math.round(__T.TRAFFIC[k].damage), k)).toBe(36);
     await fire(game, 6);
     const done = await game.eval((k) => ({ d: __T.TRAFFIC[k].damage, stop: __T.TRAFFIC[k].stopT > 1e5, lock: !!__T.gunPick() }), k);
@@ -186,11 +196,11 @@ test.describe("pistol", () => {
         F.z = p.z - (az / L) * 6;
         F.h = F.cy = Math.atan2(p.x - F.x, p.z - F.z);
         F.y = T.footGround(F.x, F.z);
-        T.driveUpdate(1 / 60);
-        const q = T.gunPick();
-        if (!q || q.o !== p) return { locked: false };
         T.GUN.cool = 0;
-        T.gunFire();
+        T.keys.g = true;
+        T.driveUpdate(1 / 60);
+        T.keys.g = false;
+        if (T.GUN.lock?.o !== p) return { locked: false };
         let lay = 0;
         for (let i = 0; i < 60; i++) {
           T.driveUpdate(1 / 60);
@@ -250,17 +260,19 @@ test.describe("pistol", () => {
         out = {};
       // into the air, the police car behind you
       F.h += Math.PI;
-      T.driveUpdate(1 / 60);
       T.GUN.cool = 0;
-      T.gunFire();
+      T.keys.g = true;
+      T.driveUpdate(1 / 60);
+      T.keys.g = false;
       out.fire = W.lvl;
       W.lvl = 0;
       W.crimeAt = -99;
       for (const t of T.TRAFFIC) t.chase = false;
       F.h -= Math.PI;
-      T.driveUpdate(1 / 60);
       T.GUN.cool = 0;
-      T.gunFire();
+      T.keys.g = true;
+      T.driveUpdate(1 / 60);
+      T.keys.g = false;
       out.cop = W.lvl;
       out.chasing = cop.chase;
       for (let i = 0; i < 9; i++) {
@@ -414,7 +426,13 @@ test.describe("pistol", () => {
   test("getting into the car puts the pistol away; the ring then shows what the car's own lock sees", async ({ game }) => {
     await armed(game);
     await carAhead(game, 14);
-    const before = await game.eval(() => __T.GUN.ring.visible);
+    const before = await game.eval(() => {
+      const T = __T;
+      T.keys.g = true;
+      T.driveUpdate(1 / 60);
+      T.keys.g = false;
+      return T.GUN.ring.visible;
+    });
     expect(before).toBe(true);
     await game.eval(() => {
       const T = __T;

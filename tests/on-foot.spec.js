@@ -542,7 +542,8 @@ test.describe("on-foot camera touch gestures", () => {
     if (rig === "GLB") await page.waitForFunction(() => CHAR_GLB.ready);
     const result = await game.eval(() => {
       const { FOOT: F, HOUSE, GUN, driveUpdate } = __T;
-      const pick = gunPick, alreadyArmed = save.armed;
+      const pick = gunPick, alreadyArmed = save.armed, cooldown = GUN.cool;
+      const setFire = (held) => { if (CHAR_GLB.ready) GP.fire = held; else keys.g = held; };
       const stick = document.getElementById("footStick"), b = stick.getBoundingClientRect();
       const send = (type) => stick.dispatchEvent(new PointerEvent(type, {
         pointerType: "touch", pointerId: 62, clientX: b.x + b.width * 0.75, clientY: b.y + b.height / 2,
@@ -550,6 +551,7 @@ test.describe("on-foot camera touch gestures", () => {
       }));
       try {
         save.armed = true;
+        GUN.cool = 10;
         F.x = HOUSE.x - 22;
         F.z = HOUSE.z;
         F.y = footGround(F.x, F.z);
@@ -568,6 +570,7 @@ test.describe("on-foot camera touch gestures", () => {
         const { x, z } = F;
         const ammo = GUN.ammo;
         send("pointerdown");
+        setFire(true);
         for (let i = 0; i < 30; i++) driveUpdate(1 / 60);
         const offset = F.m.G.rotation.y - Math.atan2(F.x - x, F.z - z);
         const locked = !!GUN.lock, aimed = armBearing();
@@ -577,19 +580,24 @@ test.describe("on-foot camera touch gestures", () => {
 
         send("pointerup");
         F.v = 0;
+        setFire(false);
         gunPick = () => null;
         if (CHAR_GLB.ready) charGlbPlay("Idle", 0);
         // The idle mixer can sample the same pose twice. Removing a lock must still restore it.
         const idleFrame = () => { footPlace(0, 0); gunFoot(0); };
+        gunFoot(0.6);
         const shoulder = CHAR_GLB.ready ? CHAR_GLB.bones.upperArmR : F.m.arms[0];
         idleFrame();
         idleFrame();
         const rest = shoulder.quaternion.clone();
         gunPick = pickTarget;
         targetYaw = 0.45;
+        setFire(true);
         gunFoot(0, true);
         const poseChange = rest.angleTo(shoulder.quaternion);
+        setFire(false);
         gunPick = () => null;
+        gunFoot(0.6);
         idleFrame();
         return {
           locked, ammoUsed: ammo - GUN.ammo,
@@ -599,6 +607,8 @@ test.describe("on-foot camera touch gestures", () => {
         };
       } finally {
         send("pointerup");
+        setFire(false);
+        GUN.cool = cooldown;
         gunPick = pick;
         save.armed = alreadyArmed;
       }
@@ -609,6 +619,70 @@ test.describe("on-foot camera touch gestures", () => {
     expect(result.armYaw).toBeCloseTo(0.45);
     expect(result.poseChange).toBeGreaterThan(0.4);
     expect(result.poseError).toBeLessThan(0.01);
+  });
+
+  test("armed stick running stays lowered until FIRE and stops aiming after release", async ({ game, page }) => {
+    await parked(game);
+    await page.locator("#chFoot").tap();
+    await game.eval(() => {
+      const { FOOT: F, HOUSE, GUN } = __T;
+      save.armed = true;
+      GUN.ammo = 48;
+      F.x = HOUSE.x - 22;
+      F.z = HOUSE.z;
+      F.y = footGround(F.x, F.z);
+      F.h = F.cy = Math.PI / 2;
+      footCam(0, true);
+    });
+    await expect(page.locator("#bF")).toBeVisible();
+    const result = await game.eval(() => {
+      const { FOOT: F, TRAFFIC, GUN, driveUpdate } = __T;
+      const pick = gunPick, target = TRAFFIC.find(t => !t.cop);
+      const stick = document.getElementById("footStick"), fire = document.getElementById("bF");
+      const send = (el, type, id, right = 0) => {
+        const b = el.getBoundingClientRect();
+        el.dispatchEvent(new PointerEvent(type, {
+          pointerType: "touch", pointerId: id, clientX: b.x + b.width * (0.5 + right / 2),
+          clientY: b.y + b.height / 2, bubbles: true, cancelable: true,
+        }));
+      };
+      const step = n => { for (let i = 0; i < n; i++) driveUpdate(1 / 60); };
+      const state = () => ({
+        lock: !!GUN.lock, ring: GUN.ring.visible, aim: F.m.arms[0].rotation.x < -1.2, ammo: GUN.ammo,
+      });
+      try {
+        // Keep an eligible target near the travel bearing without depending on live traffic movement.
+        gunPick = () => ({ k: "car", x: F.x + 2, z: F.z + 5, y: 1, o: target });
+        send(stick, "pointerdown", 64, 0.9);
+        step(75);
+        const running = { ...state(), speed: F.v };
+        const { x, z } = F;
+        send(fire, "pointerdown", 65);
+        step(24);
+        const firing = {
+          ...state(), right: F.z - z, sideways: F.x - x,
+          bodyError: Math.abs(wrapA(F.m.G.rotation.y - Math.atan2(F.x - x, F.z - z))),
+        };
+        send(fire, "pointerup", 65);
+        step(28);
+        const linger = state();
+        step(4);
+        return { running, firing, linger, released: state() };
+      } finally {
+        send(fire, "pointerup", 65);
+        send(stick, "pointerup", 64);
+        gunPick = pick;
+      }
+    });
+    expect(result.running).toMatchObject({ lock: false, ring: false, aim: false, ammo: 48 });
+    expect(result.running.speed).toBeGreaterThan(4.5);
+    expect(result.firing).toMatchObject({ lock: true, ring: true, aim: true });
+    expect(result.firing.ammo).toBeLessThan(48);
+    expect(result.firing.right).toBeGreaterThan(1.5);
+    expect(Math.abs(result.firing.sideways)).toBeLessThan(0.1);
+    expect(result.firing.bodyError).toBeLessThan(0.01);
+    expect(result.linger).toEqual({ lock: true, ring: true, aim: true, ammo: result.firing.ammo });
+    expect(result.released).toEqual({ lock: false, ring: false, aim: false, ammo: result.firing.ammo });
   });
 
   test("real touch hits the right-hand canvas and the left stick keeps capture outside its ring", async ({ game, page }) => {
