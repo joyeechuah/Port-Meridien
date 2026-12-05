@@ -14,6 +14,21 @@ export const SHIRT_PALETTES = Object.freeze({
 
 const REQUIRED_CLIPS = ["Idle", "Walk", "Run", "Sit"];
 
+// The eyes blink at a resting rate: after a gap drawn between gap[0] and gap[1] seconds (people at rest blink every few
+// seconds, irregularly), the lids close, stay shut a moment and open more slowly than they closed. The foundation
+// bodies' Blink morph closes the upper lids (tools/blender/humanoid_kit.py); the prototype has none and never blinks.
+export const BLINK = Object.freeze({ gap: Object.freeze([2.2, 6]), close: .07, hold: .04, open: .12 });
+
+/** @param {number} t seconds into a blink; the lids' closure, 0 open to 1 shut */
+export function blinkWeight(t) {
+  const { close, hold, open } = BLINK;
+  if (!(t > 0) || t >= close + hold + open) return 0;
+  if (t < close) return t / close;
+  if (t < close + hold) return 1;
+  const k = 1 - (t - close - hold) / open;
+  return k * k * (3 - 2 * k);
+}
+
 function linearRGB(hex) {
   return [16, 8, 0].map(shift => {
     const srgb = ((hex >> shift) & 255) / 255;
@@ -153,6 +168,30 @@ function instantiate(asset, palette, released, loadWardrobe, ownGeometry) {
   const bodySurface = asset.skin ? mapped.get(asset.skin) : null;
   const mixer = new THREE.AnimationMixer(root);
   let playing, disposed = false, revision = 0, equipped = null;
+  // Every mesh with the Blink morph (both primitives of the body), and the blink's clock: the wait before the next, or
+  // the time into the current one.
+  const lids = [];
+  root.traverse(node => {
+    const index = node.morphTargetDictionary?.Blink;
+    if (node.isMesh && index !== undefined) lids.push([node, index]);
+  });
+  const nextGap = () => BLINK.gap[0] + Math.random() * (BLINK.gap[1] - BLINK.gap[0]);
+  let blinkWait = nextGap(), blinkAt = -1;
+  const blink = seconds => {
+    if (!lids.length) return;
+    if (blinkAt < 0) {
+      blinkWait -= seconds;
+      if (blinkWait <= 0) blinkAt = -blinkWait;
+    } else {
+      blinkAt += seconds;
+    }
+    if (blinkAt >= BLINK.close + BLINK.hold + BLINK.open) {
+      blinkAt = -1;
+      blinkWait = nextGap();
+    }
+    const weight = blinkAt < 0 ? 0 : blinkWeight(blinkAt);
+    for (const [mesh, index] of lids) mesh.morphTargetInfluences[index] = weight;
+  };
   // The foundation top (and the plain inner top under outerwear) takes the wardrobe's top colour when one is chosen
   // and no modular top is worn, and the shirt palette otherwise. The top colour used to reach only modular tops, so
   // choosing it for the foundation top changed nothing on screen (#178 review).
@@ -197,7 +236,9 @@ function instantiate(asset, palette, released, loadWardrobe, ownGeometry) {
     },
     /** @param {number} seconds */
     update(seconds) {
-      if (!disposed && Number.isFinite(seconds) && seconds >= 0) mixer.update(seconds);
+      if (disposed || !Number.isFinite(seconds) || seconds < 0) return;
+      mixer.update(seconds);
+      blink(seconds);
     },
     dispose() {
       if (disposed) return;

@@ -1,19 +1,19 @@
 {
   "asset": "body-masc-1.glb",
   "blender_version": "5.3.0",
-  "bytes": 196936,
-  "sha256": "5b4d31a85113d69821e173071944c93e770f50abeafdc8fab7967d3441768739",
+  "bytes": 200448,
+  "sha256": "d82f168a142cfaa5da020fd4b30acbe48d2d408fa9532e16d2f156ab0aca9458",
   "bones": 19,
   "meshes": 5,
-  "triangles": 2830,
+  "triangles": 2990,
   "triangles_by_mesh": {
-    "Body_Masc": 1548,
+    "Body_Masc": 1708,
     "Hair": 198,
     "TopGarment": 322,
     "BottomGarment": 522,
     "Footwear": 240
   },
-  "vertices": 1624,
+  "vertices": 1675,
   "animations": [
     "Idle",
     "Walk",
@@ -23,7 +23,7 @@
   "bounds_gltf_m": {
     "x": [
       -0.261,
-      0.262
+      0.261
     ],
     "y": [
       0.0,
@@ -35,7 +35,7 @@
     ]
   },
   "budgets": {
-    "max_bytes": 200000,
+    "max_bytes": 205000,
     "max_triangles": 3200,
     "max_meshes": 5,
     "max_draw_calls": 7,

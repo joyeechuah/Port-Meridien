@@ -7,11 +7,12 @@ from pathlib import Path
 
 import bpy
 import bmesh
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from humanoid_proto import (  # noqa: E402
     SkinnedMeshBuilder, create_animation_clips, create_armature, export_humanoid,
-    hex_rgba_linear, make_vcol_mat,
+    hex_rgba_linear, make_vcol_mat, to_bl,
 )
 
 
@@ -59,11 +60,11 @@ def bell(x, center, width):
     return math.exp(-((x - center) / width) ** 2)
 
 
-def face_relief(x, y, profile):
-    """Continuous bridge, nose tip and alae, supraorbital ridge, sockets and cheeks."""
+def face_relief(x, y, profile, nose=True):
+    """A low bridge under the modelled nose (NOSE_ROWS), supraorbital ridge, sockets and cheeks. With nose False,
+    the face as the modelled nose and lips stand on it."""
     x = abs(x)
-    nose = (.022 * bell(y, 1.590, .011) + .012 * bell(y, 1.608, .023)) * bell(x, 0, .012)
-    nose += .007 * bell(y, 1.585, .008) * bell(x, .012, .007)
+    nose = (.006 * bell(y, 1.600, .020) * bell(x, 0, .012)) if nose else 0
     sockets = -.009 * bell(x, .033, .014) * bell(y, 1.621, .009)
     ridge = profile["brow"] * bell(x, .031, .025) * bell(y, 1.640, .011)
     cheek = .006 * bell(x, .050, .020) * bell(y, 1.595, .020)
@@ -76,31 +77,19 @@ def head_width(y, width, profile):
     return width * profile["head"] * (1 + (profile["jaw"] - 1) * taper)
 
 
-def surface(x, y, profile):
+def surface(x, y, profile, nose=True):
     """Approximate the surface of the loft for small inset facial details."""
     for a, b in zip(FACE_ROWS, FACE_ROWS[1:]):
         if a[0] <= y <= b[0]:
             t = (y - a[0]) / (b[0] - a[0])
             _, width, depth, _, z = (u + (v - u) * t for u, v in zip(a, b))
             ratio = min(.995, abs(x) / head_width(y, width, profile))
-            return z + depth * (1 - ratio ** 2) ** .34 + face_relief(x, y, profile)
+            return z + depth * (1 - ratio ** 2) ** .34 + face_relief(x, y, profile, nose)
     raise ValueError(f"Facial detail outside head: {y}")
 
 
 def ring(x, y, z, rx, rz, segments, weights, shade=1, sculpt=None):
     return x, y, z, rx, rz, segments, weights, shade, sculpt
-
-
-def detail(builder, segments, point, color):
-    """Create a two-row ribbon with a single material and bone."""
-    rows = [[builder._add_vert(*point(i / segments, side), HEAD)
-             for i in range(segments + 1)] for side in (-1, 1)]
-    for i in range(segments):
-        face = builder.bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
-        face.material_index = 1
-        face.smooth = True
-        for loop in face.loops:
-            loop[builder.col] = hex_rgba_linear(color)
 
 
 def make_head(builder, profile):
@@ -124,62 +113,215 @@ def make_head(builder, profile):
                           .94 if y < 1.54 else 1, sculpt(y, front, back, width)))
     builder.add_ring_loft(rings, profile["skin"])
 
-    # The thin almond patches sit within the modelled eye sockets. Iris, pupil,
-    # lash line and eyebrow use the same primitive and material as the skin.
     for sign, _ in SIDES:
-        def eye(t, edge, shift=0):
-            x = sign * (.020 + .027 * t)
-            arc = max(.06, math.sin(math.pi * t))
-            y = 1.622 + .003 * (t - .5) + edge * .0048 * arc + shift
-            return x, y, surface(x, y, profile) + .0027
-
-
-        def colored_eye(t, edge, center, width, height, lift):
-            t = t if sign > 0 else 1 - t
-            u = center + (2 * t - 1) * width
-            x, y, _ = eye(u, 0)
-            y += edge * height * math.sqrt(max(.003, 1 - (2 * t - 1) ** 2))
-            return x, y, surface(x, y, profile) + lift
-
-        detail(builder, 8, lambda t, side: eye(t if sign > 0 else 1 - t, side), 0xE8DED3)
-        detail(builder, 8, lambda t, side: colored_eye(t, side, .48, .17, .0040, .0036),
-               profile["iris"])
-        detail(builder, 6, lambda t, side: colored_eye(t, side, .48, .083, .0026, .0043),
-               0x2A221E)
-
-
-        def lid(t, edge):
-            t = t if sign > 0 else 1 - t
-            x, y, _ = eye(t, 1)
-            y += edge * .0008
-            return x, y, surface(x, y, profile) + .0031
-
-        def brow(t, edge):
-            t = t if sign > 0 else 1 - t
-            x = sign * (.017 + .032 * t)
-            y = 1.639 + .004 * math.sin(math.pi * t) + edge * (.0005 + .0012 * math.sin(math.pi * t))
-            return x, y, surface(x, y, profile) + .0018
-
-        detail(builder, 8, lid, 0x59403A)
-        detail(builder, 7, brow, profile["hair"])
+        make_eye(builder, profile, sign)
         builder.add_sphere(sign * .077 * profile["head"], 1.609, -.010, .008, .022, .010,
                            HEAD, profile["skin"], .91, 7, 4)
         builder.add_sphere(sign * .082 * profile["head"], 1.608, -.004, .004, .012, .004,
                            HEAD, profile["skin"], .76, 6, 3)
+    make_nose(builder, profile)
+    make_lips(builder, profile)
 
-    def lips(t, edge):
-        x = (2 * t - 1) * .022
-        arc = math.sin(t * math.pi)
-        y = 1.5565 + .001 * (abs(2 * t - 1)) + edge * .0027 * arc
-        return x, y, surface(x, y, profile) + .0027
 
-    detail(builder, 14, lips, profile["lip"])
-    detail(builder, 12, lambda t, edge: (
-        (x := (2 * t - 1) * .021),
-        (y := 1.5567 + .0009 * abs(2 * t - 1) + edge * .00048 * math.sin(t * math.pi)),
-        surface(x, y, profile) + .0032,
-    ), 0x704841)
+# The eye opening (glTF metres, left eye; the right mirrors it): inner and outer corner x, centre height, how much
+# higher the outer corner sits, and the upper and lower lid's height above and below the centre line.
+EYE = {"inner": .0205, "outer": .0445, "y": 1.6215, "tilt": .0012, "upper": .0042, "lower": .0030}
+# The iris: centre along the opening (0 inner corner, 1 outer), radius, pupil radius; and the colours' shades.
+IRIS = {"t": .48, "r": .0047, "pupil": .0016, "inner": 1.25, "limbal": .55}
+# How far each layer stands off the face: the sclera, the lid crease and edge, and the closed lid in front of them
+# all. The iris stands off the sclera (a flat strip across the socket's hollow): its rim and the cornea at its centre.
+EYE_LIFT = {"sclera": .0027, "crease": .0016, "lid": .0047, "closed": .0060}
+IRIS_LIFT = {"rim": .0005, "cornea": .0012}
+EYE_SEGMENTS = 8
+LASH = 0x2B201C
+PUPIL = 0x141110
+SCLERA = 0xDDD5CC
 
+
+def head_face(builder, verts, colors, material=1, inside=None):
+    """One face coloured per corner ((hex, shade) each); with `inside`, oriented away from that glTF point."""
+    if inside is not None:
+        a, b, c = (Vector((v.co.x, v.co.z, -v.co.y)) for v in verts[:3])
+        centre = sum((Vector((v.co.x, v.co.z, -v.co.y)) for v in verts), Vector()) / len(verts)
+        if (b - a).cross(c - a).dot(centre - Vector(inside)) < 0:
+            verts, colors = verts[::-1], colors[::-1]
+    face = builder.bm.faces.new(verts)
+    face.material_index = material
+    face.smooth = True
+    for loop, color in zip(face.loops, colors):
+        loop[builder.col] = hex_rgba_linear(*color)
+
+
+def strip(builder, rows, colors, material=1):
+    """Quads between rows of vertices that run left to right, each row above the one before; colours per vertex."""
+    for r, (a, b) in enumerate(zip(rows, rows[1:])):
+        for i in range(len(a) - 1):
+            head_face(builder, (a[i], a[i + 1], b[i + 1], b[i]),
+                      (colors[r][i], colors[r][i + 1], colors[r + 1][i + 1], colors[r + 1][i]), material)
+
+
+def blink_vert(builder, point, closed=None):
+    """A face vertex; `closed` is where the Blink shape key moves it."""
+    v = builder._add_vert(*point, HEAD)
+    if closed is not None:
+        builder.blink[len(builder.weights) - 1] = closed
+    return v
+
+
+def make_eye(builder, profile, sign):
+    """Sclera, iris and pupil within the opening, an upper lid the Blink shape key draws down to the lower lid,
+    and the brow. Columns run left to right, so the right eye's run from its outer corner."""
+    e = EYE
+    def opening(t):
+        """x, centre height, and the upper and lower edge at t across the opening from the inner corner."""
+        x = sign * (e["inner"] + (e["outer"] - e["inner"]) * t)
+        y = e["y"] + e["tilt"] * (t - .5)
+        return x, y, y + e["upper"] * math.sin(math.pi * t ** .9) ** .75, y - e["lower"] * math.sin(math.pi * t ** 1.1) ** .9
+
+    def on_face(x, y, lift):
+        return x, y, surface(x, y, profile) + lift
+
+    columns = [i / EYE_SEGMENTS if sign > 0 else 1 - i / EYE_SEGMENTS for i in range(EYE_SEGMENTS + 1)]
+    edges = [opening(t) for t in columns]
+    skin = profile["skin"]
+    corner = lambda t, shade: (0xC79C91 if t < .12 else SCLERA, shade * (.86 if t > .9 else 1))
+    sclera = [[builder._add_vert(*on_face(x, low, EYE_LIFT["sclera"]), HEAD) for x, _, _, low in edges],
+              [builder._add_vert(*on_face(x, up, EYE_LIFT["sclera"]), HEAD) for x, _, up, _ in edges]]
+    strip(builder, sclera, [[corner(t, .9) for t in columns], [corner(t, .66) for t in columns]])
+
+    # The iris and round pupil, cut by the lids where the opening is lower than the iris. They stand off the
+    # sclera's strip, which lies in front of the socket's hollow between the lids.
+    x0, y0, up0, low0 = opening(IRIS["t"])
+    def across(x):
+        t = (abs(x) - e["inner"]) / (e["outer"] - e["inner"])
+        return opening(min(1, max(0, t)))
+    def clamp(x, y):
+        _, _, up, low = across(x)
+        return min(up - .0001, max(low + .0001, y))
+    def on_sclera(x, y, lift):
+        _, _, up, low = across(x)
+        k = (y - low) / max(1e-6, up - low)
+        z = (1 - k) * surface(x, low, profile) + k * surface(x, up, profile) + EYE_LIFT["sclera"]
+        return x, y, max(z, surface(x, y, profile) + EYE_LIFT["sclera"]) + lift
+    iris = profile["iris"]
+    lighter = tuple(min(255, int(((iris >> k) & 255) * IRIS["inner"])) for k in (16, 8, 0))
+    lighter = (lighter[0] << 16) | (lighter[1] << 8) | lighter[2]
+    yc = y0 + .0003
+    centre = builder._add_vert(*on_sclera(x0, yc, IRIS_LIFT["cornea"]), HEAD)
+    rings = []
+    for radius, lift in ((IRIS["pupil"], IRIS_LIFT["cornea"] - .0001), (IRIS["pupil"] + .0005, IRIS_LIFT["cornea"] - .0002),
+                         (IRIS["r"], IRIS_LIFT["rim"])):
+        ring_ = []
+        for k in range(EYE_SEGMENTS):
+            a = k * math.tau / EYE_SEGMENTS
+            x = x0 + radius * math.cos(a)
+            ring_.append(builder._add_vert(*on_sclera(x, clamp(x, yc + radius * math.sin(a)), lift), HEAD))
+        rings.append(ring_)
+    shades = ((PUPIL, 1), (lighter, 1), (iris, IRIS["limbal"]))
+    inside = (x0, y0, surface(x0, y0, profile) - .02)
+    for k in range(EYE_SEGMENTS):
+        n = (k + 1) % EYE_SEGMENTS
+        head_face(builder, (centre, rings[0][k], rings[0][n]), (shades[0],) * 3, inside=inside)
+        for r in range(2):
+            head_face(builder, (rings[r][k], rings[r][n], rings[r + 1][n], rings[r + 1][k]),
+                      (shades[r], shades[r], shades[r + 1], shades[r + 1]), inside=inside)
+    # A small catchlight on the cornea, up and towards the nose.
+    cx, cy = x0 - sign * .0011, yc + .0011
+    light = [builder._add_vert(*on_sclera(cx + dx, cy + dy, IRIS_LIFT["cornea"] + .0001), HEAD)
+             for dx, dy in ((-.00045, -.00045), (.00045, -.00045), (.00045, .00045), (-.00045, .00045))]
+    head_face(builder, light, ((0xF2EFEA, 1),) * 4, inside=inside)
+
+    # The upper lid: a skin band from the crease to the lash line, which ends in a dark edge. Blink draws the
+    # edge down to the lower lid, in front of the eye, and the crease part of the way.
+    crease, line, lash = [], [], []
+    for x, _, up, low in edges:
+        height = up - low
+        crease.append(blink_vert(builder, on_face(x, up + .0034, EYE_LIFT["crease"]),
+                                 on_face(x, up + .0034 - .55 * height, EYE_LIFT["closed"] - .0010)))
+        line.append(blink_vert(builder, on_face(x, up + .0007, EYE_LIFT["lid"]),
+                               on_face(x, low + .0010, EYE_LIFT["closed"])))
+        lash.append(blink_vert(builder, on_face(x, up - .0003, EYE_LIFT["lid"] + .0002),
+                               on_face(x, low + .0001, EYE_LIFT["closed"] + .0002)))
+    strip(builder, [lash, line, crease], [[(LASH, 1)] * len(edges), [(skin, .74)] * len(edges),
+                                         [(skin, .93)] * len(edges)])
+
+    # The brow, fuller at its inner end.
+    def brow(t, edge):
+        x = sign * (.016 + .034 * t)
+        y = 1.6385 + .0042 * math.sin(math.pi * t ** .8)
+        return on_face(x, y + edge * (.0007 + .0013 * (1 - t) * math.sin(math.pi * min(1, t + .25))), .0018)
+    brow_rows = [[builder._add_vert(*brow(t, edge), HEAD) for t in columns[:-1]] for edge in (-1, 1)]
+    strip(builder, brow_rows, [[(profile["hair"], .95)] * EYE_SEGMENTS] * 2)
+
+
+# The nose, modelled on the face (skin material): per row from the bridge down, height, half-width and how far it
+# stands in front of the face without the relief's bridge. Each row is an arch from one side, sunk into the face, over
+# the front and back down the other.
+NOSE_ROWS = (
+    (1.627, .0055, .0016),
+    (1.611, .0063, .0070),
+    (1.597, .0074, .0132),
+    (1.586, .0102, .0186),
+    (1.578, .0134, .0150),
+    (1.5715, .0085, .0036),
+)
+NOSE_ARCH = (180, 135, 90, 45, 0)
+NOSTRIL = 0x6A443A
+
+
+def make_nose(builder, profile):
+    skin = profile["skin"]
+    rows, colors = [], []
+    for r, (y, half, out) in enumerate(reversed(NOSE_ROWS)):
+        row, color = [], []
+        for a in NOSE_ARCH:
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            x = half * c
+            z = surface(x, y, profile, nose=False) + (out * s ** .7 if s > .01 else -.003)
+            row.append(builder._add_vert(x, y, z, HEAD))
+            nostril = r == 0 and 0 < s < .9
+            color.append((NOSTRIL, .7) if nostril else (skin, .86 if r == 1 and s < .9 else 1))
+        rows.append(row)
+        colors.append(color)
+    for r, (a, b) in enumerate(zip(rows, rows[1:])):
+        for i in range(len(a) - 1):
+            y = (NOSE_ROWS[-1 - r][0] + NOSE_ROWS[-2 - r][0]) / 2
+            head_face(builder, (a[i], a[i + 1], b[i + 1], b[i]),
+                      (colors[r][i], colors[r][i + 1], colors[r + 1][i + 1], colors[r + 1][i]), 0,
+                      inside=(0, y, surface(0, y, profile, nose=False) - .01))
+    y = NOSE_ROWS[-1][0]
+    under = builder._add_vert(0, y + .004, surface(0, y + .004, profile, nose=False) - .002, HEAD)
+    for i in range(len(rows[0]) - 1):
+        head_face(builder, (under, rows[0][i], rows[0][i + 1]), ((NOSTRIL, .6), colors[0][i], colors[0][i + 1]), 0,
+                  inside=(0, y + .01, surface(0, y, profile, nose=False)))
+
+
+# The lips: half-width, the mouth line's height, and for the upper and lower lip the height of the outer edge and
+# of the fullest line from the mouth line, and how far that line stands off the face.
+LIPS = {"half": .0215, "y": 1.5565, "upper": (.0041, .0019, .0042), "lower": (-.0058, -.0030, .0052), "dip": .0010}
+LIP_SEGMENTS = 8
+MOUTH = 0x5A3530
+
+
+def make_lips(builder, profile):
+    lip = profile["lip"]
+    def row(height, lift, base_lift, dip=0):
+        verts = []
+        for i in range(LIP_SEGMENTS + 1):
+            t = i / LIP_SEGMENTS
+            arc = math.sin(math.pi * t)
+            x = (2 * t - 1) * LIPS["half"]
+            y = LIPS["y"] + height * arc ** .7 - dip * bell(t, .5, .09)
+            verts.append(builder._add_vert(x, y, surface(x, y, profile) + base_lift + lift * arc ** .7, HEAD))
+        return verts
+    def shades(color, shade):
+        return [(color, shade * (.8 if i in (0, LIP_SEGMENTS) else 1)) for i in range(LIP_SEGMENTS + 1)]
+    edge, full, lift = LIPS["upper"]
+    strip(builder, [row(0, .0004, .0022), row(full, lift - .0024, .0024), row(edge, 0, .0018, LIPS["dip"])],
+          [shades(MOUTH, 1), shades(lip, .93), shades(lip, .86)])
+    edge, full, lift = LIPS["lower"]
+    strip(builder, [row(edge, 0, .0016), row(full, lift - .0024, .0024), row(0, .0004, .0022)],
+          [shades(lip, .88), shades(lip, 1.06), shades(MOUTH, 1)])
 
 
 def make_hair(profile, variant):
@@ -358,29 +500,55 @@ def shirt_surface(profile, sleeve_rings=2):
     return shirt
 
 
+# The arm skin from the shoulder to the wrist: x, y, z, radius across (x) and front to back (z), both times the
+# profile's arm, and weights by part (u upper arm, f forearm, h hand). The rows at 1.275, 1.197, 1.132, 1.065 and the
+# wrist at .874 are those the garments fit (tools/blender/wardrobe_kit.py: the sleeves, the bare-shoulder patch and
+# the bomber's cuff) and the outer styles' arm masks remove (ARM_MASKS in tools/character-preview/wardrobe.js). The
+# rows between them shape the arm: a fuller upper arm under the sleeve's hem, a slimmer elbow, the forearm's belly
+# below it and a taper to the wrist.
+ARM_ROWS = (
+    (.197, 1.275, -.003, .032, .034, {"u": 1}),
+    (.204, 1.236, -.004, .0385, .0405, {"u": 1}),
+    (.210, 1.197, -.010, .032, .032, {"u": .9, "f": .1}),
+    (.220, 1.132, -.007, .0255, .0285, {"u": .47, "f": .53}),
+    (.224, 1.065, -.003, .0365, .0355, {"f": 1}),
+    (.230, .975, .004, .0275, .0275, {"f": 1}),
+    (.239, .874, .013, .017, .019, {"f": .42, "h": .58}),
+)
+# The hand hangs with its palm towards the thigh (-x on the left) and the thumb in front: rows below the wrist, each y
+# as a length below it (times the profile's arm), x, z, thickness, width and shade. Palm, knuckles (a shaded crease),
+# then the fingers as one block that curls a little towards the palm, closed at the tips.
+HAND_ROWS = (
+    (.027, .241, .017, .0150, .030, 1),
+    (.061, .243, .019, .0145, .0375, 1),
+    (.088, .244, .021, .0130, .0365, .90),
+    (.118, .241, .024, .0110, .0335, .97),
+    (.146, .236, .027, .0085, .0280, .95),
+)
+# The thumb, from inside the palm's front edge down and forward along the index finger: length below the wrist,
+# x, z, radius and shade; closed at its tip.
+THUMB_ROWS = (
+    (.020, .236, .036, .0105, 1),
+    (.050, .2325, .056, .0090, .97),
+    (.074, .2305, .063, .0072, .95),
+)
+ARM_SEGMENTS = 10
+
+
 def make_top_and_hands(skin, profile):
     top = shirt_surface(profile)
+    p = profile["arm"]
+    wrist = ARM_ROWS[-1][1]
     for sign, tag in SIDES:
-        u, f, h = (f"{base}.{tag}" for base in ("UpperArm", "Forearm", "Hand"))
-        p = profile["arm"]
-        skin.add_ring_loft([
-            ring(sign * .197, 1.275, -.003, .032 * p, .034 * p, 9, {u: 1}),
-            ring(sign * .210, 1.197, -.010, .032 * p, .032 * p, 9, {u: .9, f: .1}),
-            ring(sign * .220, 1.132, -.007, .028 * p, .029 * p, 9, {u: .47, f: .53}),
-            ring(sign * .224, 1.065, -.003, .032 * p, .032 * p, 9, {f: 1}),
-            ring(sign * .239, .874, .013, .017 * p, .019 * p, 9, {f: .42, h: .58}),
-            ring(sign * .244, .841, .018, .018 * p, .025 * p, 9, {h: 1}),
-            ring(sign * .245, .804, .021, .016 * p, .021 * p, 9, {h: 1}, .96),
-            ring(sign * .244, .780, .024, .011 * p, .017 * p, 9, {h: 1}, .93),
-        ], profile["skin"])
-        # Stylized finger ridges with a distinct thumb. The hand remains one
-        # socket-compatible pose with no finger joints.
-        for i, dz in enumerate((-.011, -.004, .003, .010)):
-            skin.add_sphere(sign * (.244 - .001 * i), .784 + .0016 * abs(i - 1), .024 + dz,
-                            .007 * p, .014 - .0016 * abs(i - 1), .0048, {h: 1},
-                            profile["skin"], .96, 5, 3)
-        skin.add_sphere(sign * .232, .827, .036, .009 * p, .021, .008, {h: 1},
-                        profile["skin"], .96, 6, 3)
+        names = {k: f"{base}.{tag}" for k, base in (("u", "UpperArm"), ("f", "Forearm"), ("h", "Hand"))}
+        h = names["h"]
+        rows = [ring(sign * x, y, z, rx * p, rz * p, ARM_SEGMENTS, {names[k]: w for k, w in weights.items()})
+                for x, y, z, rx, rz, weights in ARM_ROWS]
+        rows += [ring(sign * x, wrist - length * p, z, rx * p, rz * p, ARM_SEGMENTS, {h: 1}, shade)
+                 for length, x, z, rx, rz, shade in HAND_ROWS]
+        skin.add_ring_loft(rows, profile["skin"])
+        skin.add_ring_loft([ring(sign * x, wrist - length * p, z, r * p, r * p, 6, {h: 1}, shade)
+                            for length, x, z, r, shade in THUMB_ROWS], profile["skin"], cap_bottom=False)
     return top
 
 
@@ -412,19 +580,79 @@ def build(variant):
     profile = PROFILES[variant]
     rig = create_armature()
     skin = SkinnedMeshBuilder("Body_Masc" if variant == "masc" else "Body_Fem")
+    skin.blink = {}
     make_head(skin, profile)
     top = make_top_and_hands(skin, profile)
     pants, shoes = make_bottom_and_shoes(profile)
     builders = [skin, make_hair(profile, variant), top, pants, shoes]
+    blink = dict(skin.blink)
     objects = [b.to_skinned_object(rig, make_vcol_mat(f"{b.name}Surface", rough, 0))
                for b, rough in zip(builders, (.67, .74, .89, .88, .80))]
+    add_blink(objects[0], blink)
     objects[0].data.materials.append(make_vcol_mat("FaceDetailsSurface", .67, 0))
     # glTF skin meshes are scene roots; the rig is referenced by the Armature modifier.
     for obj in objects:
         obj.parent = None
-    actions = create_animation_clips(rig)
+    actions = create_animation_clips(rig, adjust_clip)
     spread_arms(rig, actions)
     return rig, objects, actions
+
+
+def add_blink(obj, closed):
+    """The Blink shape key (a glTF morph target): the upper lids' vertices at their closed positions."""
+    obj.shape_key_add(name="Basis", from_mix=False)
+    key = obj.shape_key_add(name="Blink", from_mix=False)
+    key.value = 0
+    for index, point in closed.items():
+        key.data[index].co = to_bl(*point)
+
+
+# The foundation's gait and sitting, set over the prototype's clips (humanoid_proto.create_animation_clips), the same
+# on both bodies so they keep shared tracks.
+# Walk and Run roll each thigh towards the centre line (radians; on the left +z), so the feet land closer together
+# than the hips, and roll the foot back so its sole stays level. 0.05 brings a foot 41 mm in.
+STANCE = {"Walk": .035, "Run": .045}
+# Run: the share of the prototype's swing kept by the thighs (which swung +-0.82 rad about a 0.12 rad lean), the feet,
+# the arms (+-0.72 about 0.08) and the hips' turn; and the share of the swinging leg's knee bend. The shorter stride
+# keeps the feet nearer the ground, so the body rises up to `lift` (m) more between footfalls to keep the flight; the
+# lift is nil at each footfall (phase `contact`, radians, and half a cycle later).
+RUN_SWING = {"thigh": .68, "foot": .7, "arm": .72, "hips": .6, "knee": .9, "lift": .035, "contact": .44}
+# Sit: the arms rest with the palms down on the thighs, a little in from their centre lines, instead of reaching
+# into the lap (the hands were hidden from the front). Solved for the wrist at x 0.13, y 0.6245 and z 0.22 m, the
+# palm down and the fingers level, turned 0.2 in. The forearm turns at most 0.4 rad sideways at the elbow: a first
+# solve with 1.02 rad sheared the elbow's skin through the overshirt's sleeve, and one with none bent the wrist
+# through the bomber's cuff. The fingertips reach the skirt's hem lip, which stands above the trousers there, and
+# clear it by 6.1 mm (fem) and 10.4 mm (masc) at the lowest breath; over the trousers the hands rest 16-22 mm up.
+# Left side; the right mirrors it.
+SIT_ARMS = {
+    "UpperArm": (-.1076, .6131, -.1786),
+    "Forearm": (-1.1297, .1058, -.4002),
+    "Hand": (-.0863, .8068, -.5791),
+}
+
+
+def adjust_clip(name, t, rots, hips):
+    rots = dict(rots)
+    if name == "Run":
+        swing = lambda bone, k, centre=0: (centre + (rots[bone][0] - centre) * k, *rots[bone][1:])
+        for side in "LR":
+            rots[f"Thigh.{side}"] = swing(f"Thigh.{side}", RUN_SWING["thigh"], -.12)
+            rots[f"Foot.{side}"] = swing(f"Foot.{side}", RUN_SWING["foot"])
+            rots[f"UpperArm.{side}"] = swing(f"UpperArm.{side}", RUN_SWING["arm"], .08)
+            rots[f"Shin.{side}"] = swing(f"Shin.{side}", RUN_SWING["knee"], .14)
+        rx, ry, rz = rots["Hips"]
+        rots["Hips"] = (rx, ry * RUN_SWING["hips"], rz)
+        hips = (hips[0], hips[1] + RUN_SWING["lift"] * math.sin(t - RUN_SWING["contact"]) ** 2, hips[2])
+    if name in STANCE:
+        for side, sign in (("L", 1), ("R", -1)):
+            for bone, roll in (("Thigh", STANCE[name]), ("Foot", -STANCE[name])):
+                rx, ry, rz = rots.get(f"{bone}.{side}", (0, 0, 0))
+                rots[f"{bone}.{side}"] = (rx, ry, rz + sign * roll)
+    if name == "Sit":
+        for bone, (rx, ry, rz) in SIT_ARMS.items():
+            rots[f"{bone}.L"] = (rx, ry, rz)
+            rots[f"{bone}.R"] = (rx, -ry, -rz)
+    return rots, hips
 
 
 # Extra upper-arm abduction (radians, away from the body) for the foundation clips, the same on both bodies so they
@@ -541,7 +769,7 @@ def main():
             other = "fem" if variant == "masc" else "masc"
             match_grounding(rig, actions, contact[variant], contact[other])
             stats = export_humanoid(rig, meshes, actions, args.out / f"{asset}.glb", stats_file)
-            stats["budgets"] = {"max_bytes": 200000, "max_triangles": 3200, "max_meshes": 5,
+            stats["budgets"] = {"max_bytes": 205000, "max_triangles": 3200, "max_meshes": 5,
                                 "max_draw_calls": 7, "max_bones": 19, "max_textures": 0}
             for name in ("bytes", "triangles", "meshes", "bones"):
                 if stats[name] > stats["budgets"][f"max_{name}"]:

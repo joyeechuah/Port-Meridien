@@ -5,8 +5,8 @@ Updated 5 December 2026. Keep this short and current; it holds no credentials, a
 ## Owner and state
 
 - **Development owner**: Claude Code (taken over from Codex on 3 December 2026).
-- **Latest main**: `9861bdf` (#183, Milestone 5A persistence foundation by Codex; see [CHARACTER_PERSISTENCE.md](CHARACTER_PERSISTENCE.md)).
-- **Active branch**: `claude/wardrobe-3b`, Milestone 3B (this document's PR).
+- **Latest main**: `a5a5811` (#184, Milestone 3B).
+- **Active branch**: `claude/base-look-pass`, the base-character look pass (this document's PR).
 - **Ownership**: Claude Code owns the character assets, Blender pipeline, rig, animation, garment validation and character runtime. Codex owns persistence, the Wardrobe UI (Milestone 4) and multiplayer appearance sync.
 
 ## Milestones
@@ -17,9 +17,9 @@ Updated 5 December 2026. Keep this short and current; it holds no credentials, a
 | Independent asset validation | Merged (#180): `tools/blender/validate_wardrobe.py`, `tests/character-validation.spec.js`, `docs/character-validation/` |
 | Item 7: runtime hardening of the #178 review findings | Merged (#182) |
 | 5A: persistence foundation (`save.char2` schema, sanitiser, passive retention) | Merged (#183), owned by Codex: [CHARACTER_PERSISTENCE.md](CHARACTER_PERSISTENCE.md) |
-| 3B: twelve styles (Swept, Parted, Bob, Curly; Camp Shirt, Polo, Sleeveless Coastal Top; Bomber; Chinos, Coastal Skirt; Low-top Sneakers, Boat Shoes) | This PR |
-| Base-character look pass: arms and hands, Walk/Run, Sit, a more realistic face with a blink | Not started (Claude Code). Owner review of 5 December 2026; before Milestone 4 |
-| 4 Wardrobe UI | Not started (Codex). Waits for 3B and the base-character look pass |
+| 3B: twelve styles (Swept, Parted, Bob, Curly; Camp Shirt, Polo, Sleeveless Coastal Top; Bomber; Chinos, Coastal Skirt; Low-top Sneakers, Boat Shoes) | Merged (#184) |
+| Base-character look pass: arms and hands, Walk/Run, Sit, a more realistic face with a blink | This PR (Claude Code). Owner review of 5 December 2026; before Milestone 4 |
+| 4 Wardrobe UI | Not started (Codex). Waits for the base-character look pass |
 | 5B: production persistence (Apply, local and cloud sync, reconciliation, rollout) | Not started (Codex). Waits for Milestone 4 and the final catalogue |
 | 6 device validation | Not started. Waits for 5B |
 
@@ -50,28 +50,38 @@ Found in passing, not fixed: the wardrobe's hair, bottom and footwear colours al
 
 The details are in `docs/character-validation/README.md`.
 
+## Base-character look pass
+
+From the owner's Studio review of 5 December 2026. Both bodies keep identical animation tracks. Before and after sheets for both bodies are in `docs/character-foundation/look-pass/`.
+
+- **Arms and hands**: the arms are lofted from shoulder, biceps, elbow, forearm and wrist rows, so they taper instead of being tubes. Each hand has a palm block and a thumb. The garments needed no refit: the packs rebuild byte for byte and the harness passes.
+- **Walk and Run**: the stance is narrower (thighs 0.035 rad inward in Walk and 0.045 rad in Run, the feet turned back to stay level). The Run swings are scaled down: the thigh now swings from -0.65 to +0.44 rad, against -0.90 to +0.70 before (measured in the GLBs). Walk keeps its ±0.40 rad stride. Run keeps a flight of 0.089 m (masc) and 0.091 m (fem), and the feet touch down within 3-7 mm. `ARM_SPREAD` is kept.
+- **Sit**: the hands rest on the thighs, so they show in front views. The hips, spine, head, shoulders and legs are the prototype's, so the bench and helm attachments are unchanged. The forearm turns at most 0.4 rad sideways at the elbow: a first solve that turned it 1.02 rad pushed the elbow's skin through the overshirt's sleeve, and one with no sideways turn bent the wrist through the bomber's cuff. The fingertips clear the skirt's hem by 6.1 mm (fem) and 10.4 mm (masc) at the lowest breath; the hands rest 16-22 mm above the trousers.
+- **Face**: smaller eyes with a round pupil, a lighter inner iris, a dark limbal ring and a catchlight; an upper lid with lashes and a crease; a lofted nose with nostrils; shaped lips and a mouth line. The slit pupils are gone.
+- **Blink**: a `Blink` morph target on the body mesh closes the upper lids (no new bone; the rig keeps 19). The Studio blinks every 2.2-6 s at random: 0.07 s to close, 0.04 s shut, 0.12 s to open. A skin rebuilt for an outfit's masks and patches carries the morph target with it, so the lids still close; `tests/character-appearance.spec.js` checks the rate and the patched skin.
+- **Budgets** (owner decisions, 5 December 2026):
+  - The foundation limit rises from 200,000 B to 205,000 B. The bodies are 200,448 B (masc, was 196,936) and 202,200 B (fem, was 198,684), with 2,990 and 3,038 triangles. Pruning constant animation channels (about 30 KB, but a different track layout) was offered as an alternative and not chosen.
+  - `tests/character-foundation.spec.js` compares only Sit's non-arm tracks with the prototype, so the arms can differ and the hands show.
+  - The packs are unchanged. The largest combination is now 3,188 triangles (masc) and 3,194 (fem) against 3,200, at 7 draws.
+
 ## Before the foundation bodies go live in the game
 
 - **Seating**: the foundation's seat contact is 0.406 m above the rig's origin, not the 0.44 m that `sitPose` and `boatSeatPose` assume. The bodies would sink 34 mm into benches and float 26 mm above the boat's helm cushion. The offset belongs to the rig.
-- **Foot sliding**: in Walk the planted foot moves back at 1.26 m/s (masc) and 1.39-1.46 m/s (fem) while the game moves walkers at 1.9 m/s, so feet slide 0.44-0.65 m/s. Run is close (5.70 against 5.4 m/s).
+- **Foot sliding**: in Walk the planted foot moves back at 1.26-1.27 m/s (masc) and 1.40-1.47 m/s (fem) while the game moves walkers at 1.9 m/s, so feet slide 0.43-0.64 m/s. Since the look pass the Run soles come no lower than 1.9-7.2 mm above the ground, so the harness finds no planted foot to measure in Run.
 
 ## Risks
 
-- The harness samples 284 poses per body. It does not prove clearance between samples.
+- The harness samples 281 poses per body. It does not prove clearance between samples.
 - The game still uses `humanoid-proto-1.glb`.
 - No device measurements exist yet. Use `docs/character-validation/DEVICE_PROCEDURE.md`.
 - Coverage checks follow the point that covered each vertex at bind pose. A garment that slides far over the body could escape the check. Triangle crossings remain the backstop.
 - A new outer style needs its own `ARM_MASKS` entry. Without one it removes nothing; with a wrong one, the pack is refused.
 - The packs have about 860 B left under the 180,000 B limit. Another style needs savings elsewhere or a reviewed budget.
+- The bodies have 2,800 B (fem) and 4,552 B (masc) left under 205,000 B, and the largest outfit is 6 triangles under 3,200. More body detail needs a reviewed budget or the channel pruning.
+- The blink lives in the Studio's appearance code. The game, which still uses the prototype, has none. Any code that rebuilds the skin's geometry must carry its morph attributes, or the lids collapse while blinking.
 
 ## Next actions
 
 1. The owner reviews and merges this PR.
-2. The base-character look pass (Claude Code), from the owner's review of 5 December 2026:
-   - arms: thin tubes with tiny hands;
-   - Walk and Run: too wide a stance, and an extreme run stride;
-   - Sit: the forearms point forward, so the hands vanish in front views;
-   - face: slit pupils and no blink; the owner chose a more realistic style with a blink.
-   Any byte limit it needs raised goes to the owner with measured costs first. Changing the arms means refitting and re-validating every garment.
-3. Foundation pieces take their slot colours (Claude Code, after 3B). The Studio already has one colour menu beside each slot, in place of the linked Color slot and Slot color menus; it is off while the slot shows a foundation piece. The Body menu reads Male and Female, and the View menu says Angled for three-quarter.
-4. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue.
+2. Foundation pieces take their slot colours (Claude Code, after 3B). The Studio already has one colour menu beside each slot, in place of the linked Color slot and Slot color menus; it is off while the slot shows a foundation piece. The Body menu reads Male and Female, and the View menu says Angled for three-quarter.
+3. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue.

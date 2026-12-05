@@ -1,19 +1,19 @@
 {
   "asset": "body-fem-1.glb",
   "blender_version": "5.3.0",
-  "bytes": 198684,
-  "sha256": "4249b10a53ddfa7e8d326c0c9f027568c6ab9396596a53ba407e21ad1cc38e5c",
+  "bytes": 202200,
+  "sha256": "00c95a886e1082fb3140b28837cf24756f6310ce69c4a4c42957969c37879127",
   "bones": 19,
   "meshes": 5,
-  "triangles": 2878,
+  "triangles": 3038,
   "triangles_by_mesh": {
-    "Body_Fem": 1548,
+    "Body_Fem": 1708,
     "Hair": 246,
     "TopGarment": 322,
     "BottomGarment": 522,
     "Footwear": 240
   },
-  "vertices": 1650,
+  "vertices": 1701,
   "animations": [
     "Idle",
     "Walk",
@@ -22,8 +22,8 @@
   ],
   "bounds_gltf_m": {
     "x": [
-      -0.259,
-      0.26
+      -0.256,
+      0.256
     ],
     "y": [
       0.0,
@@ -35,7 +35,7 @@
     ]
   },
   "budgets": {
-    "max_bytes": 200000,
+    "max_bytes": 205000,
     "max_triangles": 3200,
     "max_meshes": 5,
     "max_draw_calls": 7,
