@@ -3,7 +3,7 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs"),
   vm = require("node:vm");
-const read = (n) => fs.readFileSync(require.resolve("../js/" + n + ".js"), "utf8");
+const read = (n) => fs.readFileSync(require.resolve("../js/" + n + ".js"), "utf8").replace(/\r\n/g, "\n");
 const part = (file, a, b) => { const s = read(file), i = s.indexOf(a), j = s.indexOf(b, i); if (i < 0 || j < 0) throw Error("Missing " + a); return s.slice(i, j); };
 function game() {
   const toasts = [], nodes = new Map();
