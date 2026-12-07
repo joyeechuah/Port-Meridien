@@ -18,15 +18,15 @@ MIT permits commercial distribution subject to its notice condition. OFL permits
 
 ## Recorded music — provenance confirmed
 
-Jo Yee generated all five recordings with Google Flow Music under a Google AI Plus plan (Flow Music Starter plan). She keeps the generation receipts in her private records.
+Jo Yee generated all five recordings with Google Flow Music under a Google AI Pro plan (Flow Music Plus) on 7 December 2026, replacing the first soundtrack. She keeps the generation receipts in her private records. Each file is cut so it ends where its loop's crossfade finishes (`js/media.js`), re-encoded as 48 kHz MP3, with the download's tags and cover image removed.
 
 | File | In-game title/use | SHA-256 |
 | --- | --- | --- |
-| `audio/showroom.mp3` | Dusk Fitting Room; wardrobe, garage and dealer | `87f00e86618ab0e87e3956089103d689468e667a8940465212dc3dfa717723ae` |
-| `audio/cruise.mp3` | Harbour Lights Outer Road; free driving | `a072b5a30db060e180f1b86707ff94c7e4fc8013ba53e73e8a912c2a5e83d837` |
-| `audio/highway.mp3` | Coastal Checkpoint; races | `71211cd7f2e95571ce8918ec25165f22af544b986910dc7ccea3ff581ccd60df` |
-| `audio/reveal.mp3` | Harbour Reveal; opening flyover | `18e63df34db5e8995569791159d9707900c6bff95899bd8ea01644b597968780` |
-| `audio/chase.mp3` | Harbor Chase Loop; police pursuits | `3ebd2cc7ad4f656ca8ede7adc5be7d24027c699aa297dc6fc1e386668728e5c6` |
+| `audio/showroom.mp3` | Dusk at the Seaside Boutique (7 December 2026); wardrobe, garage and dealer | `0ce7a1d76adb4ae3f70ff336e38b40487ab411b0ec0482011838bb2cb8539292` |
+| `audio/cruise.mp3` | Mediterranean Afternoon (7 December 2026); free driving | `4d1497958ccb504162384b021f38253799d5f4fae0009588103d1a7604041be3` |
+| `audio/highway.mp3` | Neon Harbour Run (7 December 2026); races | `11dd0a31b57b883f4c444be1dca14cd8cf475754bb22280909b84754c9db37de` |
+| `audio/reveal.mp3` | Morning Harbour Cue (7 December 2026); opening flyover | `cae407f9d804dc90365f4217cf6f3a8d793de57d9996eddf09f47c0706a70714` |
+| `audio/chase.mp3` | Midnight Ostinato (7 December 2026); police pursuits | `d71ca5079b5961a77cc1f2ec2574640779982dc75e23d1f48082bf0d626acd21` |
 
 
 ## Code-generated sound and imagery

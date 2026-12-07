@@ -178,11 +178,11 @@ function makeMusic(ctx,out){
 // The composed tracks above stand in while a file loads, and for good if files can't be fetched (a page
 // opened straight from disk can't). Only the songs in use are kept decoded, to spare memory on phones.
 const SONGS={
-  lounge:{url:"audio/showroom.mp3",offset:54.75,L:85.33325,X:1.5,gain:.58},   // Dusk Fitting Room
-  coast:{url:"audio/cruise.mp3",offset:40.25,L:73.845875,X:1.5,gain:.28},      // Harbour Lights Outer Road
-  race:{url:"audio/highway.mp3",offset:37.05,L:81.10625,X:1.5,gain:.3},       // Coastal Checkpoint
-  chase:{url:"audio/chase.mp3",offset:32.05,L:97.999625,X:1.5,gain:.32},         // Harbor Chase Loop
-  reveal:{url:"audio/reveal.mp3",once:true,gain:.5}                              // Harbour Reveal
+  lounge:{url:"audio/showroom.mp3",offset:55.972,L:64.04366,X:1.5,gain:.535}, // Dusk at the Seaside Boutique: 24 bars at 89.94 BPM
+  coast:{url:"audio/cruise.mp3",offset:69.126,L:73.711512,X:1.5,gain:.333},   // Mediterranean Afternoon: 32 bars at 104.19 BPM
+  race:{url:"audio/highway.mp3",offset:80.527,L:54.85718,X:1.5,gain:.23},   // Neon Harbour Run: 32 bars at 140 BPM
+  chase:{url:"audio/chase.mp3",offset:31.951,L:96,X:1.5,gain:.299},       // Midnight Ostinato: 48 bars at 120 BPM
+  reveal:{url:"audio/reveal.mp3",once:true,gain:.284}                          // Morning Harbour Cue, cut to the 7.6 s flyover
 };
 let MUSIC=null,songOut=null;
 function musicInit(){if(MUSIC||!AC)return;try{
