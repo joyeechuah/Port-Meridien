@@ -25,7 +25,7 @@ Jo Yee generated all five recordings with Google Flow Music under a Google AI Pr
 | `audio/showroom.mp3` | Dusk at the Seaside Boutique (7 December 2026); wardrobe, garage and dealer | `0ce7a1d76adb4ae3f70ff336e38b40487ab411b0ec0482011838bb2cb8539292` |
 | `audio/cruise.mp3` | Mediterranean Afternoon (7 December 2026); free driving | `4d1497958ccb504162384b021f38253799d5f4fae0009588103d1a7604041be3` |
 | `audio/highway.mp3` | Neon Harbour Run (7 December 2026); races | `153fe3d48e4f4c54eb5cd73658b98f802d27664cfa4df76e0e4cbe75cd2bd132` |
-| `audio/reveal.mp3` | Morning Harbour Cue (7 December 2026); opening flyover | `cae407f9d804dc90365f4217cf6f3a8d793de57d9996eddf09f47c0706a70714` |
+| `audio/reveal.mp3` | Morning Harbour Cue (7 December 2026); opening flyover, playing on into the Wardrobe room | `2620bf525f68bea0ef1a47dae0b4c196febd498dbdd8c40ffc46cd421e0560f9` |
 | `audio/chase.mp3` | Midnight Ostinato (7 December 2026); police pursuits | `d71ca5079b5961a77cc1f2ec2574640779982dc75e23d1f48082bf0d626acd21` |
 
 

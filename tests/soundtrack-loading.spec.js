@@ -48,6 +48,22 @@ test('a stalled whole-response audio download times out and enters retry', async
   expect(run('[SONGS.chase.st,SONGS.chase.err,SONGS.chase.retryAt]')).toEqual(['failed','timeout',3000]);
 });
 
+// The opening cue (16 s) outlasts the 7.6 s flyover: it plays to its end in the Wardrobe room, skipped flyover or not,
+// and the garage music follows it. The garage song is fetched while the cue plays, so it's ready to take over.
+test('the opening cue plays on into the Wardrobe room until it ends, then the garage music follows', () => {
+  const urls = [];
+  const { run } = setup(true, url => { urls.push(url); return new Promise(() => {}); });
+  run('musicInit(); state="ARRIVAL"; var arrivalSince=0; musicTick()');
+  expect(urls).toContain('audio/reveal.mp3');
+  expect(urls, 'the garage song loads while the cue plays').toContain('audio/showroom.mp3');
+  run('state="WARDROBE"; SONGS.reveal.p={until:16.4}; AC.currentTime=8');
+  expect(run('musicWant()[0]'), 'in the Wardrobe room, mid-cue').toBe('reveal');
+  expect(run('AC.currentTime=16.3; musicWant()[0]'), 'the cue has a moment left: the garage music takes over').toBe('lounge');
+  expect(run('AC.currentTime=10; SONGS.reveal.p.end=11; musicWant()[0]'), 'a cue already fading out').toBe('lounge');
+  expect(run('delete SONGS.reveal.p.end; state="DRIVE"; musicWant()[0]'), 'driving off ends the cue').toBe('coast');
+  expect(run('state="WARDROBE"; SONGS.reveal.p=null; musicWant()[0]'), 'no cue (reduced motion)').toBe('lounge');
+});
+
 test('intro skips and changes of wanted or race state select the right recording', () => {
   const { run } = setup(false, () => new Promise(() => {}));
   run('save.music=true; state="ARRIVAL"; let arrivalSince=0');
