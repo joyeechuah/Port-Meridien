@@ -2,6 +2,8 @@
 
 Milestone 5A runs alongside 3B. Milestone 5B follows Milestone 4. Claude Code reviewed the schema in draft PR #183, and the owner approved passive retention of existing `char2` records. The baseline is `origin/main` at `638a98c`.
 
+The [Milestone 5B plan](CHARACTER_5B_PLAN.md) proposes the production commit, compatibility safeguards, quota tests, and rollout for owner approval.
+
 ## Release boundary
 
 The game continues to use `save.outfit`, save version 3, the existing storage key, and the current renderer. Boot and snapshot writers retain an existing valid `char2` object opaquely. Wardrobe and gameplay never create, migrate, render, or edit the record in 5A. Saves without `char2` produce the same JSON bytes for the same input and save generation.

@@ -81,6 +81,8 @@ The owner's decision of 4 December 2026, made after 3B. All in `tools/character-
 
 ## Risks
 
+- The [Milestone 5B plan](CHARACTER_5B_PLAN.md) calls out mixed-version protection and exact quota checks as release blockers. It is a proposal for owner approval before implementation.
+
 - The harness samples 281 poses per body. It does not prove clearance between samples.
 - The game still uses `humanoid-proto-1.glb`.
 - No device measurements exist yet. Use `docs/character-validation/DEVICE_PROCEDURE.md`.
