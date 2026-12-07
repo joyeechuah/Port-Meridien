@@ -6,15 +6,17 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { ROOT, TAG, stampOf, scriptFiles } = require("./support/source");
-const { SITE, stageSite } = require("./support/stage-site");
+const { SITE, WARDROBE_RUNTIME, stageSite } = require("./support/stage-site");
 
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), "pm-" + name + "-"));
 const stamped = (dir) => [...fs.readFileSync(path.join(dir, "index.html"), "utf8").matchAll(TAG)].map((m) => ({ rel: m[1], v: m[2] }));
 
-test("the published site is index.html, 404.html, js/, audio/, fonts/, vendor/ and assets/, each script stamped from its own bytes", () => {
+test("the published site includes only the game and its dependencies, with scripts stamped from their own bytes", () => {
   const out = tmp("site");
   const scripts = stageSite(ROOT, out);
-  expect(fs.readdirSync(out).sort()).toEqual([...SITE].sort());
+  expect(fs.readdirSync(out).sort()).toEqual([...SITE, "tools"].sort());
+  for (const file of WARDROBE_RUNTIME) expect(fs.readFileSync(path.join(out, file))).toEqual(fs.readFileSync(path.join(ROOT, file)));
+  expect(fs.readdirSync(path.join(out, "tools/character-preview")).sort()).toEqual(["appearance.js", "packs", "wardrobe.js"]);
   expect(scripts).toEqual(scriptFiles().map((f) => f.rel));
   for (const s of stamped(out)) expect(s.v, s.rel).toBe(stampOf(fs.readFileSync(path.join(out, s.rel), "utf8")));
   // the stamps are the ones a player's browser has always been given: the same as `npm run stamp` would write
@@ -23,7 +25,8 @@ test("the published site is index.html, 404.html, js/, audio/, fonts/, vendor/ a
 
 test("a repository on fixed ?v=dev tags is published fully stamped, and a missing script stops the deploy", () => {
   const src = tmp("src");
-  for (const f of SITE) fs.cpSync(path.join(ROOT, f), path.join(src, f), { recursive: true });
+  for (const f of [...SITE, ...WARDROBE_RUNTIME]) fs.cpSync(path.join(ROOT, f), path.join(src, f), { recursive: true });
+  expect(() => stageSite(src, path.join(src, "tools"))).toThrow(/write over the site's own files/);
   const page = path.join(src, "index.html");
   fs.writeFileSync(page, fs.readFileSync(page, "utf8").replace(TAG, (tag, rel) => `<script src="${rel}?v=dev"></script>`));
   const out = tmp("out");

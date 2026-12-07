@@ -90,5 +90,5 @@ test("the published site carries the model, its loader and the licence, byte for
   expect(SITE).toContain("assets");
   for (const rel of ["assets/models/harbour-boat-1.glb", "vendor/GLTFLoader.js", "vendor/three.LICENSE"])
     expect(sha("sha256", fs.readFileSync(path.join(out, rel))), rel).toBe(sha("sha256", fs.readFileSync(path.join(ROOT, rel))));
-  expect(fs.existsSync(path.join(out, "tools"))).toBe(false);
+  expect(fs.readdirSync(path.join(out, "tools"))).toEqual(["character-preview"]);
 });
