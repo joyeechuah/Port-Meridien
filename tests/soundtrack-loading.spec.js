@@ -64,6 +64,23 @@ test('the opening cue plays on into the Wardrobe room until it ends, then the ga
   expect(run('state="WARDROBE"; SONGS.reveal.p=null; musicWant()[0]'), 'no cue (reduced motion)').toBe('lounge');
 });
 
+// The road song is next after the Wardrobe room. While the opening cue still plays there, it loads and decodes too, so
+// driving off mid-cue starts it at once. It used to load only once the car was moving: on a computer the composed
+// backup filled the wait and the cruise song then faded in over it, two songs at once.
+test('the cruise song is ready before you drive off, even while the opening cue still plays', async () => {
+  const urls = [];
+  const { run } = setup(true, url => { urls.push(url); return Promise.resolve({ ok: true, body: null, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }); });
+  run('musicInit(); state="WARDROBE"; SONGS.reveal.p={until:16.4,bus:{gain:{setTargetAtTime(){}}},tone:{frequency:{setTargetAtTime(){}}},srcs:[]}; AC.currentTime=8');
+  expect(run('musicWant()[0]')).toBe('reveal');
+  run('musicTick()');
+  expect(urls, 'the cruise song loads in the Wardrobe room').toContain('audio/cruise.mp3');
+  await new Promise(r => setTimeout(r, 0));
+  run('musicTick()');
+  expect(run('SONGS.coast.st'), 'and is decoded there, ready to play').toBe('decoding');
+  run('SONGS.coast.st="ready"; SONGS.coast.buf={}; AC.currentTime=60; SONGS.reveal.p=null; musicTick()');
+  expect(run('SONGS.coast.buf'), 'not freed while it waits').not.toBeNull();
+});
+
 test('intro skips and changes of wanted or race state select the right recording', () => {
   const { run } = setup(false, () => new Promise(() => {}));
   run('save.music=true; state="ARRIVAL"; let arrivalSince=0');

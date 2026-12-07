@@ -276,9 +276,12 @@ function musicWant(){
 function musicTick(){
   if(!MUSIC||!AC||AC.state!=="running")return;
   const now=AC.currentTime,[want,lv]=musicWant();
+  // the road song comes next after the garage music, and after the opening cue: driving off from the Wardrobe room
+  // mid-cue had nothing loaded, so the composed backup filled the wait and the cruise song faded in over it
+  const roadNext=want==="lounge"||want==="reveal";
   // load ahead: the road song while you're in the garage, the race song when an event is offered
-  if(want){songFetch(want);if(want==="lounge")songFetch("coast");if(want==="reveal")songFetch("lounge");if(state==="INTRO")songFetch("race")}
-  for(const n in SONGS){const S=SONGS[n];if(want&&S.st==="fetched"&&(n===want||(n==="coast"&&want==="lounge")||(n==="lounge"&&want==="reveal")||(n==="race"&&state==="INTRO")))songDecode(n)}
+  if(want){songFetch(want);if(roadNext)songFetch("coast");if(want==="reveal")songFetch("lounge");if(state==="INTRO")songFetch("race")}
+  for(const n in SONGS){const S=SONGS[n];if(want&&S.st==="fetched"&&(n===want||(n==="coast"&&roadNext)||(n==="lounge"&&want==="reveal")||(n==="race"&&state==="INTRO")))songDecode(n)}
   // the recorded song if it's ready; otherwise keep whichever recorded song is already playing, or fall back
   // to the composed track
   let file=null,comp=null;
@@ -296,7 +299,7 @@ function musicTick(){
     else if(S.p)songStop(n,now);
     songTick(n,now);if(S.p)S.idle=now;
     // free the decoded audio of a song that hasn't played for half a minute
-    if(!S.p&&S.buf&&n!==file&&!(n==="coast"&&want==="lounge")&&!(n==="lounge"&&want==="reveal")&&!(n==="race"&&state==="INTRO")&&now-(S.idle||0)>30){S.buf=null;S.st="fetched"}
+    if(!S.p&&S.buf&&n!==file&&!(n==="coast"&&roadNext)&&!(n==="lounge"&&want==="reveal")&&!(n==="race"&&state==="INTRO")&&now-(S.idle||0)>30){S.buf=null;S.st="fetched"}
     if(S.p&&n!=="lounge")S.p.tone.frequency.setTargetAtTime(lerp(18000,2600,night),now,1.5);
   }
   MUSIC.set(comp,lv,now);
