@@ -1,6 +1,6 @@
 # How the game's code is laid out
 
-Port Meridien is still a static page with no build step: `index.html` holds the markup and styles, and the game's code is in the scripts in `js/` (fourteen, listed below and in `index.html`), which the page loads in order. Until 21 November 2026 all of it was one script inside `index.html`.
+Port Meridien is still a static page with no build step: `index.html` holds the markup and styles, and the game's code is in the scripts in `js/`, which the page loads in order. Until 21 November 2026 all of it was one script inside `index.html`.
 
 ## The scripts, in the order they load
 
@@ -19,6 +19,7 @@ Port Meridien is still a static page with no build step: `index.html` holds the 
 | `js/homeview.js` | The furnished mezzanine drawn in the garage (a merged mesh a piece, the room's floor and wall finishes), and DESIGN HOME: the overhead view, grid, preview, panel, pointer and keys |
 | `js/work.js` | Market Kitchen shifts, order timing, input and payment |
 | `js/net.js` | Playing together: rooms on Firebase's Realtime Database (or, with `?mp=local`, the test server's relay), friends drawn where they are, and the PLAY TOGETHER panel |
+| `js/wardrobe.js` | The fitting room's Wardrobe 2.0 controls, detached draft, and lazy preview using the shared appearance builder |
 | `js/main.js` | Each frame: the drive update, adaptive resolution, the `?perf` panel and the main loop, and `boot()`, which builds the world behind the loading screen |
 
 ## One global scope

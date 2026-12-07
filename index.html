@@ -83,6 +83,13 @@ body.touch #lhint{display:none}
 #wardLooks .wtag{font-size:9.5px;font-weight:800;letter-spacing:.14em;color:#acd9d0;background:rgba(172,217,208,.14);padding:2px 6px;border-radius:3px}
 #wardLooks em{font-size:12px;color:#d2dbd6;font-style:normal}
 #wardWear{margin-top:14px;width:100%;background:#ffc1aa;color:#182426;min-height:46px;border-radius:7px;font-weight:800}
+#wardPreview,#wardDraftClose{min-height:44px;width:100%;margin-top:8px}
+#wardDraftControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#wardDraftControls label{min-width:0;display:grid;align-content:end;gap:4px;font-size:12px;color:#e5f5f1}
+#wardDraftControls select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:4px;background:#213d41;color:#fff6ec;border:1px solid #6e8c86;border-radius:6px;font:inherit}
+#wardDraftControls select:disabled{opacity:.55}
+#wardDraftStatus{font-size:12px;color:#acd9d0;margin:0 0 8px}
+#wardrobe.ward-preview #wardCtrls,#wardrobe.ward-preview #wardHint{visibility:hidden}
 #wardTurn{background:rgba(16,34,38,.86);color:#fff;border:1px solid rgba(182,208,200,.42);min-height:44px}
 @media(max-aspect-ratio:4/5){#wardrobe{grid-template-columns:1fr;grid-template-rows:minmax(160px,1fr) auto}#wardHint{display:none}#wardCtrls{flex-wrap:nowrap;gap:4px}#wardCtrls .btn{padding:6px 8px;font-size:10px;letter-spacing:.06em;white-space:nowrap}#wardPanel{margin:0;border-radius:12px 12px 0 0;padding:12px max(16px,var(--sl)) max(12px,var(--sb));max-height:54dvh}#wardPanel h2{font-size:26px;margin:4px 0 8px}}
 @media(max-height:440px) and (min-aspect-ratio:4/5){#wardHint{display:none}#wardPanel{padding:10px 14px;margin:4px max(12px,var(--sr)) 4px 0}#wardPanel h2{font-size:24px;margin:4px 0 6px}#wardWear{margin-top:7px}}
@@ -812,8 +819,16 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     </div>
   </div>
   <div id="wardPanel"><small>OLD QUAY · WARDROBE</small><h2 id="wardTitle">Choose your outfit</h2>
-    <div id="wardLooks" role="group" aria-label="Outfits"></div>
-    <button class="btn" id="wardWear">Wear outfit &amp; drive</button>
+    <div id="wardLegacy">
+      <div id="wardLooks" role="group" aria-label="Outfits"></div>
+      <button class="btn" id="wardPreview" type="button">Preview Wardrobe 2.0</button>
+      <button class="btn" id="wardWear">Wear outfit &amp; drive</button>
+    </div>
+    <div id="wardDraft" class="hide">
+      <p id="wardDraftStatus" role="status"></p>
+      <div id="wardDraftControls"></div>
+      <button class="btn ghost" id="wardDraftClose" type="button">Back to outfits</button>
+    </div>
   </div>
 </section>
 <section id="arrival" class="hide" aria-labelledby="arrivalPlace">
@@ -1209,6 +1224,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 <script src="js/work.js?v=dev"></script>
 <!-- Playing together: rooms with a code, friends drawn where they are, the Play together panel -->
 <script src="js/net.js?v=dev"></script>
+<!-- Wardrobe 2.0 fitting-room preview -->
+<script src="js/wardrobe.js?v=dev"></script>
 <!-- Each frame: the drive update, adaptive resolution, the ?perf panel and the main loop, and the boot that builds the world -->
 <script src="js/main.js?v=dev"></script>
 </body>

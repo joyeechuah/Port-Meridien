@@ -1,14 +1,17 @@
 // `node tests/support/stage-site.js <dir>`: the files GitHub Pages publishes, copied into <dir> (default _site), with
 // each script tag in index.html stamped from the copied file's own bytes. The Pages workflow
 // (.github/workflows/pages.yml) runs it and publishes <dir>. The site is index.html, 404.html, js/, audio/, fonts/,
-// vendor/ (three.js and its GLTFLoader) and assets/ (model files, for ?models=glb): nothing else in the repository is
-// served. Decided 24 Nov 2026 (docs/SCRIPT_RELEASES.md, option A): the stamps are
+// vendor/ (three.js and its GLTFLoader), assets/, and the shared Wardrobe modules and packs. The Studio page stays local.
+// Decided 24 Nov 2026 (docs/SCRIPT_RELEASES.md, option A): the stamps are
 // written here, on the published copy, so feature branches stop conflicting over them.
 const fs = require("fs");
 const path = require("path");
 const { ROOT, TAG, stampOf } = require("./source");
 
 const SITE = ["index.html", "404.html", "js", "audio", "fonts", "vendor", "assets"];
+const WARDROBE_RUNTIME = ["appearance.js", "wardrobe.js", "packs/wardrobe-masc-1.glb", "packs/wardrobe-fem-1.glb"]
+  .map(file => "tools/character-preview/" + file);
+const PUBLISHED = [...SITE, ...WARDROBE_RUNTIME];
 
 // copies src's site into out and stamps it; returns the scripts in load order, or throws on anything wrong
 // It builds in a sibling directory and only then replaces out, so a run that fails (a missing file, a bad tag) leaves
@@ -20,9 +23,9 @@ function stageSite(src = ROOT, out = path.resolve("_site")) {
     const r = path.relative(b, a);
     return r === "" || (!r.startsWith("..") && !path.isAbsolute(r));
   };
-  if (inside(out, src) && SITE.some((f) => inside(out, path.join(src, f)))) throw new Error(`staging into ${out} would write over the site's own files`);
+  if (inside(out, src) && [...SITE, "tools"].some((f) => inside(out, path.join(src, f)))) throw new Error(`staging into ${out} would write over the site's own files`);
   if (inside(src, out)) throw new Error(`staging into ${out} would delete the source at ${src}`);
-  for (const f of SITE) if (!fs.existsSync(path.join(src, f))) throw new Error(`the site's ${f} isn't in ${src}`);
+  for (const f of PUBLISHED) if (!fs.existsSync(path.join(src, f))) throw new Error(`the site's ${f} isn't in ${src}`);
   const work = fs.mkdtempSync(path.join(path.dirname(out), "." + path.basename(out) + "-"));
   try {
     const scripts = stageInto(src, work);
@@ -35,7 +38,7 @@ function stageSite(src = ROOT, out = path.resolve("_site")) {
   }
 }
 function stageInto(src, out) {
-  for (const f of SITE) fs.cpSync(path.join(src, f), path.join(out, f), { recursive: true });
+  for (const f of PUBLISHED) fs.cpSync(path.join(src, f), path.join(out, f), { recursive: true });
   const page = path.join(out, "index.html"),
     scripts = [];
   const html = fs.readFileSync(page, "utf8").replace(TAG, (tag, rel) => {
@@ -53,7 +56,7 @@ function stageInto(src, out) {
   return scripts;
 }
 
-module.exports = { SITE, stageSite };
+module.exports = { SITE, WARDROBE_RUNTIME, stageSite };
 
 if (require.main === module) {
   const out = path.resolve(process.argv[2] || "_site");

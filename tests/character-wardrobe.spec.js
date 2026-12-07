@@ -5,6 +5,77 @@
 const { test, expect } = require("./support/game");
 
 test.describe("character and wardrobe modernization", () => {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 320, height: 568 }]) {
+    const mobile = viewport.width === 320;
+    test(`Wardrobe 2.0 previews a detached outfit at ${viewport.width}px${mobile ? " @webgl" : ""}`, async ({ game, page }) => {
+      await page.setViewportSize(viewport);
+      await game.open({ autostart: false, render: mobile });
+      await page.locator("#lstart").click({ timeout: 180000 });
+      await page.locator("#arrivalSkip").click();
+      await game.noRender();
+      await page.getByRole("button", { name: "Portrait" }).click();
+      const saved = await game.eval(() => ({ live: JSON.stringify(save), disk: localStorage.getItem(__T.SAVE_KEY) }));
+      await page.getByRole("button", { name: "Preview Wardrobe 2.0" }).click();
+      const panel = page.locator("#wardDraft");
+      const menu = name => panel.getByLabel(name, { exact: true });
+      const status = panel.getByRole("status");
+      await expect(status).toHaveText("Preview ready");
+      await game.frames(2);
+      expect(await game.eval(() => fittingCamera.position.y)).toBeCloseTo(1.15);
+      for (const slot of ["Hair", "Top", "Bottom", "Footwear"]) await expect(menu(slot + " color")).toBeEnabled();
+      await expect(menu("Outerwear color")).toBeDisabled();
+      const styles = await panel.locator("select[data-slot]").evaluateAll(menus => menus.map(menu => [...menu.options].map(o => o.value)));
+      expect(styles).toEqual([
+        ["default", "crop", "ponytail", "swept", "parted", "bob", "curly"],
+        ["default", "breton", "camp", "polo", "sleeveless"],
+        ["none", "overshirt", "bomber"], ["default", "shorts", "chinos", "skirt"],
+        ["default", "loafers", "sneakers", "boat"],
+      ]);
+      const metrics = await panel.evaluate(p => ({
+        overflow: p.scrollWidth - p.clientWidth,
+        sizes: [...p.querySelectorAll("button, select")].map(el => el.getBoundingClientRect().height),
+      }));
+      expect(metrics.overflow).toBeLessThanOrEqual(1);
+      expect(Math.min(...metrics.sizes)).toBeGreaterThanOrEqual(44);
+      await menu("Body").selectOption("fem");
+      await menu("Hair color").selectOption("teal");
+      await menu("Bottom").selectOption("skirt");
+      await menu("Outerwear").selectOption("bomber");
+      await menu("Outerwear color").selectOption("navy");
+      await expect(status).toHaveText("Preview ready");
+      expect(await game.eval(() => wardDraft.actor.root.getObjectByName("Outer_Bomber")?.visible)).toBe(true);
+      await menu("Outerwear").selectOption("none");
+      await expect(menu("Outerwear color")).toBeDisabled();
+      await expect(menu("Outerwear color")).toHaveValue("navy");
+      await menu("Shirt color").selectOption("coral");
+      await menu("View").selectOption("rear");
+      await menu("Animation").selectOption("Sit");
+      await expect(status).toHaveText("Preview ready");
+      if (mobile) {
+        await game.withRender();
+        await game.frames(2);
+        await game.noRender();
+      }
+      expect(await game.eval(() => ({
+        draft: wardDraft.draft, body: wardDraft.actor.body, currentView: wardDraft.actor.root.rotation.y,
+        seated: wardDraft.actor.mixer.existingAction(wardDraft.actor.clips.find(clip => clip.name === "Sit"))?.isRunning(),
+        skirt: wardDraft.actor.root.getObjectByName("Bottom_Skirt")?.visible,
+        liveHidden: !FOOT.m.G.visible, saved: { live: JSON.stringify(save), disk: localStorage.getItem(__T.SAVE_KEY) },
+      }))).toMatchObject({
+        draft: { body: "fem", shirt: "coral", outfit: { bottom: "skirt", outer: "none" }, colors: { hair: "teal", outer: "navy" } },
+        body: "fem", currentView: Math.PI, seated: true, skirt: true, liveHidden: true, saved,
+      });
+      await panel.getByRole("button", { name: "Back to outfits" }).click();
+      await expect(page.getByRole("button", { name: "Wear outfit & drive" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Portrait" })).toHaveAttribute("aria-pressed", "true");
+      expect(await game.eval(() => ({
+        closed: wardDraft === null, visible: FOOT.m.G.visible,
+        saved: { live: JSON.stringify(save), disk: localStorage.getItem(__T.SAVE_KEY) },
+      }))).toEqual({
+        closed: true, visible: true, saved,
+      });
+    });
+  }
   test("wardrobe supports 360-degree pointer drag, zoom presets, and Turn around", async ({ game, page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await game.open({ autostart: false });
