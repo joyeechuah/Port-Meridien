@@ -5,6 +5,12 @@
 1. **Publish from a workflow (done).** `.github/workflows/pages.yml` stages the site with `tests/support/stage-site.js`: index.html, 404.html, js/ and audio/, with each script tag stamped from the copied file's bytes. Today that copy is byte for byte what the branch publishes. The workflow runs by hand until Settings → Pages → Source is **GitHub Actions**.
 2. **Unstamped source (done).** index.html in the repository keeps fixed `?v=dev` tags: lint fails on a stamped one, `npm run stamp` puts them back to `?v=dev`, and the Pages workflow runs on every push to main.
 
+### Wardrobe runtime stamps
+
+Pages staging also adds `?v=` stamps to the Wardrobe's shared modules and both garment packs. The pack stamps come from the raw GLB bytes. Staging rewrites the copy of `appearance.js` with the pack URLs and the stamped import of `wardrobe.js`, then hashes those published modules for the imports in the copied `js/wardrobe.js`. The index tag gets its stamp from that rewritten entry. A changed pack or module thus changes the stamps along its dependency chain.
+
+The checked-in runtime URLs stay unstamped. Staging requires the known references and rejects remaining unstamped Wardrobe URLs before replacing the published output. The Studio page remains local.
+
 Later, if needed: the immutable `releases/<digest>/` folders below, so a page loading during a deploy still gets matching scripts. Step 1 keeps today's cache behaviour: query stamps only.
 
 The proposal as written by Codex follows.
