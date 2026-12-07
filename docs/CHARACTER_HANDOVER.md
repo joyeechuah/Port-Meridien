@@ -5,8 +5,8 @@ Updated 5 December 2026. Keep this short and current; it holds no credentials, a
 ## Owner and state
 
 - **Development owner**: Claude Code (taken over from Codex on 3 December 2026).
-- **Latest main**: `3a16d3f` (#188 look pass, #189 on-foot fixes, #190 driving fixes).
-- **Active branch**: `claude/foundation-slot-colours`, foundation pieces taking their slot colours (this document's PR).
+- **Latest main**: `e124053` (#191, foundation slot colours).
+- **Active branch**: `codex/wardrobe-m4`, the production fitting-room preview.
 - **Ownership**: Claude Code owns the character assets, Blender pipeline, rig, animation, garment validation and character runtime. Codex owns persistence, the Wardrobe UI (Milestone 4) and multiplayer appearance sync.
 
 ## Milestones
@@ -19,8 +19,8 @@ Updated 5 December 2026. Keep this short and current; it holds no credentials, a
 | 5A: persistence foundation (`save.char2` schema, sanitiser, passive retention) | Merged (#183), owned by Codex: [CHARACTER_PERSISTENCE.md](CHARACTER_PERSISTENCE.md) |
 | 3B: twelve styles (Swept, Parted, Bob, Curly; Camp Shirt, Polo, Sleeveless Coastal Top; Bomber; Chinos, Coastal Skirt; Low-top Sneakers, Boat Shoes) | Merged (#184) |
 | Base-character look pass: arms and hands, Walk/Run, Sit, a more realistic face with a blink | Merged (#188). Owner review of 5 December 2026 |
-| Foundation slot colours: the foundation hair, bottom and footwear take their slot colours | This PR (Claude Code); before Milestone 4 |
-| 4 Wardrobe UI | Not started (Codex). Waits for the foundation slot colours |
+| Foundation slot colours: the foundation hair, bottom and footwear take their slot colours | Merged (#191, Claude Code) |
+| 4 Wardrobe UI | In review (Codex). The first-drive fitting room previews a detached draft using the final catalogue and Studio controls |
 | 5B: production persistence (Apply, local and cloud sync, reconciliation, rollout) | Not started (Codex). Waits for Milestone 4 and the final catalogue |
 | 6 device validation | Not started. Waits for 5B |
 
@@ -94,5 +94,5 @@ The owner's decision of 4 December 2026, made after 3B. All in `tools/character-
 
 ## Next actions
 
-1. The owner reviews and merges this PR.
-2. Milestone 4 (Codex) builds the Wardrobe UI on the final catalogue. The Studio has one colour menu beside each slot, and each colours the foundation piece as well as the pack styles. The Body menu reads Male and Female, and the View menu says Angled for three-quarter.
+1. The owner reviews and merges the Milestone 4 preview. It opens from the existing fitting room and discards its draft on close.
+2. Milestone 5B adds Apply, Reset, live avatar refresh, and appearance saving and cloud reconciliation.

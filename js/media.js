@@ -178,11 +178,11 @@ function makeMusic(ctx,out){
 // The composed tracks above stand in while a file loads, and for good if files can't be fetched (a page
 // opened straight from disk can't). Only the songs in use are kept decoded, to spare memory on phones.
 const SONGS={
-  lounge:{url:"audio/showroom.mp3",offset:54.75,L:85.33325,X:1.5,gain:.58},   // Dusk Fitting Room
-  coast:{url:"audio/cruise.mp3",offset:40.25,L:73.845875,X:1.5,gain:.28},      // Harbour Lights Outer Road
-  race:{url:"audio/highway.mp3",offset:37.05,L:81.10625,X:1.5,gain:.3},       // Coastal Checkpoint
-  chase:{url:"audio/chase.mp3",offset:32.05,L:97.999625,X:1.5,gain:.32},         // Harbor Chase Loop
-  reveal:{url:"audio/reveal.mp3",once:true,gain:.5}                              // Harbour Reveal
+  lounge:{url:"audio/showroom.mp3",offset:55.972,L:64.04366,X:1.5,gain:.535}, // Dusk at the Seaside Boutique: 24 bars at 89.94 BPM
+  coast:{url:"audio/cruise.mp3",offset:69.126,L:73.711512,X:1.5,gain:.333},   // Mediterranean Afternoon: 32 bars at 104.19 BPM
+  race:{url:"audio/highway.mp3",offset:3.308,L:132,X:1.5,gain:.247},       // Neon Harbour Run: 77 bars at 140 BPM, back to the intro
+  chase:{url:"audio/chase.mp3",offset:31.951,L:96,X:1.5,gain:.299},       // Midnight Ostinato: 48 bars at 120 BPM
+  reveal:{url:"audio/reveal.mp3",once:true,gain:.272}                          // Morning Harbour Cue: over the flyover and on into the Wardrobe room
 };
 let MUSIC=null,songOut=null;
 function musicInit(){if(MUSIC||!AC)return;try{
@@ -241,6 +241,7 @@ function songStart(n,now){const S=SONGS[n],P={bus:AC.createGain(),tone:AC.create
     syncArrivalClock();
     const elapsed=arrivalTime+.05;
     if(elapsed<S.buf.duration)src.start(t0,elapsed);
+    P.until=t0+Math.max(0,S.buf.duration-elapsed);   // when the opening cue runs out (it plays on into the Wardrobe room)
   }else src.start(t0);
   P.srcs.push({src,g});P.next=S.once?Infinity:t0+S.offset+S.L;S.p=P;return P}
 function songStop(n,now){const S=SONGS[n],P=S.p;if(!P||P.end)return;P.want=0;P.bus.gain.setTargetAtTime(0,now,.45);P.end=now+2.5}
@@ -256,10 +257,15 @@ function songTick(n,now){const S=SONGS[n],P=S.p;if(!P)return;
     P.srcs.push({src,g});if(P.srcs.length>2)P.srcs.shift().g.disconnect();
     P.next+=S.L}
 }
+// the opening cue is still sounding (it plays past the flyover, js/screens.js arrivalCamera)
+function revealPlaying(){const P=SONGS.reveal.p;return !!(P&&!P.end&&AC&&AC.currentTime<P.until-.25)}
 // which song for which screen: the lounge indoors, the road outside, the race track during events, quieter behind menus
 /** @returns {[string|null, number]} */
 function musicWant(){
   if(tabIdle||!save.music)return [null,0];   // SOUND FX covers engine, tyres and beeps; music has its own switch
+  // the opening cue outlasts the 7.6 s flyover: it plays to its end in the Wardrobe room (skipping the flyover
+  // skips the camera, not the music), and the lounge follows it
+  if(state==="WARDROBE"&&revealPlaying())return ["reveal",1];
   if(state==="GARAGE"||state==="WARDROBE"||state==="LOAD"||state==="DEALER")return ["lounge",1];
   if(state==="ARRIVAL")return arrivalSince!==null&&!matchMedia("(prefers-reduced-motion: reduce)").matches?["reveal",1]:[null,0];
   if(state==="EXIT")return ["coast",.8];
@@ -270,9 +276,12 @@ function musicWant(){
 function musicTick(){
   if(!MUSIC||!AC||AC.state!=="running")return;
   const now=AC.currentTime,[want,lv]=musicWant();
+  // the road song comes next after the garage music, and after the opening cue: driving off from the Wardrobe room
+  // mid-cue had nothing loaded, so the composed backup filled the wait and the cruise song faded in over it
+  const roadNext=want==="lounge"||want==="reveal";
   // load ahead: the road song while you're in the garage, the race song when an event is offered
-  if(want){songFetch(want);if(want==="lounge")songFetch("coast");if(state==="INTRO")songFetch("race")}
-  for(const n in SONGS){const S=SONGS[n];if(want&&S.st==="fetched"&&(n===want||(n==="coast"&&want==="lounge")||(n==="race"&&state==="INTRO")))songDecode(n)}
+  if(want){songFetch(want);if(roadNext)songFetch("coast");if(want==="reveal")songFetch("lounge");if(state==="INTRO")songFetch("race")}
+  for(const n in SONGS){const S=SONGS[n];if(want&&S.st==="fetched"&&(n===want||(n==="coast"&&roadNext)||(n==="lounge"&&want==="reveal")||(n==="race"&&state==="INTRO")))songDecode(n)}
   // the recorded song if it's ready; otherwise keep whichever recorded song is already playing, or fall back
   // to the composed track
   let file=null,comp=null;
@@ -290,7 +299,7 @@ function musicTick(){
     else if(S.p)songStop(n,now);
     songTick(n,now);if(S.p)S.idle=now;
     // free the decoded audio of a song that hasn't played for half a minute
-    if(!S.p&&S.buf&&n!==file&&!(n==="coast"&&want==="lounge")&&!(n==="race"&&state==="INTRO")&&now-(S.idle||0)>30){S.buf=null;S.st="fetched"}
+    if(!S.p&&S.buf&&n!==file&&!(n==="coast"&&roadNext)&&!(n==="lounge"&&want==="reveal")&&!(n==="race"&&state==="INTRO")&&now-(S.idle||0)>30){S.buf=null;S.st="fetched"}
     if(S.p&&n!=="lounge")S.p.tone.frequency.setTargetAtTime(lerp(18000,2600,night),now,1.5);
   }
   MUSIC.set(comp,lv,now);

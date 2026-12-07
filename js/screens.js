@@ -620,8 +620,9 @@ function selectLook(i){
   Array.from($("wardLooks").children).forEach((b,j)=>b.setAttribute("aria-pressed",String(j===lookIndex)));
   FOOT.m.dress(OUTFITS[lookIndex]);
 }
-function moveLook(step){selectLook(lookIndex+step);$("wardLooks").children[lookIndex].focus({preventScroll:true})}
+function moveLook(step){if(wardDraft)return;selectLook(lookIndex+step);$("wardLooks").children[lookIndex].focus({preventScroll:true})}
 function drawFitting(dt){
+  wardDraft?.actor?.update(dt);
   if(FOOT.m.face)faceBlink(FOOT.m.face,dt);
   wardBreathT+=dt;
   const k=Math.min(1,dt*10);
@@ -629,15 +630,16 @@ function drawFitting(dt){
   wardZoom+=(wardTargetZoom-wardZoom)*k;
   wardFocusY+=(wardTargetFocusY-wardFocusY)*k;
   const r=$("fitting").getBoundingClientRect(),ctrls=$("wardCtrls").getBoundingClientRect();
-  const h=Math.max(80,ctrls.top-r.top),unit=(2.04/wardZoom)/h,x=r.left+r.width/2,y=r.top+h/2;
+  const zoom=wardDraft?WARD_VIEWS.full.z:wardZoom,focusY=wardDraft?WARD_VIEWS.full.y:wardFocusY;
+  const h=Math.max(80,ctrls.top-r.top),unit=(2.04/zoom)/h,x=r.left+r.width/2,y=r.top+h/2;
   const c=fittingCamera;c.left=-x*unit;c.right=(innerWidth-x)*unit;c.top=y*unit;c.bottom=-(innerHeight-y)*unit;
-  c.position.set(.25,wardFocusY+.28,4);c.lookAt(0,wardFocusY,0);c.updateProjectionMatrix();
+  c.position.set(.25,focusY+.28,4);c.lookAt(0,focusY,0);c.updateProjectionMatrix();
   FOOT.m.G.rotation.y=wardYaw;
   FOOT.m.G.position.y=Math.sin(wardBreathT*2.0)*.004;
   renderer.render(fittingScene,c);
 }
 function wearOutfit(){
-  if(state!=="WARDROBE"||tabIdle||clOverlayOpen())return;
+  if(state!=="WARDROBE"||wardDraft||tabIdle||clOverlayOpen())return;
   save.outfit=OUTFITS[lookIndex].id;persist();
   const m=FOOT.m;m.G.position.set(0,0,0);m.G.visible=false;scene.add(m.G);
   fittingScene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
@@ -652,7 +654,7 @@ for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))/** @type {HTMLBut
   const fit=$("fitting");let dragId=null,dragX=0;
   fit.addEventListener("pointerdown",e=>{
     const t=/** @type {HTMLElement|null} */(e.target);
-    if(state!=="WARDROBE"||(t&&t.closest("button")))return;
+    if(state!=="WARDROBE"||wardDraft||(t&&t.closest("button")))return;
     dragId=e.pointerId;dragX=e.clientX;fit.classList.add("drag");
     try{fit.setPointerCapture(dragId)}catch(_){}
   });
@@ -664,7 +666,7 @@ for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))/** @type {HTMLBut
   const endDrag=e=>{if(dragId!==null&&e.pointerId===dragId){dragId=null;fit.classList.remove("drag")}};
   fit.addEventListener("pointerup",endDrag);fit.addEventListener("pointercancel",endDrag);
   fit.addEventListener("wheel",e=>{
-    if(state!=="WARDROBE")return;
+    if(state!=="WARDROBE"||wardDraft)return;
     e.preventDefault();
     wardTargetZoom=clamp(wardTargetZoom+(e.deltaY>0?-.22:.22),1,2.6);
     const t=(wardTargetZoom-1)/1.6;
@@ -1289,6 +1291,7 @@ addEventListener("keydown",e=>{
   if(workKey(e,k))return;
   if(state==="ARRIVAL"){if(["escape","enter"," "].includes(k)){e.preventDefault();if(!e.repeat)finishArrival()}return}
   if(state==="WARDROBE"){
+    if(wardDraft){if(k==="escape"&&!e.repeat){e.preventDefault();wardDraftClose()}return}
     if(e.repeat&&(k==="enter"||k===" ")){e.preventDefault();return}
     if(k==="arrowleft"||k==="arrowright"){
       e.preventDefault();moveLook(k==="arrowright"?1:-1);

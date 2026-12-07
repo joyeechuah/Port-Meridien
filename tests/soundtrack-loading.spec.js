@@ -48,6 +48,39 @@ test('a stalled whole-response audio download times out and enters retry', async
   expect(run('[SONGS.chase.st,SONGS.chase.err,SONGS.chase.retryAt]')).toEqual(['failed','timeout',3000]);
 });
 
+// The opening cue (16 s) outlasts the 7.6 s flyover: it plays to its end in the Wardrobe room, skipped flyover or not,
+// and the garage music follows it. The garage song is fetched while the cue plays, so it's ready to take over.
+test('the opening cue plays on into the Wardrobe room until it ends, then the garage music follows', () => {
+  const urls = [];
+  const { run } = setup(true, url => { urls.push(url); return new Promise(() => {}); });
+  run('musicInit(); state="ARRIVAL"; var arrivalSince=0; musicTick()');
+  expect(urls).toContain('audio/reveal.mp3');
+  expect(urls, 'the garage song loads while the cue plays').toContain('audio/showroom.mp3');
+  run('state="WARDROBE"; SONGS.reveal.p={until:16.4}; AC.currentTime=8');
+  expect(run('musicWant()[0]'), 'in the Wardrobe room, mid-cue').toBe('reveal');
+  expect(run('AC.currentTime=16.3; musicWant()[0]'), 'the cue has a moment left: the garage music takes over').toBe('lounge');
+  expect(run('AC.currentTime=10; SONGS.reveal.p.end=11; musicWant()[0]'), 'a cue already fading out').toBe('lounge');
+  expect(run('delete SONGS.reveal.p.end; state="DRIVE"; musicWant()[0]'), 'driving off ends the cue').toBe('coast');
+  expect(run('state="WARDROBE"; SONGS.reveal.p=null; musicWant()[0]'), 'no cue (reduced motion)').toBe('lounge');
+});
+
+// The road song is next after the Wardrobe room. While the opening cue still plays there, it loads and decodes too, so
+// driving off mid-cue starts it at once. It used to load only once the car was moving: on a computer the composed
+// backup filled the wait and the cruise song then faded in over it, two songs at once.
+test('the cruise song is ready before you drive off, even while the opening cue still plays', async () => {
+  const urls = [];
+  const { run } = setup(true, url => { urls.push(url); return Promise.resolve({ ok: true, body: null, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }); });
+  run('musicInit(); state="WARDROBE"; SONGS.reveal.p={until:16.4,bus:{gain:{setTargetAtTime(){}}},tone:{frequency:{setTargetAtTime(){}}},srcs:[]}; AC.currentTime=8');
+  expect(run('musicWant()[0]')).toBe('reveal');
+  run('musicTick()');
+  expect(urls, 'the cruise song loads in the Wardrobe room').toContain('audio/cruise.mp3');
+  await new Promise(r => setTimeout(r, 0));
+  run('musicTick()');
+  expect(run('SONGS.coast.st'), 'and is decoded there, ready to play').toBe('decoding');
+  run('SONGS.coast.st="ready"; SONGS.coast.buf={}; AC.currentTime=60; SONGS.reveal.p=null; musicTick()');
+  expect(run('SONGS.coast.buf'), 'not freed while it waits').not.toBeNull();
+});
+
 test('intro skips and changes of wanted or race state select the right recording', () => {
   const { run } = setup(false, () => new Promise(() => {}));
   run('save.music=true; state="ARRIVAL"; let arrivalSince=0');
