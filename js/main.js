@@ -163,11 +163,10 @@ function frame(ts){
   if(state==="GARAGE"||state==="LOAD"){garageCam(dt);if(state==="GARAGE")gpickPlace()}
   else if(state==="ARRIVAL"){
     syncArrivalClock();
-    if(arrivalSince!==null){
-      if(arrivalTime>=7.6||matchMedia("(prefers-reduced-motion: reduce)").matches){
-        finishArrival();drawFitting(0);return;
-      }
-      arrivalCamera(arrivalTime);
+    // at its end the flyover holds its last shot behind How to play (js/screens.js finishArrival)
+    if(arrivalSince!==null&&!howOpen){
+      if(arrivalTime>=7.6||matchMedia("(prefers-reduced-motion: reduce)").matches)finishArrival();
+      else arrivalCamera(arrivalTime);
     }
   }
   else if(state==="EXIT")exitSeq(dt);

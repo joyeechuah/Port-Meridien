@@ -24,6 +24,7 @@ test.describe("smoke", () => {
     await expect(page.locator("#arrivalPlace")).toBeVisible();
     await expect(page.locator("#arrivalPlace")).toHaveText("Old Quay");
     await page.locator("#arrivalSkip").click();
+    await page.locator("#howGo").click();
     await expect(page.locator("#wardrobe")).toBeVisible();
     await page.clock.resume();
     await page.getByRole("button", { name: /Boardwalk stripe/ }).click();
@@ -40,7 +41,10 @@ test.describe("smoke", () => {
     await expect(page.locator("#lstart")).toBeVisible({ timeout: 180_000 });
     await page.keyboard.press("Enter");
     await expect(page.locator("#arrival")).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("#wardrobe")).toBeVisible({ timeout: 120_000 });
+    // the flyover runs out by itself onto How to play, which Enter leaves for the Wardrobe room
+    await expect(page.locator("#howto")).toBeVisible({ timeout: 120_000 });
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#wardrobe")).toBeVisible();
     await page.locator("#wardWear").focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#hud")).toBeVisible();
@@ -59,13 +63,14 @@ test.describe("smoke", () => {
     await page.locator("#clClose").click();
     await expect(page.locator("#arrival")).toBeVisible();
     await page.clock.fastForward(5000);
-    await expect(page.locator("#wardrobe")).toBeVisible({ timeout: 2000 });
+    await expect(page.locator("#howto")).toBeVisible({ timeout: 2000 });
   });
 
   test("reduced motion starts the saved car on an Old Quay road", async ({ game, page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await game.open({ autostart: false });
     await page.locator("#lstart").click({ timeout: 180000 });
+    await page.locator("#howGo").click();
     await game.waitState("WARDROBE");
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("button", {name:/Boardwalk stripe/})).toHaveAttribute("aria-pressed","true");

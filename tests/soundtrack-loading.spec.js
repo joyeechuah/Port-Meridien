@@ -13,7 +13,7 @@ function setup(music, fetch) {
     save: { music }, fetch, performance: { now: () => 0 }, location: { protocol: 'https:' },
     matchMedia: () => ({ matches: false }), addEventListener() {}, setInterval() {},
     setTimeout(fn, ms) { timers.set(fn, ms); return fn; }, clearTimeout(fn) { timers.delete(fn); },
-    AbortController, isTouch: true, tabIdle: false, state: 'LOAD', WANTED: { lvl: 0 }, ev: null,
+    AbortController, isTouch: true, tabIdle: false, howOpen: false, state: 'LOAD', WANTED: { lvl: 0 }, ev: null,
     AC: { state: 'running', currentTime: 0, createGain: () => ({ gain: {}, connect() {} }),
       decodeAudioData() { frames.push('decode'); } }, night: 0, lerp: () => 18000
   });
@@ -60,7 +60,9 @@ test('the opening cue plays on into the Wardrobe room until it ends, then the ga
   expect(run('musicWant()[0]'), 'in the Wardrobe room, mid-cue').toBe('reveal');
   expect(run('AC.currentTime=16.3; musicWant()[0]'), 'the cue has a moment left: the garage music takes over').toBe('lounge');
   expect(run('AC.currentTime=10; SONGS.reveal.p.end=11; musicWant()[0]'), 'a cue already fading out').toBe('lounge');
-  expect(run('delete SONGS.reveal.p.end; state="DRIVE"; musicWant()[0]'), 'driving off ends the cue').toBe('coast');
+  expect(run('delete SONGS.reveal.p.end; state="ARRIVAL"; howOpen=true; musicWant()[0]'), 'How to play, mid-cue').toBe('reveal');
+  expect(run('AC.currentTime=16.3; musicWant()[0]'), 'How to play after the cue: the garage music').toBe('lounge');
+  expect(run('howOpen=false; AC.currentTime=10; state="DRIVE"; musicWant()[0]'), 'driving off ends the cue').toBe('coast');
   expect(run('state="WARDROBE"; SONGS.reveal.p=null; musicWant()[0]'), 'no cue (reduced motion)').toBe('lounge');
 });
 

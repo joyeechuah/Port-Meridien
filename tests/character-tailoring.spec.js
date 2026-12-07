@@ -5,6 +5,7 @@ test("the jacket adds room at the wrist and the selected sleeve survives leaving
   await page.emulateMedia({ reducedMotion: "reduce" });
   await game.open({ render: true, autostart: false });
   await page.locator("#lstart").click({ timeout: 180000 });
+  await page.locator("#howGo").click();
   await game.waitState("WARDROBE");
 
   // Measure the worn garment in elbow space, independent of the mirror pose.

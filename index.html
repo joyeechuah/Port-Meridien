@@ -102,6 +102,30 @@ body.touch #lhint{display:none}
 #arrivalPlace{margin:0;color:#fff5dc;font:800 clamp(40px,8vw,96px)/.96 var(--f-num);letter-spacing:-.025em;text-shadow:0 2px 12px #101417}
 #arrivalCity{margin:0 0 8px;color:var(--acc-hi);font-size:12px;font-weight:700;letter-spacing:.26em;text-transform:uppercase}
 #arrivalSkip{position:absolute;right:max(5vw,calc(12px + var(--sr)));top:max(8vh,calc(12px + var(--st)));min-height:44px;pointer-events:auto;background:var(--panel2);border-color:rgba(255,255,255,.4)}
+/* How to play, over the street where the flyover ends. Keyboard rows (.kb) on a computer, touch rows (.tc) on a phone */
+#howto{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;padding:max(12px,var(--st)) max(12px,var(--sr)) max(12px,var(--sb)) max(12px,var(--sl));background:rgba(4,9,12,.5);color:#fff6ec}
+#howPanel{width:min(980px,100%);max-height:100%;display:flex;flex-direction:column;padding:clamp(14px,2.4vw,28px);background:rgba(15,32,37,.95);border:1px solid rgba(255,255,255,.12);border-top:3px solid #f5a995;border-radius:10px;box-shadow:0 18px 54px rgba(8,18,22,.52)}
+#howPanel>small{font:700 11px var(--f-num);letter-spacing:.2em;color:#acd9d0}
+#howPanel h2{font:italic 500 clamp(26px,3.4vw,40px)/1.06 Georgia,serif;margin:4px 0 12px}
+#howPanel h3{margin:0 0 6px;font:700 11px var(--f-num);letter-spacing:.18em;text-transform:uppercase;color:#ffc1aa}
+#howGrid{min-height:0}
+#howNew{background:rgba(255,193,170,.1);border:1px solid rgba(255,193,170,.3);border-radius:8px;padding:9px 12px;margin-bottom:12px}
+#howNew ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:3px 18px;font-size:13px}
+#howNew b{display:inline-block;min-width:44px;margin-right:6px;color:#acd9d0;font:700 11px var(--f-num);letter-spacing:.06em}
+#howGrid{overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overscroll-behavior:contain}
+#howGrid>section{background:rgba(32,56,60,.6);border:1px solid rgba(145,176,172,.25);border-radius:8px;padding:10px 12px}
+#howGrid dl{margin:0;display:grid;gap:4px;font-size:13px}
+#howGrid dl div{display:grid;grid-template-columns:minmax(92px,auto) 1fr;gap:10px;align-items:baseline}
+#howGrid dt{font-weight:800;font-size:11px;letter-spacing:.06em;color:#fff5dc;white-space:nowrap}
+#howGrid dd{margin:0;color:#d2dbd6}
+#howGrid ul{margin:0;padding-left:16px;display:grid;gap:5px;font-size:13px;color:#d2dbd6}
+#howGrid kbd{display:inline-block;min-width:18px;padding:1px 5px;margin-right:3px;border:1px solid rgba(255,255,255,.35);border-bottom-width:2px;border-radius:4px;font:700 11px var(--f-num);text-align:center;color:#fff5dc}
+#howto .tc,body.touch #howto .kb{display:none}
+body.touch #howto .tc{display:revert}
+body.touch #howto dl div.tc{display:grid}
+#howGo{margin-top:12px;align-self:flex-end;min-width:min(280px,100%);min-height:46px;background:#ffc1aa;color:#182426;border-radius:7px;font-weight:800}
+@media(max-width:700px){#howGrid{grid-template-columns:1fr}#howGo{align-self:stretch}#howNew ul{grid-template-columns:1fr}}
+@media(max-height:500px){#howPanel h2{font-size:24px;margin:2px 0 8px}#howNew{padding:6px 10px;margin-bottom:8px}#howGo{margin-top:8px}}
 /* garage */
 #gui{position:fixed;inset:0;z-index:30;pointer-events:none}
 #gtitle{position:absolute;top:calc(16px + var(--st));left:calc(20px + var(--sl));padding:8px 14px 10px;border-radius:var(--r-md);background:linear-gradient(135deg,rgba(8,14,20,.78),rgba(8,14,20,.44));border:1px solid rgba(176,210,214,.14);backdrop-filter:blur(8px)}
@@ -838,6 +862,60 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 <section id="arrival" class="hide" aria-labelledby="arrivalPlace">
   <div><p id="arrivalCity">Port Meridien</p><h2 id="arrivalPlace">Old Quay</h2></div>
   <button class="btn ghost" id="arrivalSkip">Skip intro</button>
+</section>
+<!-- How to play: after every opening flyover, before the Wardrobe room (js/screens.js openHowTo). What's new comes first:
+     add a line for each update and drop the oldest, keeping four -->
+<section id="howto" class="hide" aria-labelledby="howTitle">
+  <div id="howPanel">
+    <small>PORT MERIDIEN</small><h2 id="howTitle">How to play</h2>
+    <div id="howNew"><h3>What's new</h3><ul>
+      <li><b>7 Dec</b>A new soundtrack: five tracks made for Port Meridien</li>
+      <li><b>7 Dec</b>Wardrobe 2.0: preview the new outfit pieces in the Wardrobe room</li>
+      <li><b>5 Dec</b>On a phone, on foot: a stick to walk and drag anywhere to look</li>
+      <li><b>5 Dec</b>The pistol aims only while you hold FIRE</li>
+    </ul></div>
+    <div id="howGrid">
+      <section><h3>Driving</h3><dl>
+        <div class="kb"><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Gas and brake. Stop, let go, then brake again to reverse</dd></div>
+        <div class="kb"><dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Steer</dd></div>
+        <div class="kb"><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
+        <div class="kb"><dt><kbd>C</kbd><kbd>B</kbd></dt><dd>Change camera, hold to look behind</dd></div>
+        <div class="kb"><dt><kbd>R</kbd></dt><dd>Back onto the road</dd></div>
+        <div class="kb"><dt><kbd>M</kbd><kbd>V</kbd><kbd>Esc</kbd></dt><dd>Map, photo, pause</dd></div>
+        <div class="tc"><dt>&#9664; &#9654;</dt><dd>Steer</dd></div>
+        <div class="tc"><dt>GAS</dt><dd>Hold to drive</dd></div>
+        <div class="tc"><dt>BRAKE</dt><dd>Stop, let go, and it turns to REVERSE</dd></div>
+        <div class="tc"><dt>HAND BRAKE</dt><dd>For tight turns</dd></div>
+        <div class="tc"><dt>Top bar</dt><dd>MAP, CAM, REAR (hold to look behind), PHOTO, PAUSE</dd></div>
+        <div class="tc"><dt>PAUSE</dt><dd>AUTO GAS and steering settings</dd></div>
+      </dl></section>
+      <section><h3>On foot</h3><dl>
+        <div class="kb"><dt><kbd>F</kbd></dt><dd>Get out of the car</dd></div>
+        <div class="kb"><dt><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>Walk, back up, turn</dd></div>
+        <div class="kb"><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
+        <div class="kb"><dt><kbd>E</kbd></dt><dd>Get in a car, sit on a bench, talk to people</dd></div>
+        <div class="kb"><dt><kbd>G</kbd></dt><dd>Fire the pistol, if you took it from the garage</dd></div>
+        <div class="tc"><dt>GET OUT</dt><dd>Leave the car (top bar)</dd></div>
+        <div class="tc"><dt>Left stick</dt><dd>Walk; push it all the way to run</dd></div>
+        <div class="tc"><dt>Drag</dt><dd>Anywhere else to look around</dd></div>
+        <div class="tc"><dt>Prompt</dt><dd>Tap it to get in a car, sit or talk</dd></div>
+        <div class="tc"><dt>FIRE</dt><dd>Hold to aim and shoot, if you took the pistol from the garage</dd></div>
+      </dl></section>
+      <section><h3>In the city</h3><ul>
+        <li>Slow down at a race, a time trial, your house or the Auto Gallery, then <span class="kb">press <kbd>E</kbd></span><span class="tc">tap the prompt</span></li>
+        <li>The map shows events, landmarks, food and benches. Pick a marker for directions or fast travel</li>
+        <li>Earn credits in races and in contracts from the pause menu</li>
+        <li>Crash, speed or fight in front of the police and they come after you. Get out of their reach to lose them, or pay a fine if they catch you</li>
+      </ul></section>
+      <section><h3>Saving and your garage</h3><ul>
+        <li>Your progress saves on this device by itself</li>
+        <li>SAVE MY PROGRESS, on the start screen or in the pause menu, keeps a copy with your Google account</li>
+        <li>At home you change cars and repair for free. GO HOME is in the pause menu</li>
+        <li>Buy cars and take test drives at the Auto Gallery</li>
+      </ul></section>
+    </div>
+    <button class="btn" id="howGo" type="button">Continue to the Wardrobe</button>
+  </div>
 </section>
 
 <div id="sleepNotice" role="status" aria-live="polite"></div>

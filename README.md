@@ -8,7 +8,7 @@ Race the coastal roads, explore Old Quay on foot, or take a boat across the harb
 
 ## Play
 
-1. Open the game and choose **Play as guest**. Progress saves in this browser. Watch the harbour flyover or select **Skip intro** to go straight to the wardrobe. Reduced motion also skips the flyover.
+1. Open the game and choose **Play as guest**. Progress saves in this browser. Watch the harbour flyover or select **Skip intro**. Reduced motion also skips the flyover. **How to play** follows every opening, with what's new and the controls for your device; select **Continue to the Wardrobe**, press Enter or press A on a controller.
 2. Choose **Harbour palms**, **Boardwalk stripe** or **Night shift**. Use **Turn around** to inspect the fit, then **Wear outfit & drive** to start in Old Quay. Left and right arrows or the controller D-pad change outfits. On a controller, Y turns the preview and A confirms.
 3. Try a coastal drive. Accelerate with W, steer with A and D, and brake with S. To reverse after braking, stop, release the brake and press it again. On a phone, use the steering and pedal pads. The [driving assist](#driving-assist) is on at first: it keeps you in your lane and slows for bends and junctions.
 4. Stop near the harbour and select **Get out** to walk. Follow the pier to the motorboat and use the boarding prompt. To return to your car, walk up to it and select **Get in**.

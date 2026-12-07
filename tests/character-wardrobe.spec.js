@@ -12,7 +12,7 @@ test.describe("character and wardrobe modernization", () => {
       await game.open({ autostart: false, render: mobile });
       await page.locator("#lstart").click({ timeout: 180000 });
       await page.waitForFunction(() => ["ARRIVAL", "WARDROBE"].includes(__T.state));
-      await game.eval(() => { if (__T.state === "ARRIVAL") finishArrival(); });
+      await game.eval(() => { if (__T.state === "ARRIVAL") { finishArrival(); leaveHowTo(); } });
       await game.noRender();
       await page.getByRole("button", { name: "Portrait" }).click();
       const saved = await game.eval(() => ({ live: JSON.stringify(save), disk: localStorage.getItem(__T.SAVE_KEY) }));
@@ -84,6 +84,7 @@ test.describe("character and wardrobe modernization", () => {
     await game.open({ autostart: false });
     await page.locator("#lstart").click({ timeout: 180000 });
     await page.locator("#arrivalSkip").click();
+    await page.locator("#howGo").click();
     await game.waitState("WARDROBE");
 
     const yaw0 = await game.eval(() => __T.FOOT.m.G.rotation.y);
@@ -113,6 +114,7 @@ test.describe("character and wardrobe modernization", () => {
     await game.open({ autostart: false });
     await page.locator("#lstart").click({ timeout: 180000 });
     await page.locator("#arrivalSkip").click();
+    await page.locator("#howGo").click();
     await game.waitState("WARDROBE");
     const metrics = await page.evaluate(() => {
       const ids = ["wardTurn", "wardZoomFull", "wardZoomUpper", "wardZoomFace", "wardWear"];
