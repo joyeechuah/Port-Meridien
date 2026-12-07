@@ -1,12 +1,12 @@
 # Character & Wardrobe 2.0: handover
 
-Updated 5 December 2026. Keep this short and current; it holds no credentials, account details or player saves.
+Updated 8 December 2026. Keep this short and current. It holds no credentials, account details or player saves.
 
 ## Owner and state
 
 - **Development owner**: Claude Code (taken over from Codex on 3 December 2026).
-- **Latest main**: `e124053` (#191, foundation slot colours).
-- **Active branch**: `codex/wardrobe-m4`, the production fitting-room preview.
+- **Latest main**: `b51f25b` (#196, cruise preload).
+- **Active branch**: `codex/character-5b-plan`, the persistence plan in #194.
 - **Ownership**: Claude Code owns the character assets, Blender pipeline, rig, animation, garment validation and character runtime. Codex owns persistence, the Wardrobe UI (Milestone 4) and multiplayer appearance sync.
 
 ## Milestones
@@ -20,8 +20,8 @@ Updated 5 December 2026. Keep this short and current; it holds no credentials, a
 | 3B: twelve styles (Swept, Parted, Bob, Curly; Camp Shirt, Polo, Sleeveless Coastal Top; Bomber; Chinos, Coastal Skirt; Low-top Sneakers, Boat Shoes) | Merged (#184) |
 | Base-character look pass: arms and hands, Walk/Run, Sit, a more realistic face with a blink | Merged (#188). Owner review of 5 December 2026 |
 | Foundation slot colours: the foundation hair, bottom and footwear take their slot colours | Merged (#191, Claude Code) |
-| 4 Wardrobe UI | In review (Codex). The first-drive fitting room previews a detached draft using the final catalogue and Studio controls |
-| 5B: production persistence (Apply, local and cloud sync, reconciliation, rollout) | Not started (Codex). Waits for Milestone 4 and the final catalogue |
+| 4 Wardrobe UI | Merged (#192, 7 Dec 2026). The first-drive fitting room previews a detached draft using the final catalogue and Studio controls |
+| 5B: production persistence (Apply, local and cloud sync, reconciliation, rollout) | Plan in review (#194, Codex). Implementation waits for owner approval |
 | 6 device validation | Not started. Waits for 5B |
 
 ## Item 7: the #178 review findings (merged in #182)
