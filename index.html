@@ -83,7 +83,9 @@ body.touch #lhint{display:none}
 #wardLooks .wtag{font-size:9.5px;font-weight:800;letter-spacing:.14em;color:#acd9d0;background:rgba(172,217,208,.14);padding:2px 6px;border-radius:3px}
 #wardLooks em{font-size:12px;color:#d2dbd6;font-style:normal}
 #wardWear{margin-top:14px;width:100%;background:#ffc1aa;color:#182426;min-height:46px;border-radius:7px;font-weight:800}
-#wardPreview,#wardDraftClose{min-height:44px;width:100%;margin-top:8px}
+#wardPreview,#wardDraftClose{min-height:44px;width:100%}
+#wardPreview{margin-bottom:8px}
+#wardDraftClose{margin-top:8px}
 #wardDraftControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #wardDraftControls label{min-width:0;display:grid;align-content:end;gap:4px;font-size:12px;color:#e5f5f1}
 #wardDraftControls select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:4px;background:#213d41;color:#fff6ec;border:1px solid #6e8c86;border-radius:6px;font:inherit}
@@ -820,8 +822,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   </div>
   <div id="wardPanel"><small>OLD QUAY · WARDROBE</small><h2 id="wardTitle">Choose your outfit</h2>
     <div id="wardLegacy">
-      <div id="wardLooks" role="group" aria-label="Outfits"></div>
       <button class="btn" id="wardPreview" type="button">Preview Wardrobe 2.0</button>
+      <div id="wardLooks" role="group" aria-label="Outfits"></div>
       <button class="btn" id="wardWear">Wear outfit &amp; drive</button>
     </div>
     <div id="wardDraft" class="hide">

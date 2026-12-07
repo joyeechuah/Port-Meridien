@@ -16,7 +16,9 @@ test.describe("character and wardrobe modernization", () => {
       await game.noRender();
       await page.getByRole("button", { name: "Portrait" }).click();
       const saved = await game.eval(() => ({ live: JSON.stringify(save), disk: localStorage.getItem(__T.SAVE_KEY) }));
-      await page.getByRole("button", { name: "Preview Wardrobe 2.0" }).click();
+      const preview = page.getByRole("button", { name: "Preview Wardrobe 2.0" });
+      await expect(preview).toBeInViewport({ ratio: 1 });
+      await preview.click();
       const panel = page.locator("#wardDraft");
       const menu = name => panel.getByLabel(name, { exact: true });
       const status = panel.getByRole("status");
