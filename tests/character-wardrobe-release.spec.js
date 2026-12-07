@@ -2,19 +2,20 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { test, expect } = require("./support/game");
 const { ROOT, stampOf } = require("./support/source");
-const { WARDROBE_RUNTIME, stageSite } = require("./support/stage-site");
+const { WARDROBE_BODIES, WARDROBE_RUNTIME, stageSite } = require("./support/stage-site");
 
-test("the staged Wardrobe loads stamped modules and both garment packs under the Pages project URL", async ({ game, page }, info) => {
+test("the staged Wardrobe loads stamped modules, bodies and garment packs under the Pages project URL", async ({ game, page }, info) => {
   const out = info.outputPath("staged");
   fs.mkdirSync(path.dirname(out), { recursive: true });
   stageSite(ROOT, out);
 
   const prefix = "/Port-Meridien/";
+  const dependencies = [...WARDROBE_RUNTIME, ...WARDROBE_BODIES];
   const requests = new Set();
   await page.route(url => url.pathname.startsWith(prefix), async route => {
     const url = new URL(route.request().url());
     const relative = url.pathname.slice(prefix.length) || "index.html";
-    if (WARDROBE_RUNTIME.includes(relative)) requests.add(url.pathname + url.search);
+    if (dependencies.includes(relative)) requests.add(url.pathname + url.search);
     const file = path.resolve(out, relative);
     if (!file.startsWith(out + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile())
       return route.fulfill({ status: 404 });
@@ -39,6 +40,6 @@ test("the staged Wardrobe loads stamped modules and both garment packs under the
   await panel.getByLabel("Body", { exact: true }).selectOption("fem");
   await page.waitForFunction(hairIsEquipped, "fem", { timeout: 15000 });
   await expect(panel.getByRole("status")).toHaveText("Preview ready");
-  expect([...requests].sort()).toEqual(WARDROBE_RUNTIME.map(file =>
+  expect([...requests].sort()).toEqual(dependencies.map(file =>
     `${prefix}${file}?v=${stampOf(fs.readFileSync(path.join(out, file)))}`).sort());
 });

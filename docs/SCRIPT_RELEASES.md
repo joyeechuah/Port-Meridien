@@ -7,7 +7,7 @@
 
 ### Wardrobe runtime stamps
 
-Pages staging also adds `?v=` stamps to the Wardrobe's shared modules and both garment packs. The pack stamps come from the raw GLB bytes. Staging rewrites the copy of `appearance.js` with the pack URLs and the stamped import of `wardrobe.js`, then hashes those published modules for the imports in the copied `js/wardrobe.js`. The index tag gets its stamp from that rewritten entry. A changed pack or module thus changes the stamps along its dependency chain.
+Pages staging also adds `?v=` stamps to the Wardrobe's shared modules, both foundation bodies and both garment packs. The model stamps come from the raw GLB bytes. Staging rewrites the copy of `appearance.js` with the stamped model URLs and the stamped import of `wardrobe.js`, then hashes those published modules for the imports in the copied `js/wardrobe.js`. The index tag gets its stamp from that rewritten entry. A change to a body, pack or module updates the stamps along its dependency chain.
 
 The checked-in runtime URLs stay unstamped. Staging requires the known references and rejects remaining unstamped Wardrobe URLs before replacing the published output. The Studio page remains local.
 

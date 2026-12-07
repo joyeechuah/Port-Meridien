@@ -11,6 +11,7 @@ const { SITE, WARDROBE_RUNTIME, stageSite } = require("./support/stage-site");
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), "pm-" + name + "-"));
 const stamped = (dir) => [...fs.readFileSync(path.join(dir, "index.html"), "utf8").matchAll(TAG)].map((m) => ({ rel: m[1], v: m[2] }));
 const read = (dir, file) => fs.readFileSync(path.join(dir, file));
+const foundations = ["masc", "fem"].map(body => `assets/models/characters/body-${body}-1.glb`);
 const fixture = () => {
   const src = tmp("src");
   for (const f of [...SITE, ...WARDROBE_RUNTIME]) fs.cpSync(path.join(ROOT, f), path.join(src, f), { recursive: true });
@@ -30,7 +31,7 @@ test("the published site includes only the game and its dependencies, with scrip
     expect(stamped(out).find((s) => s.rel === f.rel).v).toBe(stampOf(f.text));
 });
 
-test("staging stamps the Wardrobe dependency graph from packs through the index tag", () => {
+test("staging stamps the Wardrobe dependency graph from models through the index tag", () => {
   const out = tmp("wardrobe");
   stageSite(ROOT, out);
   const [appearance, wardrobe, ...packs] = WARDROBE_RUNTIME;
@@ -38,6 +39,10 @@ test("staging stamps the Wardrobe dependency graph from packs through the index 
   const entry = read(out, "js/wardrobe.js");
   expect(moduleText).toContain(`"./wardrobe.js?v=${stampOf(read(out, wardrobe))}"`);
   for (const pack of packs) expect(moduleText).toContain(`"/${pack}?v=${stampOf(read(out, pack))}"`);
+  for (const body of foundations) {
+    expect(read(out, body)).toEqual(read(ROOT, body));
+    expect(moduleText).toContain(`"/${body}?v=${stampOf(read(out, body))}"`);
+  }
   for (const file of [appearance, wardrobe])
     expect(entry.toString("utf8")).toContain(`"${path.basename(file)}?v=${stampOf(read(out, file))}"`);
   expect(stamped(out).find(s => s.rel === "js/wardrobe.js").v).toBe(stampOf(entry));
@@ -54,6 +59,12 @@ test("a missing or unstamped Wardrobe reference stops staging", () => {
   fs.writeFileSync(entry, original);
   fs.rmSync(path.join(src, WARDROBE_RUNTIME[2]));
   expect(() => stageSite(src, tmp("missing-pack"))).toThrow(/wardrobe-masc-1\.glb/);
+});
+
+test("an unstamped foundation body reference stops staging", () => {
+  const src = fixture(), [appearance] = WARDROBE_RUNTIME;
+  fs.appendFileSync(path.join(src, appearance), `\nvoid '/${foundations[0]}';\n`);
+  expect(() => stageSite(src, tmp("unstamped-body"))).toThrow(/unstamped.*body-masc-1\.glb/i);
 });
 
 test("a repository on fixed ?v=dev tags is published fully stamped, and a missing script stops the deploy", () => {

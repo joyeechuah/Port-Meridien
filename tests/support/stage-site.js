@@ -11,6 +11,7 @@ const { ROOT, TAG, stampOf } = require("./source");
 const SITE = ["index.html", "404.html", "js", "audio", "fonts", "vendor", "assets"];
 const WARDROBE_DIR = "tools/character-preview";
 const WARDROBE_PACKS = { masc: "packs/wardrobe-masc-1.glb", fem: "packs/wardrobe-fem-1.glb" };
+const WARDROBE_BODIES = ["masc", "fem"].map(body => `assets/models/characters/body-${body}-1.glb`);
 const WARDROBE_RUNTIME = ["appearance.js", "wardrobe.js", ...Object.values(WARDROBE_PACKS)]
   .map(file => WARDROBE_DIR + "/" + file);
 const PUBLISHED = [...SITE, ...WARDROBE_RUNTIME];
@@ -60,20 +61,27 @@ function stageInto(src, out) {
 }
 
 function stampWardrobe(out) {
+  const [appearance, wardrobe] = WARDROBE_RUNTIME;
   const stampedUrl = (url, file) =>
-    `${url}?v=${stampOf(fs.readFileSync(path.join(out, WARDROBE_DIR, file)))}`;
-  const catalogueUrl = JSON.stringify(stampedUrl("./wardrobe.js", "wardrobe.js"));
-  const packUrls = Object.fromEntries(Object.entries(WARDROBE_PACKS).map(([body, file]) =>
-    [body, stampedUrl(`/${WARDROBE_DIR}/${file}`, file)]));
+    `${url}?v=${stampOf(fs.readFileSync(path.join(out, file)))}`;
+  const packUrls = Object.fromEntries(Object.entries(WARDROBE_PACKS).map(([body, file]) => {
+    const relative = `${WARDROBE_DIR}/${file}`;
+    return [body, stampedUrl("/" + relative, relative)];
+  }));
+  const bodyReferences = WARDROBE_BODIES.map(file => {
+    const url = "/" + file;
+    return [JSON.stringify(url), JSON.stringify(stampedUrl(url, file))];
+  });
 
-  // Leaves first. Hash appearance.js only after its catalogue import and both pack URLs are stamped.
-  rewriteWardrobeReferences(out, `${WARDROBE_DIR}/appearance.js`, [
-    ['"./wardrobe.js"', catalogueUrl],
+  // Hash appearance.js after stamping its catalogue import and model URLs.
+  rewriteWardrobeReferences(out, appearance, [
+    ['"./wardrobe.js"', JSON.stringify(stampedUrl("./wardrobe.js", wardrobe))],
     ['"/tools/character-preview/packs/wardrobe-" + body + "-1.glb"', `(${JSON.stringify(packUrls)})[body]`],
+    ...bodyReferences,
   ]);
   rewriteWardrobeReferences(out, "js/wardrobe.js", [
-    ['"appearance.js"', JSON.stringify(stampedUrl("appearance.js", "appearance.js"))],
-    ['"wardrobe.js"', JSON.stringify(stampedUrl("wardrobe.js", "wardrobe.js"))],
+    ['"appearance.js"', JSON.stringify(stampedUrl("appearance.js", appearance))],
+    ['"wardrobe.js"', JSON.stringify(stampedUrl("wardrobe.js", wardrobe))],
   ]);
 }
 
@@ -85,14 +93,14 @@ function rewriteWardrobeReferences(out, relative, replacements) {
     if (parts.length !== 2) throw new Error(`${relative}: expected exactly one Wardrobe reference ${source}`);
     text = parts.join(stamped);
   }
-  const references = /((?:appearance|wardrobe)\.js|wardrobe-(?:masc|fem)-1\.glb)([^"'\x60\s]*)["'\x60]/g;
+  const references = /((?:appearance|wardrobe)\.js|(?:wardrobe|body)-(?:masc|fem)-1\.glb)([^"'\x60\s]*)["'\x60]/g;
   for (const [, name, query] of text.matchAll(references)) {
     if (!/^\?v=[0-9a-f]{10}$/.test(query)) throw new Error(`${relative}: unstamped Wardrobe reference ${name}${query}`);
   }
   fs.writeFileSync(file, text);
 }
 
-module.exports = { SITE, WARDROBE_RUNTIME, stageSite };
+module.exports = { SITE, WARDROBE_BODIES, WARDROBE_RUNTIME, stageSite };
 
 if (require.main === module) {
   const out = path.resolve(process.argv[2] || "_site");
