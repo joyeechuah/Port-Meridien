@@ -61,10 +61,13 @@ test("a missing or unstamped Wardrobe reference stops staging", () => {
   expect(() => stageSite(src, tmp("missing-pack"))).toThrow(/wardrobe-masc-1\.glb/);
 });
 
-test("an unstamped foundation body reference stops staging", () => {
+test("a missing foundation body or an unstamped reference stops staging", () => {
   const src = fixture(), [appearance] = WARDROBE_RUNTIME;
-  fs.appendFileSync(path.join(src, appearance), `\nvoid '/${foundations[0]}';\n`);
+  const [masc, fem] = foundations;
+  fs.appendFileSync(path.join(src, appearance), `\nvoid '/${masc}';\n`);
   expect(() => stageSite(src, tmp("unstamped-body"))).toThrow(/unstamped.*body-masc-1\.glb/i);
+  fs.rmSync(path.join(src, fem));
+  expect(() => stageSite(src, tmp("missing-body"))).toThrow(/body-fem-1\.glb/);
 });
 
 test("a repository on fixed ?v=dev tags is published fully stamped, and a missing script stops the deploy", () => {
