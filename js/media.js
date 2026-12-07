@@ -180,7 +180,7 @@ function makeMusic(ctx,out){
 const SONGS={
   lounge:{url:"audio/showroom.mp3",offset:55.972,L:64.04366,X:1.5,gain:.535}, // Dusk at the Seaside Boutique: 24 bars at 89.94 BPM
   coast:{url:"audio/cruise.mp3",offset:69.126,L:73.711512,X:1.5,gain:.333},   // Mediterranean Afternoon: 32 bars at 104.19 BPM
-  race:{url:"audio/highway.mp3",offset:80.527,L:54.85718,X:1.5,gain:.23},   // Neon Harbour Run: 32 bars at 140 BPM
+  race:{url:"audio/highway.mp3",offset:3.308,L:132,X:1.5,gain:.247},       // Neon Harbour Run: 77 bars at 140 BPM, back to the intro
   chase:{url:"audio/chase.mp3",offset:31.951,L:96,X:1.5,gain:.299},       // Midnight Ostinato: 48 bars at 120 BPM
   reveal:{url:"audio/reveal.mp3",once:true,gain:.284}                          // Morning Harbour Cue, cut to the 7.6 s flyover
 };
