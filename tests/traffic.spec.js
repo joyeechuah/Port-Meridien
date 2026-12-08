@@ -278,4 +278,92 @@ test.describe("traffic", () => {
     expect(r.stillThere, "the car waits on its road instead of driving into the junction").toBe(true);
     expect(r.waits, "the car stops for you").toBe(true);
   });
+
+  // The owner was blocked in a race: a car from a side road stood across the road with its nose out, and stayed. Over
+  // its stop line, it had stopped to give way (to you coming, or to a rival passing the road it was joining), and then
+  // waited for you while you, stopped against it, waited for it
+  test("in every event, a car already over its stop line clears the junction while you wait just short of it", async ({ game }) => {
+    test.setTimeout(300_000);
+    await game.open();
+    await game.driveOut();
+    const r = await game.eval(() => {
+      const T = __T,
+        P = T.P,
+        out = [];
+      for (const E of T.EVENTS) {
+        if (T.ev) T.endEvent();
+        T.startEvent(E);
+        const ev = T.ev,
+          R = ev.R;
+        // a junction on the route, well after the start and before the finish, with a side road off the route
+        let found = null;
+        for (const n of T.NODES) {
+          if (n.adj.length < 3) continue;
+          let best = 1e9,
+            s = 0;
+          for (let i = 0; i < R.pts.length; i++) {
+            const d = Math.hypot(R.pts[i].x - n.x, R.pts[i].z - n.z);
+            if (d < best) {
+              best = d;
+              s = R.cum[i];
+            }
+          }
+          if (best > 3 || s < 120 || s > R.len - 60) continue;
+          const side = n.adj.find((a) => a.e.type !== "drive" && !T.evDirs.has(a.e) && a.e.len > 30);
+          if (side) {
+            found = { n, side, s };
+            break;
+          }
+        }
+        if (!found) continue;
+        const { n, side, s } = found;
+        // the race under way, the rivals held back at the start
+        ev.t = 1;
+        ev.phase = "run";
+        const hold = () => {
+          for (const a of ev.ai) {
+            a.s = 5;
+            a.v = 0;
+          }
+        };
+        hold();
+        // one car on the side road, stopped 4 m from the junction's centre (over its stop line) and heading into it
+        const t = T.TRAFFIC.find((x) => !x.cop);
+        for (const x of T.TRAFFIC)
+          if (x !== t && x.e) {
+            x.e = null;
+            x.lost = false;
+            x.wx = x.wz = 1e6;
+            x.c.G.visible = false;
+          }
+        t.e = side.e;
+        t.dir = side.end === "a" ? -1 : 1;
+        t.s = t.dir > 0 ? t.e.len - 4 : 4;
+        t.lane = 0;
+        T.setLane(t);
+        t.v = 0;
+        t.stopT = t.passT = 0;
+        n.res = null;
+        // you: stopped on the route 9 m short of the junction
+        const q = T.edgePos(R, s - 9);
+        P.x = q.x;
+        P.z = q.z;
+        P.h = Math.atan2(q.dx, q.dz);
+        P.vx = P.vz = 0;
+        let gone = -1;
+        for (let i = 0; i < 600 && gone < 0; i++) {
+          hold();
+          T.driveUpdate(1 / 60);
+          if (t.e !== side.e) gone = i / 60;
+        }
+        out.push({ event: E.id, junction: [Math.round(n.x), Math.round(n.z)], youToJunction: +Math.hypot(P.x - n.x, P.z - n.z).toFixed(1), clearedAfter: gone });
+      }
+      if (T.ev) T.endEvent();
+      return out;
+    });
+    test.info().annotations.push({ type: "junctions", description: JSON.stringify(r) });
+    // Old Quay Dash, Coastal Highway and Westhaven Loop cross one (the other three find none of this kind)
+    expect(r.length).toBeGreaterThanOrEqual(3);
+    for (const j of r) expect(j.clearedAfter, `${j.event}: the car at the junction at ${j.junction} drives on`).toBeGreaterThanOrEqual(0);
+  });
 });

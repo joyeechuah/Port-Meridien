@@ -1584,12 +1584,11 @@ function junction(t,node,over){
     // a dead end: turn round, unless that would mean driving against a race, then reappear elsewhere
     if(oncoming(t.e,-t.dir)){t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.lost=!spawnTraffic(t,220,560,true);return}
     t.dir*=-1;t.s=t.dir>0?Math.min(over,t.e.len):Math.max(0,t.e.len-over);return}
-  // give way: a road that isn't free can't be turned into yet (cars used to merge into each other here). A car
-  // normally waits at the stop line when no way out is free (updateTraffic); one that got here anyway stops at the end
-  if(!free.length){t.s=t.dir>0?t.e.len-.01:.01;t.v=0;return}
-  // a town street near you that's full already: another way if there is one
+  // give way: a road that isn't free can't be turned into yet (cars used to merge into each other here). A car waits
+  // at the stop line when no way out is free (updateTraffic); one already over the line when a way out was taken goes
+  // on into one anyway: it used to stop where it was, in the middle of the junction, across the road you were on
   const me=activePlayer();
-  let pick=free;if(townN>=TOWN_CAP&&Math.abs(t.wx-me.x)<TOWN_R&&Math.abs(t.wz-me.z)<TOWN_R){const o=free.filter(a=>a.e.type!=="town");if(o.length)pick=o}
+  let pick=free.length?free:opts;if(free.length&&townN>=TOWN_CAP&&Math.abs(t.wx-me.x)<TOWN_R&&Math.abs(t.wz-me.z)<TOWN_R){const o=free.filter(a=>a.e.type!=="town");if(o.length)pick=o}
   const a=pick[Math.floor(Math.random()*pick.length)];
   t.e=a.e;if(a.end==="a"){t.dir=1;t.s=Math.min(over,t.e.len)}else{t.dir=-1;t.s=Math.max(0,t.e.len-over)}
   setLane(t);
@@ -1639,12 +1638,15 @@ function updateTraffic(dt){
       const h=jn.res;if(h&&h!==t&&!(h.e&&Math.hypot(h.wx-jn.x,h.wz-jn.z)<14))jn.res=null;
       // with no way out free yet, it waits at the stop line too, and lets the others cross meanwhile (it used to roll
       // up to the middle of the junction and wait there, in the way of cars crossing)
-      const ex=exitsAt(t,jn),stuck=ex.opts.length&&!ex.free.length;
+      // Once over its stop line (7.5 m out) it is committed: it drives on and clears the junction, for you and for the
+      // road it is joining. It used to stop wherever it was when you came near or a race rival passed the road it was
+      // turning into, nose across your road, and then wait for you while you waited for it (the owner, blocked in a race)
+      const over=dEnd<7.5,ex=exitsAt(t,jn),stuck=!over&&ex.opts.length&&!ex.free.length;
       // and it gives way to you: in the junction, or heading into it within about 2 s (cars used to pull out across
       // you). Not when you're behind it on its own road, which would leave you both waiting
       const pd=Math.hypot(P.x-jn.x,P.z-jn.z),pTo=((jn.x-P.x)*P.vx+(jn.z-P.z)*P.vz)/Math.max(pd,1),
         pBehind=(P.x-t.wx)*tx+(P.z-t.wz)*tz<0&&Math.abs((P.x-t.wx)*-tz+(P.z-t.wz)*tx)<4,
-        you=jn.res!==t&&!pBehind&&(pd<10||(pTo>2&&pd<10+pTo*2.2));
+        you=!over&&jn.res!==t&&!pBehind&&(pd<10||(pTo>2&&pd<10+pTo*2.2));
       if((jn.res&&jn.res!==t)||stuck||you){target=Math.min(target,Math.sqrt(14*Math.max(0,dEnd-7.5)),Math.max(0,(dEnd-7.5)*1.2+(dEnd>12?6:0)));if(dEnd<12)close=true;if(stuck&&jn.res===t)jn.res=null}
       else if(dEnd<12)jn.res=t;
       // until it has its turn it comes in at a speed it can stop from: 40 km/h by 12 m out, where it takes its turn
