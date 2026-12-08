@@ -42,16 +42,20 @@ test('renamed zones still match all contract and landmark lookups, with stable s
 test('every car has a made-up make and model, and keeps its id, class and figures', () => {
   const cars = vm.runInNewContext(html.match(/const CARS=(\[[\s\S]*?\n\]);/)[1]);
   expect(cars).toHaveLength(24);
-  // the names approved on 13 Nov 2026 (docs/CAR_NAME_PROPOSAL.md); ids are what saves, records and ghosts refer to
+  // the names approved on 13 Nov 2026, eight replaced on 8 Dec 2026 (docs/CAR_NAME_PROPOSAL.md); ids are what saves,
+  // records and ghosts refer to
   expect(cars.map(c => `${c.id}: ${c.mk} ${c.md}`)).toEqual([
-    'golf: Veltren Kest 25', 'mini: Brindle Pip S', 'mx5: Aokira Sora 2', 'mustang: Rookwell Outrider', 'challenger: Darrow Brawler 8', 'tt: Veltren Arc 6',
+    'golf: Veltren Kest 25', 'mini: Brindle Pip S', 'mx5: Aokira Yuzora 2', 'mustang: Rookwell Rangeback', 'challenger: Darrow Brawler 8', 'tt: Veltren Arc 6',
     'm3: Veltren Vektor 4', 'rrsport: Brindle Moorland', 'gtr: Aokira Kazan 6', 'amggt: Veltren Strahl R', 'cayenne: Kessler Vale Cairn X', 'viper: Darrow Fang 10',
-    'vantage: Wychford Vesper R', 'dbs: Wychford Regent', 'r8: Veltren Arc 10', 'urus: Orsini Vale Torra', 'gt3: Kessler Vale Ridge RS', 'f488: Bellora Ventra S',
-    'huracan: Orsini Vale Saetta', 'mclaren: Wychford Needle LT', 'apollo: Kessler Vale Anvil S', 'ccx: Norrvik Skeld', 'sf90: Bellora Fulmine H', 'chiron: Montreval Sovereign',
+    'vantage: Wychford Linden R', 'dbs: Wychford Ardley', 'r8: Veltren Arc 10', 'urus: Orsini Vale Torra', 'gt3: Kessler Vale Ridge RS', 'f488: Bellora Ventra S',
+    'huracan: Orsini Vale Lucciora', 'mclaren: Wychford Needle LT', 'apollo: Kessler Vale Erzhorn S', 'ccx: Kjolvar Hvarn', 'sf90: Bellora Fulmine H', 'chiron: Valcresse Lumenne',
   ]);
   // whole words only: "Wychford" contains "ford"
   const real = /\b(Volkswagen|Golf|Mini|Cooper|Mazda|MX-5|Ford|Mustang|Dodge|Challenger|Audi|BMW|Range Rover|Nissan|GT-R|Mercedes|AMG|Porsche|Cayenne|Viper|Aston|Vantage|Lamborghini|Urus|Ferrari|Hurac|McLaren|Gumpert|Apollo|Koenigsegg|Bugatti|Chiron)\b/i;
   for (const c of cars) expect(`${c.mk} ${c.md}`).not.toMatch(real);
+  // names dropped on 8 Dec 2026 because they were already in use (docs/CAR_NAME_PROPOSAL.md) stay gone
+  const dropped = /(Norrvik|Montreval|Skeld|Sovereign|Sora|Outrider|Saetta|Vesper|Regent|Anvil)/;
+  for (const c of cars) expect(`${c.mk} ${c.md}`).not.toMatch(dropped);
   // what the names don't touch
   const golf = cars[0], chiron = cars[23];
   expect([golf.cls, golf.price, golf.top, chiron.cls, chiron.price, chiron.top]).toEqual(['A1', 25000, 238, 'A7', 750000, 440]);
