@@ -9,8 +9,11 @@ const path = require("path");
 const { ROOT, TAG, stampOf } = require("./source");
 
 const SITE = ["index.html", "404.html", "js", "audio", "fonts", "vendor", "assets"];
-const WARDROBE_RUNTIME = ["appearance.js", "wardrobe.js", "packs/wardrobe-masc-1.glb", "packs/wardrobe-fem-1.glb"]
-  .map(file => "tools/character-preview/" + file);
+const WARDROBE_DIR = "tools/character-preview";
+const WARDROBE_PACKS = { masc: "packs/wardrobe-masc-1.glb", fem: "packs/wardrobe-fem-1.glb" };
+const WARDROBE_BODIES = ["masc", "fem"].map(body => `assets/models/characters/body-${body}-1.glb`);
+const WARDROBE_RUNTIME = ["appearance.js", "wardrobe.js", ...Object.values(WARDROBE_PACKS)]
+  .map(file => WARDROBE_DIR + "/" + file);
 const PUBLISHED = [...SITE, ...WARDROBE_RUNTIME];
 
 // copies src's site into out and stamps it; returns the scripts in load order, or throws on anything wrong
@@ -39,6 +42,7 @@ function stageSite(src = ROOT, out = path.resolve("_site")) {
 }
 function stageInto(src, out) {
   for (const f of PUBLISHED) fs.cpSync(path.join(src, f), path.join(out, f), { recursive: true });
+  stampWardrobe(out);
   const page = path.join(out, "index.html"),
     scripts = [];
   const html = fs.readFileSync(page, "utf8").replace(TAG, (tag, rel) => {
@@ -46,7 +50,7 @@ function stageInto(src, out) {
     if (!fs.existsSync(file)) throw new Error(`index.html loads ${rel}, which isn't there`);
     if (scripts.includes(rel)) throw new Error(`index.html loads ${rel} twice`);
     scripts.push(rel);
-    return `<script src="${rel}?v=${stampOf(fs.readFileSync(file, "utf8"))}"></script>`;
+    return `<script src="${rel}?v=${stampOf(fs.readFileSync(file))}"></script>`;
   });
   // every script tag that names a file in js/ was stamped: none left in another form, and none still on ?v=dev
   const tags = (html.match(/<script[^>]*\ssrc="js\//g) || []).length;
@@ -56,7 +60,47 @@ function stageInto(src, out) {
   return scripts;
 }
 
-module.exports = { SITE, WARDROBE_RUNTIME, stageSite };
+function stampWardrobe(out) {
+  const [appearance, wardrobe] = WARDROBE_RUNTIME;
+  const stampedUrl = (url, file) =>
+    `${url}?v=${stampOf(fs.readFileSync(path.join(out, file)))}`;
+  const packUrls = Object.fromEntries(Object.entries(WARDROBE_PACKS).map(([body, file]) => {
+    const relative = `${WARDROBE_DIR}/${file}`;
+    return [body, stampedUrl("/" + relative, relative)];
+  }));
+  const bodyReferences = WARDROBE_BODIES.map(file => {
+    const url = "/" + file;
+    return [JSON.stringify(url), JSON.stringify(stampedUrl(url, file))];
+  });
+
+  // Hash appearance.js after stamping its catalogue import and model URLs.
+  rewriteWardrobeReferences(out, appearance, [
+    ['"./wardrobe.js"', JSON.stringify(stampedUrl("./wardrobe.js", wardrobe))],
+    ['"/tools/character-preview/packs/wardrobe-" + body + "-1.glb"', `(${JSON.stringify(packUrls)})[body]`],
+    ...bodyReferences,
+  ]);
+  rewriteWardrobeReferences(out, "js/wardrobe.js", [
+    ['"appearance.js"', JSON.stringify(stampedUrl("appearance.js", appearance))],
+    ['"wardrobe.js"', JSON.stringify(stampedUrl("wardrobe.js", wardrobe))],
+  ]);
+}
+
+function rewriteWardrobeReferences(out, relative, replacements) {
+  const file = path.join(out, relative);
+  let text = fs.readFileSync(file, "utf8");
+  for (const [source, stamped] of replacements) {
+    const parts = text.split(source);
+    if (parts.length !== 2) throw new Error(`${relative}: expected exactly one Wardrobe reference ${source}`);
+    text = parts.join(stamped);
+  }
+  const references = /((?:appearance|wardrobe)\.js|(?:wardrobe|body)-(?:masc|fem)-1\.glb)([^"'\x60\s]*)["'\x60]/g;
+  for (const [, name, query] of text.matchAll(references)) {
+    if (!/^\?v=[0-9a-f]{10}$/.test(query)) throw new Error(`${relative}: unstamped Wardrobe reference ${name}${query}`);
+  }
+  fs.writeFileSync(file, text);
+}
+
+module.exports = { SITE, WARDROBE_BODIES, WARDROBE_RUNTIME, stageSite };
 
 if (require.main === module) {
   const out = path.resolve(process.argv[2] || "_site");
