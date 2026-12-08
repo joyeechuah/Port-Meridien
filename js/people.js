@@ -235,6 +235,9 @@ function collarTrace(style,edge){
 function footModel(){
   if(FOOT.m)return FOOT.m;
   const G=new THREE.Group(),mat=(c,r=.88)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0});
+  // turn first, then lean: footPlace's forward lean and stride sway are about the figure's own axes. With three.js's
+  // default "XYZ" the lean was about the world's x axis, so running east or west slanted the figure to one side
+  G.rotation.order="YXZ";
   const skin=mat(0xc49a7a),jacket=mat(0x327e76),trousers=mat(0xc3aa88),shoe=mat(0x44352b),hair=mat(0x2a1d16);
   const ball=new THREE.SphereGeometry(1,16,12);
   const part=(par,g,m,x,y,z,sx=1,sy=sx,sz=sx)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;par.add(o);return o};
