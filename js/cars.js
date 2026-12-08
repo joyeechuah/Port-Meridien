@@ -194,7 +194,7 @@ function carShape(pr,shape,openCockpit){
     if(a>0)for(const i of [1,2,3]){const y=c[i*2+1];if(y<a){c[i*2+1]=a;if(i===1)c[2]=Math.min(c[2],pr.tr-.24)}}
     // up the side the points only ever climb (the lifted arch used to fold the side over itself)
     for(let i=2;i<=7;i++)c[i*2+1]=Math.max(c[i*2+1],c[i*2-1]+.012);
-    // An open-top car's door tops stay high while the centre drops into the cockpit (the Sora 2's first, now every roadster).
+    // An open-top car's door tops stay high while the centre drops into the cockpit (the Yuzora 2's first, now every roadster).
     const recess=cockpit(z);
     c[16]+=hw*.25*recess;c[17]-=.23*recess;c[19]-=.34*recess;
     return c};

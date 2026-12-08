@@ -28,12 +28,12 @@ test.describe("customise", () => {
     await game.open();
   });
 
-  test("a repainted Sora 2 keeps its factory colour in the garage and dealership palettes", async ({ game, page }) => {
-    const sora = page.locator("#gdots").getByRole("button", { name: "Aokira Sora 2" });
-    await sora.click();
+  test("a repainted Yuzora 2 keeps its factory colour in the garage and dealership palettes", async ({ game, page }) => {
+    const roadster = page.locator("#gdots").getByRole("button", { name: "Aokira Yuzora 2" });
+    await roadster.click();
     await page.locator("#gSw").getByRole("button", { name: "White paint", exact: true }).click();
     await page.locator("#gdots button").first().click();
-    await sora.click();
+    await roadster.click();
     const original = { name: "Original paint #B3121A", exact: true };
     await expect(page.locator("#gSw").getByRole("button", original)).toHaveAttribute("aria-pressed", "false");
 
@@ -135,7 +135,7 @@ test.describe("customise", () => {
     expect(await game.eval(() => __T.save.cr)).toBe(credits - 500);
   });
 
-  test("the Sora 2 has a recessed cockpit and low roll hoops at both graphics levels", async ({ game }) => {
+  test("the Yuzora 2 has a recessed cockpit and low roll hoops at both graphics levels", async ({ game }) => {
     const views = await game.eval(() => {
       const T = __T;
       return [1, 2].map(gfx => {

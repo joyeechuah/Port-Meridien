@@ -58,7 +58,7 @@ test.describe("car models", () => {
     const r = await game.eval(() => {
       const T = __T,
         out = {};
-      // every open-top car carries the Sora 2's low cockpit, so stands as tall as it: the Arc 6 and Ventra S had tall black
+      // every open-top car carries the Yuzora 2's low cockpit, so stands as tall as it: the Arc 6 and Ventra S had tall black
       // boxes for seats with chrome loops on top, 0.3 m above it (Jo Yee, 25 Nov 2026)
       const tall = (id) => {
         const c = T.buildHeroCar(T.carById(id), 0x336699),
@@ -92,7 +92,7 @@ test.describe("car models", () => {
     });
     test.info().annotations.push({ type: "gallery bodies", description: JSON.stringify(r) });
     expect(r.open.length, "open-top cars").toBeGreaterThanOrEqual(3);
-    for (const c of r.open) expect(Math.abs(c.over), c.id + ": height over the Sora 2, m").toBeLessThan(0.01);
+    for (const c of r.open) expect(Math.abs(c.over), c.id + ": height over the Yuzora 2, m").toBeLessThan(0.01);
     for (const b of r.low) expect(b.gap, b.shape + ": body bottom above the wheel centre, m").toBeLessThan(-0.05);
     for (const b of r.square) {
       expect(b.nose, b.shape + ": width 15 cm from the nose").toBeGreaterThanOrEqual(0.78);
