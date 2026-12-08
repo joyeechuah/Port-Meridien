@@ -11,6 +11,7 @@ const core = fs.readFileSync(path.join(root, "js/core.js"), "utf8");
 const screens = fs.readFileSync(path.join(root, "js/screens.js"), "utf8");
 const bootSource = core.slice(0, core.indexOf("/* " + "================================================================ RENDERER"));
 const cloudSource = screens.slice(screens.indexOf("const CL_PREFS"), screens.indexOf("function clSummary"));
+const restoreSource = screens.slice(screens.indexOf("function clApply("), screens.indexOf("// this device's save goes"));
 
 const MAIN = "port-meridien-v1";
 const M = (owner) => "port-meridien-char2:" + owner;
@@ -63,18 +64,24 @@ function boot(storage, uid = null, owner = uid) {
     document: { createElement: () => ({ getContext: () => ({ getExtension: () => null }) }) },
     THREE: {},
     localStorage: local,
-    window: {},
+    window: { __cloudNoReload: true },
     clearTimeout() {},
     // a save is normally followed by a backup; there's no cloud here
     clChanged() {},
+    clSaveMeta() {},
+    clOwn() {},
+    clAt: () => 0,
+    clSet() {},
     // js/home.js, which the progress check asks about the home
     homeClean: () => ({}),
     homeProgress: () => null,
+    homeRefund: () => 0,
   });
   const run = (source) => vm.runInContext(source, context);
   run(bootSource);
   run(cloudSource);
-  run(`CL = { meta: { uid: ${JSON.stringify(uid)}, owner: ${JSON.stringify(owner)} }, user: null, other: false, applying: false }`);
+  run(restoreSource);
+  run(`CL = { meta: { uid: ${JSON.stringify(uid)}, owner: ${JSON.stringify(owner)} }, user: null, other: false, applying: false, timer: 0 }`);
   return run;
 }
 const main = (storage) => JSON.parse(storage.keys.get(MAIN));
@@ -140,18 +147,25 @@ for (const [step, key, nth] of [["staging", "mirror", 1], ["the whole main write
     const storage = makeStorage({ [MAIN]: JSON.stringify({ ...oldSave, char2: A }) });
     const run = boot(storage);
     expect(run(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("saved");
+    const prevGen = run("SAVE.gen");
+    run("SAVE.liteUntil = 123456");
     const before = storage.keys.get(MAIN);
     let seen = 0;
     storage.fail = (k) => (key === "main" ? k === MAIN : k === M("guest")) && ++seen === nth;
     expect(run(`commitChar2Appearance(${JSON.stringify(C)})`)).toBe("storage");
     expect(run("save.char2")).toEqual(B);
+    expect(run("[SAVE.gen, save.gen, SAVE.liteUntil]")).toEqual([prevGen, prevGen, 123456]);
     if (step !== "promotion") expect(storage.keys.get(MAIN)).toBe(before);
-    // after a failed promotion the main save is written again with the previous appearance
-    expect(main(storage)).toMatchObject({ char2: B, cr: 234567, ghost });
+    // after a failed promotion the main save is written again with the previous appearance and generation
+    expect(main(storage)).toMatchObject({ char2: B, cr: 234567, ghost, gen: prevGen });
     expect(mirror(storage, "guest")).toMatchObject({ rev: 1, char2: B, pending: null });
     const reload = boot(snapshot(storage));
     reload("char2MirrorRecover()");
     expect(reload("save.char2")).toEqual(B);
+    // retrying once storage accepts writes succeeds and clears the lite timer
+    storage.fail = () => false;
+    expect(run(`commitChar2Appearance(${JSON.stringify(C)})`)).toBe("saved");
+    expect(run("[SAVE.gen, SAVE.liteUntil]")).toEqual([prevGen + 1, 0]);
   });
 }
 
@@ -275,4 +289,150 @@ test("whole-origin quota: the commit needs room for the mirror and the save toge
   expect(boot(exact)(`commitChar2Appearance(${JSON.stringify(A)})`)).toBe("saved");
   for (const [k, v] of Object.entries(wid)) expect(exact.keys.get(k)).toBe(v);
   expect(main(exact)).toMatchObject({ char2: A, ghost });
+});
+
+test("after sign-out, account-owned progress waits instead of recovering or committing as guest", () => {
+  const guestMirror = JSON.stringify({ v: 1, owner: "guest", rev: 2, char2: C, pending: null, lastCommittedAtMs: 50 });
+  const storage = makeStorage({
+    [MAIN]: JSON.stringify({ ...oldSave, char2: A }),
+    [M("guest")]: guestMirror,
+  });
+  const beforeMain = storage.keys.get(MAIN);
+  const run = boot(storage, null, "uidA");
+  expect(run("char2MirrorRecover()")).toBe("none");
+  expect(run("save.char2")).toEqual(A);
+  expect(run(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("blocked");
+  expect(storage.keys.get(MAIN)).toBe(beforeMain);
+  expect(storage.keys.get(M("guest"))).toBe(guestMirror);
+});
+
+test("an unreadable guest mirror blocks guest commits without blocking a signed-in account", () => {
+  const futureGuest = JSON.stringify({ v: 2, owner: "guest", future: true });
+  const storage = makeStorage({ [MAIN]: JSON.stringify(oldSave), [M("guest")]: futureGuest });
+  const run = boot(storage);
+  expect(run("char2MirrorRecover()")).toBe("unknown");
+  expect(run(`commitChar2Appearance(${JSON.stringify(A)})`)).toBe("blocked");
+  // signing in as an account whose own mirror is fine unblocks commits for that account
+  run(`CL = { meta: { uid: "uidA", owner: "uidA" }, user: { uid: "uidA" }, other: false, applying: false, timer: 0 }`);
+  expect(run(`commitChar2Appearance(${JSON.stringify(A)})`)).toBe("saved");
+  expect(mirror(storage, "uidA")).toMatchObject({ owner: "uidA", rev: 1, char2: A, pending: null });
+  expect(storage.keys.get(M("guest"))).toBe(futureGuest);
+});
+
+test("commit blocks when storage already holds a newer save generation", () => {
+  const storage = makeStorage({ [MAIN]: JSON.stringify(oldSave) });
+  const run = boot(storage);
+  const newer = JSON.stringify({ ...oldSave, gen: 5, cr: 300000 });
+  storage.keys.set(MAIN, newer);
+  expect(run(`commitChar2Appearance(${JSON.stringify(A)})`)).toBe("blocked");
+  expect(storage.keys.get(MAIN)).toBe(newer);
+  expect(storage.keys.has(M("guest"))).toBe(false);
+});
+
+test("a failed commit restores a foreign record under the mirror key instead of deleting it", () => {
+  const rawForeign = JSON.stringify({ v: 1, owner: "uidB", rev: 4, char2: B, pending: null });
+  for (const [step, key, nth] of [["the whole main write", "main", 1], ["promotion", "mirror", 2]]) {
+    const storage = makeStorage({ [MAIN]: JSON.stringify(oldSave), [M("uidA")]: rawForeign });
+    const run = boot(storage, "uidA");
+    let seen = 0;
+    storage.fail = (k) => (key === "main" ? k === MAIN : k === M("uidA")) && ++seen === nth;
+    expect(run(`commitChar2Appearance(${JSON.stringify(A)})`), step).toBe("storage");
+    expect(storage.keys.get(M("uidA")), step).toBe(rawForeign);
+  }
+});
+
+test("an interrupted prune after promotion is retried on recovery and before admitting another account", () => {
+  const base = {
+    [MAIN]: JSON.stringify(oldSave),
+    [M("guest")]: JSON.stringify({ v: 1, owner: "guest", rev: 1, char2: C, pending: null }),
+    [M("u1")]: JSON.stringify({ v: 1, owner: "u1", rev: 1, char2: A, pending: null, lastCommittedAtMs: 1000 }),
+    [M("u2")]: JSON.stringify({ v: 1, owner: "u2", rev: 1, char2: A, pending: null, lastCommittedAtMs: 1001 }),
+    [M("u3")]: JSON.stringify({ v: 1, owner: "u3", rev: 1, char2: A, pending: null, lastCommittedAtMs: 1002 }),
+    [M("u4")]: JSON.stringify({ v: 1, owner: "u4", rev: 2, char2: null, pending: null, lastCommittedAtMs: 20 }),
+  };
+  const storage = makeStorage(base);
+  storage.crashAfter = 3; // stage u5, write main, promote u5; crash before removing u4
+  expect(boot(storage, "u5")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("saved");
+  const mirrorOwners = (st) => [...st.keys.keys()].filter((k) => k.startsWith("port-meridien-char2:")).sort();
+  expect(mirrorOwners(storage)).toEqual(["guest", "u1", "u2", "u3", "u4", "u5"].map(M));
+
+  // reloading and running recovery finishes pruning the oldest eligible mirror down to the cap
+  const onRecover = snapshot(storage);
+  expect(boot(onRecover, "u5")("char2MirrorRecover()")).toBe("ok");
+  expect(mirrorOwners(onRecover)).toEqual(["guest", "u1", "u2", "u3", "u5"].map(M));
+
+  // admitting another account without a prior recovery retries cleanup first, then sees the cap full
+  const onAdmitFull = snapshot(storage);
+  expect(boot(onAdmitFull, "u6")(`commitChar2Appearance(${JSON.stringify(C)})`)).toBe("full");
+  expect(mirrorOwners(onAdmitFull)).toEqual(["guest", "u1", "u2", "u3", "u5"].map(M));
+
+  // when another eligible mirror remains after cleanup, the new account can be admitted and prunes it on promotion
+  const onAdmitRoomy = snapshot(storage);
+  onAdmitRoomy.keys.set(M("u3"), JSON.stringify({ v: 1, owner: "u3", rev: 2, char2: null, pending: null, lastCommittedAtMs: 50 }));
+  expect(boot(onAdmitRoomy, "u6")(`commitChar2Appearance(${JSON.stringify(C)})`)).toBe("saved");
+  expect(mirrorOwners(onAdmitRoomy)).toEqual(["guest", "u1", "u2", "u5", "u6"].map(M));
+});
+
+for (const [step, after] of [["staging", 1], ["the whole main write", 2], ["promotion", 3]]) {
+  test(`an interruption after ${step} holds across sign-out and an A → B → A switch`, () => {
+    const opaqueA = look("coral", { extension: { tag: "coast 🌊" } });
+    const opaqueC = look("light", { extension: { tag: "coast 🌊" } });
+    const guestMirror = JSON.stringify({ v: 1, owner: "guest", rev: 1, char2: C, pending: null, lastCommittedAtMs: 10 });
+    const storage = makeStorage({ [MAIN]: JSON.stringify(oldSave), [M("guest")]: guestMirror });
+    expect(boot(storage, "uidB")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("saved");
+    expect(boot(storage, "uidA")(`commitChar2Appearance(${JSON.stringify(opaqueA)})`)).toBe("saved");
+
+    // A starts committing C (which retains A's safe extension field), and the tab crashes after the chosen write boundary
+    const crashStorage = snapshot(storage);
+    const runA = boot(crashStorage, "uidA");
+    expect(runA("char2MirrorRecover()")).toBe("ok");
+    crashStorage.crashAfter = after;
+    runA(`commitChar2Appearance(${JSON.stringify(C)})`);
+    const expectedA = after === 3 ? opaqueC : opaqueA;
+
+    // 1. Sign-out with A's progress still on this device: guest does not overwrite A; returning as A recovers cleanly
+    const signedOutSnap = snapshot(crashStorage);
+    const signedOut = boot(signedOutSnap, null, "uidA");
+    expect(signedOut("char2MirrorRecover()")).toBe("none");
+    expect(signedOut(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("blocked");
+    expect(signedOutSnap.keys.get(M("guest"))).toBe(guestMirror);
+    const returnAfterSignOut = boot(signedOutSnap, "uidA");
+    returnAfterSignOut("char2MirrorRecover()");
+    expect(returnAfterSignOut("save.char2")).toEqual(expectedA);
+    expect(returnAfterSignOut("[save.cr, JSON.stringify(save.ghost)]")).toEqual([234567, JSON.stringify(ghost)]);
+    expect(mirror(signedOutSnap, "uidA")).toMatchObject({ pending: null, char2: expectedA });
+
+    // 2. A → B → A switch: B waits while owner is A, recovers B once owned, and A still recovers its own committed look
+    const switchSnap = snapshot(crashStorage);
+    const bWaiting = boot(switchSnap, "uidB", "uidA");
+    expect(bWaiting("char2MirrorRecover()")).toBe("none");
+    expect(bWaiting(`commitChar2Appearance(${JSON.stringify(C)})`)).toBe("blocked");
+    const bOwned = boot(switchSnap, "uidB");
+    bOwned("char2MirrorRecover()");
+    expect(bOwned("save.char2")).toEqual(B);
+    expect(bOwned("persist()")).toBe(2);
+    expect(main(switchSnap).char2).toEqual(B);
+    const backToA = boot(switchSnap, "uidA");
+    expect(backToA("char2MirrorRecover()")).toBe("restored");
+    expect(backToA("save.char2")).toEqual(expectedA);
+    expect(mirror(switchSnap, "uidA")).toMatchObject({ pending: null, char2: expectedA });
+    expect(mirror(switchSnap, "uidB")).toMatchObject({ pending: null, char2: B });
+  });
+}
+
+test("a legacy cloud restore that drops char2 recovers the owner's committed appearance on reload", () => {
+  const opaqueA = look("coral", { extension: { tag: "keep-me" } });
+  const storage = makeStorage({ [MAIN]: JSON.stringify(oldSave) });
+  const run = boot(storage, "uidA");
+  expect(run(`commitChar2Appearance(${JSON.stringify(opaqueA)})`)).toBe("saved");
+  // legacy backup from a build before 5A: no char2 and no char2Receipt, newer credits and outfit
+  const legacyCloud = { v: 3, cr: 500000, owned: ["golf"], outfit: "club" };
+  run(`clApply({ rev: 5 }, ${JSON.stringify(legacyCloud)})`);
+  expect(main(storage)).toMatchObject({ cr: 500000, outfit: "club", ghost });
+  expect(Object.prototype.hasOwnProperty.call(main(storage), "char2")).toBe(false);
+  const reload = boot(snapshot(storage), "uidA");
+  expect(reload("char2MirrorRecover()")).toBe("restored");
+  expect(reload("save.char2")).toEqual(opaqueA);
+  expect(reload("[save.cr, save.outfit, JSON.stringify(save.ghost)]")).toEqual([500000, "club", JSON.stringify(ghost)]);
+  expect(reload("Object.prototype.hasOwnProperty.call(save, 'char2Receipt')")).toBe(false);
 });

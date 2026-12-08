@@ -447,8 +447,6 @@ function buildChar2Candidate(snapshot, appearance) {
 const CHAR2_MIRROR_PREFIX = "port-meridien-char2:";
 // signed-in accounts whose mirrors a browser keeps (the guest mirror comes on top). Owner decision on #194, 8 Dec 2026
 const CHAR2_MIRROR_CAP = 4;
-// set on load when this owner's mirror is a format this build can't read: Apply stays blocked and the key untouched
-const CHAR2_MIRROR = { blocked: false };
 
 /** @param {unknown} owner */
 function char2OwnerOk(owner) {
@@ -456,12 +454,12 @@ function char2OwnerOk(owner) {
 }
 
 // whose appearance this browser is keeping now: the signed-in account when this device's progress is its own,
-// "guest" when signed out, and null while the progress belongs to another account (an appearance then waits)
+// "guest" when signed out with unowned progress, and null while the progress belongs to another or signed-out account
 /** @returns {string|null} */
 function char2MirrorOwner() {
   const cl = /** @type {any} */ (CL), meta = cl && cl.meta;
   const uid = cl && cl.user ? cl.user.uid : meta ? meta.uid : null;
-  if (!uid) return "guest";
+  if (!uid) return meta && meta.owner || cl && cl.other ? null : "guest";
   return meta && meta.owner === uid && !cl.other && char2OwnerOk(uid) ? uid : null;
 }
 
@@ -537,24 +535,48 @@ function char2MirrorPrunable(list, active) {
   return best;
 }
 
+// Retry interrupted cap cleanup: while signed-in mirrors exceed the cap, remove the oldest eligible one.
+/** @param {string|null} active */
+function char2MirrorTrim(active) {
+  if (tabIdle) return;
+  let signed = char2MirrorList().filter(e => e.owner !== "guest");
+  while (signed.length > CHAR2_MIRROR_CAP) {
+    const victim = char2MirrorPrunable(signed, active || "");
+    if (!victim) break;
+    try { localStorage.removeItem(victim.key); } catch { break; }
+    signed = signed.filter(e => e.key !== victim.key);
+  }
+}
+
 function char2MirrorUuid() {
   try { if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID(); } catch {}
   return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
 }
 
-// saved: committed and acknowledged. blocked: another tab, a restore, progress owned by another account, or a mirror
-// this build can't read. invalid: not a complete v1 appearance. full: the mirror cap is reached and none can go.
-// storage: a write failed; the previous committed appearance stays
+// saved: committed and acknowledged. blocked: another tab, a restore, a newer save generation on disk,
+// progress owned by another or signed-out account, or a mirror this build can't read. invalid: not a complete
+// v1 appearance. full: the mirror cap is reached and none can go. storage: a write failed; the previous
+// committed appearance stays
 /** @param {unknown} appearance */
 function commitChar2Appearance(appearance) {
-  if (tabIdle || CL?.applying || CHAR2_MIRROR.blocked) return "blocked";
+  if (tabIdle || CL?.applying) return "blocked";
   const owner = char2MirrorOwner();
   if (!owner) return "blocked";
+  let diskRaw;
+  try { diskRaw = localStorage.getItem(SAVE_KEY); } catch { return "storage"; }
+  if (diskRaw !== null) {
+    try {
+      const disk = JSON.parse(diskRaw);
+      const curGen = Number.isSafeInteger(SAVE.gen) && SAVE.gen > 0 ? SAVE.gen : 0;
+      if (char2Object(disk) && Number.isSafeInteger(disk.gen) && disk.gen > curGen) return "blocked";
+    } catch {}
+  }
   const candidate = buildChar2Candidate(/** @type {typeof save & {char2?: unknown, char2Receipt?: unknown}} */ (save), appearance);
   if (!candidate) return "invalid";
   const key = CHAR2_MIRROR_PREFIX + owner;
-  let found;
-  try { found = char2MirrorRead(owner); } catch { return "storage"; }
+  let prevText;
+  try { prevText = localStorage.getItem(key); } catch { return "storage"; }
+  const found = char2MirrorParse(owner, prevText);
   if (found.state === "unknown") return "blocked";
   const had = found.state === "ok";
   // the appearance committed before this one; with no mirror yet, the one the save holds (or none)
@@ -562,6 +584,7 @@ function commitChar2Appearance(appearance) {
     { v: 1, owner, rev: 0, char2: char2StorageJSON(save.char2) === null ? null : save.char2, pending: null };
   let prune = null;
   if (!had && owner !== "guest") {
+    char2MirrorTrim(owner);
     const others = char2MirrorList().filter(e => e.owner !== owner && e.owner !== "guest");
     if (others.length >= CHAR2_MIRROR_CAP) {
       prune = char2MirrorPrunable(others, owner);
@@ -573,9 +596,10 @@ function commitChar2Appearance(appearance) {
   try { localStorage.setItem(key, JSON.stringify({ ...prior, pending: { id, base: prior.rev, rev, char2: candidate.char2 } })); }
   catch { return "storage"; }
   const unstage = () => {
-    try { if (had) localStorage.setItem(key, JSON.stringify(prior)); else localStorage.removeItem(key); } catch {}
+    try { if (prevText !== null) localStorage.setItem(key, prevText); else localStorage.removeItem(key); } catch {}
   };
   // 2. the whole main save, ghost laps and all, with a receipt naming the attempt
+  const prevGen = SAVE.gen, prevLite = SAVE.liteUntil;
   const receipt = { owner, rev, id };
   if (!saveWriteFull({ ...candidate, char2Receipt: receipt })) { unstage(); return "storage"; }
   // 3. promote
@@ -583,9 +607,12 @@ function commitChar2Appearance(appearance) {
     localStorage.setItem(key, JSON.stringify({ v: 1, owner, rev, char2: candidate.char2, pending: null, lastCommittedAtMs: Date.now() }));
   } catch {
     // the main save holds an appearance that was never acknowledged: put the previous one back, keeping the latest
-    // progress and ghost laps (the save in memory still has them). If that fails too, loading recovers it
-    saveWriteFull(save);
-    unstage();
+    // progress, ghost laps, generation and lite timer (the save in memory still has them). If that fails too, loading
+    // recovers the prior appearance from the staged mirror
+    const rolledBack = saveWriteFull(save, prevGen);
+    SAVE.gen = save.gen = prevGen;
+    SAVE.liteUntil = prevLite;
+    if (rolledBack) unstage();
     return "storage";
   }
   Object.assign(save, { char2: candidate.char2, char2Receipt: receipt });
@@ -604,16 +631,22 @@ function char2MirrorRecover() {
   if (!owner) return "none";
   let found;
   try { found = char2MirrorRead(owner); } catch { return "none"; }
-  CHAR2_MIRROR.blocked = found.state === "unknown";
-  if (found.state !== "ok") return found.state;
-  const m = found.m;
-  if (m.pending && !tabIdle) try { localStorage.setItem(CHAR2_MIRROR_PREFIX + owner, JSON.stringify({ ...m, pending: null })); } catch {}
-  const sv = /** @type {typeof save & {char2?: unknown, char2Receipt?: any}} */ (save);
-  const want = m.char2 === null ? null : char2StorageJSON(m.char2), have = char2StorageJSON(sv.char2);
-  if (want === have) return m.pending ? "discarded" : "ok";
-  if (want === null) delete sv.char2; else sv.char2 = JSON.parse(want);
-  if (sv.char2Receipt && (sv.char2Receipt.owner !== owner || sv.char2Receipt.rev !== m.rev)) delete sv.char2Receipt;
-  return "restored";
+  /** @type {"none"|"foreign"|"unknown"|"ok"|"discarded"|"restored"} */
+  let result = found.state;
+  if (found.state === "ok") {
+    const m = found.m;
+    if (m.pending && !tabIdle) try { localStorage.setItem(CHAR2_MIRROR_PREFIX + owner, JSON.stringify({ ...m, pending: null })); } catch {}
+    const sv = /** @type {typeof save & {char2?: unknown, char2Receipt?: any}} */ (save);
+    const want = m.char2 === null ? null : char2StorageJSON(m.char2), have = char2StorageJSON(sv.char2);
+    if (want === have) result = m.pending ? "discarded" : "ok";
+    else {
+      if (want === null) delete sv.char2; else sv.char2 = JSON.parse(want);
+      if (sv.char2Receipt && (sv.char2Receipt.owner !== owner || sv.char2Receipt.rev !== m.rev)) delete sv.char2Receipt;
+      result = "restored";
+    }
+  }
+  char2MirrorTrim(owner);
+  return result;
 }
 
 const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gifted:/** @type {number[]} */ ([]),traits:traitsClean(null),aspire:{v:1,claimed:{}},wants:wantsClean(null),home:{v:1,wall:"plaster",floor:"oak",items:[]},homeWait:{snack:0,play:0},work:workClean(null),v:2,outfit:"palms",nick:"",cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",armed:false,flash:true,violence:1,mods:{},rel:{},skills:skillsClean(null),photoDay:photoDayClean(null),needs:Object.assign({v:1},NEEDS_START)};
@@ -754,13 +787,18 @@ function saveWrite(snapshot=save, restoring=false){
   return 0}
 const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined?save.paint[id]:carById(id).body;
 // Full-only save helpers (kept outside the function persist()..const paintOf VM slice): never strip on-disk ghosts or schedule cloud sync on failure.
-function saveWriteFull(snapshot=save){
-  const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
+/**
+ * @param {any} [snapshot]
+ * @param {number|null} [fixedGen]
+ */
+function saveWriteFull(snapshot=save, fixedGen=null){
+  const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0;
+  const gen=fixedGen===null?Math.min(Number.MAX_SAFE_INTEGER,was+1):fixedGen;
   try{
     const stored=/** @type {typeof save & {char2?: unknown, char2Receipt?: unknown}} */ (Object.assign({},snapshot,{gen}));
     if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
-    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;saveRaw=null;SAVE.liteUntil=0;return 2;
+    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;saveRaw=null;if(fixedGen===null)SAVE.liteUntil=0;return 2;
   }
   catch{return 0}
 }
