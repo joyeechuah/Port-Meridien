@@ -126,6 +126,19 @@ body.touch #howto .tc{display:revert}
 body.touch #howto dl div.tc{display:grid}
 #howGo{margin-top:12px;align-self:flex-end;min-width:min(280px,100%);min-height:46px;background:#ffc1aa;color:#182426;border-radius:7px;font-weight:800}
 @media(max-width:700px){#howGrid{grid-template-columns:1fr}#howGo{align-self:stretch}#howNew ul{grid-template-columns:1fr}}
+@media(min-width:380px) and (max-width:700px) and (min-height:800px){
+  body.touch #howPanel{padding:10px}
+  body.touch #howPanel h2{margin-bottom:8px}
+  body.touch #howNew{padding:6px 8px;margin-bottom:8px}
+  body.touch #howNew ul{line-height:1.2}
+  body.touch #howGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  body.touch #howGrid>section{padding:6px 8px}
+  body.touch #howGrid dl,body.touch #howGrid ul{line-height:1.2;gap:3px}
+  body.touch #howGrid dl div.tc{display:block}
+  body.touch #howGrid dt,body.touch #howGrid dd{display:inline}
+  body.touch #howGrid dt{margin-right:4px}
+  body.touch #howGo{margin-top:8px}
+}
 @media(max-height:500px){#howPanel h2{font-size:24px;margin:2px 0 8px}#howNew{padding:6px 10px;margin-bottom:8px}#howGo{margin-top:8px}}
 /* garage */
 #gui{position:fixed;inset:0;z-index:30;pointer-events:none}
@@ -870,8 +883,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="howPanel">
     <small>PORT MERIDIEN</small><h2 id="howTitle">How to play</h2>
     <div id="howNew"><h3>What's new</h3><ul>
-      <li><b>7 Dec</b>A new soundtrack: five tracks made for Port Meridien</li>
-      <li><b>7 Dec</b>Wardrobe 2.0: preview the new outfit pieces in the Wardrobe room</li>
+        <li><b>7 Dec</b>Five new tracks made for Port Meridien</li>
+        <li><b>7 Dec</b>Wardrobe 2.0 previews new outfit pieces</li>
       <li><b>5 Dec</b>On a phone, on foot: a stick to walk and drag anywhere to look</li>
       <li><b>5 Dec</b>The pistol aims only while you hold FIRE</li>
     </ul></div>

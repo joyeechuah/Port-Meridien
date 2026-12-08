@@ -64,6 +64,7 @@ test.describe("on a phone", () => {
       expect(m.top, `${size.width}px`).toBeGreaterThanOrEqual(0);
       expect(m.goBottom, `Continue on screen at ${size.width}x${size.height}`).toBeLessThanOrEqual(m.h);
       expect(m.overflowY).toBe("auto");
+      if (size.width === 390) expect(m.gridScroll, "all touch instructions fit at 390×844").toBeLessThanOrEqual(1);
     }
     await page.locator("#howGo").tap();
     await game.waitState("WARDROBE");
