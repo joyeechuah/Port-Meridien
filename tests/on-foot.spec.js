@@ -334,6 +334,35 @@ test.describe("on foot", () => {
 });
 
 test.describe("the character", () => {
+  // The figure leaned about the world's x axis, not its own: forward when facing +z, but sideways when running
+  // east or west and backwards facing -z (the owner saw it slant to the left as it ran)
+  test("leans into a run the way it faces, never to one side", async ({ game }) => {
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    await game.key("f");
+    const r = await game.eval(() => {
+      const T = __T,
+        F = T.FOOT,
+        G = F.m.G,
+        out = [];
+      const keep = { h: F.h, v: F.v, ph: F.ph };
+      for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 2.4]) {
+        Object.assign(F, { h, v: 5.5, ph: 0 });
+        T.footPlace(0);
+        G.updateMatrixWorld(true);
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(G.getWorldQuaternion(new THREE.Quaternion()));
+        out.push({ h, ahead: up.x * Math.sin(h) + up.z * Math.cos(h), side: up.x * Math.cos(h) - up.z * Math.sin(h) });
+      }
+      Object.assign(F, keep);
+      T.footPlace(0);
+      return out;
+    });
+    for (const p of r) {
+      expect(p.ahead, `facing ${p.h.toFixed(2)}`).toBeGreaterThan(0.04);
+      expect(Math.abs(p.side), `facing ${p.h.toFixed(2)}`).toBeLessThan(0.002);
+    }
+  });
   test("is a jointed figure of human height whose knees and elbows bend as it walks, and stand straight at rest", async ({ game }) => {
     await game.open();
     await game.driveOut();
