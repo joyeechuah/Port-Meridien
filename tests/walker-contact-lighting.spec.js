@@ -26,7 +26,9 @@ function walker(peds, footClear) {
     gasIn: () => input.gas, brakeIn: () => input.brake,
     updateTraffic: noop, jobTick: noop, footPlace: noop, gunFoot: noop,
     footPrompt: noop, audioUpd: noop, placeCarMesh: noop, showDamageSmoke: noop,
-    footCam: noop, drawMini: noop, skillDistance: noop, wantEvent: noop
+    footCam: noop, drawMini: noop, skillDistance: noop, wantEvent: noop,
+    footStep: () => 1, footDebug: noop, footViewYaw: () => 0, FOOT_TURN: 11,
+    footTurn: (a, b, max) => a + Math.max(-max, Math.min(max, b - a))
   });
   return { F, input, advance(frames) { for (let i=0; i<frames; i++) step(1/60); } };
 }

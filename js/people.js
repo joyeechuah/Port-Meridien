@@ -39,9 +39,39 @@ function updateHUD(dt){
 // in place of the car's physics, the car stays where it was left, and the camera follows the walker.
 // Controls are the driving ones: gas walks, brake steps back, steering turns, the handbrake (or Shift) runs.
 // stop: seconds left of braking to a stop before getting out (GET OUT pressed while the car was still rolling)
-const FOOT={on:false,x:0,z:0,y:0,h:0,v:0,ph:0,m:null,cy:0,car:[0,0],hudT:0,stop:0,cp:new THREE.Vector3(),cl:new THREE.Vector3()};
+const FOOT={on:false,x:0,z:0,y:0,h:0,v:0,ph:0,m:null,cy:0,car:[0,0],hudT:0,stop:0,cp:new THREE.Vector3(),cl:new THREE.Vector3(),boom:0};
 // exitMax: the fastest the car may be rolling as you get out. Up to stopMax, GET OUT stops the car for you first
 const FOOT_V={walk:1.9,run:5.4,back:1.2,turn:2.5,r:.35,reach:3.4,exitMax:6,stopMax:60};
+// on the stick you turn to face where it points by the shortest way round, at 630 degrees a second: quick, never a
+// snap (you used to face the new way in the same frame)
+const FOOT_TURN=11;
+// the camera on foot, behind you and looking past you at the road ahead: dist and height (m) from your feet, pivot the
+// chest height a lamp post or palm in between is measured from, pitch (rad) its look down, and how it follows you
+// round: settle (s) the time constant it eases in with, maxRate (rad/s) the fastest it ever turns (120 degrees a second)
+const FOOT_CAM={dist:3.8,height:1.9,pivot:1.5,pitch:-.07,ahead:8,settle:.4,maxRate:2.1};
+// the stride: hip to sole is 0.92 m. Each leg swings out at most 0.45 rad at a walk and 0.55 rad at a run, and the
+// hips drop as the legs part, so the foot on the ground stays on it
+const FOOT_LEG=.92,FOOT_STRIDE={walk:.45,run:.55};
+const footStride=v=>v<.05?0:Math.min(1,v/.8)*lerp(FOOT_STRIDE.walk,FOOT_STRIDE.run,clamp((v-FOOT_V.walk)/(FOOT_V.run-FOOT_V.walk),0,1));
+// one step's length at speed v: the stride cycle advances by it, so the planted foot doesn't skate
+const footStep=v=>Math.max(.3,2*FOOT_LEG*Math.sin(footStride(v)));
+const footTurn=(a,b,max)=>wrapA(a+clamp(wrapA(b-a),-max,max));
+// The lowest point of one shoe's sole in the walker's own space, for a leg swung by `leg`, its knee bent by `knee`
+// and the walker leaning by ax and rolling by az. footModel's shoe sits 0.475 m below the knee, its sole running
+// from 0.087 m behind to 0.185 m ahead; the heel or the toe dips below the ankle as the leg swings, which a
+// straight-leg hip drop missed (the soles sank up to 9 cm into the paving at a run)
+const FOOT_SOLE={below:.475,heel:-.087,toe:.185,knee:.44};
+function footSoleY(side,leg,knee,ax,az){
+  const x=side*.092;let lo=Infinity;
+  for(const z0 of [FOOT_SOLE.heel,FOOT_SOLE.toe]){
+    const yk=-FOOT_SOLE.below*Math.cos(knee)-z0*Math.sin(knee)-FOOT_SOLE.knee,zk=-FOOT_SOLE.below*Math.sin(knee)+z0*Math.cos(knee);
+    const y=yk*Math.cos(leg)-zk*Math.sin(leg)+FOOT_LEG,z=yk*Math.sin(leg)+zk*Math.cos(leg);
+    const yr=x*Math.sin(az)+y*Math.cos(az);
+    lo=Math.min(lo,yr*Math.cos(ax)-z*Math.sin(ax));
+  }
+  return lo;
+}
+const FOOT_SOLE_REST=footSoleY(1,0,0,0,0);
 // a simple figure, 1.76 m tall, standing on the group's origin and facing +z; legs and arms swing from hip and shoulder
 /* Faces: painted onto the front of the head, the eyes with whites, a coloured iris, a pupil and a catchlight, so a
    face reads as a person at phone size (built from tiny shapes it read as a mannequin: Jo Yee, 19 Nov). Stylized:
@@ -694,6 +724,7 @@ function footEnter(){
 // back in the driving seat (also when the car is moved from under you: map travel, back to road, the garage)
 function footEnd(){
   if(!FOOT.on)return;workCancel();talkClose();sitEnd();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;
+  if(FOOT_DEBUG.el)FOOT_DEBUG.el.style.display="none";
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
 // On foot the touch HUD swaps the driving pads for the stick and keeps contextual controls.
@@ -719,8 +750,8 @@ function footHud(on){
   show("bH",true);
 }
 const footStick=$("footStick"),footStickThumb=$("footStickThumb"),footLookSurface=$("c");
-/** @type {{stick: {id:number, angle:number, amount:number} | null, drag: {id:number, x:number, y:number} | null, yaw: number | null, pitch: number, walkTime: number}} */
-const FOOT_TOUCH={stick:null,drag:null,yaw:null,pitch:0,walkTime:0};
+/** @type {{stick: {id:number, angle:number, amount:number, x:number, y:number} | null, drag: {id:number, x:number, y:number} | null, yaw: number | null, pitch: number, walkTime: number, latch: number | null}} */
+const FOOT_TOUCH={stick:null,drag:null,yaw:null,pitch:0,walkTime:0,latch:null};
 const FOOT_STICK_DEAD=.16,FOOT_STICK_RUN=.82,FOOT_LOOK_DELAY=1.5;
 const footPanelOpen=()=>typeof WORK!=="undefined"&&WORK.panel||typeof partyOpen==="function"&&partyOpen();
 const footTouchAllowed=()=>isTouch&&state==="DRIVE"&&FOOT.on&&!locked&&!TALK.p&&!footPanelOpen()&&!pageZoomed;
@@ -735,7 +766,7 @@ function footLookEnd(){
   if(id!==undefined&&footLookSurface.hasPointerCapture(id))footLookSurface.releasePointerCapture(id);
 }
 function footTouchReset(){
-  footStickEnd();footLookEnd();FOOT_TOUCH.yaw=null;FOOT_TOUCH.pitch=FOOT_TOUCH.walkTime=0;
+  footStickEnd();footLookEnd();FOOT_TOUCH.yaw=FOOT_TOUCH.latch=null;FOOT_TOUCH.pitch=FOOT_TOUCH.walkTime=0;
 }
 function footStickMove(e){
   const stick=FOOT_TOUCH.stick;
@@ -745,13 +776,13 @@ function footStickMove(e){
   const x=(e.clientX-r.left-radius)/radius,y=(e.clientY-r.top-radius)/radius;
   const distance=Math.hypot(x,y),scale=r.width*.28/Math.max(1,distance);
   footStickThumb.style.transform=`translate(${x*scale}px,${y*scale}px)`;
-  stick.angle=Math.atan2(x,-y);
+  stick.angle=Math.atan2(x,-y);stick.x=x/Math.max(1,distance);stick.y=-y/Math.max(1,distance);
   stick.amount=Math.min(1,distance);
 }
 footStick.addEventListener("pointerdown",e=>{
   if(e.pointerType!=="touch"||FOOT_TOUCH.stick||!footTouchAllowed())return;
   e.preventDefault();try{footStick.setPointerCapture(e.pointerId)}catch(_){}
-  FOOT_TOUCH.stick={id:e.pointerId,angle:0,amount:0};
+  FOOT_TOUCH.stick={id:e.pointerId,angle:0,amount:0,x:0,y:0};
   footStick.classList.add("on");footStickMove(e);
 });
 footStick.addEventListener("pointermove",footStickMove);
@@ -779,13 +810,16 @@ for(const type of ["pointerup","pointercancel","lostpointercapture"]){
 function footPrompt(){const tg=TALK.p?null:footTarget();promptAct=tg?tg.a:null;show("prompt",!!tg);if(tg)$("promptTxt").textContent=tg.t}
 let footIdleT=0;
 function footPlace(dt,speed=Math.abs(FOOT.v)){
-  const m=FOOT.m,move=clamp(speed/.55,0,1),sw=Math.sin(FOOT.ph)*Math.min(.95,speed*.34);
+  // each leg swings out by footStride (at most 0.55 rad at a run) and the arms the other way. The swing used to grow
+  // with speed up to 0.95 rad each way: seen from the side, a run was a leap into the splits with both feet in the
+  // air and the hips held high (playtest 3)
+  const m=FOOT.m,move=clamp(speed/.55,0,1),sw=Math.sin(FOOT.ph)*footStride(speed);
   footIdleT+=dt;
   const breath=Math.sin(footIdleT*2.1)*(1-move);
   m.G.position.set(FOOT.x,FOOT.y,FOOT.z);m.G.rotation.y=FOOT.h;
   // keep soles planted flat on the paving when idle; breathe smoothly through the arms & elbows
   m.legs[0].rotation.x=sw;m.legs[1].rotation.x=-sw;
-  m.arms[0].rotation.x=-sw*.82+(1-move)*(.05+breath*.022);m.arms[1].rotation.x=sw*.82-(1-move)*(.04-breath*.022);
+  m.arms[0].rotation.x=-sw*1.1+(1-move)*(.05+breath*.022);m.arms[1].rotation.x=sw*1.1-(1-move)*(.04-breath*.022);
   m.arms[0].rotation.z=-.105-(1-move)*breath*.015;m.arms[1].rotation.z=.105+(1-move)*breath*.015;
   // each knee bends as its leg swings through, and the elbows bend more the faster you go
   const amp=Math.min(1,speed*.3),c=Math.cos(FOOT.ph);
@@ -793,9 +827,14 @@ function footPlace(dt,speed=Math.abs(FOOT.v)){
   m.knees[1].rotation.x=amp*(.06+Math.max(0,c)*1.15);
   m.elbows[0].rotation.x=-(.18+amp*.75)+(1-move)*(-.05+breath*.02);
   m.elbows[1].rotation.x=-(.18+amp*.75)+(1-move)*(-.09-breath*.02);
-  // a slight bob with each step (feet stay grounded when stopped)
+  // the hips rise and fall so the lower sole, heel or toe, stays on the ground as it does standing (they used to rise
+  // with each step instead, lifting both feet off it), so they rise and fall twice a stride
   if(CHAR_GLB.ready){m.G.rotation.z=0;m.G.rotation.x=0;charGlbUpdate(dt,speed)}
-  else{m.G.rotation.z=Math.sin(FOOT.ph)*amp*.028;m.G.rotation.x=amp*.065;m.G.position.y+=Math.abs(Math.cos(FOOT.ph))*Math.min(.05,speed*.012)}
+  else{
+    const ax=amp*.065,az=Math.sin(FOOT.ph)*amp*.028;m.G.rotation.z=az;m.G.rotation.x=ax;
+    const lo=Math.min(footSoleY(-1,sw,m.knees[0].rotation.x,ax,az),footSoleY(1,-sw,m.knees[1].rotation.x,ax,az));
+    m.G.position.y-=lo-FOOT_SOLE_REST;
+  }
 }
 // the lowest the on-foot camera may be at (x,z) to stay clear of the cars standing there (yours, the ones you left,
 // traffic): over a car, or within a metre of one, it rises above the roof. It used to swing down through your parked
@@ -811,19 +850,37 @@ function carClearY(x,z){
   for(const t of TRAFFIC)if(t.e)car(t.wx,t.wz,t.yaw,.95,t.c.len);
   return y;
 }
-// behind and above the walker, coming in closer when a wall or tree is in the way, and over a car standing there
-function footCam(dt,snap,holdYaw=false){
-  const follow=snap?1:1-Math.exp(-dt*5);
-  // A held stick uses the current view as its axes. Following the walker would make a sideways push
-  // turn the view as well. Drag-to-look still sets the yaw explicitly.
-  const yaw=FOOT_TOUCH.yaw??(holdYaw?FOOT.cy:FOOT.h);
-  FOOT.cy+=wrapA(yaw-FOOT.cy)*follow;
-  if(FOOT_TOUCH.yaw===null)FOOT_TOUCH.pitch*=1-follow;
+// how far back along the view the on-foot camera can sit before something thin comes between it and you: lamp posts,
+// palms, bollards and trees, as a 0.3 m sphere swept from you out to the camera. The boom check (js/screens.js
+// boomClear) passes over anything as thin as a lamp post, so running past one it could fill the screen (playtest 3)
+function footCamClear(px,pz,fx,fz,D){
+  for(let d=.9;d<=D+.01;d+=.3){const x=px-fx*d,z=pz-fz*d;let hit=false;
+    obstaclesNear(x,z,1,o=>{if(!hit&&o.c&&Math.hypot(x-o.x,z-o.z)<o.r+.3)hit=true});
+    if(hit)return Math.max(1.2,d-.45)}
+  return D;
+}
+// behind and above the walker, coming in closer when a wall, tree or lamp post is in the way, and over a car standing
+// there
+function footCam(dt,snap){
+  const follow=snap?1:1-Math.exp(-dt*5),manual=FOOT_TOUCH.yaw!==null;
+  // It follows you round: easing in behind where you face, settling in about a second and a half, never faster than
+  // FOOT_CAM.maxRate and never in a jump. The stick is latched to the view as you push it (footUpdate), so the view
+  // coming round doesn't change where you run. It used to hold still while the stick was held and swing round in a
+  // fifth of a second when you let go: running back you saw only your face, sideways you ran off the screen, and the
+  // view (and the map's N) lurched about with each push (playtest 3). A drag to look sets the view itself
+  if(snap)FOOT.cy+=wrapA((FOOT_TOUCH.yaw??FOOT.h)-FOOT.cy);
+  else if(manual)FOOT.cy+=wrapA(/** @type {number} */(FOOT_TOUCH.yaw)-FOOT.cy)*follow;
+  else{const r=FOOT_CAM.maxRate*dt;FOOT.cy+=clamp(wrapA(FOOT.h-FOOT.cy)*(1-Math.exp(-dt/FOOT_CAM.settle)),-r,r)}
+  if(!manual)FOOT_TOUCH.pitch*=1-follow;
   const fx=Math.sin(FOOT.cy),fz=Math.cos(FOOT.cy),p={x:FOOT.x,y:FOOT.y,z:FOOT.z};
   const l=houseLocal(p.x,p.z),edge=Math.max(Math.abs(l.x)-23.6,-l.z,l.z-30,0);
   // Across the driveway the same open doorway remains visible from either side.
-  const outside=clamp((edge-1)/4,0,1),back=3.9+(boomClear(p.x,p.z,fx,fz,3.9)-3.9)*outside;
-  const px=p.x-fx*back,pz=p.z-fz*back,base=p.y+2.05+(3.9-back)*.2+FOOT_TOUCH.pitch*back;
+  const outside=clamp((edge-1)/4,0,1),D=FOOT_CAM.dist;
+  // something thin in the way outdoors: in front of it at once, then back out gently once it's passed
+  const want=Math.min(D+(boomClear(p.x,p.z,fx,fz,D)-D)*outside,outside>0?footCamClear(p.x,p.z,fx,fz,D):D);
+  if(snap||!(FOOT.boom>0))FOOT.boom=want;else FOOT.boom+=(want-FOOT.boom)*(1-Math.exp(-dt*(want<FOOT.boom?30:2.5)));
+  const back=FOOT.boom;
+  const px=p.x-fx*back,pz=p.z-fz*back,base=p.y+FOOT_CAM.height+(D-back)*.2+FOOT_TOUCH.pitch*back;
   const ground=outside?Math.max(base,camFloor(px,pz,p)):base;
   const py=Math.max(base+(ground-base)*outside,carClearY(px,pz));
   const k=snap?1:1-Math.exp(-dt*10),eye=new V3(p.x,p.y+1.1,p.z);
@@ -834,7 +891,11 @@ function footCam(dt,snap,holdYaw=false){
     if(houseIn(p.x,p.z))FOOT.cp.z=HOUSE.z-clamp(houseLocal(FOOT.cp.x,FOOT.cp.z).x,-22.2,22.2);
     houseCam(eye,FOOT.cp);
   }
-  FOOT.cl.lerp(new V3(p.x+fx*2.3*outside,eye.y,p.z+fz*2.3*outside),k);
+  // Outdoors it looks past you along the view, a little down, so you stand in the lower middle of a tall phone screen
+  // with the road ahead above you (it looked down at a point 2.3 m ahead of your waist, and the near ground filled the
+  // screen). Indoors it looks at you, as before. A drag up or down tilts it
+  const lp=FOOT_CAM.pitch-FOOT_TOUCH.pitch,lc=Math.cos(lp)*FOOT_CAM.ahead,ly=FOOT.cp.y+Math.sin(lp)*FOOT_CAM.ahead;
+  FOOT.cl.lerp(new V3(lerp(p.x,FOOT.cp.x+fx*lc,outside),lerp(eye.y,ly,outside),lerp(p.z,FOOT.cp.z+fz*lc,outside)),k);
   camera.position.copy(FOOT.cp);camera.lookAt(FOOT.cl);
   camera.fov+=(60-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
 }
@@ -854,10 +915,15 @@ function footUpdate(dt){
   if(SIT.on&&!panel&&(go||Math.abs(steerIn())>.3))sitEnd();
   if(SIT.on&&!document.hidden)sitTick(dt);   // movement and danger interrupt the final fraction of a rest interval too
   const still=TALK.p||SIT.on||panel,want=still?0:go>0?(run?FOOT_V.run:FOOT_V.walk):go<0?-FOOT_V.back:0;
-  const stickHeading=stick&&!still?wrapA(footViewYaw()-stick.angle):null;
+  // The stick's directions are the view's as it was when you pushed it: latched until you let go or come back to the
+  // middle, so the view easing round behind you doesn't turn you as you run (without the latch each push sent the view
+  // and you round together). A drag to look moves both
+  if(!stick)FOOT_TOUCH.latch=null;
+  else if(FOOT_TOUCH.latch===null||FOOT_TOUCH.yaw!==null)FOOT_TOUCH.latch=footViewYaw();
+  const stickHeading=stick&&!still?wrapA((FOOT_TOUCH.latch??footViewYaw())-stick.angle):null;
   if(stickHeading!==null)FOOT.v=Math.max(0,FOOT.v);
   FOOT.v+=clamp(want-FOOT.v,-18*dt,12*dt);
-  if(stickHeading!==null)FOOT.h=stickHeading;
+  if(stickHeading!==null)FOOT.h=footTurn(FOOT.h,stickHeading,FOOT_TURN*dt);
   else if(!still)FOOT.h=wrapA(FOOT.h-steerIn()*FOOT_V.turn*dt);
   let strideSpeed=0;
   if(SIT.on)FOOT.v=0;
@@ -887,7 +953,7 @@ function footUpdate(dt){
   // Plant the feet immediately on a raised surface. Ease down when leaving it.
   const g=footGround(FOOT.x,FOOT.z,FOOT.y);
   FOOT.y=Math.max(g,FOOT.y+(g-FOOT.y)*Math.min(1,dt*14));
-  FOOT.ph+=strideSpeed*dt*3.1;if(strideSpeed<.05)FOOT.ph+=(Math.round(FOOT.ph/Math.PI)*Math.PI-FOOT.ph)*Math.min(1,dt*10);
+  FOOT.ph+=strideSpeed*dt*Math.PI/footStep(strideSpeed);if(strideSpeed<.05)FOOT.ph+=(Math.round(FOOT.ph/Math.PI)*Math.PI-FOOT.ph)*Math.min(1,dt*10);
   if(SIT.on)sitPose(dt);else footPlace(dt,strideSpeed);
   gunFoot(dt,stickHeading!==null);
   footPrompt();
@@ -900,7 +966,8 @@ function footUpdate(dt){
     FOOT_TOUCH.walkTime=strideSpeed>.05?FOOT_TOUCH.walkTime+dt:0;
     if(FOOT_TOUCH.walkTime>=FOOT_LOOK_DELAY)FOOT_TOUCH.yaw=null;
   }
-  placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);footCam(dt,false,stickHeading!==null);if(typeof updateGPS==="function")updateGPS(dt);drawMini();
+  placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);footCam(dt,false);if(typeof updateGPS==="function")updateGPS(dt);drawMini();
+  footDebug(dt);
 }
 /* ================================================================ POLICE
    Two patrol cars drive with the traffic. Commit a crime where one of them can see it and you are wanted: one star,
@@ -1272,20 +1339,52 @@ function copSiren(dt){
    Health is yours only: 100, back to 50 slowly when nothing hurts you for 6 s, full at the house; at 0 you are
    knocked out and wake at home, 10% of your credits poorer (at most 5,000). The VIOLENCE setting: LOW nobody falls,
    STANDARD people fall, STRONG hits leave a red mark that fades. */
-const GUN={max:48,ammo:0,cool:0,range:40,cone:.6,dmg:12,lock:null,flashT:0,m:null,flash:null,ring:null,sparks:[],marks:[],aimT:0,hudT:0};
+const GUN={max:48,ammo:0,cool:0,range:40,cone:.6,dmg:12,lock:null,flashT:0,m:null,flash:null,ring:null,sparks:[],marks:[],aimT:0,hudT:0,
+  tracer:null,tracerT:0,ray:null};
+// the pistol in the right hand: where the grip sits (from the elbow, down the forearm) and how it is turned there. The
+// model's barrel runs along its +z with the slide on top (+y); turned a quarter round x, the barrel runs on along the
+// forearm out of the fist and the slide faces the way the arm does. Unturned, the barrel stood square to the arm: it
+// pointed up or down as the arm swung, and straight up when aiming (playtest 3). Tune these, not the model
+const GUN_GRIP_OFFSET=new V3(0,-.3,.03),GUN_GRIP_ROTATION=new THREE.Euler(Math.PI/2,0,0);
+// a low-poly pistol 0.19 m long, drawn a quarter larger than life so it reads as one on a phone; the muzzle in its own
+// coordinates (before GUN_SCALE)
+const GUN_SCALE=1.25,GUN_MUZZLE=new V3(0,.047,.16);
+// slide and barrel, a grip raked back 17 degrees, a trigger and its guard, and sights; the slide a lighter grey so its
+// outline shows against a dark road (it was two black blocks, read as a phone or a radio)
+function pistolModel(){
+  const dark=new THREE.MeshStandardMaterial({color:0x1d1f22,roughness:.55,metalness:.35}),
+    light=new THREE.MeshStandardMaterial({color:0x5f646b,roughness:.4,metalness:.55});
+  const G=new THREE.Group(),inner=new THREE.Group();inner.scale.setScalar(GUN_SCALE);G.add(inner);
+  const box=(mat,w,h,l,x,y,z,rx=0)=>{const b=new THREE.Mesh(GEO.box,mat);b.scale.set(w,h,l);b.position.set(x,y,z);b.rotation.x=rx;inner.add(b)};
+  box(light,.03,.03,.19,0,.047,.065);        // slide
+  box(dark,.026,.02,.15,0,.024,.07);           // frame
+  box(dark,.028,.105,.042,0,-.03,0,.3);        // grip, raked back
+  box(dark,.007,.006,.05,0,-.004,.055);        // trigger guard
+  box(dark,.007,.03,.006,0,.008,.08);
+  box(dark,.005,.016,.005,0,.008,.05,-.25);    // trigger
+  box(dark,.008,.008,.012,0,.066,.15);         // sights
+  box(dark,.02,.008,.01,0,.066,-.022);
+  const bore=new THREE.Mesh(new THREE.CylinderGeometry(.0075,.0075,.012,8),dark);bore.rotation.x=Math.PI/2;bore.position.set(0,.047,.158);inner.add(bore);
+  return G;
+}
+const gunMuzzleAt=()=>{GUN.m.updateMatrixWorld(true);return GUN.m.localToWorld(GUN_MUZZLE.clone().multiplyScalar(GUN_SCALE))};
 const FOOT_AIM_RELEASE=.5;
 const HEALTH={hp:100,max:100,calm:99,hurtT:0};
 function initGun(){
   // the pistol in the right hand (the walker's right is its arm on the -x side), a flash at the muzzle, a ring
   // over the locked target, and small pools of sparks and marks: all made now, so the graphics card has them ready
-  const m=footModel(),gm=new THREE.MeshStandardMaterial({color:0x1d1f22,roughness:.5,metalness:.4});
-  GUN.m=new THREE.Group();const b=new THREE.Mesh(GEO.box,gm);b.scale.set(.045,.11,.2);b.position.set(0,-.02,.06);GUN.m.add(b);
-  const g2=new THREE.Mesh(GEO.box,gm);g2.scale.set(.04,.12,.05);g2.position.set(0,-.09,0);g2.rotation.x=.3;GUN.m.add(g2);
+  const m=footModel();GUN.m=pistolModel();
   // in the scene, not in the walker's figure, following the right forearm each frame (as part of the figure it
   // changed the figure's size and shape)
-  GUN.m.visible=false;scene.add(GUN.m);GUN.hand=new THREE.Object3D();GUN.hand.position.set(0,-.27,.04);m.elbows[0].add(GUN.hand);
+  GUN.m.visible=false;scene.add(GUN.m);GUN.hand=new THREE.Object3D();GUN.hand.position.copy(GUN_GRIP_OFFSET);GUN.hand.rotation.copy(GUN_GRIP_ROTATION);m.elbows[0].add(GUN.hand);
   const hot=new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending});
-  GUN.flash=new THREE.Mesh(GEO.ball,hot);GUN.flash.scale.setScalar(.09);GUN.flash.position.set(0,-.02,.2);GUN.m.add(GUN.flash);GUN.flash.visible=false;
+  GUN.flash=new THREE.Mesh(GEO.ball,hot);GUN.flash.scale.setScalar(.09);GUN.flash.position.copy(GUN_MUZZLE).multiplyScalar(GUN_SCALE);GUN.m.add(GUN.flash);GUN.flash.visible=false;
+  // each shot on foot: a streak from the muzzle to where it lands, for a twentieth of a second
+  const line=(pts,color,op)=>{const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));
+    const l=new THREE.Line(g,new THREE.LineBasicMaterial({color,transparent:true,opacity:op,depthWrite:false}));l.frustumCulled=false;l.visible=false;return l};
+  GUN.tracer=line([0,0,0,0,0,1],0xffe2a0,.85);scene.add(GUN.tracer);
+  // ?debug: a short red line out of the barrel, to see which way it points
+  if(FOOT_DEBUG.on){const mz=GUN_MUZZLE.clone().multiplyScalar(GUN_SCALE);GUN.ray=line([mz.x,mz.y,mz.z,mz.x,mz.y,mz.z+1.2],0xff2a2a,1);GUN.m.add(GUN.ray)}
   GUN.ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.05,6,24),new THREE.MeshBasicMaterial({color:0xe2483d,transparent:true,opacity:.85,depthWrite:false}));
   GUN.ring.rotation.x=Math.PI/2;GUN.ring.visible=false;scene.add(GUN.ring);
   for(let i=0;i<6;i++){const k=new THREE.Mesh(GEO.ball,hot.clone());k.scale.setScalar(.18);k.visible=false;scene.add(k);GUN.sparks.push({m:k,t:0})}
@@ -1331,6 +1430,11 @@ function gunPick(){
   return best;
 }
 function gunSpark(x,y,z){const s=GUN.sparks.find(s=>s.t<=0)||GUN.sparks[0];s.t=.12;s.m.position.set(x,y,z);s.m.visible=true}
+// on foot, the shot's streak from the pistol's muzzle to (x,y,z); none with FLASHES OFF
+function gunTracer(x,y,z){
+  if(!FOOT.on||!save.flash||!GUN.tracer||!GUN.m||!GUN.m.visible)return;
+  const a=GUN.tracer.geometry.attributes.position,mz=gunMuzzleAt();a.setXYZ(0,mz.x,mz.y,mz.z);a.setXYZ(1,x,y,z);a.needsUpdate=true;GUN.tracer.visible=true;GUN.tracerT=.05;
+}
 // a flash at a gun's muzzle: none with FLASHES OFF (Codex's review of #35: police and car shots still flashed).
 // Where a shot lands still shows; nothing else about the shot changes
 function gunMuzzle(x,y,z){if(save.flash)gunSpark(x,y,z)}
@@ -1343,9 +1447,9 @@ function gunFire(){
   GUN.ammo--;GUN.cool=.32;GUN.flashT=.06;gunSound();
   const F=gunFrom(),q=GUN.lock;
   if(!FOOT.on)gunMuzzle(F.x,F.y,F.z);   // from the car: the flash at the bonnet
-  if(!q){const x=F.x+Math.sin(F.h)*25,z=F.z+Math.cos(F.h)*25;gunSpark(x,footGround(x,z)+.2,z);crime("fire",F.x,F.z);return true}
-  const by=q.k==="car"||q.k==="cop"?surfH(q.x,q.z):q.o.y;
-  gunSpark(q.x,by+q.y+(q.k==="car"||q.k==="cop"?0:.1),q.z);
+  if(!q){const x=F.x+Math.sin(F.h)*25,z=F.z+Math.cos(F.h)*25,y=footGround(x,z)+.2;gunSpark(x,y,z);gunTracer(x,F.y,z);crime("fire",F.x,F.z);return true}
+  const by=q.k==="car"||q.k==="cop"?surfH(q.x,q.z):q.o.y,hy=by+q.y+(q.k==="car"||q.k==="cop"?0:.1);
+  gunSpark(q.x,hy,q.z);gunTracer(q.x,hy,q.z);
   // a hit counts where the police can see it happen, or see you fire (Codex's review of #31: a patrol beside you
   // could watch you shoot someone 40 m away and do nothing). One crime either way, never two
   const seen=(k,x,z)=>{if(!copSees(x,z)&&copSees(F.x,F.z))crime(k,F.x,F.z);else crime(k,x,z)};
@@ -1359,7 +1463,7 @@ function gunFire(){
 }
 // in the car, every frame: the lock ahead and firing (the pistol itself isn't seen). Not in a race or a test drive
 function gunCar(dt){
-  const on=save.armed&&!ev&&!testDrive;GUN.cool-=dt;GUN.flashT-=dt;GUN.m.visible=false;GUN.flash.visible=false;
+  const on=save.armed&&!ev&&!testDrive;GUN.cool-=dt;GUN.flashT-=dt;GUN.m.visible=false;GUN.flash.visible=false;if(GUN.tracer)GUN.tracer.visible=false;
   GUN.lock=on?gunPick():null;
   if(on&&gunWant()&&GUN.cool<=0)gunFire();
   const q=GUN.lock;GUN.ring.visible=!!q;if(q){GUN.ring.position.set(q.x,footGround(q.x,q.z)+(q.k==="car"||q.k==="cop"?2.1:2.05),q.z);GUN.ring.rotation.z+=dt*2}
@@ -1367,6 +1471,7 @@ function gunCar(dt){
 // on foot, every frame: the pistol in your hand, the lock, firing, the right arm raised to aim
 function gunFoot(dt,followStick=false){
   const on=save.armed&&FOOT.on;GUN.m.visible=on;GUN.cool-=dt;GUN.flashT-=dt;GUN.flash.visible=GUN.flashT>0&&save.flash;
+  GUN.tracerT-=dt;if(GUN.tracer)GUN.tracer.visible=on&&GUN.tracerT>0;
   // talking or sitting on a bench (js/life.js) holds the pistol: no aim and no fire, and a fire button still held at
   // goodbye (or on getting up) waits to be let go
   const talking=!!TALK.p||SIT.on||WORK.panel,want=gunWant();
@@ -1375,7 +1480,6 @@ function gunFoot(dt,followStick=false){
   GUN.aimT=canAim?(holdingFire?FOOT_AIM_RELEASE:Math.max(0,GUN.aimT-dt)):0;
   const aiming=GUN.aimT>0;
   GUN.lock=aiming?gunPick():null;
-  if(holdingFire&&GUN.cool<=0)gunFire();
   const q=GUN.lock;GUN.ring.visible=!!q;if(q){const by=q.k==="car"||q.k==="cop"?surfH(q.x,q.z):q.o.y;GUN.ring.position.set(q.x,by+(q.k==="car"||q.k==="cop"?2.1:2.05),q.z);GUN.ring.rotation.z+=dt*2}
   const m=FOOT.m,arm=m?.arms[0];
   if(arm)arm.rotation.y=0;
@@ -1396,12 +1500,33 @@ function gunFoot(dt,followStick=false){
         shoulder.quaternion.premultiply(CHAR_AIM_YAW_Q.setFromAxisAngle(up,armYaw));
       }
       if(forearmR&&CHAR_GLB.restQ.forearmR)forearmR.quaternion.copy(CHAR_GLB.restQ.forearmR).multiply(CHAR_AIM_FORE_Q);
-    }else{arm.rotation.set(-1.45,armYaw,arm.rotation.z,"YXZ");m.elbows[0].rotation.x=-.05}
+    }else{arm.rotation.set(-1.52,armYaw,0,"YXZ");m.elbows[0].rotation.x=0}   // straight out, the barrel along it
     // With the stick engaged only the arm aims. Keyboard and controller keep the original body turn.
     if(q&&!followStick)FOOT.h+=yaw*Math.min(1,dt*6);
     m.G.rotation.y=FOOT.h;
+  }else if(on&&arm&&!CHAR_GLB.ready){
+    // carried, not aimed: the gun arm hangs relaxed and swings a little, the elbow bent so the barrel points at the
+    // ground ahead of your feet. It swung through the whole run with the other arm, the barrel waving up and down
+    arm.rotation.x*=.3;arm.rotation.z=-.16;m.elbows[0].rotation.x=-.45;
   }
   if(on)gunSyncTransform();
+  // fired once the arm is up this frame, so even the first shot leaves from the muzzle where it is aimed
+  if(holdingFire&&GUN.cool<=0)gunFire();
+}
+// ?debug in the address: on foot, a panel with the stick (x right, y up), the latched stick direction, the view's yaw,
+// your heading, whether you're aiming and the camera's distance; and a short red line out of the pistol's barrel
+const FOOT_DEBUG={on:/[?&]debug\b/.test(location.search),el:/** @type {HTMLElement|null} */(null),t:0};
+function footDebug(dt){
+  if(!FOOT_DEBUG.on)return;
+  if(GUN.ray)GUN.ray.visible=!!GUN.m&&GUN.m.visible;
+  if((FOOT_DEBUG.t-=dt)>0)return;FOOT_DEBUG.t=.1;
+  if(!FOOT_DEBUG.el){const d=document.createElement("div");d.id="footDebug";
+    d.style.cssText="position:fixed;left:8px;top:42%;z-index:99;pointer-events:none;background:rgba(0,0,0,.72);color:#fff;font:600 11px/1.4 ui-monospace,monospace;padding:4px 7px;border-radius:4px;white-space:pre";
+    document.body.appendChild(d);FOOT_DEBUG.el=d}
+  const deg=a=>a===null||a===undefined?"-":Math.round(wrapA(a)*180/Math.PI)+"°",s=FOOT_TOUCH.stick;
+  FOOT_DEBUG.el.style.display="";
+  FOOT_DEBUG.el.textContent="stick x "+(s?s.x.toFixed(2):"-")+" y "+(s?s.y.toFixed(2):"-")+"\ninput yaw "+deg(FOOT_TOUCH.latch)+
+    "\ncamera yaw "+deg(FOOT.cy)+"\nyou "+deg(FOOT.h)+"\naiming "+(GUN.aimT>0?"yes":"no")+"\ncamera "+FOOT.boom.toFixed(2)+" m back";
 }
 // First-aid kits at four fixed places: walk or drive over one for +50 health (up to 100). Each comes back 2 minutes
 // after it is taken; a kit isn't taken at full health. Shown on the minimap within 150 m

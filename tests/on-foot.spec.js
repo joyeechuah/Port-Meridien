@@ -460,7 +460,10 @@ for (const [orientation, viewport] of Object.entries({
         const x = F.x, z = F.z;
         point("pointerdown", 0);
         point("pointermove", 0.5);
-        step(18);
+        step(12);
+        // facing the stick by now: it turns at 630 degrees a second, a quarter turn in about 9 frames
+        const settled = { x: F.x, z: F.z };
+        step(6);
         const walked = [(F.x - x) * right.x + (F.z - z) * right.z, F.v];
         const afterWalk = { x: F.x, z: F.z };
         // Tilt the view with a second finger while the stick is held.
@@ -469,7 +472,7 @@ for (const [orientation, viewport] of Object.entries({
         point("pointermove", 1, 0.22);
         step(24);
         const ran = [(F.x - x) * right.x + (F.z - z) * right.z, F.v];
-        const turn = Math.atan2(F.x - afterWalk.x, F.z - afterWalk.z) - Math.atan2(afterWalk.x - x, afterWalk.z - z);
+        const turn = Math.atan2(F.x - afterWalk.x, F.z - afterWalk.z) - Math.atan2(afterWalk.x - settled.x, afterWalk.z - settled.z);
         const changedBearing = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
         pitch("pointerup", 32);
         point("pointercancel", 1);
@@ -490,7 +493,10 @@ for (const [orientation, viewport] of Object.entries({
 test.describe("on-foot camera touch gestures", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
-  test("holding right, back or left stays camera-relative, including through a full stick circle", async ({ game, page }) => {
+  // Playtest 3: the view used to hold still while the stick was held, so running back showed only your face and running
+  // sideways took you off the screen. Now the stick's directions are the view's as you push it (latched), you turn to
+  // face that way at up to 630 degrees a second, and the view comes round behind you at no more than 120 a second
+  test("holding up, right, back or left runs that way on screen, and the view comes round behind without a jump", async ({ game, page }) => {
     await parked(game);
     await page.locator("#chFoot").tap();
     const result = await game.eval(() => {
@@ -512,27 +518,43 @@ test.describe("on-foot camera touch gestures", () => {
       };
       const delta = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
       const forward = new THREE.Vector3();
+      // error: the step's bearing against the stick's direction in the view as it was when pushed (pressYaw), or the
+      // view now (null, while dragging to look)
+      let pressYaw = null;
       const measure = (angle) => {
-        const { x, z, h } = F;
+        const { x, z, h, cy } = F;
         camera.getWorldDirection(forward);
+        const view = pressYaw ?? Math.atan2(forward.x, forward.z);
         driveUpdate(1 / 60);
         return {
           distance: Math.hypot(F.x - x, F.z - z),
-          error: delta(Math.atan2(forward.x, forward.z) - Math.atan2(F.x - x, F.z - z), angle),
+          error: delta(view - Math.atan2(F.x - x, F.z - z), angle),
           bodyTurn: delta(F.h, h),
+          viewTurn: delta(F.cy, cy),
         };
       };
-      const holds = [Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
-        reset();
+      const press = (angle) => {
+        camera.getWorldDirection(forward);
+        pressYaw = Math.atan2(forward.x, forward.z);
         send("pointerdown", angle);
+      };
+      const holds = [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
+        reset();
+        press(angle);
         const samples = Array.from({ length: 180 }, () => measure(angle));
         send("pointerup", angle);
-        return { angle, distance: samples.reduce((total, p) => total + p.distance, 0), error: Math.max(...samples.map(p => p.error)) };
+        // once turned to face the stick (a half turn takes under 0.3 s), every step goes its way
+        const settled = samples.slice(21);
+        return {
+          angle, distance: samples.reduce((total, p) => total + p.distance, 0), error: Math.max(...settled.map(p => p.error)),
+          bodyTurn: Math.max(...samples.map(p => p.bodyTurn)), viewTurn: Math.max(...samples.map(p => p.viewTurn)),
+          behind: delta(F.cy, F.h),
+        };
       });
 
       reset();
-      send("pointerdown", 0);
-      measure(0);
+      press(0);
+      for (let i = 0; i < 4; i++) measure(0);
       const circle = Array.from({ length: 36 }, (_, i) => {
         const angle = (i + 1) * Math.PI / 18;
         send("pointermove", angle);
@@ -541,6 +563,7 @@ test.describe("on-foot camera touch gestures", () => {
       send("pointerup", 0);
 
       reset();
+      pressYaw = null;
       const right = Math.PI / 2, canvas = document.getElementById("c");
       const look = (type, x) => canvas.dispatchEvent(new PointerEvent(type, {
         pointerType: "touch", pointerId: 63, clientX: x, clientY: 165, bubbles: true, cancelable: true,
@@ -555,9 +578,14 @@ test.describe("on-foot camera touch gestures", () => {
       send("pointerup", right);
       return { holds, circle, dualTouch, lookYaw: delta(F.cy, originalYaw) };
     });
-    for (const { angle, distance, error } of result.holds) {
+    for (const { angle, distance, error, bodyTurn, viewTurn, behind } of result.holds) {
       expect(distance, `distance at angle ${angle}`).toBeGreaterThan(12);
       expect(error, `screen-relative error at angle ${angle}`).toBeLessThan(Math.PI / 9);
+      // turning: quick but never a snap (630 degrees a second); the view: never faster than 120 degrees a second
+      expect(bodyTurn, `turn in one frame at angle ${angle}`).toBeLessThanOrEqual(11 / 60 + 1e-6);
+      expect(viewTurn, `view turn in one frame at angle ${angle}`).toBeLessThanOrEqual(2.1 / 60 + 1e-6);
+      // after 3 s the view is behind you
+      expect(behind, `view behind you after 3 s at angle ${angle}`).toBeLessThan(0.1);
     }
     expect(Math.max(...result.circle.map(point => point.error))).toBeLessThan(Math.PI / 9);
     expect(Math.max(...result.circle.map(point => point.bodyTurn))).toBeLessThan(Math.PI / 6);
@@ -596,9 +624,11 @@ test.describe("on-foot camera touch gestures", () => {
           const arm = forearmR.getWorldPosition(new THREE.Vector3()).sub(upperArmR.getWorldPosition(new THREE.Vector3()));
           return Math.atan2(arm.x, arm.z);
         };
-        const { x, z } = F;
         const ammo = GUN.ammo;
         send("pointerdown");
+        // turned to face the stick first (a quarter turn at 630 degrees a second)
+        for (let i = 0; i < 12; i++) driveUpdate(1 / 60);
+        const { x, z } = F;
         setFire(true);
         for (let i = 0; i < 30; i++) driveUpdate(1 / 60);
         const offset = F.m.G.rotation.y - Math.atan2(F.x - x, F.z - z);
@@ -768,7 +798,7 @@ test.describe("on-foot camera touch gestures", () => {
     }
   });
 
-  test("a right drag orbits while stationary and releases the view after walking and letting go of the stick", async ({ game, page }) => {
+  test("a right drag orbits while stationary, holds for 1.5 s of walking, then eases back behind you", async ({ game, page }) => {
     await parked(game);
     await page.locator("#chFoot").tap();
     const result = await game.eval(() => {
@@ -815,7 +845,9 @@ test.describe("on-foot camera touch gestures", () => {
     expect(result.turn).toBeLessThan(0.02);
     expect(result.idleDrift).toBeLessThan(0.03);
     expect(result.beforeReturn).toBeLessThan(0.03);
-    expect(result.heldYaw).toBeLessThan(0.03);
+    // 17 frames after the look was let go (1.5 s of walking), the view is coming back round, at no more than 120 a second
+    expect(result.heldYaw).toBeGreaterThan(0.1);
+    expect(result.heldYaw).toBeLessThanOrEqual((2.1 * 17) / 60 + 0.01);
     expect(result.heldPitch).toBeGreaterThan(0.2);
     expect(result.returningPitch).toBeLessThan(result.heldPitch - 0.05);
     expect(result.startedOffCenter).toBeGreaterThan(0.9);
