@@ -552,12 +552,20 @@ function startArrival(){
   prepareDrive();
   const x=680,road=nearestRoadGlobal(x,avenueZ(x),true);
   placeOnRoad(road,road.dx>=0?1:-1);placeCarMesh(0);
-  arrivalTime=0;arrivalSince=null;setState("ARRIVAL");syncArrivalClock();arrivalCamera(0);show("arrival",true);
+  arrivalTime=0;arrivalSince=null;howOpen=false;show("howto",false);setState("ARRIVAL");syncArrivalClock();arrivalCamera(0);show("arrival",true);
   if(!clOverlayOpen())$("arrivalSkip").focus({preventScroll:true});
 }
+// The flyover ends (or is skipped) on How to play (index.html #howto), shown after every opening over the street where
+// the flyover stops. Continue goes on into the Wardrobe room. The state stays ARRIVAL until then.
+let howOpen=false;
 function finishArrival(){
-  if(state!=="ARRIVAL"||tabIdle||clOverlayOpen())return;
-  show("arrival",false);clearInput();setState("WARDROBE");show("wardrobe",true);
+  if(state!=="ARRIVAL"||howOpen||tabIdle||clOverlayOpen())return;
+  howOpen=true;show("arrival",false);clearInput();arrivalCamera(7.6);show("howto",true);
+  $("howGrid").scrollTop=0;$("howGo").focus({preventScroll:true});
+}
+function leaveHowTo(){
+  if(state!=="ARRIVAL"||!howOpen||tabIdle||clOverlayOpen())return;
+  howOpen=false;show("howto",false);clearInput();setState("WARDROBE");show("wardrobe",true);
   openFitting();
 }
 let fittingScene,fittingCamera,lookIndex=0,backView=false,wardYaw=.24,wardTargetYaw=.24,wardZoom=1,wardTargetZoom=1,wardFocusY=.87,wardTargetFocusY=.87,wardBreathT=0;
@@ -646,6 +654,7 @@ function wearOutfit(){
   fittingScene=fittingCamera=null;show("wardrobe",false);clearInput();snapCam();updateCam(1);beginFreeRide();
 }
 $("arrivalSkip").onclick=finishArrival;
+$("howGo").onclick=leaveHowTo;
 $("wardTurn").onclick=()=>{backView=!backView;wardTargetYaw+=Math.PI;if(matchMedia("(prefers-reduced-motion:reduce)").matches)wardYaw=wardTargetYaw};
 $("wardWear").onclick=wearOutfit;
 for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))/** @type {HTMLButtonElement} */(b).onclick=()=>setWardView(b.getAttribute("data-zoom"));
@@ -1289,6 +1298,8 @@ addEventListener("keydown",e=>{
   // a focused slider keeps its own arrow, Home, End and Page keys (they moved the photo camera and the slider stood still)
   if(tg&&tg.tagName==="INPUT"&&tg.type==="range"&&/^(arrow(up|down|left|right)|home|end|pageup|pagedown)$/.test(k))return;
   if(workKey(e,k))return;
+  // How to play: Enter or Escape goes on to the Wardrobe; Space presses the focused button or scrolls the page
+  if(state==="ARRIVAL"&&howOpen){if(k==="enter"||k==="escape"){e.preventDefault();if(!e.repeat)leaveHowTo()}return}
   if(state==="ARRIVAL"){if(["escape","enter"," "].includes(k)){e.preventDefault();if(!e.repeat)finishArrival()}return}
   if(state==="WARDROBE"){
     if(wardDraft){if(k==="escape"&&!e.repeat){e.preventDefault();wardDraftClose()}return}

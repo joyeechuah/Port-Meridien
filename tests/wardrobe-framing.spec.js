@@ -7,6 +7,7 @@ for (const [width, height] of [[392, 731], [844, 390]]) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await game.open({ autostart: false, render: true });
       await page.locator("#lstart").click({ timeout: 180000 });
+      await page.locator("#howGo").click();   // How to play comes after every opening flyover
       await page.getByRole("button", {name: /Night shift/}).click();
       await page.locator("#wardTurn").click();
       await game.frames(2);

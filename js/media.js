@@ -267,6 +267,7 @@ function musicWant(){
   // skips the camera, not the music), and the lounge follows it
   if(state==="WARDROBE"&&revealPlaying())return ["reveal",1];
   if(state==="GARAGE"||state==="WARDROBE"||state==="LOAD"||state==="DEALER")return ["lounge",1];
+  if(state==="ARRIVAL"&&howOpen)return revealPlaying()?["reveal",1]:["lounge",1];   // How to play: the cue plays on, then the garage music
   if(state==="ARRIVAL")return arrivalSince!==null&&!matchMedia("(prefers-reduced-motion: reduce)").matches?["reveal",1]:[null,0];
   if(state==="EXIT")return ["coast",.8];
   const road=ev?"race":WANTED.lvl?"chase":"coast";

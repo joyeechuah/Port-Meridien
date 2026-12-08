@@ -38,6 +38,8 @@ test("holding Play keeps the intro open and keyboard focus follows the controlle
   await page.keyboard.up("Enter");
   await expect(page.locator("#arrival")).toBeVisible();
   await page.keyboard.press("Enter");
+  await expect(page.locator("#howto")).toBeVisible();
+  await page.keyboard.press("Enter");
   await game.waitState("WARDROBE");
   await game.eval(() => {
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));

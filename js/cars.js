@@ -1095,7 +1095,7 @@ function pollPad(){
   const inputState=state;
   // (the pause menu's scroll clock starts again on each visit: it kept the last one's time, and the first move jumped)
   if(state!=="PAUSE")GP.t=0;
-  if(state==="ARRIVAL"){if(hit(0)||hit(1)||hit(9))finishArrival();return}
+  if(state==="ARRIVAL"){if(hit(0)||hit(1)||hit(9)){if(howOpen)leaveHowTo();else finishArrival()}return}
   else if(state==="WARDROBE"){
     if(hit(14)||hit(12))moveLook(-1);
     else if(hit(15)||hit(13))moveLook(1);
