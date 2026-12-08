@@ -176,3 +176,19 @@ test("friendships, wants and aspirations keep their limits, and the same save co
   await game.reload();
   expect(await read()).toEqual(first);
 });
+
+// 5B: an appearance this browser committed (js/core.js commitChar2Appearance) comes back as the game loads, after an
+// older tab wrote a newer save without it, and a commit the tab closed in the middle of is dropped
+test("loading recovers the committed appearance from its mirror and drops an unfinished commit", async ({ game, page }) => {
+  const look = (shirt) => ({ v: 1, body: "fem", shirt, outfit: { hair: "crop", top: "default", outer: "none", bottom: "default", shoes: "loafers" },
+    colors: { hair: "espresso", top: "default", outer: "olive", bottom: "navy", shoes: "espresso" } });
+  await game.seed({ v: 3, gen: 7, outfit: "stripe", cr: 345678, owned: ["golf"], char2: look("dark"), char2Receipt: { owner: "guest", rev: 2, id: "unfinished" } });
+  await page.evaluate((m) => localStorage.setItem("port-meridien-char2:guest", JSON.stringify(m)),
+    { v: 1, owner: "guest", rev: 1, char2: look("coral"), pending: { id: "unfinished", base: 1, rev: 2, char2: look("dark") }, lastCommittedAtMs: 5 });
+  await game.open();
+  expect(await game.eval(() => [__T.save.char2.shirt, __T.save.cr, "char2Receipt" in __T.save])).toEqual(["coral", 345678, false]);
+  const mirror = await page.evaluate(() => JSON.parse(localStorage.getItem("port-meridien-char2:guest")));
+  expect(mirror).toMatchObject({ rev: 1, pending: null });
+  expect(mirror.char2.shirt).toBe("coral");
+  expect(game.errors).toEqual([]);
+});

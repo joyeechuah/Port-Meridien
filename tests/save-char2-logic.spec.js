@@ -23,7 +23,7 @@ const appearance = {
 const future = { extras: { note: "coast 🌊", pieces: [3, true, null] }, v: 9, body: "new-body", outfit: { hair: "unknown-hair" } };
 
 function game(raw = null, withoutHasOwn = false) {
-  const storage = { disk: raw, limit: Infinity, tries: [], now: 1000 };
+  const storage = { disk: raw, limit: Infinity, tries: [], now: 1000, other: new Map() };
   const globals = {
     TextEncoder,
     Date: class extends Date { static now() { return storage.now; } },
@@ -31,9 +31,14 @@ function game(raw = null, withoutHasOwn = false) {
     addEventListener() {},
     document: { createElement: () => ({ getContext: () => ({ getExtension: () => null }) }) },
     THREE: {},
+    // the main save is the disk; the 5B appearance mirrors (js/core.js) are kept apart from it
     localStorage: {
-      getItem: () => storage.disk,
-      setItem(_key, next) {
+      getItem: (key) => (key === "port-meridien-v1" ? storage.disk : storage.other.has(key) ? storage.other.get(key) : null),
+      removeItem(key) { storage.other.delete(key); },
+      get length() { return storage.other.size; },
+      key: (i) => [...storage.other.keys()][i] ?? null,
+      setItem(key, next) {
+        if (key !== "port-meridien-v1") { storage.other.set(key, next); return; }
         storage.tries.push(next);
         if (Buffer.byteLength(next) > storage.limit) throw new Error("QuotaExceededError");
         storage.disk = next;

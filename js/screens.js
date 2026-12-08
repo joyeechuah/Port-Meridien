@@ -1483,7 +1483,8 @@ function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charC
 // (Codex's review)
 function clClaims(sv){return clCanon([typeof giftClean==="function"?giftClean(sv.gift):sv.gift??null,typeof photoDayClean==="function"?photoDayClean(sv.photoDay):sv.photoDay??null])}
 // (the save's number, gen, is this device's own: neither progress nor sent to the account)
-const clProg=sv=>{const o={};for(const k in sv)if(k!=="home"&&k!=="work"&&k!=="gen"&&!CL_PREFS.includes(k))o[k]=sv[k];
+// (the receipt of an appearance commit is this browser's own note, not progress: js/core.js commitChar2Appearance)
+const clProg=sv=>{const o={};for(const k in sv)if(k!=="home"&&k!=="work"&&k!=="gen"&&k!=="char2Receipt"&&!CL_PREFS.includes(k))o[k]=sv[k];
   delete o.postcards;if(sv.postcards?.length){const cards=postcardsClean(sv.postcards);if(cards.length)o.postcards=cards}
   delete o.traits;if(sv.traits){const t=traitsClean(sv.traits);if(t.ids.length||t.day>=0)o.traits=t}
   delete o.wants;const counts=sv.wants&&wantsClean(sv.wants).completed;if(counts&&Object.keys(counts).length)o.wants=counts;
@@ -1499,7 +1500,7 @@ const clProg=sv=>{const o={};for(const k in sv)if(k!=="home"&&k!=="work"&&k!=="g
   if(o.rel&&typeof o.rel==="object"&&!Object.keys(o.rel).length)delete o.rel;
   // (nobody given a gift yet, the same: js/life.js)
   if(Array.isArray(o.gifted)&&!o.gifted.length)delete o.gifted;return clHash(clCanon(o))};
-const clPayload=sv=>{const o=Object.assign({},sv);delete o.ghost;delete o.gen;return o};
+const clPayload=sv=>{const o=Object.assign({},sv);delete o.ghost;delete o.gen;delete o.char2Receipt;return o};
 // a save with nothing earned yet (the starting credits and cars, no records, landmarks, contracts, cups or customisation)
 function clFresh(sv){if(!sv)return true;const e=o=>!o||!Object.keys(o).length;
   // Even an otherwise fresh save can carry another account's appearance.
@@ -1574,6 +1575,8 @@ function clLoadMeta(){let m=null;try{m=JSON.parse(localStorage.getItem(CLOUD_KEY
 function clSaveMeta(){if(tabIdle)return;try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta))}catch(e){}}
 CL={meta:clLoadMeta(),ad:null,user:null,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,holdGhosts:false,deferredDoc:null,nonDestructive:false,retryFull:false,reqSeq:0,inFlight:0,protectSeq:0};
 const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
+// the appearance this owner last committed in this browser comes back now, before anything shows it (js/core.js)
+char2MirrorRecover();
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
 // a backup a few seconds after a change, and at most every 30 s (the free Firebase plan allows 20,000 writes a day)
 // Later changes don't push a backup already waiting further back (steady progress would otherwise postpone it for good)
