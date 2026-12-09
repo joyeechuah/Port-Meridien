@@ -16,7 +16,9 @@ function kitchen(stored) {
   const core=read("core"),screens=read("screens");
   Object.assign(g,{P:{x:0,z:0},pc:null,autoHold:false,promptAct:null,GUN:{m:{visible:true}},
     OFFICER:{on:false},COP_V:{fine:200},fadeThen(){},closeMap(){},updateMoney(){},
-    talkClose(){},sitEnd(){},footHud(){},copClear(){g.WANTED.lvl=0;}});
+    talkClose(){},sitEnd(){},footHud(){},copClear(){g.WANTED.lvl=0;},
+    // the ?debug panel getting out of the car hides (js/people.js footEnd); there's none here
+    FOOT_DEBUG:{el:null}});
   const people=read("people");
   const api=vm.runInNewContext([
     part(core,"const clamp=","\n"),part(core,"const SKILL_RATE=","const save="),"save.skills=skillsClean(null);",
