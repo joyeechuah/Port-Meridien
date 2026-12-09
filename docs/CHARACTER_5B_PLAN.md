@@ -1,6 +1,6 @@
 # Milestone 5B character persistence plan
 
-[Milestone 4](https://github.com/joyeechuah/Port-Meridien/pull/192) is merged. The owner approved the four 5B product decisions and the local mirror protocol in principle. Claude Code confirmed the mirror and receipt fields. Step 1 waits for the owner's approval of #194, including the write protocol and the proposed mirror cap. The catalogue is final after 3B (#184), the look pass (#188), and the foundation slot colours (#191). This plan extends the [5A persistence contract](CHARACTER_PERSISTENCE.md) and its release blockers.
+[Milestone 4](https://github.com/joyeechuah/Port-Meridien/pull/192) is merged. The owner approved this plan on 8 December 2026 (#194 at `345dae9`), including the write protocol, the cap of four signed-in mirrors plus the guest, and `lastCommittedAtMs`. Claude Code confirmed the mirror and receipt fields. Step 1, the local mirror and its recovery on load with Apply off, is in `js/core.js` (`commitChar2Appearance`, `char2MirrorRecover`) and `tests/save-char2-mirror.spec.js`. The catalogue is final after 3B (#184), the look pass (#188), and the foundation slot colours (#191). This plan extends the [5A persistence contract](CHARACTER_PERSISTENCE.md) and its release blockers.
 
 ## Apply, Reset, and the first-drive Wardrobe
 
