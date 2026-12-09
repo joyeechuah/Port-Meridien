@@ -16,7 +16,7 @@ function updateHUD(dt){
     damage.classList.toggle("high",amount>=60);damage.classList.toggle("critical",amount>=90);
     damage.setAttribute("aria-label","Vehicle damage "+amount+" percent. Open repair options.");}
   const cd=curCar(),vF=speedF(),kph=Math.abs(vF)*3.6,gi=gearInfo(kph,cd.top,vF<-.5);
-  const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB()),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
+  const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB())&&!(kG()&&kB()),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
   drawSpeedo(kph,gi.rpm*8,gi.g);
   if(camMode===3)drawGauges(kph,gi.rpm*8,gi.g);
@@ -32,7 +32,7 @@ function updateHUD(dt){
   P.flashT=Math.max(0,(P.flashT||0)-dt);P.scrape=(P.scrape||0)*Math.exp(-dt*7);
   drawDamageEdge(P.flashT*.4);
   const surf=P.onRoad?0:P.nr&&P.nr.d<P.nr.e.half+2.2?1:2;
-  audioUpd(gi.rpm,gi.n,kG()?1:0,slip,surf,Math.abs(vF),P.scrape);
+  audioUpd(gi.rpm,gi.n,P.thr>0?P.thr:kB()&&!P.brkHold&&!kG()&&vF<-.5?.45:0,slip,surf,Math.abs(vF),P.scrape);
 }
 /* ================================================================ ON FOOT */
 // Getting out of the car and walking. The game stays in the DRIVE state: while FOOT.on, driveUpdate runs footUpdate
@@ -899,7 +899,7 @@ function footCam(dt,snap){
   const lp=FOOT_CAM.pitch-FOOT_TOUCH.pitch,lc=Math.cos(lp)*FOOT_CAM.ahead,ly=FOOT.cp.y+Math.sin(lp)*FOOT_CAM.ahead;
   FOOT.cl.lerp(new V3(lerp(p.x,FOOT.cp.x+fx*lc,outside),lerp(eye.y,ly,outside),lerp(p.z,FOOT.cp.z+fz*lc,outside)),k);
   camera.position.copy(FOOT.cp);camera.lookAt(FOOT.cl);
-  camera.fov+=(60-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
+  camera.near=.25;camera.fov+=(60-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
 }
 function footUpdate(dt){
   // the car went somewhere without you (map travel, back to road): you're in it
@@ -2080,7 +2080,7 @@ function boatCam(dt,snap){
   BOAT.cy+=wrapA(BOAT.h-BOAT.cy)*(snap?1:1-Math.exp(-dt*3.5));
   const fx=Math.sin(BOAT.cy),fz=Math.cos(BOAT.cy),sp=Math.abs(BOAT.v),back=9.5+sp*.14,k=snap?1:1-Math.exp(-dt*8);
   BOAT.cp.lerp(new V3(BOAT.x-fx*back,4.6+sp*.06,BOAT.z-fz*back),k);BOAT.cl.lerp(new V3(BOAT.x+fx*9,1.2,BOAT.z+fz*9),k);
-  camera.position.copy(BOAT.cp);camera.lookAt(BOAT.cl);camera.fov+=(60+Math.min(10,sp*.5)-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
+  camera.near=.25;camera.position.copy(BOAT.cp);camera.lookAt(BOAT.cl);camera.fov+=(60+Math.min(10,sp*.5)-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
 }
 function boatUpdate(dt){
   if(Math.hypot(P.x-BOAT.car[0],P.z-BOAT.car[1])>.5){boatEnd();return}

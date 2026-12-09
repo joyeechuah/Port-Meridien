@@ -379,7 +379,7 @@ function photoEnter(){
   PH.prev=state;
   // Photo Mode stops every clock, blinking included: eyes caught shut would stay shut in every photo
   for(const F of [FOOT.m&&FOOT.m.face,OFFICER.m&&OFFICER.m.face,...PEDS.map(p=>p.m.face)])if(F){F.shut=false;F.m.map=F.tex.open;F.t=Math.max(F.t,1)}
-  PH.saved={pos:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,
+  PH.saved={pos:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,near:camera.near,
     inside:pc.inside.visible,glass:pc.glass.visible,shell:pc.shell.visible,
     head:headLight?headLight.intensity:0,fill:fillLight?fillLight.intensity:0,tail:pc.tailM.color.clone()};
   clearInput();
@@ -388,7 +388,7 @@ function photoEnter(){
   const subj=typeof BOAT!=="undefined"&&BOAT.on?"the boat":typeof FOOT!=="undefined"&&FOOT.on?"your character":"the car";
   $("phHint").textContent=isTouch?`Drag to move around ${subj}, pinch to move closer.`:`Drag or use the arrow keys to move around ${subj}. Scroll or press + and − to move closer. Enter takes the picture, Esc closes.`;
   $("phDist").setAttribute("aria-label",`Distance from ${subj}`);
-  pc.inside.visible=false;pc.glass.visible=true;pc.shell.visible=true;
+  pc.inside.visible=false;pc.glass.visible=true;pc.shell.visible=true;camera.near=.25;
   // start from where the camera is, so nothing jumps
   const t=phTarget(),d=camera.position.clone().sub(t),L=d.length()||1;
   PH.dist=clamp(L,PH_D[0],PH_D[1]);PH.yaw=Math.atan2(d.x,d.z);PH.pitch=clamp(Math.asin(clamp(d.y/L,-1,1)),PH_P[0],PH_P[1]);
@@ -403,7 +403,7 @@ function photoExit(){
   show("photo",false);
   const S=PH.saved;
   // the zoom follows the screen's shape, which may have changed while photo mode was open (a phone turned round)
-  camera.position.copy(S.pos);camera.quaternion.copy(S.q);camera.fov=S.fov;fitZoom();camera.updateProjectionMatrix();
+  camera.position.copy(S.pos);camera.quaternion.copy(S.q);camera.fov=S.fov;camera.near=S.near||.25;fitZoom();camera.updateProjectionMatrix();
   pc.inside.visible=S.inside;pc.glass.visible=S.glass;pc.shell.visible=S.shell;
   if(headLight){headLight.intensity=S.head;fillLight.intensity=S.fill}pc.tailM.color.copy(S.tail);   // copied, not set from hex: setHex converts from sRGB again, so each trip darkened it
   applyDayNight();updateLampLights();

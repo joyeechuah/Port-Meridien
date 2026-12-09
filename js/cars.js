@@ -872,7 +872,7 @@ function carGlbApply(car){
     o.material=paintMat;
   }
   car.bodyM=paintMat;car.glbActive=true;
-  car.paint=c=>{paintMat.color.setHex(c)};
+  car.paint=c=>{paintMat.color.setHex(c);if(car.cockpitM)car.cockpitM.color.setHex(c)};
   return true;
 }
 function trafficGlbApply(t,modelKey){
@@ -951,28 +951,47 @@ function buildHeroCar(cd,color,mods){
   const w={wheels:L.wheels,front:L.front};
   // cockpit (left-hand drive)
   const inside=new THREE.Group();inside.visible=false;G.add(inside);
-  const[wz,wy]=pr.ws,dx=.37,cw=pr.cw,ez=wz-1.0;   // driver sits on the left (+x)
-  // the outer shell is hidden in this view, so the dash, doors and floor stand in for it
-  add(B(cw+.1,.3,.8),darkInM,0,wy-.13,ez+.74,0,0,inside);
-  add(B(cw+.1,.04,2.6),seatM,0,wy-.62,ez-.4,0,0,inside);
-  add(B(.28,.34,.7),darkInM,0,wy-.36,ez+.05,0,0,inside);
-  add(B(.38,.13,.16),darkInM,dx,wy+.065,ez+.6,0,0,inside);
-  add(B(.4,.03,.12),darkInM,dx,wy+.145,ez+.56,0,0,inside);
-  const gp=new THREE.Mesh(new THREE.PlaneGeometry(.33,.11),gaugeM);gp.position.set(dx,wy+.07,ez+.518);gp.rotation.set(-.15,Math.PI,0,"YXZ");inside.add(gp);
-  const wheelG=new THREE.Group();wheelG.position.set(dx,wy-.05,ez+.27);wheelG.rotation.x=-.42;inside.add(wheelG);
+  const cockpitM=new THREE.MeshPhongMaterial({color:body.color.clone(),shininess:90});
+  const[wz,wy]=pr.ws,cw=pr.cw,dx=Math.min(.37,cw*.24);   // driver sits on the left (+x)
+  const ez=pr.open?pr.roofF-.30:Math.min(wz-.96,pr.roofF-.34);
+  const eyeY=clamp(pr.eye+.03,wy+.14,pr.roof-(pr.open?.165:.19));
+  const dashTop=clamp(eyeY-.175,wy-.03,wy+.18);
+  // the outer shell is hidden in this view, so the dash, doors, floor, pillars and bonnet stand in for it
+  add(B(cw+.12,.26,.72),darkInM,0,dashTop-.13,ez+.85,0,0,inside);
+  add(B(cw+.12,.04,.06),seatM,0,dashTop-.02,ez+.49,0,0,inside);
+  add(B(cw+.1,.04,2.6),seatM,0,Math.max(.26,wy-.62),ez-.4,0,0,inside);
+  add(B(.28,.34,.7),darkInM,0,dashTop-.38,ez+.12,0,0,inside);
+  add(B(.38,.125,.16),darkInM,dx,dashTop+.062,ez+.64,0,0,inside);
+  add(B(.41,.024,.15),darkInM,dx,dashTop+.13,ez+.61,0,0,inside);
+  const gp=new THREE.Mesh(new THREE.PlaneGeometry(.34,.105),gaugeM);gp.position.set(dx,dashTop+.066,ez+.556);gp.rotation.set(-.12,Math.PI,0,"YXZ");inside.add(gp);
+  const wheelG=new THREE.Group();wheelG.position.set(dx,dashTop-.068,ez+.36);wheelG.rotation.x=-.24;inside.add(wheelG);
+  const colMesh=new THREE.Mesh(new THREE.CylinderGeometry(.03,.036,.2,12),seatM);colMesh.rotation.x=Math.PI/2;colMesh.position.z=.11;wheelG.add(colMesh);
   const sw=new THREE.Group();wheelG.add(sw);
-  sw.add(new THREE.Mesh(new THREE.TorusGeometry(.19,.026,8,28),darkInM));
-  sw.add(new THREE.Mesh(B(.36,.035,.02),darkInM));sw.add(new THREE.Mesh(B(.035,.17,.02),darkInM).translateY(-.085));
-  const pill=(a,b)=>{const L=a.distanceTo(b),m=new THREE.Mesh(B(.07,.07,L),body);m.position.copy(a).add(b).multiplyScalar(.5);m.lookAt(b);inside.add(m)};
+  sw.add(new THREE.Mesh(new THREE.TorusGeometry(.138,.017,10,28),darkInM));
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.042,.044,.026,16),seatM);hub.rotation.x=Math.PI/2;sw.add(hub);
+  sw.add(new THREE.Mesh(B(.265,.025,.016),darkInM));sw.add(new THREE.Mesh(B(.025,.128,.016),darkInM).translateY(-.064));
+  sw.add(new THREE.Mesh(B(.014,.02,.022),cockpitM).translateY(.138));
+  // subtle painted bonnet visible through the windscreen, kept strictly inside body bounds
+  const hoodLen=Math.max(.65,pr.front-wz-.35),hoodZ=wz+hoodLen*.5,hoodDrop=Math.min(.22,Math.max(.08,wy-.66));
+  add(B(cw-.04,.04,hoodLen),cockpitM,0,wy-hoodDrop*.5-.04,hoodZ,Math.atan2(hoodDrop,hoodLen),0,inside);
+  const pill=(a,b)=>{const len=a.distanceTo(b),m=new THREE.Mesh(B(.062,.062,len),cockpitM);m.position.copy(a).add(b).multiplyScalar(.5);m.lookAt(b);inside.add(m)};
   [-1,1].forEach(s=>{
-    if(pr.open)pill(new V3(s*(cw/2-.06),wy+.02,wz-.02),new V3(s*(cw/2-.2),pr.roof-.02,pr.roofF+.05));
-    else pill(new V3(s*(cw/2-.06),wy+.02,wz-.02),new V3(s*(cw/2-.16),pr.roof-.03,pr.roofF));
-    add(B(.08,.5,1.9),darkInM,s*(cw/2+.02),wy-.2,ez,0,0,inside);
+    const topX=s*(cw/2-(pr.open?.18:.14)),topZ=pr.open?pr.roofF+.03:pr.roofF;
+    pill(new V3(s*(cw/2-.05),dashTop-.02,wz+.02),new V3(topX,pr.roof-.03,topZ));
+    add(B(.08,.5,1.9),darkInM,s*(cw/2+.02),dashTop-.22,ez,0,0,inside);
   });
-  if(!pr.open){add(B(cw-.08,.04,1.5),headlinerM,0,pr.roof-.04,pr.roofF-.7,0,0,inside);add(B(.24,.07,.03),darkInM,0,pr.roof-.12,pr.roofF-.12,0,0,inside)}
-  else add(B(cw-.2,.05,.05),darkInM,0,pr.roof-.02,pr.roofF+.05,0,0,inside);
-  const car={G,damageSmoke:createDamageSmoke(G),id:cd.id,wheels:w.wheels,front:w.front,tailM,headM,glass,shell,inside,steerWheel:sw,bodyM:body,wr:pr.wr,wb:pr.wb,tr:pr.tr,
-    eye:new V3(dx,Math.max(pr.eye+.03,wy+.24),ez),front_z:pr.front,shape:cd.shape,glbShape:cd.glbShape||cd.shape,paint:L.paint,q,mods:L.mods,refs:L.refs,glbActive:false};
+  if(!pr.open){
+    add(B(cw-.16,.045,.09),darkInM,0,pr.roof-.025,pr.roofF-.02,0,0,inside);
+    add(B(cw-.08,.03,1.55),headlinerM,0,pr.roof-.015,pr.roofF-.78,0,0,inside);
+    add(B(.014,.045,.014),darkInM,0,pr.roof-.045,pr.roofF+.06,0,0,inside);
+    add(B(.16,.042,.02),darkInM,0,pr.roof-.068,pr.roofF+.07,0,0,inside);
+  }else{
+    add(B(cw-.22,.05,.08),darkInM,0,pr.roof-.024,pr.roofF+.03,0,0,inside);
+    add(B(.014,.038,.014),darkInM,0,pr.roof-.045,pr.roofF+.06,0,0,inside);
+    add(B(.15,.038,.02),darkInM,0,pr.roof-.064,pr.roofF+.07,0,0,inside);
+  }
+  const car={G,damageSmoke:createDamageSmoke(G),id:cd.id,wheels:w.wheels,front:w.front,tailM,headM,glass,shell,inside,steerWheel:sw,bodyM:body,cockpitM,wr:pr.wr,wb:pr.wb,tr:pr.tr,
+    eye:new V3(dx,eyeY,ez),front_z:pr.front,shape:cd.shape,glbShape:cd.glbShape||cd.shape,paint(c){L.paint(c);cockpitM.color.setHex(c)},q,mods:L.mods,refs:L.refs,glbActive:false};
   if(CAR_GLB.models[car.glbShape])carGlbApply(car);
   return car;
 }
@@ -1177,7 +1196,7 @@ function seatCar(o,G,x,z,yaw,wb,tr,dt,ride){
   const c=Math.cos(yaw),s=Math.sin(yaw),g=(lx,lz)=>surfH(x+lx*c+lz*s,z-lx*s+lz*c);
   const fl=g(-tr,wb),fr=g(tr,wb),rl=g(-tr,-wb),rr=g(tr,-wb);
   const pitch=-Math.atan(clamp((fl+fr-rl-rr)/(4*wb),-.2,.2)),roll=Math.atan(clamp((fr+rr-fl-rl)/(4*tr),-.13,.13));
-  if(o.pitch===undefined){o.pitch=pitch;o.roll=roll}else{const k=Math.min(1,dt*12);o.pitch+=(pitch-o.pitch)*k;o.roll+=(roll-o.roll)*k}
+  if(o.pitch===undefined){o.pitch=pitch;o.roll=roll}else{const k=1-Math.exp(-dt*12);o.pitch+=(pitch-o.pitch)*k;o.roll+=(roll-o.roll)*k}
   G.position.set(x,(fl+fr+rl+rr)/4+(ride||0),z);G.rotation.set(o.pitch,yaw,o.roll,"YXZ");
 }
 function speedF(){return P.vx*Math.sin(P.h)+P.vz*Math.cos(P.h)}
@@ -1324,21 +1343,22 @@ function stepPlayer(dt){
   const thrCap=gas&&!brake&&over<=0?(over===0?1:Math.min(1,-over/HD.csBand)):0,thrUp=lerp(HD.thrUp0,HD.thrUp,clamp(vF/15,0,1));
   // it eases towards how far the pedal is pressed (a controller's trigger part-way), never past it: ramping towards full
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
-  const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
+  const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=!gas||brake?0:t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
   // Holding the brake from a crawl must stop the car. Check motion before this step's slope force.
   const bHeld=pedB;if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP)P.brkHold=true;
-  if(!P.air){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
+  const still=!gas&&!brake&&Math.abs(vF)<=REVERSE_STOP;
+  if(!P.air&&!still){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
   // the brake builds up while it's held: gentle at first (6 m/s²), full (13 m/s²) after a second, so a quick press
   // slows the car instead of stopping it dead. Nov 2026: was 9 to 22 m/s² in 0.7 s, which threw away speed into bends.
   // Past the finish line it's strong at once
   P.brkT=brake&&vF>.5?(P.brkT||0)+dt:0;
   const bF=ev&&ev.phase==="finish"?24:lerp(HD.brk0,HD.brk1,smooth(0,HD.brkUp,P.brkT));
   // a brake held from moving stops the car and keeps it there; reversing takes a fresh press at a standstill
-  // (holding the brake to stop used to carry straight on into reverse, up to 40 km/h)
+  // (holding the brake to stop used to carry straight on into reverse, up to 40 km/h; holding gas+brake also stops, never reverses)
   if(gas&&!brake&&vF<-.5)vF+=22*dt;
-  else if(brake){if(vF>.5)vF-=bF*bA*dt;else if(P.brkHold||!bHeld){const d=Math.max(bF,6)*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}else vF=Math.max(vF-5*bA*dt,-HD.revMax)}
+  else if(brake){if(vF>.5)vF-=bF*bA*dt;else if(P.brkHold||!bHeld||gas){const d=Math.max(bF,6)*bA*dt;vF=Math.abs(vF)<=d?0:vF-Math.sign(vF)*d}else vF=Math.max(vF-5*bA*dt,-HD.revMax)}
   else if(P.thr>0&&!P.air)vF+=power*P.thr*Math.max(0,1-(vF/vMax)**2)*dt;
-  if(!gas&&!brake||over>0){const dec=(.7+.00042*vF*vF)*dt;vF=Math.abs(vF)<=dec?0:vF-Math.sign(vF)*dec}
+  if((!gas&&!brake)||over>0||(brake&&vF>.5)){const dec=(.7+.00042*vF*vF)*dt;vF=Math.abs(vF)<=dec?0:vF-Math.sign(vF)*dec}
   if(over>.6){vF-=Math.min(brkMax,(over-.6)*3)*dt;P.aBrk=true}
   if(!onRoad){const v=Math.abs(vF),d=(sand?3+.035*v:paved?2.2+.035*v:HD.offDrag+HD.offDragV*v)*dt;vF=v<=d?0:vF-Math.sign(vF)*d}
   if(vF>vMax)vF-=7*dt;
