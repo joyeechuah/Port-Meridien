@@ -51,11 +51,12 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   test("How to play shows the touch controls and fits upright and sideways", async ({ game, page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await game.open({ autostart: false });
+    await game.open({ autostart: false, realFonts: true });
     await page.locator("#lstart").tap({ timeout: 180000 });
     await expect(page.locator("#howto")).toBeVisible();
     await expect(page.locator("#howto .tc").first()).toBeVisible();
     await expect(page.locator("#howto .kb").first()).toBeHidden();
+    await page.evaluate(() => document.fonts.ready);
     for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 568 }]) {
       await page.setViewportSize(size);
       const m = await layout(page);
@@ -64,6 +65,7 @@ test.describe("on a phone", () => {
       expect(m.top, `${size.width}px`).toBeGreaterThanOrEqual(0);
       expect(m.goBottom, `Continue on screen at ${size.width}x${size.height}`).toBeLessThanOrEqual(m.h);
       expect(m.overflowY).toBe("auto");
+      if (size.width === 390) expect(m.gridScroll, "all touch instructions fit at 390×844").toBeLessThanOrEqual(1);
     }
     await page.locator("#howGo").tap();
     await game.waitState("WARDROBE");
