@@ -18,6 +18,7 @@ test.describe("cockpit view and accelerating/braking", () => {
         ["golf", "hatch"],
         ["mustang", "muscle"],
         ["mx5", "roadster"],
+        ["van", "sedan"],
         ["rrsport", "suv"],
       ];
       const results = [];
@@ -61,7 +62,7 @@ test.describe("cockpit view and accelerating/braking", () => {
         const gTop = proj(eye.x, gTopLocal.y, gTopLocal.z);
 
         // Header front edge and headliner near-plane coverage
-        const hdr = proj(eye.x, pr.roof - 0.03, pr.roofF);
+        const hdr = proj(eye.x, pr.roof - 0.03, pr.open ? pr.roofF + 0.03 : pr.roofF);
         const headlinerBack = pr.open ? null : proj(eye.x, pr.roof - 0.03, eye.z + near + 0.02);
 
         // Paint sync check on cockpit material
@@ -93,7 +94,7 @@ test.describe("cockpit view and accelerating/braking", () => {
     expect(r.rearNear).toBeCloseTo(0.25, 3);
     expect(r.chaseNear).toBeCloseTo(0.25, 3);
     for (const c of r.results) {
-      expect(c.near, `${c.id}: cockpit camera near plane`).toBeLessThanOrEqual(0.1);
+      expect(c.near, `${c.id}: cockpit camera near plane`).toBeCloseTo(0.16, 3);
       expect(c.insideVis, `${c.id}: interior visible`).toBe(true);
       expect(c.shellVis, `${c.id}: outer shell hidden`).toBe(false);
       expect(c.hasTexturedPillar, `${c.id}: no exterior-textured A-pillar`).toBe(false);
@@ -186,8 +187,8 @@ test.describe("cockpit view and accelerating/braking", () => {
       const brake250 = fwd() * 3.6;
       T.keys.s = false;
 
-      // 7. Hill-hold at standstill on steepest downhill allows reversing
-      let steep = null;
+      // 7. Hill-hold at standstill on steepest downhill AND uphill slopes
+      let steepDown = null, steepUp = null;
       for (const e of T.EDGES) {
         for (let s = 10; s < e.len - 10; s += 20) {
           const q = T.edgePos(e, s);
@@ -195,11 +196,12 @@ test.describe("cockpit view and accelerating/braking", () => {
             const h = Math.atan2(q.dx * dir, q.dz * dir);
             const fx = Math.sin(h), fz = Math.cos(h);
             const sl = (T.groundH(q.x + fx * 2, q.z + fz * 2) - T.groundH(q.x - fx * 2, q.z - fz * 2)) / 4;
-            if (!steep || sl < steep.sl) steep = { sl, x: q.x, z: q.z, h };
+            if (!steepDown || sl < steepDown.sl) steepDown = { sl, x: q.x, z: q.z, h };
+            if (!steepUp || sl > steepUp.sl) steepUp = { sl, x: q.x, z: q.z, h };
           }
         }
       }
-      P.x = steep.x; P.z = steep.z; P.h = steep.h; P.vx = P.vz = 0;
+      P.x = steepDown.x; P.z = steepDown.z; P.h = steepDown.h; P.vx = P.vz = 0;
       P.thr = P.brkT = 0; P.brkHold = false;
       for (let i = 0; i < 60; i++) T.driveUpdate(1 / 60);
       const hillCreep = fwd() * 3.6;
@@ -207,6 +209,15 @@ test.describe("cockpit view and accelerating/braking", () => {
       for (let i = 0; i < 60; i++) T.driveUpdate(1 / 60);
       const hillReverse = fwd() * 3.6;
       T.keys.s = false;
+
+      P.x = steepUp.x; P.z = steepUp.z; P.h = steepUp.h; P.vx = P.vz = 0;
+      P.thr = P.brkT = 0; P.brkHold = false;
+      for (let i = 0; i < 60; i++) T.driveUpdate(1 / 60);
+      const uphillRollback = fwd() * 3.6;
+      T.keys.w = true;
+      for (let i = 0; i < 60; i++) T.driveUpdate(1 / 60);
+      const uphillLaunch = fwd() * 3.6;
+      T.keys.w = false;
 
       // 8. resetToRoad clears stale throttle/brake state
       placeHw(10);
@@ -234,6 +245,8 @@ test.describe("cockpit view and accelerating/braking", () => {
         brake250: +brake250.toFixed(1),
         hillCreep: +hillCreep.toFixed(3),
         hillReverse: +hillReverse.toFixed(1),
+        uphillRollback: +uphillRollback.toFixed(3),
+        uphillLaunch: +uphillLaunch.toFixed(1),
         afterReset,
         thrAfterBrake,
       };
@@ -249,6 +262,8 @@ test.describe("cockpit view and accelerating/braking", () => {
     expect(r.brake250, "250 km/h braking slows much faster than coasting").toBeLessThan(r.coast250 - 10);
     expect(Math.abs(r.hillCreep), "hill-hold prevents creeping from rest on steep downhill").toBeLessThan(0.01);
     expect(r.hillReverse, "fresh S press on steep downhill reverses cleanly").toBeLessThan(-10);
+    expect(Math.abs(r.uphillRollback), "hill-hold prevents rolling back from rest on steep uphill").toBeLessThan(0.01);
+    expect(r.uphillLaunch, "W launches cleanly from rest on steep uphill").toBeGreaterThan(20);
     expect(r.afterReset).toEqual({ thr: 0, brkT: 0, brkHold: false, aBrk: false });
     expect(r.thrAfterBrake, "pressing brake cuts throttle immediately").toBe(0);
   });

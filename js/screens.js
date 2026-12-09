@@ -250,7 +250,7 @@ function updateCam(dt){
     camera.near=.25;camera.fov=64;camera.updateProjectionMatrix();return;
   }
   pc.inside.visible=camMode===3;pc.glass.visible=camMode!==3;pc.shell.visible=camMode!==3;
-  camera.near=camMode===3?.08:.25;
+  camera.near=camMode===3?.16:.25;
   if(camMode>=2){
     pc.G.updateMatrixWorld(true);
     const eye=camMode===3?pc.eye.clone():new V3(0,.78,pc.front_z+.05),look=camMode===3?new V3(pc.eye.x,pc.eye.y-.08,40):new V3(0,.72,40);
