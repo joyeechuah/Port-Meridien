@@ -107,12 +107,13 @@ test.describe("on foot (playtest 3)", () => {
       camera.updateMatrixWorld(true);
       const look = camera.getWorldDirection(new THREE.Vector3());
       const chest = new THREE.Vector3(F.x, F.y + FOOT_CAM.pivot, F.z).project(camera);
+      const feet = new THREE.Vector3(F.x, F.y, F.z).project(camera);
       return {
         back: Math.hypot(camera.position.x - F.x, camera.position.z - F.z),
         up: camera.position.y - F.y,
         lookDown: look.y,
         behind: Math.abs(Math.atan2(Math.sin(F.cy - F.h), Math.cos(F.cy - F.h))),
-        chestY: chest.y, chestX: chest.x,
+        chestY: chest.y, chestX: chest.x, feetY: feet.y,
       };
     });
     expect(r.back).toBeGreaterThan(3.5);
@@ -122,10 +123,12 @@ test.describe("on foot (playtest 3)", () => {
     expect(r.lookDown).toBeLessThan(-0.02);
     expect(r.lookDown).toBeGreaterThan(-0.3);
     expect(r.behind).toBeLessThan(0.05);
-    // the chest in the middle across and in the lower half (normalised device y below 0, above the bottom fifth)
+    // you stand in the lower middle: centred across, the chest in the middle third and the feet in the lower third,
+    // on the screen (normalised device y), with the road ahead above you
     expect(Math.abs(r.chestX)).toBeLessThan(0.1);
-    expect(r.chestY).toBeLessThan(0);
-    expect(r.chestY).toBeGreaterThan(-0.6);
+    expect(Math.abs(r.chestY)).toBeLessThan(1 / 3);
+    expect(r.feetY).toBeLessThan(-1 / 3);
+    expect(r.feetY).toBeGreaterThan(-0.8);
   });
 
   test("a lamp post behind you pulls the camera in front of it, and it eases back out as you walk on", async ({ game }) => {

@@ -47,8 +47,10 @@ const FOOT_V={walk:1.9,run:5.4,back:1.2,turn:2.5,r:.35,reach:3.4,exitMax:6,stopM
 const FOOT_TURN=11;
 // the camera on foot, behind you and looking past you at the road ahead: dist and height (m) from your feet, pivot the
 // chest height a lamp post or palm in between is measured from, pitch (rad) its look down, and how it follows you
-// round: settle (s) the time constant it eases in with, maxRate (rad/s) the fastest it ever turns (120 degrees a second)
-const FOOT_CAM={dist:3.8,height:1.9,pivot:1.5,pitch:-.07,ahead:8,settle:.4,maxRate:2.1};
+// round: settle (s) the time constant it eases in with, maxRate (rad/s) the fastest it ever turns (120 degrees a second).
+// At -0.13 rad (about 7 degrees down) someone you stop to talk to stands above the talk panel on a phone held
+// sideways, as before playtest 3; at -0.07 their head slipped under its top on Linux's wider fallback font
+const FOOT_CAM={dist:3.8,height:1.9,pivot:1.5,pitch:-.13,ahead:8,settle:.4,maxRate:2.1};
 // the stride: hip to sole is 0.92 m. Each leg swings out at most 0.45 rad at a walk and 0.55 rad at a run, and the
 // hips drop as the legs part, so the foot on the ground stays on it
 const FOOT_LEG=.92,FOOT_STRIDE={walk:.45,run:.55};
