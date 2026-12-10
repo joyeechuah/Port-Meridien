@@ -1634,6 +1634,7 @@ function clConnect(interactive,readyHint=false){
     CL.meta.uid=u.uid;clSaveMeta();
     return clReadAccount()}).catch(clAccountError)}
 function clReconcile(doc){
+  if(CL.transferBlocked)return;
   if(CL.holdGhosts){CL.deferredDoc=doc;if(CL.st==="connecting")CL.st="pending";clRender();return}
   const preserveGhosts=CL.nonDestructive||CL.retryFull,clSave=()=>preserveGhosts&&typeof persistFull==="function"?persistFull():persist();
   let cloud=null;try{cloud=doc&&typeof doc.save==="string"?JSON.parse(doc.save):null}catch(e){cloud=null}
@@ -1645,6 +1646,29 @@ function clReconcile(doc){
     // nothing in the account yet: back this device up, unless its progress belongs to another account (a shared browser)
     if(CL.other&&!clFresh(save)){CL.pick={doc,cloud:null};clSet("conflict","This device has another Google account's progress. Choose whether to use it.");clPickShow();return}
     return clUpload(doc&&doc.rev||0)}
+  const protectedBackup=doc.char2Guard===1;
+  if(CL.other||CL.meta.owner&&CL.user&&CL.meta.owner!==CL.user.uid){
+    CL.other=true;
+    if(!protectedBackup){
+      CL.pick={doc,cloud};
+      clSet("conflict","This device has another Google account's progress. Choose whether to use it.");
+      clPickShow();return
+    }
+  }
+  if(protectedBackup||Object.prototype.hasOwnProperty.call(save,"char2")||Object.prototype.hasOwnProperty.call(cloud,"char2")){
+    const appearance=clAccountAppearanceDecision(cloud,protectedBackup);
+    // The existing writer cannot update a protected backup. A changed pair needs a durable adoption or a choice.
+    if(protectedBackup||appearance!=="same"){
+      if(CL.pick){CL.pick=null;show("cloudPick",false)}
+      CL.mustRead=true;
+      const msg=appearance==="recovery"?"A saved appearance could not be read. Both saves are being kept.":
+        appearance==="choice"?"The saved appearances differ. Both saves are being kept.":
+        "The saved appearance needs to be reconciled before progress can sync.";
+      clSet("error",msg);
+      return
+    }
+  }
+
   const L=clProg(save),C=clProg(cloud),rev=doc.rev||0;
   // the same progress, or neither side moved on since this device last synced: in step (settings are sent if changed)
   if(L===C||(CL.meta.rev===rev&&CL.meta.prog===L)){const other=CL.other;let diskBlocked=false;const put=()=>{const r=clSave();if(preserveGhosts&&!r)diskBlocked=true};
@@ -1684,6 +1708,49 @@ function clReconcile(doc){
   if(CL.meta.rev===rev&&CL.meta.prog&&!still)return clUpload(rev);                  // only this device moved on since it last synced
   if(CL.meta.rev&&still)return clApply(doc,cloud);                                   // only the account moved on (another device, or this one's own backup)
   CL.pick={doc,cloud};clSet("conflict","This device and your account have different progress. Choose which to keep.");clPickShow()}
+// Compare complete pairs, retaining the original JSON data for any eventual durable adoption.
+function clAppearancePair(sv,protectedBackup=false){
+  const outfit=sv.outfit===undefined&&!protectedBackup?OUTFITS[0].id:sv.outfit;
+  const char2=Object.prototype.hasOwnProperty.call(sv,"char2")?sv.char2:undefined;
+  if(!OUTFITS.some(o=>o.id===outfit))return {kind:"invalid",outfit,char2};
+  if(char2===undefined)return {kind:protectedBackup?"invalid":"legacy",outfit,char2:null};
+  if(char2StorageJSON(char2)===null)return {kind:"invalid",outfit,char2};
+  if(char2.v!==1)return {kind:"opaque",outfit,char2};
+  const supported=protectedBackup?char2Complete(char2):char2Clean(char2);
+  return {kind:supported&&clCanon(supported)===clCanon(char2)?"supported":"invalid",outfit,char2};
+}
+function clResolveAppearance(local,account,baseline,fresh=false){
+  if(local.kind==="invalid"||account.kind==="invalid")return "recovery";
+  const same=(a,b)=>a.outfit===b.outfit&&clCanon(a.char2)===clCanon(b.char2);
+  if(same(local,account))return "same";
+  // Old backup writers omit char2. A different legacy outfit does not authorize a split pair or a reset.
+  if(account.kind==="legacy"&&local.kind!=="legacy")return local.outfit===account.outfit?"local":"choice";
+  if(fresh&&local.kind==="legacy"&&!baseline)return "account";
+  if(!baseline||baseline.kind==="invalid")return "choice";
+  if(same(local,baseline))return "account";
+  if(same(account,baseline))return "local";
+  return "choice";
+}
+function clAccountAppearanceDecision(cloud,protectedBackup){
+  const local=clAppearancePair(save),account=clAppearancePair(cloud,protectedBackup);
+  let baseline=null;
+  const owner=CL.user?.uid;
+  if(owner&&owner===CL.meta.owner&&!CL.other){
+    try{
+      const mirror=char2MirrorRead(owner);
+      const base=/** @type {any} */ (mirror.state==="ok"?mirror.m.cloudBase:null);
+      if(base&&Number.isSafeInteger(base.rev)&&base.rev>0&&Number.isSafeInteger(base.mirrorRev)&&base.mirrorRev>=0&&
+          OUTFITS.some(o=>o.id===base.outfit)&&Object.prototype.hasOwnProperty.call(base,"char2")){
+        const pair=clAppearancePair(base.char2===null?{outfit:base.outfit}:base);
+        if(pair.kind!=="invalid")baseline=pair;
+      }
+    }catch(e){}
+  }
+  const fresh=local.kind==="legacy"&&!CL.meta.owner&&!SAVE.bootGen&&
+    local.outfit===OUTFITS[0].id&&clFresh(save);
+  return clResolveAppearance(local,account,baseline,fresh);
+}
+
 // With the same completed shifts, the cooldown can only have counted down on either device.
 function clWork(cloud,preserveGhosts=false){
   const remote=workClean(cloud.work);
