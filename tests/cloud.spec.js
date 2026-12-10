@@ -53,9 +53,17 @@ const setCloud = (game, f) =>
     localStorage.setItem("__fakeCloud", JSON.stringify(s));
   }, f);
 const status = (game) => game.eval(() => ({ st: __T.CL.st, uid: __T.CL.meta.uid, line: document.getElementById("gCloud").textContent, stat: document.getElementById("clStat").textContent }));
+// On a phone the cloud entry is inside the garage's Options menu.
+async function openGarageCloud(page) {
+  const options = page.locator("#gMore");
+  if (await options.isVisible() && await options.getAttribute("aria-expanded") !== "true") await options.click();
+  const cloudButton = page.locator("#gCloud");
+  await expect(cloudButton).toBeVisible();
+  await cloudButton.click();
+}
 // sign in from the garage: the pill opens the panel, then SIGN IN WITH GOOGLE
 async function signIn(page, game) {
-  await page.locator("#gCloud").click();
+  await openGarageCloud(page);
   await expect(page.locator("#cloud")).toBeVisible();
   await page.locator("#clIn").click();
 }
@@ -503,7 +511,7 @@ test.describe("cloud save", () => {
       } else if (pick === "sign out") {
         const before = await cloud(game);
         await page.locator("#cpkLater").click();
-        await page.locator("#gCloud").click();
+        await openGarageCloud(page);
         const signOut = page.locator("#cloudPick").getByRole("button", { name: "SIGN OUT" });
         await expect(signOut).toBeVisible();
         await signOut.click();
@@ -511,6 +519,8 @@ test.describe("cloud save", () => {
         await expect.poll(() => status(game).then((s) => s.st)).toBe("guest");
         expect(await game.eval(() => JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr)).toBe(345678);
         expect((await cloud(game)).docs).toEqual(before.docs);
+        const options = page.locator("#gMore");
+        await expect(await options.isVisible() ? options : page.locator("#gCloud")).toBeFocused();
       } else {
         await page.locator("#cpkKeepAcc").click();
         await page.waitForEvent("load");

@@ -650,8 +650,7 @@ function char2MirrorRecover() {
 
 const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gifted:/** @type {number[]} */ ([]),traits:traitsClean(null),aspire:{v:1,claimed:{}},wants:wantsClean(null),home:{v:1,wall:"plaster",floor:"oak",items:[]},homeWait:{snack:0,play:0},work:workClean(null),v:2,outfit:"palms",nick:"",cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",armed:false,flash:true,violence:1,mods:{},rel:{},skills:skillsClean(null),photoDay:photoDayClean(null),needs:Object.assign({v:1},NEEDS_START)};
 let loadedV=0;
-// the save as this browser stored it, read as the game starts: until a save is written here, a backup's note of what
-// was stored is compared with it (js/screens.js clBootDisk), before loading has tidied anything in it
+// Keep the original save for the legacy cloud fingerprint, even if a checkpoint rewrites the disk before reconciliation.
 let saveRaw=/** @type {string|null} */ (null);
 // the needs as a save holds them: version 1, each a whole number from 0 to 100. Anything but a plain object of this
 // version starts again from the starting values; a missing or broken number is put back to its own starting value,
@@ -725,6 +724,7 @@ try{
      o[k]={f:Math.round(num(v.f,0,-100,100)),n:Math.round(num(v.n,0,0,9999))}}
    save.rel=o}
   save.gen=Number.isSafeInteger(save.gen)&&save.gen>0?save.gen:0;
+  if(save.gen)saveRaw=null;
   save.postcards=postcardsClean(save.postcards);
   save.gift=giftClean(save.gift);save.gifted=giftedClean(save.gifted);
   // a save from before everyone given a gift was kept: the day's list it kept is that much of it (Codex's review)
@@ -770,7 +770,7 @@ function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsC
 // one that has come back to an earlier state, whatever loading has tidied in it since
 // (whole numbers as far as a number can count exactly: "|0" made 2,147,483,648 negative on the next save, and a negative
 // number reads as no number; Codex's review. At the very top the number stays there rather than wrapping round)
-const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:save.gen,bootGen:save.gen,bootLegacyRaw:save.gen?null:saveRaw,bootProg:""};
+const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:save.gen,bootGen:save.gen,bootProg:""};
 // (an account's progress being restored, js/screens.js clApply, is tried whole first whatever the five minutes say,
 // and doesn't start them: it isn't the save the game goes on writing)
 function saveWrite(snapshot=save, restoring=false){
@@ -779,7 +779,7 @@ function saveWrite(snapshot=save, restoring=false){
     const stored=Object.assign({},o,{gen});
     if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
-    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;saveRaw=null;
+    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;
   };
   if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
@@ -797,7 +797,7 @@ function saveWriteFull(snapshot=save, fixedGen=null){
     const stored=/** @type {typeof save & {char2?: unknown, char2Receipt?: unknown}} */ (Object.assign({},snapshot,{gen}));
     if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
-    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;saveRaw=null;if(fixedGen===null)SAVE.liteUntil=0;return 2;
+    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;if(fixedGen===null)SAVE.liteUntil=0;return 2;
   }
   catch{return 0}
 }

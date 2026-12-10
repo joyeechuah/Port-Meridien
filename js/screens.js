@@ -1759,9 +1759,9 @@ function clDisk(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null")
 // Keep the legacy boot snapshot until the first comparison, even after a local write.
 let clBootFp=/** @type {string|null} */ (null);
 function clBootDisk(){if(clBootFp===null){
-  try{const s=JSON.parse(SAVE.bootLegacyRaw||"null");clBootFp=s&&typeof s==="object"&&!Array.isArray(s)?clProg(s):""}
+  try{const s=JSON.parse(saveRaw||"null");clBootFp=s&&typeof s==="object"&&!Array.isArray(s)?clProg(s):""}
   catch(e){clBootFp=""}
-  SAVE.bootLegacyRaw=null;
+  saveRaw=null;
 }return clBootFp}
 // a backup after the progress changed (a few seconds after, on leaving the page, when back online, and BACK UP NOW)
 function clSync(){if(CL.holdGhosts){clearTimeout(CL.timer);CL.timer=0;if(CL.user&&CL.st!=="conflict")clChanged();return Promise.resolve()}
@@ -1785,7 +1785,8 @@ function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying)return;
     CL.meta={uid:null,name:"",email:"",rev:0,prog:"",disk:"",diskGen:0,full:"",needs:"",at:0,rehash:false,owner:owner||null,ownerName:""};
     if(choosing)show("cloudPick",false);
     clSaveMeta();clSet("guest");toast("SIGNED OUT","Your progress stays on this device; it isn't backed up now");
-    if(choosing)$(state==="PAUSE"?"pCloud":"gCloud").focus({preventScroll:true});
+    if(choosing&&state==="PAUSE")$("pCloud").focus({preventScroll:true});
+    if(choosing&&state==="GARAGE")($("gMore").offsetParent?$("gMore"):$("gCloud")).focus({preventScroll:true});
   },()=>{
     CL.signingOut=null;
     if(!$("cloudPick").classList.contains("hide")){clDeferPick();show("cloud",true);$("clOut").focus({preventScroll:true})}
