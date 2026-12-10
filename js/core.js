@@ -606,11 +606,10 @@ function commitChar2Appearance(appearance) {
   try {
     localStorage.setItem(key, JSON.stringify({ v: 1, owner, rev, char2: candidate.char2, pending: null, lastCommittedAtMs: Date.now() }));
   } catch {
-    // the main save holds an appearance that was never acknowledged: put the previous one back, keeping the latest
-    // progress, ghost laps, generation and lite timer (the save in memory still has them). If that fails too, loading
-    // recovers the prior appearance from the staged mirror
+    // Restore the previous appearance and generation while retaining the latest progress and ghost laps.
+    // If rollback also fails, keep the generation of the candidate still on disk so another Apply can retry.
+    // Loading recovers the prior appearance from the staged mirror.
     const rolledBack = saveWriteFull(save, prevGen);
-    SAVE.gen = save.gen = prevGen;
     SAVE.liteUntil = prevLite;
     if (rolledBack) unstage();
     return "storage";
@@ -638,10 +637,10 @@ function char2MirrorRecover() {
     if (m.pending && !tabIdle) try { localStorage.setItem(CHAR2_MIRROR_PREFIX + owner, JSON.stringify({ ...m, pending: null })); } catch {}
     const sv = /** @type {typeof save & {char2?: unknown, char2Receipt?: any}} */ (save);
     const want = m.char2 === null ? null : char2StorageJSON(m.char2), have = char2StorageJSON(sv.char2);
+    if (sv.char2Receipt && (sv.char2Receipt.owner !== owner || sv.char2Receipt.rev !== m.rev)) delete sv.char2Receipt;
     if (want === have) result = m.pending ? "discarded" : "ok";
     else {
       if (want === null) delete sv.char2; else sv.char2 = JSON.parse(want);
-      if (sv.char2Receipt && (sv.char2Receipt.owner !== owner || sv.char2Receipt.rev !== m.rev)) delete sv.char2Receipt;
       result = "restored";
     }
   }
