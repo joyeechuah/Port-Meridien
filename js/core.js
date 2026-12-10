@@ -678,7 +678,7 @@ try{
 // whatever came out of storage, every field ends up with the right type and a sane value
 {
   const num=(v,d,lo,hi)=>typeof v==="number"&&Number.isFinite(v)?clamp(v,lo,hi):d;
-  const dict=(v,ok)=>{const o={};if(v&&typeof v==="object"&&!Array.isArray(v))for(const k of Object.keys(v))if(ok(v[k]))o[k]=v[k];return o};
+  const dict=(v,ok)=>{const o={};if(v&&typeof v==="object"&&!Array.isArray(v))for(const k of Object.keys(v))if(k!=="__proto__"&&ok(v[k]))o[k]=v[k];return o};
   save.v=3;
   if(!OUTFITS.some(o=>o.id===save.outfit))save.outfit=OUTFITS[0].id;
   // the name friends see when playing together (js/net.js): letters, digits, spaces and . ' _ -, at most 12
@@ -699,9 +699,9 @@ try{
   save.diff=Math.round(num(save.diff,1,0,2));
   // time trial ghosts: the record run of each, by event id: the car, the time, and every 0.1 s [x, z, heading, metres
   // along the route]. Anything malformed is dropped whole
-  save.ghost=dict(save.ghost,g=>!!g&&typeof g==="object"&&typeof g.c==="string"&&CARS.some(c=>c.id===g.c)&&typeof g.t==="number"&&g.t>0&&Number.isFinite(g.t)&&
+  save.ghost=dict(save.ghost,g=>!!g&&typeof g==="object"&&typeof g.c==="string"&&(STREET_EXTRA.has(g.c)||CARS.some(c=>c.id===g.c))&&typeof g.t==="number"&&g.t>0&&Number.isFinite(g.t)&&
     Array.isArray(g.d)&&g.d.length>=8&&g.d.length%4===0&&g.d.length<=12000&&g.d.every(v=>typeof v==="number"&&Number.isFinite(v)));
-  for(const k in save.ghost){const g=save.ghost[k];save.ghost[k]={c:g.c,t:g.t,d:g.d}}
+  for(const k of Object.keys(save.ghost)){const g=save.ghost[k];save.ghost[k]={c:g.c,t:g.t,d:g.d}}
   if(typeof save.ghostOn!=="boolean")save.ghostOn=true;
   // steering sensitivity (0 LOW, 1 NORMAL, 2 HIGH) and tilt-to-steer on phones (off unless switched on)
   save.steer=Math.round(num(save.steer,1,0,2));if(typeof save.tilt!=="boolean")save.tilt=false;

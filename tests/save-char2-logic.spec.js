@@ -79,6 +79,16 @@ test("fresh, legacy, and v3 ghost saves match the golden bytes from 638a98c", ()
   }
 });
 
+test("a Cargo Van ghost survives loading and saving the Cedar Heights Descent time trial", () => {
+  const vanGhost = { south: { ...oldSave.ghost.south, c: "van" } };
+  const { storage, run } = game(JSON.stringify({ ...oldSave, rec: { south: vanGhost.south.t }, ghost: vanGhost }));
+  expect(run("save.ghost")).toEqual(vanGhost);
+  expect(run("save.rec.south")).toBe(vanGhost.south.t);
+  expect(run("persist()")).toBe(2);
+  expect(JSON.parse(storage.disk).ghost).toEqual(vanGhost);
+  expect(game(storage.disk).run("save.ghost")).toEqual(vanGhost);
+});
+
 test("existing char2 stays opaque through boot, both full writers, and the cloud payload", () => {
   const unknownField = { unrelated: true };
   for (const char2 of [future, { ...appearance, shirt: "future-shirt", outfit: { outer: "default" } }]) {
