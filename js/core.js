@@ -771,7 +771,7 @@ function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsC
 // one that has come back to an earlier state, whatever loading has tidied in it since
 // (whole numbers as far as a number can count exactly: "|0" made 2,147,483,648 negative on the next save, and a negative
 // number reads as no number; Codex's review. At the very top the number stays there rather than wrapping round)
-const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:save.gen,bootGen:save.gen,bootProg:""};
+const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:save.gen,bootGen:save.gen,bootLegacyRaw:save.gen?null:saveRaw,bootProg:""};
 // (an account's progress being restored, js/screens.js clApply, is tried whole first whatever the five minutes say,
 // and doesn't start them: it isn't the save the game goes on writing)
 function saveWrite(snapshot=save, restoring=false){

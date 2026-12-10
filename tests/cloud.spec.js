@@ -87,45 +87,48 @@ const progress = (game, cr) =>
   }, cr);
 
 test.describe("cloud save", () => {
-  test("an early local checkpoint preserves newer account progress during the initial cloud read", async ({ game, page }) => {
-    await page.addInitScript(FAKE_CLOUD);
-    await game.open();
-    await progress(game, 300000);
-    await game.eval(() => {
-      const T = __T, disk = { ...T.save, gen: 10 }, account = { ...disk, cr: 500000 };
-      delete account.gen;
-      delete account.ghost;
-      const user = { uid: "u1", name: "Jo", email: "jo@example.com" };
-      localStorage.setItem(T.SAVE_KEY, JSON.stringify(disk));
-      localStorage.setItem(T.CLOUD_KEY, JSON.stringify({ uid: user.uid, owner: user.uid, rev: 5, prog: T.clProg(account), diskGen: 10 }));
-      localStorage.setItem("__fakeCloud", JSON.stringify({
-        user, acct: user, puts: 0, docs: { u1: { rev: 5, save: JSON.stringify(account), at: Date.now() } },
-      }));
-      sessionStorage.setItem("holdCloudRead", "1");
+  for (const legacy of [false, true]) {
+    test(`an early local checkpoint preserves newer account progress during the initial cloud read (${legacy ? "unnumbered legacy save" : "numbered save"})`, async ({ game, page }) => {
+      await page.addInitScript(FAKE_CLOUD);
+      await game.open();
+      await progress(game, 300000);
+      await game.eval((legacy) => {
+        const T = __T, disk = { ...T.save, gen: 10 }, account = { ...disk, cr: 500000 };
+        if (legacy) delete disk.gen;
+        delete account.gen;
+        delete account.ghost;
+        const user = { uid: "u1", name: "Jo", email: "jo@example.com" };
+        localStorage.setItem(T.SAVE_KEY, JSON.stringify(disk));
+        localStorage.setItem(T.CLOUD_KEY, JSON.stringify({ uid: user.uid, owner: user.uid, rev: 5, prog: T.clProg(account), ...(legacy ? { disk: T.clProg(disk) } : { diskGen: 10 }) }));
+        localStorage.setItem("__fakeCloud", JSON.stringify({
+          user, acct: user, puts: 0, docs: { u1: { rev: 5, save: JSON.stringify(account), at: Date.now() } },
+        }));
+        sessionStorage.setItem("holdCloudRead", "1");
+      }, legacy);
+      await game.reload();
+      await page.waitForFunction(() => typeof window.__finishCloudRead === "function");
+      expect(await game.eval(() => {
+        const T = __T, progressBefore = T.clProg(T.save);
+        T.persist();
+        return { generation: JSON.parse(localStorage.getItem(T.SAVE_KEY)).gen, sameProgress: T.clProg(T.save) === progressBefore };
+      })).toEqual({ generation: legacy ? 1 : 11, sameProgress: true });
+      await game.eval(() => {
+        const ad = window.__cloudAdapter, put = ad.put.bind(ad);
+        window.__cloudWriteAttempts = [];
+        ad.put = (uid, data, rev) => {
+          window.__cloudWriteAttempts.push(JSON.parse(data.save).cr);
+          return put(uid, data, rev);
+        };
+        window.__cloudNoReload = true;
+        window.__finishCloudRead();
+      });
+      await expect.poll(() => game.eval(() => ({
+        local: JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr,
+        remote: JSON.parse(JSON.parse(localStorage.getItem("__fakeCloud")).docs.u1.save).cr,
+        attempted: window.__cloudWriteAttempts,
+      }))).toEqual({ local: 500000, remote: 500000, attempted: [] });
     });
-    await game.reload();
-    await page.waitForFunction(() => typeof window.__finishCloudRead === "function");
-    expect(await game.eval(() => {
-      const T = __T, progressBefore = T.clProg(T.save);
-      T.persist();
-      return { generation: JSON.parse(localStorage.getItem(T.SAVE_KEY)).gen, sameProgress: T.clProg(T.save) === progressBefore };
-    })).toEqual({ generation: 11, sameProgress: true });
-    await game.eval(() => {
-      const ad = window.__cloudAdapter, put = ad.put.bind(ad);
-      window.__cloudWriteAttempts = [];
-      ad.put = (uid, data, rev) => {
-        window.__cloudWriteAttempts.push(JSON.parse(data.save).cr);
-        return put(uid, data, rev);
-      };
-      window.__cloudNoReload = true;
-      window.__finishCloudRead();
-    });
-    await expect.poll(() => game.eval(() => ({
-      local: JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr,
-      remote: JSON.parse(JSON.parse(localStorage.getItem("__fakeCloud")).docs.u1.save).cr,
-      attempted: window.__cloudWriteAttempts,
-    }))).toEqual({ local: 500000, remote: 500000, attempted: [] });
-  });
+  }
 
   test("guests play as before: no sign-in in the way, and nothing is downloaded until SAVE MY PROGRESS is opened", async ({ game, page }) => {
     await game.open();
@@ -338,6 +341,21 @@ test.describe("cloud save", () => {
     expect(JSON.parse((await cloud(game)).docs.u1.save).cr).toBe(900000);
   });
 
+  test("a remembered account reconnects on coming online after an offline boot", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    await setCloud(game, "s.fail=true;");
+    await game.reload();
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("offline");
+    expect(await game.eval(() => __T.CL.user)).toBeNull();
+    await setCloud(game, "s.fail=false;");
+    await game.eval(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    expect(await game.eval(() => __T.CL.user.uid)).toBe("u1");
+  });
+
   test("steady progress doesn't put the backup off: it goes a few seconds after the first change", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await game.open();
@@ -456,7 +474,7 @@ test.describe("cloud save", () => {
     await expect.poll(() => cloud(game).then((c) => JSON.parse(c.docs.u1.save).cr), { timeout: 15000 }).toBe(125100);
   });
 
-  for (const pick of ["use", "new"]) {
+  for (const pick of ["use", "new", "sign out"]) {
     test(`a different Google account on this browser is asked before this device's progress goes to it (${pick})`, async ({ game, page }) => {
       await page.addInitScript(FAKE_CLOUD);
       await game.open();
@@ -482,6 +500,17 @@ test.describe("cloud save", () => {
         await page.locator("#cpkKeepDev").click();
         await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
         expect(JSON.parse((await cloud(game)).docs.u2.save).cr).toBe(345678);
+      } else if (pick === "sign out") {
+        const before = await cloud(game);
+        await page.locator("#cpkLater").click();
+        await page.locator("#gCloud").click();
+        const signOut = page.locator("#cloudPick").getByRole("button", { name: "SIGN OUT" });
+        await expect(signOut).toBeVisible();
+        await signOut.click();
+        await expect(page.locator("#cloudPick")).toBeHidden();
+        await expect.poll(() => status(game).then((s) => s.st)).toBe("guest");
+        expect(await game.eval(() => JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr)).toBe(345678);
+        expect((await cloud(game)).docs).toEqual(before.docs);
       } else {
         await page.locator("#cpkKeepAcc").click();
         await page.waitForEvent("load");
@@ -648,15 +677,20 @@ test.describe("cloud save", () => {
       const ad = window.__cloudAdapter, put = ad.put;
       ad.put = (...args) => new Promise(resolve => { window.__finishBackup = () => resolve(put(...args)); });
       window.__backup = __T.clSync();
+      __T.clReconcile({ save: "{}" });
+      __T.CL.holdGhosts = true;
+      __T.clReconcile({ save: JSON.stringify(__T.save), rev: __T.CL.meta.rev });
     });
+    expect(await game.eval(() => [__T.CL.inFlight, !!__T.CL.deferredDoc, __T.CL.mustRead])).toEqual([1, true, true]);
     await page.locator("#clOut").click();
     await expect.poll(() => status(game).then(s => s.uid)).toBe(null);
     const result = await game.eval(async () => {
       window.__finishBackup();
       await window.__backup;
-      return { state: __T.CL.st, revision: __T.CL.meta.rev, busy: __T.CL.busy, credits: __T.save.cr };
+      const { st, busy, inFlight, deferredDoc, mustRead, meta } = __T.CL;
+      return { st, busy, inFlight, deferredDoc, mustRead, revision: meta.rev, credits: __T.save.cr };
     });
-    expect(result).toEqual({ state: "guest", revision: 0, busy: false, credits: 120500 });
+    expect(result).toEqual({ st: "guest", busy: false, inFlight: 0, deferredDoc: null, mustRead: false, revision: 0, credits: 120500 });
   });
 
   test("reopening an unchanged cloud save keeps the actual backup time", async ({ game, page }) => {

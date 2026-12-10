@@ -972,11 +972,11 @@ function modelGuardBegin(){
   CL.holdGhosts=true;
   if(CL.inFlight>0)CL.protectSeq=Math.max(CL.protectSeq||0,CL.reqSeq||0);
 }
-function modelFlushDeferredAuthorized(){
+function modelFlushDeferredAuthorized(writeMeta=true){
   if(!CL||!CL.deferredDoc)return;
   const doc=CL.deferredDoc;CL.deferredDoc=null;
   let cloud=null;try{cloud=doc&&typeof doc.save==="string"?JSON.parse(doc.save):null}catch{cloud=null}
-  if(!cloud||!Array.isArray(cloud.owned)||!Number.isFinite(cloud.cr)){CL.meta.rev=-1;clSaveMeta();return}
+  if(!cloud||!Array.isArray(cloud.owned)||!Number.isFinite(cloud.cr)){CL.meta.rev=-1;if(writeMeta)clSaveMeta();return}
   const L=clProg(save),C=clProg(cloud),rev=doc.rev||0,other=CL.other;
   if(L===C||(CL.meta.rev===rev&&CL.meta.prog===L)){
     CL.meta.rev=rev;CL.meta.prog=L;CL.meta.at=clAt(doc)||CL.meta.at;clOwn();
@@ -991,10 +991,8 @@ function modelFlushDeferredAuthorized(){
     const before=needsKey(save);if(typeof partyWaitMerge==="function"){partyWaitMerge(cloud.homeWait);needsCommit()}
     const party=homeUntil.party-NS.t,partyAt=homeUntil.partyAt,here=needsKey(save),there=needsKey(cloud);
     if(here!==there&&(!CL.meta.needs||CL.meta.needs===before)){needsLoad(needsOfSave(cloud));homeWaitLoad(cloud.homeWait);homeUntil.party=NS.t+party;homeUntil.partyAt=partyAt;needsCommit();CL.meta.needs=there}
-    clSaveMeta();
-  }else{
-    CL.meta.rev=-1;clSaveMeta();
-  }
+  }else CL.meta.rev=-1;
+  if(writeMeta)clSaveMeta();
 }
 function modelGuardEndCancel(){
   if(!CL)return;
@@ -1094,8 +1092,16 @@ function modelApplyReload(allowLite=false){
       return;
     }
     if(CL&&CL.deferredDoc){
-      modelFlushDeferredAuthorized();
-      persistFull();
+      const meta={...CL.meta},other=CL.other;
+      modelFlushDeferredAuthorized(false);
+      if(!persistFull()){
+        CL.meta=meta;CL.other=other;CL.mustRead=true;CL.retryFull=true;
+        modelError="Could not save the latest cloud changes. Your previous saved progress, ghost laps, and Model Detail setting are still on this device. Free browser storage and retry. Reload cancelled.";
+        modelsRender();
+        $("mdClose").focus({preventScroll:true});
+        return;
+      }
+      clSaveMeta();
     }
   }else{
     modelFlushDeferredAuthorized();
@@ -1585,6 +1591,11 @@ char2MirrorRecover();
 function clChanged(){if(!CL.user||CL.st==="conflict"||CL.timer)return;
   CL.timer=setTimeout(clSync,Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-(Date.now()-CL.lastPut)))}
 function clSet(st,msg){CL.st=st;CL.msg=msg||"";clRender();saveMark()}
+function clRetry(){
+  if(CL.st!=="offline"&&CL.st!=="pending")return;
+  if(CL.user)clSync();
+  else if(CL.ad&&CL.meta.uid)clConnect(false);
+}
 function clBoot(){
   CL.ad=clAdapter();
   // straight after a restore from the account: the save as this game reads it is the version now in step
@@ -1592,9 +1603,9 @@ function clBoot(){
   if(CL.meta.rehash){const got=CL.meta.claims;delete CL.meta.claims;CL.meta.rehash=false;CL.meta.prog=clProg(save);CL.meta.diskGen=SAVE.gen;CL.meta.disk=SAVE.gen?"":CL.meta.prog;
     CL.meta.full=typeof got==="string"&&got===clClaims(save)?clHash(clCanon(clPayload(save))):"";CL.meta.needs=needsKey(save);clSaveMeta()}
   if(CL.meta.uid&&CL.ad)clConnect(false);else clRender();
-  addEventListener("online",()=>{if(CL.user&&(CL.st==="offline"||CL.st==="pending"))clSync()});
+  addEventListener("online",clRetry);
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&CL.user)clSync()});
-  setInterval(()=>{if(CL.user&&(CL.st==="offline"||CL.st==="pending"))clSync()},60000);
+  setInterval(clRetry,60000);
 }
 function clStartScreen(go){const b=$("lcloud");show("lcloud",!!CL.ad&&!CL.meta.uid);b.onclick=go;
   if(CL.meta.uid)$("lstart").textContent="PLAY";clRender()}
@@ -1607,13 +1618,17 @@ function clForUser(user,run){
 }
 function clReadAccount(){const user=CL.user,seq=(CL.reqSeq=(CL.reqSeq||0)+1);CL.inFlight=(CL.inFlight||0)+1;if(CL.holdGhosts)CL.protectSeq=Math.max(CL.protectSeq||0,seq);
   return CL.ad.get(user.uid).then(doc=>clForUser(user,()=>{CL.inFlight=Math.max(0,(CL.inFlight||1)-1);const prot=!CL.holdGhosts&&seq<=(CL.protectSeq||0);if(prot)CL.nonDestructive=true;try{return clReconcile(doc)}finally{if(prot)CL.nonDestructive=false}}),e=>clForUser(user,()=>{CL.inFlight=Math.max(0,(CL.inFlight||1)-1);throw e}))}
-function clConnect(interactive){
+function clConnect(interactive,readyHint=false){
   if(!CL.ad){clSet("error");return Promise.resolve()}
   clSet("connecting");
   const who=interactive&&CL.ad.loaded?CL.ad.signIn():CL.ad.init().then(u=>u||(interactive?CL.ad.signIn():null));
   return who.then(u=>{
     if(tabIdle)return;
-    if(!u){if(CL.meta.uid){clSet("signedout","You're signed out. Sign in again to keep backing up; your progress is safe on this device.")}else clSet("guest");return}
+    if(!u){
+      const status=CL.meta.uid?"signedout":"guest";
+      clSet(status,readyHint?"Ready: tap SIGN IN WITH GOOGLE.":CL.meta.uid?"You're signed out. Sign in again to keep backing up; your progress is safe on this device.":"");
+      return;
+    }
     CL.user=u;CL.other=!!(CL.meta.owner&&CL.meta.owner!==u.uid);
     if(CL.meta.uid&&CL.meta.uid!==u.uid||CL.other){CL.meta.rev=0;CL.meta.prog="";CL.meta.full="";CL.meta.needs="";CL.meta.at=0}
     CL.meta.uid=u.uid;clSaveMeta();
@@ -1660,7 +1675,7 @@ function clReconcile(doc){
   let still=!!m.prog&&m.prog===L,unsure=false;
   if(m.prog&&!still&&(atBootProgress||SAVE.ok)){
     // A checkpoint before the account read can advance the number without advancing progress.
-    const gen=atBootProgress&&!CL.lastPut&&m.diskGen>0?SAVE.bootGen:SAVE.gen;
+    const gen=atBootProgress&&!CL.lastPut?SAVE.bootGen:SAVE.gen;
     if(m.diskGen>0&&gen>0){still=gen===m.diskGen;unsure=gen<m.diskGen}
     else if(m.diskGen>0)unsure=true;                                                 // a numbered save noted, none here
     else if(m.disk&&!gen)still=m.disk===clBootDisk();
@@ -1741,9 +1756,13 @@ function clUpload(rev,onlyIfChanged){if(tabIdle||CL.applying||CL.signingOut)retu
 // the progress of the save this browser holds, as a backup starts: this session's, or an older one when the browser
 // wouldn't store a newer (clReconcile compares a reloaded save with it)
 function clDisk(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");return s&&typeof s==="object"&&!Array.isArray(s)?clProg(s):""}catch(e){return ""}}
-// the same of the save stored as the game started (js/core.js saveRaw), read once
+// Keep the legacy boot snapshot until the first comparison, even after a local write.
 let clBootFp=/** @type {string|null} */ (null);
-function clBootDisk(){if(clBootFp===null){try{const s=JSON.parse(saveRaw||"null");clBootFp=s&&typeof s==="object"&&!Array.isArray(s)?clProg(s):""}catch(e){clBootFp=""}}return clBootFp}
+function clBootDisk(){if(clBootFp===null){
+  try{const s=JSON.parse(SAVE.bootLegacyRaw||"null");clBootFp=s&&typeof s==="object"&&!Array.isArray(s)?clProg(s):""}
+  catch(e){clBootFp=""}
+  SAVE.bootLegacyRaw=null;
+}return clBootFp}
 // a backup after the progress changed (a few seconds after, on leaving the page, when back online, and BACK UP NOW)
 function clSync(){if(CL.holdGhosts){clearTimeout(CL.timer);CL.timer=0;if(CL.user&&CL.st!=="conflict")clChanged();return Promise.resolve()}
   clearTimeout(CL.timer);CL.timer=0;if(!CL.user||CL.busy||CL.applying||CL.signingOut||tabIdle||CL.st==="conflict"||CL.st==="connecting")return Promise.resolve();
@@ -1754,17 +1773,23 @@ function clSync(){if(CL.holdGhosts){clearTimeout(CL.timer);CL.timer=0;if(CL.user
 // If the service isn't loaded yet (loading it failed when the panel opened), the tap only loads it and the button
 // comes back for a fresh tap: phones block a window opened after a wait, so it never opens one late
 function clSignIn(){if(CL.busy||CL.signingOut)return;
-  if(CL.ad&&CL.ad.loaded===false){clSet("connecting");CL.ad.init().then(()=>clSet(CL.meta.uid?"signedout":"guest","Ready: tap SIGN IN WITH GOOGLE."),e=>clSet(clOff(e)?"offline":"error",clErr(e)));return}
+  if(CL.ad&&CL.ad.loaded===false){clConnect(false,true);return}
   clConnect(true)}
 function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying)return;
   CL.signingOut=CL.ad.signOut().then(()=>{
     // An already submitted first backup may succeed even if its reply arrives after sign-out.
     const owner=CL.meta.owner||(CL.busy&&CL.user?CL.user.uid:null);
+    const choosing=!$("cloudPick").classList.contains("hide");
     clearTimeout(CL.timer);CL.timer=0;CL.user=null;CL.pick=null;CL.busy=false;CL.other=false;CL.signingOut=null;CL.retryFull=false;
+    CL.inFlight=0;CL.deferredDoc=null;CL.mustRead=false;CL.protectSeq=0;
     CL.meta={uid:null,name:"",email:"",rev:0,prog:"",disk:"",diskGen:0,full:"",needs:"",at:0,rehash:false,owner:owner||null,ownerName:""};
+    if(choosing)show("cloudPick",false);
     clSaveMeta();clSet("guest");toast("SIGNED OUT","Your progress stays on this device; it isn't backed up now");
+    if(choosing)$(state==="PAUSE"?"pCloud":"gCloud").focus({preventScroll:true});
   },()=>{
-    CL.signingOut=null;clSet(CL.st,"Couldn't sign out. Try again.");clChanged();
+    CL.signingOut=null;
+    if(!$("cloudPick").classList.contains("hide")){clDeferPick();show("cloud",true);$("clOut").focus({preventScroll:true})}
+    clSet(CL.st,"Couldn't sign out. Try again.");clChanged();
   });
   clRender();
 }
@@ -1797,11 +1822,11 @@ function clStartNew(doc){CL.applying=true;clearTimeout(CL.timer);CL.timer=0;
   try{localStorage.removeItem(SAVE_KEY)}catch(e){CL.applying=false;CL.pick={doc,cloud:null};clSet("error","This browser won't let the game start new progress.");return}
   CL.meta.rev=doc&&doc.rev||0;CL.meta.rehash=true;clOwn();CL.meta.at=0;clSaveMeta();
   clSet("synced","Starting new progress…");if(window.__cloudNoReload){window.__cloudApplied="new";return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
-function clKeep(which){const p=CL.pick;if(tabIdle||!p)return;CL.pick=null;show("cloudPick",false);CL.st="pending";
+function clKeep(which){const p=CL.pick;if(tabIdle||CL.signingOut||!p)return;CL.pick=null;show("cloudPick",false);CL.st="pending";
   if(which==="acc"){if(p.cloud)clApply(p.doc,p.cloud);else clStartNew(p.doc)}else clUpload(p.doc&&p.doc.rev||0)}
 function clOpen(){if(CL.pick){clPickShow();return}show("cloud",true);
   // the service loads while the panel is open, so SIGN IN can open Google's window at once
-  if(CL.ad&&!CL.user&&CL.ad.init&&!CL.ad.loaded&&CL.st!=="connecting"){CL.st="connecting";CL.ad.init().then(()=>{if(CL.st==="connecting")clSet(CL.meta.uid?"signedout":"guest")},e=>clSet(clOff(e)?"offline":"error",clErr(e)))}
+  if(CL.ad&&!CL.user&&CL.ad.init&&!CL.ad.loaded&&CL.st!=="connecting")clConnect(false);
   clRender();try{$(CL.user?"clClose":"clIn").focus({preventScroll:true})}catch(e){}}
 const clOverlayOpen=()=>!$("cloud").classList.contains("hide")||!$("cloudPick").classList.contains("hide");
 function clDeferPick(){if(CL.pick)CL.pick.deferred=true;show("cloudPick",false);clRender()}
@@ -1832,14 +1857,16 @@ function clRender(){if(!CL)return;const on=!!CL.user,line=clLine(),bad=CL.st==="
   const g=$("gCloud");g.textContent=on||CL.meta.uid?(line||"SAVED").toUpperCase():"SAVE MY PROGRESS";g.classList.toggle("warn",bad&&!!CL.meta.uid);show("gCloud",!!CL.ad);
   $("pCloud").textContent=on?"CLOUD SAVE: "+(bad?"CHECK":"ON"):"SAVE MY PROGRESS";
   $("lcl").textContent=CL.meta.uid?(CL.user&&CL.user.name?"Signed in as "+CL.user.name+" · ":"")+line:CL.ad?"Sign in with Google to back up your cars and credits and play on any device":"";
-  show("clIntro",!on);show("clWho",on);show("clIn",!on);show("clNow",on);show("clOut",on||CL.st==="signedout");
+  show("clIntro",!on);show("clWho",on);show("clIn",!on);show("clNow",on);show("clOut",on||CL.st==="signedout");show("cpkOut",on);
   $("clWho").innerHTML=on?"Signed in as <b>"+(CL.user.name||"you").replace(/[<>&]/g,"")+"</b>"+(CL.user.email?" ("+CL.user.email.replace(/[<>&]/g,"")+")":"")+". Your progress backs up by itself, and a copy stays on this device for playing offline.":"";
   $("clIn").disabled=!CL.ad||CL.st==="connecting"||!!CL.signingOut;$("clIn").textContent=CL.st==="connecting"?"CONNECTING…":"SIGN IN WITH GOOGLE";$("clNow").disabled=CL.busy||!!CL.signingOut;$("clOut").disabled=CL.applying||!!CL.signingOut;
+  $("cpkKeepDev").disabled=$("cpkKeepAcc").disabled=!!CL.signingOut;
+  $("cpkOut").disabled=CL.applying||!!CL.signingOut;
   const st=$("clStat"),txt=!CL.ad?(FIREBASE_CONFIG.apiKey&&!CLOUD_HOSTS.includes(location.hostname)?"Cloud saves work on the game's own site, joyeechuah.github.io/Port-Meridien.":"Cloud saves aren't set up on this copy of the game."):CL.msg||(on?"Last backed up: "+(CL.meta.at?new Date(CL.meta.at).toLocaleString()+" ("+clAgo(CL.meta.at)+")":"not yet"):"Playing as a guest. Progress is saved in this browser only.");
   st.textContent=txt;st.classList.toggle("bad",bad||!CL.ad)}
 $("gCloud").onclick=$("pCloud").onclick=clOpen;$("clClose").onclick=()=>show("cloud",false);$("clIn").onclick=clSignIn;$("clOut").onclick=clSignOut;
 $("clNow").onclick=()=>{if(CL.user){CL.meta.full="";clSync()}};
-$("cpkKeepDev").onclick=()=>clKeep("dev");$("cpkKeepAcc").onclick=()=>clKeep("acc");$("cpkLater").onclick=clDeferPick;
+$("cpkKeepDev").onclick=()=>clKeep("dev");$("cpkKeepAcc").onclick=()=>clKeep("acc");$("cpkLater").onclick=clDeferPick;$("cpkOut").onclick=clSignOut;
 // a choice that waited (it came up during a drive) shows when the game is paused or back in the garage
 const clWaiting=()=>{if(CL.pick&&!CL.pick.deferred&&(state==="PAUSE"||state==="GARAGE")&&!clOverlayOpen())clPickShow()};
 setInterval(()=>{clRender();clWaiting()},15000);
