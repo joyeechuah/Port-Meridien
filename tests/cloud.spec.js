@@ -26,7 +26,13 @@ const FAKE_CLOUD = () => {
       keep(s);
       return Promise.resolve();
     },
-    get: (uid) => (st().fail ? down() : Promise.resolve(st().docs[uid] || null)),
+    get(uid) {
+      if (st().fail) return down();
+      const doc = st().docs[uid] || null;
+      if (sessionStorage.getItem("holdCloudRead") !== "1") return Promise.resolve(doc);
+      sessionStorage.removeItem("holdCloudRead");
+      return new Promise((resolve) => { window.__finishCloudRead = () => resolve(doc); });
+    },
     put(uid, data, rev) {
       const s = st();
       if (s.fail) return down();
@@ -81,6 +87,46 @@ const progress = (game, cr) =>
   }, cr);
 
 test.describe("cloud save", () => {
+  test("an early local checkpoint preserves newer account progress during the initial cloud read", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await progress(game, 300000);
+    await game.eval(() => {
+      const T = __T, disk = { ...T.save, gen: 10 }, account = { ...disk, cr: 500000 };
+      delete account.gen;
+      delete account.ghost;
+      const user = { uid: "u1", name: "Jo", email: "jo@example.com" };
+      localStorage.setItem(T.SAVE_KEY, JSON.stringify(disk));
+      localStorage.setItem(T.CLOUD_KEY, JSON.stringify({ uid: user.uid, owner: user.uid, rev: 5, prog: T.clProg(account), diskGen: 10 }));
+      localStorage.setItem("__fakeCloud", JSON.stringify({
+        user, acct: user, puts: 0, docs: { u1: { rev: 5, save: JSON.stringify(account), at: Date.now() } },
+      }));
+      sessionStorage.setItem("holdCloudRead", "1");
+    });
+    await game.reload();
+    await page.waitForFunction(() => typeof window.__finishCloudRead === "function");
+    expect(await game.eval(() => {
+      const T = __T, progressBefore = T.clProg(T.save);
+      T.persist();
+      return { generation: JSON.parse(localStorage.getItem(T.SAVE_KEY)).gen, sameProgress: T.clProg(T.save) === progressBefore };
+    })).toEqual({ generation: 11, sameProgress: true });
+    await game.eval(() => {
+      const ad = window.__cloudAdapter, put = ad.put.bind(ad);
+      window.__cloudWriteAttempts = [];
+      ad.put = (uid, data, rev) => {
+        window.__cloudWriteAttempts.push(JSON.parse(data.save).cr);
+        return put(uid, data, rev);
+      };
+      window.__cloudNoReload = true;
+      window.__finishCloudRead();
+    });
+    await expect.poll(() => game.eval(() => ({
+      local: JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr,
+      remote: JSON.parse(JSON.parse(localStorage.getItem("__fakeCloud")).docs.u1.save).cr,
+      attempted: window.__cloudWriteAttempts,
+    }))).toEqual({ local: 500000, remote: 500000, attempted: [] });
+  });
+
   test("guests play as before: no sign-in in the way, and nothing is downloaded until SAVE MY PROGRESS is opened", async ({ game, page }) => {
     await game.open();
     const r = await game.eval(() => ({
