@@ -89,6 +89,18 @@ test("a Cargo Van ghost survives loading and saving the Cedar Heights Descent ti
   expect(game(storage.disk).run("save.ghost")).toEqual(vanGhost);
 });
 
+// PM-S1-05: a stored "__proto__" key (JSON.parse makes it an own key) must not become the ghost dictionary's prototype
+test("a __proto__ key in stored ghost laps is dropped instead of replacing the dictionary's prototype", () => {
+  const raw = JSON.stringify(oldSave).replace('"ghost":{', '"ghost":{"__proto__":{"c":"golf","t":45,"d":[5,6,7,8,5,6,7,8]},');
+  expect(Object.keys(JSON.parse(raw).ghost)).toEqual(["__proto__", "south"]);
+  const { storage, run } = game(raw);
+  expect(run("Object.getPrototypeOf(save.ghost) === Object.prototype")).toBe(true);
+  expect(run("Object.keys(save.ghost)")).toEqual(["south"]);
+  expect(run("['c', 't', 'd'].filter((k) => k in save.ghost)")).toEqual([]);
+  expect(run("persist()")).toBe(2);
+  expect(JSON.parse(storage.disk).ghost).toEqual(oldSave.ghost);
+});
+
 test("existing char2 stays opaque through boot, both full writers, and the cloud payload", () => {
   const unknownField = { unrelated: true };
   for (const char2 of [future, { ...appearance, shirt: "future-shirt", outfit: { outer: "default" } }]) {
