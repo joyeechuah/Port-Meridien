@@ -87,7 +87,8 @@ test("the Yuzora 2 brakes from a crawl and still reverses only after a fresh pre
     p.vz = Math.cos(p.h) * .3;
   });
   expect(Math.abs((await game.steps(30, {s: true})).fwd)).toBeLessThan(.2);
-  expect((await game.steps(30, {w: true})).fwd).toBeGreaterThan(8);
+  // W still pulls away after the brake (7 m/s here since W builds up over about half a second, Dec 2026; 8.5 before)
+  expect((await game.steps(30, {w: true})).fwd).toBeGreaterThan(6);
   await game.park();
   const back = (await game.steps(160, {s: true})).fwd;
   expect(back).toBeLessThan(-3);
