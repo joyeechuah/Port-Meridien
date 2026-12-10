@@ -169,6 +169,38 @@ for (const [step, key, nth] of [["staging", "mirror", 1], ["the whole main write
   });
 }
 
+test("saving can retry after storage refuses both promotion and rollback", () => {
+  const storage = makeStorage({ [MAIN]: JSON.stringify({ ...oldSave, char2: A }) });
+  const run = boot(storage);
+  run("save.cr = 314159; SAVE.liteUntil = 123456");
+  storage.crashAfter = 2;
+  expect(run(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("storage");
+  expect(main(storage)).toMatchObject({ char2: B, cr: 314159, ghost, gen: 5 });
+  expect(run("[save.char2, SAVE.gen, save.gen, SAVE.liteUntil]")).toEqual([A, 5, 5, 123456]);
+  expect(mirror(storage, "guest")).toMatchObject({ rev: 0, char2: A, pending: { rev: 1 } });
+
+  storage.crashAfter = Infinity;
+  expect(run(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("saved");
+  expect(main(storage)).toMatchObject({ char2: B, cr: 314159, ghost, gen: 6 });
+  expect(run("[SAVE.gen, save.gen, SAVE.liteUntil]")).toEqual([6, 6, 0]);
+});
+
+test("matching appearances retain only a receipt for the committed owner and revision", () => {
+  for (const [owner, rev, keep] of [["other", 3, false], ["guest", 2, false], ["guest", 4, false], ["guest", 3, true]]) {
+    const receipt = { owner, rev, id: "attempt" };
+    const storage = makeStorage({
+      [MAIN]: JSON.stringify({ ...oldSave, char2: A, char2Receipt: receipt }),
+      [M("guest")]: JSON.stringify({ v: 1, owner: "guest", rev: 3, char2: A, pending: null }),
+    });
+    const run = boot(storage);
+    expect(run("char2MirrorRecover()")).toBe("ok");
+    expect(run("save.char2")).toEqual(A);
+    expect(run("save.char2Receipt"), JSON.stringify(receipt)).toEqual(keep ? receipt : undefined);
+    expect(run("persist()")).toBe(2);
+    expect(main(storage).char2Receipt).toEqual(keep ? receipt : undefined);
+  }
+});
+
 test("an older tab that writes a newer save without the appearance can't lose it; its progress stays", () => {
   const storage = makeStorage({ [MAIN]: JSON.stringify(oldSave) });
   boot(storage)(`commitChar2Appearance(${JSON.stringify(A)})`);
