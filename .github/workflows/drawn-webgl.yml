@@ -16,7 +16,8 @@ concurrency:
 jobs:
   webgl:
     name: Playwright rendered (SwiftShader)
-    runs-on: ubuntu-latest
+    # pinned: on ubuntu-26.04 runners Playwright's --with-deps install can't find its font packages (Dec 2026)
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - name: Check out selected branch
