@@ -1,6 +1,6 @@
 # Port Meridien
 
-![In-game Photo Mode capture of a white car on a shop-lined street in Old Quay](docs/images/port-meridien.jpg)
+![Port Meridien: an orange sports car on the coast road at golden hour, with palm trees, a beach and the sea behind it](docs/images/port-meridien-coast.jpg)
 
 **[Play Port Meridien in your browser](https://joyeechuah.github.io/Port-Meridien/)**
 
