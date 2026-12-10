@@ -1656,8 +1656,11 @@ function clReconcile(doc){
   // told by its number (js/core.js saveWrite), not its contents: loading tidies a save (saveTrim), and a newer save can
   // come back to an earlier state. A save from before the numbers is compared as stored. Both only while this
   // session's save is the one stored: unchanged since it was loaded (js/main.js), or with its last write gone in
-  const m=CL.meta,gen=SAVE.gen;let still=!!m.prog&&m.prog===L,unsure=false;
-  if(m.prog&&!still&&(L===SAVE.bootProg||SAVE.ok)){
+  const m=CL.meta,atBootProgress=L===SAVE.bootProg;
+  let still=!!m.prog&&m.prog===L,unsure=false;
+  if(m.prog&&!still&&(atBootProgress||SAVE.ok)){
+    // A checkpoint before the account read can advance the number without advancing progress.
+    const gen=atBootProgress&&!CL.lastPut&&m.diskGen>0?SAVE.bootGen:SAVE.gen;
     if(m.diskGen>0&&gen>0){still=gen===m.diskGen;unsure=gen<m.diskGen}
     else if(m.diskGen>0)unsure=true;                                                 // a numbered save noted, none here
     else if(m.disk&&!gen)still=m.disk===clBootDisk();
