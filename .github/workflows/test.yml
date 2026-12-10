@@ -52,10 +52,11 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: npx playwright test --test-list="$RUNNER_TEMP/test-lists/$SHARD"
 
-      # the Node driving simulator (8 s, no browser), on one shard only
-      - name: Run the driving simulator
+      # the Node suites (no browser), on one shard only: the driving simulator and the handover regressions.
+      # The Firestore rules suite needs the emulator and stays out
+      - name: Run the Node tests
         if: ${{ !cancelled() && matrix.shard == 2 }}
-        run: npm run test:physics
+        run: npm run test:node
 
       - name: Summarise results
         if: ${{ !cancelled() }}

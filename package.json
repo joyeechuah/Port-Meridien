@@ -9,7 +9,8 @@
     "test:report": "playwright show-report",
     "stamp": "node tests/support/stamp.js",
     "typecheck": "node tests/support/typecheck.js",
-    "test:physics": "node --test tests/drive-sim.node.cjs"
+    "test:physics": "node --test tests/drive-sim.node.cjs",
+    "test:node": "node --test tests/drive-sim.node.cjs tests/handover-wave2-regressions.node.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
