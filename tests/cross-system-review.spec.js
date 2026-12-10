@@ -33,6 +33,7 @@ test("post-restore backup sends daily claims merged locally that the account lac
     needsKey: () => "", clSummary: () => ({}), clSaveMeta() {}, clRender() {}, clSet() {}, clOwn() {},
     clForUser: (_, f) => f(), clConnect() {}, addEventListener() {}, document: {addEventListener() {}}, setInterval() {} };
   await vm.runInNewContext(screens("function clCanon(", "// (the save's number") +
+    screens("function clRetry()", "function clBoot()") +
     screens("function clBoot()", "function clStartScreen") +
     screens("function clUpload(", "// the progress of the save") +
     "clBoot(); clUpload(3,true)", g);

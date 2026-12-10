@@ -9,7 +9,9 @@ test("a sign-out finishing in a stopped tab preserves the active tab's account o
   const active = JSON.stringify({ uid: "second", owner: "second", rev: 9 });
   let stored = active;
   const ctx = vm.createContext({ CL, tabIdle: false, CLOUD_KEY: "cloud", clearTimeout() {}, clRender() {},
-    localStorage: { setItem: (_, value) => { stored = value; } }, clSet() {}, toast() {} });
+    localStorage: { setItem: (_, value) => { stored = value; } }, clSet() {}, toast() {},
+    // the account-choice panel is closed (clSignOut checks it to move focus back)
+    $: () => ({ classList: { contains: () => true } }) });
   vm.runInContext(screens.slice(screens.indexOf("function clSaveMeta("), screens.indexOf("CL={meta:")), ctx);
   vm.runInContext(screens.slice(screens.indexOf("function clSignOut("), screens.indexOf("function clRow(")), ctx);
   vm.runInContext("clSignOut()", ctx);
