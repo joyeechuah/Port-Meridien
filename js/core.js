@@ -445,6 +445,8 @@ function buildChar2Candidate(snapshot, appearance) {
    candidate in the mirror: promotion is the acknowledgement. Recovery on load trusts only a promoted (committed)
    appearance for the same owner. Apply stays off: nothing in the game calls commitChar2Appearance yet. */
 const CHAR2_MIRROR_PREFIX = "port-meridien-char2:";
+const CHAR2_TRANSFER_KEY = "port-meridien-char2-transfer";
+const CHAR2_CLOUD_META_KEY = "port-meridien-cloud";
 // signed-in accounts whose mirrors a browser keeps (the guest mirror comes on top). Owner decision on #194, 8 Dec 2026
 const CHAR2_MIRROR_CAP = 4;
 
@@ -558,6 +560,109 @@ function char2MirrorTrim(active) {
   }
 }
 
+/** @param {string} key @param {string|null} value */
+function char2TransferWrite(key, value) {
+  if (localStorage.getItem(key) === value) return;
+  if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+}
+
+// Before loading the save, finish a promoted transfer or restore its exact prior bytes. If another writer
+// changed any of these keys, leave the journal and both accounts' data available for recovery.
+function char2TransferRecover() {
+  try {
+    const raw = localStorage.getItem(CHAR2_TRANSFER_KEY);
+    if (raw === null) return true;
+    const j = JSON.parse(raw);
+    if (!char2Object(j) || j.v !== 1 || !char2ReceiptOk(j.receipt) || j.receipt.owner === "guest" ||
+        ![j.previousMain, j.previousMirror, j.previousMeta].every(v => v === null || typeof v === "string") ||
+        ![j.nextMain, j.stagedMirror, j.promotedMirror, j.nextMeta].every(v => typeof v === "string")) return false;
+    const owner = j.receipt.owner, key = CHAR2_MIRROR_PREFIX + owner;
+    const nextMeta = JSON.parse(j.nextMeta), nextMain = JSON.parse(j.nextMain);
+    const staged = char2MirrorParse(owner, j.stagedMirror), promoted = char2MirrorParse(owner, j.promotedMirror);
+    if (!char2Object(nextMeta) || nextMeta.owner !== owner || nextMeta.uid !== owner ||
+        !char2ReceiptOk(nextMain?.char2Receipt) || nextMain.char2Receipt.id !== j.receipt.id ||
+        nextMain.char2Receipt.owner !== owner || nextMain.char2Receipt.rev !== j.receipt.rev ||
+        staged.state !== "ok" || staged.m.pending?.id !== j.receipt.id ||
+        promoted.state !== "ok" || promoted.m.pending !== null || promoted.m.rev !== j.receipt.rev ||
+        JSON.parse(j.promotedMirror).transferId !== j.receipt.id) return false;
+    const main = localStorage.getItem(SAVE_KEY), mirror = localStorage.getItem(key), meta = localStorage.getItem(CHAR2_CLOUD_META_KEY);
+    if (meta !== j.previousMeta && meta !== j.nextMeta) return false;
+    if (mirror === j.promotedMirror) {
+      if (main !== j.nextMain) return false;
+      char2TransferWrite(CHAR2_CLOUD_META_KEY, j.nextMeta);
+    } else {
+      if ((main !== j.previousMain && main !== j.nextMain) ||
+          (mirror !== j.previousMirror && mirror !== j.stagedMirror)) return false;
+      char2TransferWrite(SAVE_KEY, j.previousMain);
+      char2TransferWrite(key, j.previousMirror);
+      char2TransferWrite(CHAR2_CLOUD_META_KEY, j.previousMeta);
+    }
+    localStorage.removeItem(CHAR2_TRANSFER_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Persist an authenticated account restore with a distinct previous owner. No network work can start between
+ * staging and promotion. The journal reserves quota before touching either save and is cleared after metadata.
+ * @param {any} candidate
+ * @param {{uid: string, owner: string}} nextMeta
+ */
+function char2TransferRestore(candidate, nextMeta) {
+  if (tabIdle || CL?.transferBlocked || !char2OwnerOk(nextMeta.owner) || nextMeta.owner === "guest" ||
+      nextMeta.uid !== nextMeta.owner || !OUTFITS.some(o => o.id === candidate.outfit) ||
+      char2StorageJSON(candidate.char2) === null) return "blocked";
+  const owner = nextMeta.owner, key = CHAR2_MIRROR_PREFIX + owner;
+  try {
+    if (localStorage.getItem(CHAR2_TRANSFER_KEY) !== null) return "pending";
+    const previousMain = localStorage.getItem(SAVE_KEY), previousMeta = localStorage.getItem(CHAR2_CLOUD_META_KEY);
+    const previousMirror = localStorage.getItem(key), found = char2MirrorParse(owner, previousMirror);
+    if (found.state === "unknown" || (found.state === "ok" && found.m.pending)) return "blocked";
+    const disk = JSON.parse(previousMain || "null");
+    if (disk?.gen > SAVE.gen) return "blocked";
+    const prior = found.state === "ok" ? found.m : { v: 1, owner, rev: 0, char2: null, pending: null };
+    const previous = JSON.parse(previousMeta || "null");
+    const previousOwner = previous && !Object.prototype.hasOwnProperty.call(previous, "owner") ? previous.uid || null : previous?.owner || null;
+    if (previousOwner !== (CL?.meta.owner || null) || previousOwner === owner) return "blocked";
+    if (char2StorageJSON(save.char2) !== null) {
+      const source = char2MirrorRead(previousOwner || "guest");
+      if (source.state !== "ok" || source.m.pending || !("outfit" in source.m) || source.m.outfit !== save.outfit ||
+          clCanon(source.m.char2) !== clCanon(save.char2)) return "blocked";
+    }
+    const otherMirrors = char2MirrorList().filter(e => e.owner !== owner && e.owner !== "guest");
+    let prune = null;
+    if (previousMirror === null && otherMirrors.length >= CHAR2_MIRROR_CAP) {
+      if (otherMirrors.length > CHAR2_MIRROR_CAP) return "full";
+      prune = char2MirrorPrunable(otherMirrors.filter(e => e.owner !== previousOwner), owner);
+      if (!prune) return "full";
+    }
+    const receipt = { owner, rev: prior.rev + 1, id: char2MirrorUuid() };
+    if (!char2ReceiptOk(receipt)) return "blocked";
+    const gen = Math.min(Number.MAX_SAFE_INTEGER, (SAVE.gen || 0) + 1);
+    const main = JSON.stringify({ ...candidate, gen, char2Receipt: receipt });
+    const stagedMirror = JSON.stringify({ ...prior, pending: { id: receipt.id, base: prior.rev, rev: receipt.rev,
+      char2: candidate.char2, beforeOutfit: "outfit" in prior ? prior.outfit : undefined, outfit: candidate.outfit } });
+    const promotedMirror = JSON.stringify({ ...prior, rev: receipt.rev, char2: candidate.char2, outfit: candidate.outfit,
+      pending: null, transferId: receipt.id, lastCommittedAtMs: Date.now() });
+    const meta = JSON.stringify(nextMeta);
+    localStorage.setItem(CHAR2_TRANSFER_KEY, JSON.stringify({ v: 1, receipt, previousMain, previousMirror, previousMeta,
+      nextMain: main, nextMeta: meta, stagedMirror, promotedMirror }));
+    localStorage.setItem(key, stagedMirror);
+    localStorage.setItem(SAVE_KEY, main);
+    localStorage.setItem(key, promotedMirror);
+    if (!char2TransferRecover()) return "pending";
+    SAVE.gen = save.gen = gen;
+    SAVE.liteUntil = 0;
+    if (!tabIdle && prune && char2MirrorPrunable([prune], owner)) try { localStorage.removeItem(prune.key); } catch {}
+    return "saved";
+  } catch {
+    return char2TransferRecover() ? "storage" : "pending";
+  }
+}
+
 function char2MirrorUuid() {
   try { if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID(); } catch {}
   return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
@@ -569,7 +674,7 @@ function char2MirrorUuid() {
 // committed appearance stays
 /** @param {unknown} appearance */
 function commitChar2Appearance(appearance) {
-  if (tabIdle || CL?.applying) return "blocked";
+  if (tabIdle || CL?.applying || CL?.transferBlocked) return "blocked";
   const owner = char2MirrorOwner();
   if (!owner) return "blocked";
   let diskRaw;
@@ -616,7 +721,7 @@ function commitChar2Appearance(appearance) {
   // 3. promote
   try {
     localStorage.setItem(key, JSON.stringify({ v: 1, owner, rev, char2: candidate.char2, pending: null,
-      lastCommittedAtMs: Date.now(), cloudBase: prior.cloudBase }));
+      lastCommittedAtMs: Date.now(), cloudBase: prior.cloudBase, outfit: "outfit" in prior ? candidate.outfit : undefined }));
   } catch {
     // Restore the previous appearance and generation while retaining the latest progress and ghost laps.
     // If rollback also fails, keep the generation of the candidate still on disk so another Apply can retry.
@@ -638,6 +743,7 @@ function commitChar2Appearance(appearance) {
 // main save comes back. Gameplay progress and ghost laps stay as the main save has them. Only memory changes here:
 // the next save writes it. Returns what it did (for the tests)
 function char2MirrorRecover() {
+  if (char2TransferBlocked || CL?.transferBlocked) return "none";
   const owner = char2MirrorOwner();
   if (!owner) return "none";
   let found;
@@ -646,6 +752,8 @@ function char2MirrorRecover() {
   let result = found.state;
   if (found.state === "ok") {
     const m = found.m;
+    const outfit = "outfit" in m && typeof m.outfit === "string" ? m.outfit : null;
+    if (outfit && OUTFITS.some(o => o.id === outfit)) save.outfit = outfit;
     if (m.pending && !tabIdle) try { localStorage.setItem(CHAR2_MIRROR_PREFIX + owner, JSON.stringify({ ...m, pending: null })); } catch {}
     const sv = /** @type {typeof save & {char2?: unknown, char2Receipt?: any}} */ (save);
     const want = m.char2 === null ? null : char2StorageJSON(m.char2), have = char2StorageJSON(sv.char2);
@@ -662,6 +770,7 @@ function char2MirrorRecover() {
 
 const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gifted:/** @type {number[]} */ ([]),traits:traitsClean(null),aspire:{v:1,claimed:{}},wants:wantsClean(null),home:{v:1,wall:"plaster",floor:"oak",items:[]},homeWait:{snack:0,play:0},work:workClean(null),v:2,outfit:"palms",nick:"",cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",armed:false,flash:true,violence:1,mods:{},rel:{},skills:skillsClean(null),photoDay:photoDayClean(null),needs:Object.assign({v:1},NEEDS_START)};
 let loadedV=0;
+const char2TransferBlocked = !char2TransferRecover();
 // Keep the original save for the legacy cloud fingerprint, even if a checkpoint rewrites the disk before reconciliation.
 let saveRaw=/** @type {string|null} */ (null);
 // the needs as a save holds them: version 1, each a whole number from 0 to 100. Anything but a plain object of this
@@ -768,7 +877,7 @@ if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 // saveWrite for what it tries)
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
-function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
+function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying||CL.transferBlocked)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWrite();SAVE.ok=r>0;
   if(typeof toast==="function"){
     if(!r&&!saveWarned){saveWarned=true;toast("PROGRESS NOT SAVED","This browser isn't letting the game store your progress","bad")}
@@ -816,7 +925,7 @@ function saveWriteFull(snapshot=save, fixedGen=null){
 function persistFull(){
   if(tabIdle)return 0;
   if(typeof needsCommit==="function")needsCommit();
-  if(CL&&CL.applying)return 0;
+  if(CL&&(CL.applying||CL.transferBlocked))return 0;
   if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWriteFull(save);
   if(!r)return 0;

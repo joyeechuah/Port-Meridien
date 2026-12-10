@@ -534,6 +534,42 @@ test.describe("cloud save", () => {
     });
   }
 
+  test("an explicit account restore commits the appearance mirror and preserves both backups", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await progress(game, 345678);
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    await page.locator("#clOut").click();
+    await expect.poll(() => status(game).then((s) => s.uid)).toBe(null);
+    await game.eval(() => {
+      window.__cloudNoReload = true;
+      const s = JSON.parse(localStorage.getItem("__fakeCloud"));
+      s.acct = { uid: "u2", name: "Next player" };
+      const candidate = { ...__T.save, cr: 450000, outfit: "stripe", char2: { v: 2, style: "future" } };
+      delete candidate.gen;
+      delete candidate.ghost;
+      s.docs.u2 = { rev: 8, at: Date.now(), save: JSON.stringify(candidate) };
+      localStorage.setItem("__fakeCloud", JSON.stringify(s));
+    });
+    const backups = (await cloud(game)).docs;
+    await page.locator("#clIn").click();
+    await expect(page.locator("#cloudPick")).toBeVisible();
+    await page.locator("#cpkKeepAcc").click();
+    await expect(page.locator("#cloudPick")).toBeHidden();
+    const disk = await game.eval(() => ({
+      main: JSON.parse(localStorage.getItem(__T.SAVE_KEY)),
+      mirror: JSON.parse(localStorage.getItem("port-meridien-char2:u2")),
+      metadata: JSON.parse(localStorage.getItem(__T.CLOUD_KEY)),
+      journal: localStorage.getItem("port-meridien-char2-transfer"),
+    }));
+    expect(disk.main).toMatchObject({ cr: 450000, outfit: "stripe", char2: { v: 2, style: "future" } });
+    expect(disk.mirror).toMatchObject({ owner: "u2", outfit: "stripe", char2: disk.main.char2, pending: null });
+    expect(disk.metadata).toMatchObject({ owner: "u2", rev: 8, rehash: true });
+    expect(disk.journal).toBeNull();
+    expect((await cloud(game)).docs).toEqual(backups);
+  });
+
   test("reconnecting after a failed account lookup still asks before sharing progress", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await game.open();

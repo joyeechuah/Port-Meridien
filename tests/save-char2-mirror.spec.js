@@ -541,6 +541,84 @@ for (const [step, after] of [["staging", 1], ["the whole main write", 2], ["prom
   });
 }
 
+const TRANSFER = "port-meridien-char2-transfer", CLOUD = "port-meridien-cloud";
+function transferFixture() {
+  return makeStorage({
+    [MAIN]: JSON.stringify({ ...oldSave, char2: A }),
+    [CLOUD]: JSON.stringify({ uid: "uidB", owner: "uidA", rev: 1 }),
+    [M("uidA")]: JSON.stringify({ ...JSON.parse(keptMirror("uidA")), outfit: "stripe" }),
+    [M("uidB")]: JSON.stringify({ v: 1, owner: "uidB", rev: 1, char2: C, pending: null, outfit: "palms" }),
+  });
+}
+const nextOwnerMeta = { uid: "uidB", owner: "uidB", rev: 5, rehash: true };
+const transferCommand = `char2TransferRestore(${JSON.stringify({ ...oldSave, char2: B, outfit: "stripe", cr: 333000 })}, ${JSON.stringify(nextOwnerMeta)})`;
+
+for (const writes of [0, 1, 2, 3, 4, 5, 6]) {
+  test(`ownership transfer recovery at write boundary ${writes} keeps main, mirror and owner in agreement`, () => {
+    const disk = transferFixture(), previous = new Map(disk.keys);
+    const session = boot(disk, "uidB", "uidA");
+    disk.crashAfter = writes;
+    session(transferCommand);
+
+    const restarted = snapshot(disk), run = boot(restarted, "uidB");
+    expect(run("char2TransferBlocked")).toBe(false);
+    expect(restarted.keys.has(TRANSFER)).toBe(false);
+    expect(restarted.keys.get(M("uidA"))).toBe(previous.get(M("uidA")));
+    if (writes < 4) {
+      expect(restarted.keys).toEqual(previous);
+    } else {
+      expect(JSON.parse(restarted.keys.get(CLOUD))).toEqual(nextOwnerMeta);
+      expect(main(restarted)).toMatchObject({ gen: 5, char2: B, cr: 333000, outfit: "stripe", ghost });
+      expect(mirror(restarted, "uidB")).toMatchObject({ rev: 2, char2: B, outfit: "stripe", transferId: "id-1", pending: null });
+      expect(run("save.cr")).toBe(333000);
+    }
+  });
+}
+
+test("transfer reservation uses the whole-origin quota before changing the save or either mirror", () => {
+  const probe = transferFixture(), start = boot(probe, "uidB", "uidA");
+  probe.crashAfter = 1;
+  start(transferCommand);
+  expect(probe.keys.has(TRANSFER)).toBe(true);
+  const peakForReservation = used(probe.keys);
+  const disk = transferFixture(), previous = new Map(disk.keys);
+  disk.quota = peakForReservation - 1;
+  expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("storage");
+  expect(disk.keys).toEqual(previous);
+});
+
+test("ownership transfer preserves an appearance that has no separate source mirror", () => {
+  const disk = transferFixture();
+  disk.keys.delete(M("uidA"));
+  const previous = new Map(disk.keys);
+  expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("blocked");
+  expect(disk.keys).toEqual(previous);
+});
+
+test("an account restore uses the full transfer path and keeps this device's ghosts", () => {
+  const disk = transferFixture(), run = boot(disk, "uidB", "uidA");
+  const account = { v: 3, outfit: "stripe", cr: 370000, owned: ["golf"], char2: B };
+  run(`CL.user={uid:"uidB"};CL.other=true;clApply({rev:5},${JSON.stringify(account)})`);
+  expect(main(disk)).toMatchObject({ cr: 370000, gen: 5, char2: B, outfit: "stripe", ghost });
+  expect(mirror(disk, "uidB")).toMatchObject({ char2: B, outfit: "stripe", pending: null });
+  expect(JSON.parse(disk.keys.get(CLOUD))).toMatchObject({ owner: "uidB", rev: 5, rehash: true });
+  expect(disk.keys.has(TRANSFER)).toBe(false);
+});
+
+test("transfer recovery holds writes when a different save replaces the interrupted candidate", () => {
+  const disk = transferFixture(), session = boot(disk, "uidB", "uidA");
+  disk.crashAfter = 3;
+  session(transferCommand);
+  const restarted = snapshot(disk);
+  const intervening = JSON.stringify({ ...main(restarted), cr: 555000 });
+  restarted.keys.set(MAIN, intervening);
+  const run = boot(restarted, "uidB", "uidA");
+  expect(run("char2TransferBlocked")).toBe(true);
+  expect(restarted.keys.has(TRANSFER)).toBe(true);
+  expect(restarted.keys.get(MAIN)).toBe(intervening);
+  expect(JSON.parse(restarted.keys.get(CLOUD)).owner).toBe("uidA");
+});
+
 test("a legacy cloud restore that drops char2 recovers the owner's committed appearance on reload", () => {
   const opaqueA = look("coral", { extension: { tag: "keep-me" } });
   const storage = makeStorage({ [MAIN]: JSON.stringify(oldSave) });

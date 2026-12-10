@@ -1464,7 +1464,7 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyDLil4gAN9cI9vBDzwbNdwQwIi2z7tgVTw",authDoma
 // Google sign-in only accepts the sites listed in the project (Authentication, Authorized domains): elsewhere (a copy
 // of the page, a preview) the game says where cloud saves work instead of offering a sign-in that would fail
 const CLOUD_HOSTS=["joyeechuah.github.io"];
-const FB_VER="10.12.2",CLOUD_KEY="port-meridien-cloud";
+const FB_VER="10.12.2",CLOUD_KEY=CHAR2_CLOUD_META_KEY;
 // Firebase's scripts: pinned version, each file checked against its hash (as three.js is), from cdnjs. Each is loaded
 // once, whoever asks first (the cloud save or playing together): loaded twice, a script would set Firebase up again.
 // A failed load is forgotten, so the next try fetches it again
@@ -1566,7 +1566,7 @@ const clOff=e=>!navigator.onLine||["unavailable","auth/network-request-failed","
 const clAt=d=>d&&d.at?(typeof d.at==="number"?d.at:d.at.toMillis?d.at.toMillis():0):0;
 function clAgo(t){if(!t)return "never";const s=(Date.now()-t)/1000;if(s<60)return "just now";if(s<3600)return Math.floor(s/60)+" min ago";if(s<86400)return Math.floor(s/3600)+" h ago";
   return new Date(t).toLocaleDateString()}
-function clLoadMeta(){let m=null;try{m=JSON.parse(localStorage.getItem(CLOUD_KEY)||"null")}catch(e){}
+function clLoadMeta(holdWrites=false){let m=null;try{m=JSON.parse(localStorage.getItem(CLOUD_KEY)||"null")}catch(e){}
   // owner: the id of the account this device's progress last went to or came from. It stays after signing out, so
   // another account signing in here is asked before that progress goes to it. Only the id: no name or email of a
   // signed-out account is kept on the device (older saves stored the name; it's dropped here)
@@ -1577,11 +1577,11 @@ function clLoadMeta(){let m=null;try{m=JSON.parse(localStorage.getItem(CLOUD_KEY
   // Migrate even when the remembered session has expired or Firebase is offline.
   if(o.name||o.email||o.ownerName){
     o.name="";o.email="";o.ownerName="";
-    try{localStorage.setItem(CLOUD_KEY,JSON.stringify(o))}catch(e){}
+    if(!holdWrites)try{localStorage.setItem(CLOUD_KEY,JSON.stringify(o))}catch(e){}
   }
   return o}
-function clSaveMeta(){if(tabIdle)return;try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta))}catch(e){}}
-CL={meta:clLoadMeta(),ad:null,user:null,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,holdGhosts:false,deferredDoc:null,nonDestructive:false,retryFull:false,reqSeq:0,inFlight:0,protectSeq:0};
+function clSaveMeta(){if(tabIdle||CL.transferBlocked)return;try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta))}catch(e){}}
+CL={meta:clLoadMeta(char2TransferBlocked),ad:null,user:null,transferBlocked:char2TransferBlocked,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,holdGhosts:false,deferredDoc:null,nonDestructive:false,retryFull:false,reqSeq:0,inFlight:0,protectSeq:0};
 const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
 // the appearance this owner last committed in this browser comes back now, before anything shows it (js/core.js)
 char2MirrorRecover();
@@ -1598,6 +1598,7 @@ function clRetry(){
 }
 function clBoot(){
   CL.ad=clAdapter();
+  if(CL.transferBlocked){SAVE.ok=false;clSet("error","Cloud save recovery is waiting. Your stored copies are intact. Reload to retry.");return}
   // straight after a restore from the account: the save as this game reads it is the version now in step
   // (unless today's allowances differ from the account's, or the restore didn't note them: then it goes up once)
   if(CL.meta.rehash){const got=CL.meta.claims;delete CL.meta.claims;CL.meta.rehash=false;CL.meta.prog=clProg(save);CL.meta.diskGen=SAVE.gen;CL.meta.disk=SAVE.gen?"":CL.meta.prog;
@@ -1619,6 +1620,7 @@ function clForUser(user,run){
 function clReadAccount(){const user=CL.user,seq=(CL.reqSeq=(CL.reqSeq||0)+1);CL.inFlight=(CL.inFlight||0)+1;if(CL.holdGhosts)CL.protectSeq=Math.max(CL.protectSeq||0,seq);
   return CL.ad.get(user.uid).then(doc=>clForUser(user,()=>{CL.inFlight=Math.max(0,(CL.inFlight||1)-1);const prot=!CL.holdGhosts&&seq<=(CL.protectSeq||0);if(prot)CL.nonDestructive=true;try{return clReconcile(doc)}finally{if(prot)CL.nonDestructive=false}}),e=>clForUser(user,()=>{CL.inFlight=Math.max(0,(CL.inFlight||1)-1);throw e}))}
 function clConnect(interactive,readyHint=false){
+  if(CL.transferBlocked)return Promise.resolve();
   if(!CL.ad){clSet("error");return Promise.resolve()}
   clSet("connecting");
   const who=interactive&&CL.ad.loaded?CL.ad.signIn():CL.ad.init().then(u=>u||(interactive?CL.ad.signIn():null));
@@ -1714,7 +1716,9 @@ function clNeeds(cloud,preserveGhosts=false){
 // the account's save becomes this device's (its ghost laps stay), and the game starts again from it
 // From here until the page reloads, this tab neither saves nor backs up: the progress still in memory would otherwise
 // go back over the restored save (on leaving the page) and up to the account
-function clApply(doc,cloud){const lost=[],sv=Object.assign({},cloud,{home:homeClean(cloud.home,lost),ghost:save.ghost||{}});
+function clApply(doc,cloud){
+  if(CL.transferBlocked)return;
+  const lost=[],sv=Object.assign({},cloud,{home:homeClean(cloud.home,lost),ghost:save.ghost||{}});
   // (an old back-row piece with no room is paid back: see homeClean)
   if(lost.length)sv.cr=(Number.isFinite(sv.cr)?sv.cr:0)+homeRefund(lost);
   // the day's photos counted on this device stay counted when the same account's save, with an older count, is restored
@@ -1737,13 +1741,29 @@ function clApply(doc,cloud){const lost=[],sv=Object.assign({},cloud,{home:homeCl
   // if the browser won't store it, nothing changed: saving and backing up carry on, and the choice stays to try again
   // (and nothing from this device goes up in the meantime without comparing again: its older save would replace the
   // account's at the same revision)
-  const preserveGhosts=CL.nonDestructive||CL.retryFull;
-  const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;CL.pick={doc,cloud};clSet("error","This browser won't store the restored progress.");return}
-  if(written===1)sv.ghost={};
-  CL.meta.rev=doc.rev||0;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
+  const uid=CL.user?.uid, transfer=uid&&CL.meta.owner!==uid&&Object.prototype.hasOwnProperty.call(sv,"char2");
+  if(transfer){
+    const nextMeta={...CL.meta,uid,owner:uid,rev:doc.rev||0,at:clAt(doc),rehash:true};
+    if(typeof clClaims==="function")nextMeta.claims=clClaims(cloud);
+    const result=char2TransferRestore(sv,nextMeta);
+    if(result!=="saved"){
+      CL.applying=false;CL.transferBlocked=result==="pending";CL.pick={doc,cloud};
+      if(CL.transferBlocked)SAVE.ok=false;
+      const msg=result==="full"?"This browser already keeps four account appearances. You can keep playing and saving this device’s progress.":
+        result==="pending"?"Cloud save recovery is waiting. Your stored copies are intact. Reload to retry.":
+        "This browser could not store the account’s progress and appearance.";
+      clSet("error",msg);return;
+    }
+    CL.meta=nextMeta;CL.other=false;CL.retryFull=false;
+  }else{
+    const preserveGhosts=CL.nonDestructive||CL.retryFull;
+    const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;CL.pick={doc,cloud};clSet("error","This browser won't store the restored progress.");return}
+    if(written===1)sv.ghost={};
+    CL.meta.rev=doc.rev||0;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
+  }
   clSet("synced","Restoring your progress…");if(window.__cloudNoReload){window.__cloudApplied=sv;return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
 // this device's save goes to the account, if nobody else wrote there since (otherwise: compare again)
-function clUpload(rev,onlyIfChanged){if(tabIdle||CL.applying||CL.signingOut)return Promise.resolve();
+function clUpload(rev,onlyIfChanged){if(tabIdle||CL.applying||CL.signingOut||CL.transferBlocked)return Promise.resolve();
   const user=CL.user;
   const pay=clPayload(save),full=clHash(clCanon(pay)),prog=clProg(save),diskGen=SAVE.gen,disk=diskGen?"":clDisk();
   if(onlyIfChanged&&full===CL.meta.full){clSet("synced");return Promise.resolve()}
@@ -1764,7 +1784,7 @@ function clBootDisk(){if(clBootFp===null){
   saveRaw=null;
 }return clBootFp}
 // a backup after the progress changed (a few seconds after, on leaving the page, when back online, and BACK UP NOW)
-function clSync(){if(CL.holdGhosts){clearTimeout(CL.timer);CL.timer=0;if(CL.user&&CL.st!=="conflict")clChanged();return Promise.resolve()}
+function clSync(){if(CL.transferBlocked)return Promise.resolve();if(CL.holdGhosts){clearTimeout(CL.timer);CL.timer=0;if(CL.user&&CL.st!=="conflict")clChanged();return Promise.resolve()}
   clearTimeout(CL.timer);CL.timer=0;if(!CL.user||CL.busy||CL.applying||CL.signingOut||tabIdle||CL.st==="conflict"||CL.st==="connecting")return Promise.resolve();
   // If the new account could not be read, retry the comparison before writing another player's local progress.
   if(CL.other||CL.mustRead){clSet("connecting");return clReadAccount().catch(clAccountError)}
@@ -1775,7 +1795,7 @@ function clSync(){if(CL.holdGhosts){clearTimeout(CL.timer);CL.timer=0;if(CL.user
 function clSignIn(){if(CL.busy||CL.signingOut)return;
   if(CL.ad&&CL.ad.loaded===false){clConnect(false,true);return}
   clConnect(true)}
-function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying)return;
+function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying||CL.transferBlocked)return;
   CL.signingOut=CL.ad.signOut().then(()=>{
     // An already submitted first backup may succeed even if its reply arrives after sign-out.
     const owner=CL.meta.owner||(CL.busy&&CL.user?CL.user.uid:null);
@@ -1823,7 +1843,17 @@ function clStartNew(doc){CL.applying=true;clearTimeout(CL.timer);CL.timer=0;
   try{localStorage.removeItem(SAVE_KEY)}catch(e){CL.applying=false;CL.pick={doc,cloud:null};clSet("error","This browser won't let the game start new progress.");return}
   CL.meta.rev=doc&&doc.rev||0;CL.meta.rehash=true;clOwn();CL.meta.at=0;clSaveMeta();
   clSet("synced","Starting new progress…");if(window.__cloudNoReload){window.__cloudApplied="new";return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
-function clKeep(which){const p=CL.pick;if(tabIdle||CL.signingOut||!p)return;CL.pick=null;show("cloudPick",false);CL.st="pending";
+function clKeep(which){const p=CL.pick;if(tabIdle||CL.signingOut||CL.transferBlocked||!p)return;
+  if(CL.other){
+    const local=Object.prototype.hasOwnProperty.call(save,"char2");
+    const remote=!!p.cloud&&Object.prototype.hasOwnProperty.call(p.cloud,"char2");
+    if(which==="dev"?(local||remote):(local&&!remote)){
+      clDeferPick();show("cloud",true);
+      clSet("error","This account switch needs appearance recovery. You can keep playing with the progress on this device.");
+      return;
+    }
+  }
+  CL.pick=null;show("cloudPick",false);CL.st="pending";
   if(which==="acc"){if(p.cloud)clApply(p.doc,p.cloud);else clStartNew(p.doc)}else clUpload(p.doc&&p.doc.rev||0)}
 function clOpen(){if(CL.pick){clPickShow();return}show("cloud",true);
   // the service loads while the panel is open, so SIGN IN can open Google's window at once
@@ -1860,7 +1890,7 @@ function clRender(){if(!CL)return;const on=!!CL.user,line=clLine(),bad=CL.st==="
   $("lcl").textContent=CL.meta.uid?(CL.user&&CL.user.name?"Signed in as "+CL.user.name+" · ":"")+line:CL.ad?"Sign in with Google to back up your cars and credits and play on any device":"";
   show("clIntro",!on);show("clWho",on);show("clIn",!on);show("clNow",on);show("clOut",on||CL.st==="signedout");show("cpkOut",on);
   $("clWho").innerHTML=on?"Signed in as <b>"+(CL.user.name||"you").replace(/[<>&]/g,"")+"</b>"+(CL.user.email?" ("+CL.user.email.replace(/[<>&]/g,"")+")":"")+". Your progress backs up by itself, and a copy stays on this device for playing offline.":"";
-  $("clIn").disabled=!CL.ad||CL.st==="connecting"||!!CL.signingOut;$("clIn").textContent=CL.st==="connecting"?"CONNECTING…":"SIGN IN WITH GOOGLE";$("clNow").disabled=CL.busy||!!CL.signingOut;$("clOut").disabled=CL.applying||!!CL.signingOut;
+  $("clIn").disabled=!CL.ad||CL.st==="connecting"||!!CL.signingOut||CL.transferBlocked;$("clIn").textContent=CL.st==="connecting"?"CONNECTING…":"SIGN IN WITH GOOGLE";$("clNow").disabled=CL.busy||!!CL.signingOut||CL.transferBlocked;$("clOut").disabled=CL.applying||!!CL.signingOut||CL.transferBlocked;
   $("cpkKeepDev").disabled=$("cpkKeepAcc").disabled=!!CL.signingOut;
   $("cpkOut").disabled=CL.applying||!!CL.signingOut;
   const st=$("clStat"),txt=!CL.ad?(FIREBASE_CONFIG.apiKey&&!CLOUD_HOSTS.includes(location.hostname)?"Cloud saves work on the game's own site, joyeechuah.github.io/Port-Meridien.":"Cloud saves aren't set up on this copy of the game."):CL.msg||(on?"Last backed up: "+(CL.meta.at?new Date(CL.meta.at).toLocaleString()+" ("+clAgo(CL.meta.at)+")":"not yet"):"Playing as a guest. Progress is saved in this browser only.");
