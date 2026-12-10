@@ -18,6 +18,7 @@ const curCar=()=>{const st=STREET.get(curId),id=st?st.base:curId;return STREET_E
 function hideRepair(){repairConfirm=false;const r=document.getElementById("repair");if(r)r.classList.add("hide")}
 function setState(s){if(s!=="PAUSE")hideRepair();if(s!=="GARAGE"&&typeof gMoreSet==="function")gMoreSet(false);if(typeof partyOpen==="function"&&partyOpen()&&s!=="GARAGE"&&s!=="DRIVE"&&typeof partyPanelClose==="function")partyPanelClose();if(typeof partyLeft==="function"&&!(typeof partyHome==="function"&&partyHome(s)))partyLeft();if(s==="GARAGE"){gunSync();hintHome()}if(typeof HV!=="undefined"){if(s!=="GARAGE")hvClose();hvShow(s)}if(typeof guestSync==="function")guestSync(s);if(s!=="DRIVE"){workClose();talkClose();FOOT.stop=0}   // a conversation ends with any other screen, the pause menu and Photo Mode too (js/life.js), and so does stopping to get out
   if(s==="GARAGE"||s==="DEALER"||s==="LOAD")rideEnd("home");   // indoors, a friend with you goes on their way
+  if(s!=="DRIVE"&&s!=="PAUSE"&&camera.near!==.25){camera.near=.25;camera.updateProjectionMatrix()}
   if(BOAT.on&&(s==="GARAGE"||s==="DEALER"||s==="EXIT"||s==="LOAD"))boatEnd();if(FOOT.on&&(s==="GARAGE"||s==="DEALER"||s==="EXIT"||s==="LOAD"))footEnd();state=s;if(typeof sleepSync==="function")sleepSync();carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){if(typeof GUN!=="undefined"&&GUN.ring){GUN.ring.visible=false;GUN.lock=null}promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
 function show(id,on){$(id).classList.toggle("hide",!on);if(id==="cloud"||id==="cloudPick"){syncArrivalClock();clInert()}}
 // while the cloud save's dialog (or its chooser) is open, everything behind it is out of reach of Tab, and closing it
@@ -89,9 +90,9 @@ function placeCarMesh(dt){
   const slopeF=clamp((front-rear)/(2*wb),-.2,.2),slopeL=clamp((left-right)/(2*tr),-.13,.13);
   // body height: on the plane through the contacts, raised if needed so no wheel ends up in the ground
   let mid=(front+rear)/2;W.forEach(([lx,lz],i)=>{mid=Math.max(mid,h[i]-slopeF*lz-slopeL*(lx>0?1:-1)*tr-.09)});
-  P.pitch=lerp(P.pitch,-Math.atan(slopeF)+(kB()&&vF>2?.025:0)+(kG()&&!kB()?-.01:0),Math.min(1,dt*12));
+  P.pitch=lerp(P.pitch,-Math.atan(slopeF)+((kB()||P.aBrk)&&vF>2?.025:0)+(P.thr>.05?-.01*P.thr:0),1-Math.exp(-dt*12));
   // side tilt only follows the ground: a lean in bends made the car look lopsided
-  P.roll=lerp(P.roll,Math.atan(slopeL),Math.min(1,dt*10));
+  P.roll=lerp(P.roll,Math.atan(slopeL),1-Math.exp(-dt*10));
   // wheels drop or lift a little (suspension travel) to keep touching the ground. Worked out from
   // where the body actually is (its pitch and roll are smoothed), and if a wheel would still end
   // up in the ground the body is lifted by that much.
@@ -115,7 +116,7 @@ function placeCarMesh(dt){
   });
   const d=-P.steer*lerp(.62,.085,Math.pow(clamp(Math.abs(vF)/70,0,1),.6));pc.front.forEach(f=>f.rotation.y=d);
   pc.steerWheel.rotation.z=P.steer*2.2;
-  pc.tailM.color.setHex((kB()||P.aBrk)&&vF>.5?0xff3018:night>.3?0xd01800:0x9a0e00);
+  pc.tailM.color.setHex((kB()&&(vF>.5||P.brkHold))||(P.aBrk&&vF>.5)?0xff3018:night>.3?0xd01800:0x9a0e00);
   headLight.intensity=night*4.6;fillLight.intensity=night*.9;
 }
 function updateLampLights(){
@@ -129,7 +130,7 @@ function updateLampLights(){
 }
 function placeOnRoad(nr,dirSign){
   const ux=nr.dx*dirSign,uz=nr.dz*dirSign,off=RT[nr.e.type].lanes[0]*SIDE();
-  P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.steer=0;P.steerS=0;P.air=false;
+  P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.steer=0;P.steerS=0;P.thr=0;P.brkT=0;P.brkHold=false;P.aBrk=false;P.air=false;
   P.ty=surfH(P.x,P.z);P.y=P.ty;P.pitch=0;P.roll=0;streakReset();autoHold=true;
   // set down, not driven there: the passport's 25 m of driving starts again (a short reset beside a landmark found it
   // without any; Codex's audit)
@@ -246,9 +247,10 @@ function updateCam(dt){
     camera.position.set(x,Math.max(p.y+3.2,camFloor(x,z,p)),z);
     camera.lookAt(p.x-fx*18,p.y+1.2,p.z-fz*18);
     crownCar.value.copy(crownCam.value);
-    camera.fov=64;camera.updateProjectionMatrix();return;
+    camera.near=.25;camera.fov=64;camera.updateProjectionMatrix();return;
   }
   pc.inside.visible=camMode===3;pc.glass.visible=camMode!==3;pc.shell.visible=camMode!==3;
+  camera.near=camMode===3?.16:.25;
   if(camMode>=2){
     pc.G.updateMatrixWorld(true);
     const eye=camMode===3?pc.eye.clone():new V3(0,.78,pc.front_z+.05),look=camMode===3?new V3(pc.eye.x,pc.eye.y-.08,40):new V3(0,.72,40);
