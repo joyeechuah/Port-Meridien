@@ -14,10 +14,10 @@
               ".validate": "newData.isString() && newData.val() === auth.uid"
             },
             "n": {
-              ".validate": "newData.isString() && newData.val().length <= 12"
+              ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^[^\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+$/)"
             },
             "o": {
-              ".validate": "newData.isString() && newData.val().length <= 12"
+              ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^[^\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+$/)"
             },
             "m": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3 && newData.val() % 1 === 0"
@@ -50,7 +50,7 @@
               ".validate": "newData.isNumber() && newData.val() >= -200 && newData.val() <= 200"
             },
             "t": {
-              ".validate": "newData.isNumber() && newData.val() >= 0"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 300000"
             },
             "$other": {
               ".validate": false
