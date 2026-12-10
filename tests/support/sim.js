@@ -41,7 +41,7 @@ function createDrivingSim() {
        if(!selected)throw new Error("Unknown simulator car: "+id);
      }
      buildNetwork();buildRoadGrid();buildGroundGrid();sampleTerrain();
-     return {P,save,keys,NODES,EDGES,RT,nearestRoad,edgePos,attachCar,driveUpdate:stepPlayer};`,
+     return {P,save,keys,GP,NODES,EDGES,RT,nearestRoad,edgePos,attachCar,driveUpdate:stepPlayer};`,
   ].join("\n");
   const build = vm.compileFunction(source, ["THREE"], { parsingContext: vm.createContext({}), filename: "port-meridien-sim.js" });
   return build(THREE);
