@@ -1121,13 +1121,14 @@ function copFreePose(t,dt){
 // a car stood down where it was off the road (wrecked, or the chase over): it rolls to a stop there, and once well out
 // of sight it's gone, as any stood down
 function copFreeIdle(t,dt){
-  t.v=Math.max(0,t.v-COP_V.brake*dt);t.wx+=Math.sin(t.yaw)*t.v*dt;t.wz+=Math.cos(t.yaw)*t.v*dt;copFreePose(t,dt);
+  tickDamage(t,dt);t.v=Math.max(0,t.v-COP_V.brake*dt);t.wx+=Math.sin(t.yaw)*t.v*dt;t.wz+=Math.cos(t.yaw)*t.v*dt;copFreePose(t,dt);
   const me=copMe();if(Math.hypot(t.wx-me.x,t.wz-me.z)>400&&!t.c.G.visible){copStandDown(t)}
 }
 // a chasing police car: along the roads at up to about 110 km/h, round the slower traffic, straight at you once it is
 // on your road, and it stops beside you
 function copDrive(t,dt){
-  if(!COPNAV||OFFICER.car===t){t.v=Math.max(0,t.v-COP_V.brake*dt);return t.free?copFreePose(t,dt):copPose(t,dt)}
+  // (its damage cooldown runs here too: it used to stay at a quarter of a second, and no hit after the first counted; PM-S4-10)
+  if(!COPNAV||OFFICER.car===t){tickDamage(t,dt);t.v=Math.max(0,t.v-COP_V.brake*dt);return t.free?copFreePose(t,dt):copPose(t,dt)}
   if(t.free)return copFreeDrive(t,dt);
   if(WANTED.seen&&copOffRoad()&&Math.hypot(t.wx-copMe().x,t.wz-copMe().z)<COP_OFF.reach){t.free=true;t.freeStuck=0;return copFreeDrive(t,dt)}
   tickDamage(t,dt);t.hitT-=dt;
@@ -1306,7 +1307,9 @@ const copLoseT=()=>6+3*WANTED.lvl;
 function copClear(){
   const W=WANTED;W.lvl=0;W.evadeT=0;W.caughtT=0;W.seen=true;COPNAV=null;
   // patrol cars go back to patrolling where they are; the others drive off and are stood down once out of sight
-  for(const t of TRAFFIC)if(t.cop&&t.chase){t.chase=false;if(t.free)copRejoin(t);if(t.e){t.lane=0;setLane(t);t.v=Math.min(t.v,t.base);t.offDuty=!t.patrol}}
+  // one off the road goes back onto it only if a road is right there: from further out it used to jump onto the nearest
+  // road in one frame, in view (60 m in Antigravity's audit, PM-S4-03). It stays put, stood down (copFreeIdle)
+  for(const t of TRAFFIC)if(t.cop&&t.chase){t.chase=false;if(t.free){if(!nearestRoad(t.wx,t.wz,COP_OFF.back)){t.offDuty=!t.patrol;continue}copRejoin(t)}if(t.e){t.lane=0;setLane(t);t.v=Math.min(t.v,t.base);t.offDuty=!t.patrol}}
   if(OFFICER.on){OFFICER.back=true;if(OFFICER.car)OFFICER.car.stopT=1e6}
   wantedHud();
 }
