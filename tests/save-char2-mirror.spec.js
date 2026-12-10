@@ -547,18 +547,23 @@ function transferFixture() {
     [MAIN]: JSON.stringify({ ...oldSave, char2: A }),
     [CLOUD]: JSON.stringify({ uid: "uidB", owner: "uidA", rev: 1 }),
     [M("uidA")]: JSON.stringify({ ...JSON.parse(keptMirror("uidA")), outfit: "stripe" }),
-    [M("uidB")]: JSON.stringify({ v: 1, owner: "uidB", rev: 1, char2: C, pending: null, outfit: "palms" }),
+    [M("uidB")]: JSON.stringify({ v: 1, owner: "uidB", rev: 1, char2: C, pending: null, outfit: "palms",
+      cloudBase: { rev: 2, mirrorRev: 1, char2: C, outfit: "palms", protected: false } }),
   });
 }
 const nextOwnerMeta = { uid: "uidB", owner: "uidB", rev: 5, rehash: true };
 const transferCommand = `char2TransferRestore(${JSON.stringify({ ...oldSave, char2: B, outfit: "stripe", cr: 333000 })}, ${JSON.stringify(nextOwnerMeta)})`;
 
-for (const writes of [0, 1, 2, 3, 4, 5, 6]) {
+for (const writes of [0, 1, 2, 3, 4, 5, 6, 7]) {
   test(`ownership transfer recovery at write boundary ${writes} keeps main, mirror and owner in agreement`, () => {
     const disk = transferFixture(), previous = new Map(disk.keys);
     const session = boot(disk, "uidB", "uidA");
     disk.crashAfter = writes;
     session(transferCommand);
+    if (writes === 4) {
+      expect(JSON.parse(disk.keys.get(CLOUD)).owner).toBe("uidA");
+      expect(mirror(disk, "uidB").cloudBase.rev).toBe(2);
+    }
 
     const restarted = snapshot(disk), run = boot(restarted, "uidB");
     expect(run("char2TransferBlocked")).toBe(false);
@@ -569,7 +574,8 @@ for (const writes of [0, 1, 2, 3, 4, 5, 6]) {
     } else {
       expect(JSON.parse(restarted.keys.get(CLOUD))).toEqual(nextOwnerMeta);
       expect(main(restarted)).toMatchObject({ gen: 5, char2: B, cr: 333000, outfit: "stripe", ghost });
-      expect(mirror(restarted, "uidB")).toMatchObject({ rev: 2, char2: B, outfit: "stripe", transferId: "id-1", pending: null });
+      expect(mirror(restarted, "uidB")).toMatchObject({ rev: 2, char2: B, outfit: "stripe", transferId: "id-1", pending: null,
+        cloudBase: { rev: 5, mirrorRev: 2, char2: B, outfit: "stripe", protected: false } });
       expect(run("save.cr")).toBe(333000);
     }
   });
@@ -584,6 +590,14 @@ test("transfer reservation uses the whole-origin quota before changing the save 
   const disk = transferFixture(), previous = new Map(disk.keys);
   disk.quota = peakForReservation - 1;
   expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("storage");
+  expect(disk.keys).toEqual(previous);
+});
+
+test("ownership transfer retains a destination mirror with a different unconfirmed appearance", () => {
+  const disk = transferFixture();
+  disk.keys.set(M("uidB"), JSON.stringify({ ...mirror(disk, "uidB"), cloudBase: undefined }));
+  const previous = new Map(disk.keys);
+  expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("blocked");
   expect(disk.keys).toEqual(previous);
 });
 
@@ -603,6 +617,29 @@ test("an account restore uses the full transfer path and keeps this device's gho
   expect(mirror(disk, "uidB")).toMatchObject({ char2: B, outfit: "stripe", pending: null });
   expect(JSON.parse(disk.keys.get(CLOUD))).toMatchObject({ owner: "uidB", rev: 5, rehash: true });
   expect(disk.keys.has(TRANSFER)).toBe(false);
+});
+
+test("an adopted mirror does not revert a later normal outfit selection on reload", () => {
+  const disk = transferFixture();
+  expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("saved");
+  const adopted = snapshot(disk), run = boot(adopted, "uidB");
+  expect(run('save.outfit = "club"; persist()')).toBe(2);
+  expect(main(adopted).outfit).toBe("club");
+  const restarted = boot(snapshot(adopted), "uidB");
+  restarted("char2MirrorRecover()");
+  expect(restarted("save.outfit")).toBe("club");
+});
+
+test("a transfer does not replace a save written while its mirror is being staged", () => {
+  const disk = transferFixture(), run = boot(disk, "uidB", "uidA");
+  const intervening = JSON.stringify({ ...main(disk), cr: 555000, gen: 5 });
+  disk.fail = (key, value) => {
+    if (key === M("uidB") && JSON.parse(value).pending) disk.keys.set(MAIN, intervening);
+    return false;
+  };
+  expect(run(transferCommand)).toBe("pending");
+  expect(disk.keys.get(MAIN)).toBe(intervening);
+  expect(JSON.parse(disk.keys.get(CLOUD)).owner).toBe("uidA");
 });
 
 test("transfer recovery holds writes when a different save replaces the interrupted candidate", () => {

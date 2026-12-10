@@ -564,7 +564,8 @@ test.describe("cloud save", () => {
       journal: localStorage.getItem("port-meridien-char2-transfer"),
     }));
     expect(disk.main).toMatchObject({ cr: 450000, outfit: "stripe", char2: { v: 2, style: "future" } });
-    expect(disk.mirror).toMatchObject({ owner: "u2", outfit: "stripe", char2: disk.main.char2, pending: null });
+    expect(disk.mirror).toMatchObject({ owner: "u2", outfit: "stripe", char2: disk.main.char2, pending: null,
+      cloudBase: { rev: 8, mirrorRev: disk.mirror.rev, char2: disk.main.char2, outfit: "stripe", protected: false } });
     expect(disk.metadata).toMatchObject({ owner: "u2", rev: 8, rehash: true });
     expect(disk.journal).toBeNull();
     expect((await cloud(game)).docs).toEqual(backups);

@@ -974,8 +974,13 @@ function modelGuardBegin(){
 }
 function modelFlushDeferredAuthorized(writeMeta=true){
   if(!CL||!CL.deferredDoc)return;
-  const doc=CL.deferredDoc;CL.deferredDoc=null;
+  const doc=CL.deferredDoc;
   let cloud=null;try{cloud=doc&&typeof doc.save==="string"?JSON.parse(doc.save):null}catch{cloud=null}
+  // Ownership and appearance choices need normal reconciliation with a fresh read after reload.
+  if(CL.other||CL.meta.owner&&CL.user&&CL.meta.owner!==CL.user.uid||
+      Object.prototype.hasOwnProperty.call(doc,"char2Guard")||
+      Object.prototype.hasOwnProperty.call(save,"char2")||cloud&&Object.prototype.hasOwnProperty.call(cloud,"char2"))return;
+  CL.deferredDoc=null;
   if(!cloud||!Array.isArray(cloud.owned)||!Number.isFinite(cloud.cr)){CL.meta.rev=-1;if(writeMeta)clSaveMeta();return}
   const L=clProg(save),C=clProg(cloud),rev=doc.rev||0,other=CL.other;
   if(L===C||(CL.meta.rev===rev&&CL.meta.prog===L)){
@@ -1648,7 +1653,7 @@ function clReconcile(doc){
     // nothing in the account yet: back this device up, unless its progress belongs to another account (a shared browser)
     if(CL.other&&!clFresh(save)){CL.pick={doc,cloud:null};clSet("conflict","This device has another Google account's progress. Choose whether to use it.");clPickShow();return}
     return clUpload(doc&&doc.rev||0)}
-  const protectedBackup=doc.char2Guard===1;
+  const protectedBackup=Object.prototype.hasOwnProperty.call(doc,"char2Guard");
   if(CL.other||CL.meta.owner&&CL.user&&CL.meta.owner!==CL.user.uid){
     CL.other=true;
     if(!protectedBackup){
@@ -1659,6 +1664,8 @@ function clReconcile(doc){
   }
   if(protectedBackup||Object.prototype.hasOwnProperty.call(save,"char2")||Object.prototype.hasOwnProperty.call(cloud,"char2")){
     const appearance=clAccountAppearanceDecision(cloud,protectedBackup);
+    // A fresh unowned browser can adopt a valid account pair through the full transfer journal.
+    if(!protectedBackup&&appearance==="account"&&!CL.meta.owner&&clFresh(save))return clApply(doc,cloud);
     // The existing writer cannot update a protected backup. A changed pair needs a durable adoption or a choice.
     if(protectedBackup||appearance!=="same"){
       if(CL.pick){CL.pick=null;show("cloudPick",false)}
@@ -1719,7 +1726,10 @@ function clAppearancePair(sv,protectedBackup=false){
   if(char2StorageJSON(char2)===null)return {kind:"invalid",outfit,char2};
   if(char2.v!==1)return {kind:"opaque",outfit,char2};
   const supported=protectedBackup?char2Complete(char2):char2Clean(char2);
-  return {kind:supported&&clCanon(supported)===clCanon(char2)?"supported":"invalid",outfit,char2};
+  if(supported&&clCanon(supported)===clCanon(char2))return {kind:"supported",outfit,char2};
+  const opaqueV1=char2Id(char2.body)&&char2Id(char2.shirt)&&char2Object(char2.outfit)&&char2Object(char2.colors)&&
+    CHAR2_SLOTS.every(slot=>char2Id(char2.outfit[slot])&&char2Id(char2.colors[slot]));
+  return {kind:opaqueV1?"opaque":"invalid",outfit,char2};
 }
 function clResolveAppearance(local,account,baseline,fresh=false){
   if(local.kind==="invalid"||account.kind==="invalid")return "recovery";

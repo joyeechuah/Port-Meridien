@@ -69,6 +69,8 @@ test("classifies complete supported and bounded opaque pairs without normalizing
   expect(classify(palms, true)).toEqual({ kind: "supported", ...palms });
   expect(classify(future, true)).toEqual({ kind: "opaque", ...future });
   expect(classify(future, true).char2).toBe(future.char2);
+  const futureV1 = { ...palms, char2: { ...palms.char2, shirt: "future-shirt" } };
+  expect(classify(futureV1, true)).toEqual({ kind: "opaque", ...futureV1 });
   expect(classify({ outfit: "stripe" })).toEqual({ kind: "legacy", outfit: "stripe", char2: null });
   expect(classify({ outfit: "stripe" }, true).kind).toBe("invalid");
   expect(classify({ outfit: "stripe", char2: { v: 1, shirt: "unknown" } }, true).kind).toBe("invalid");
@@ -125,6 +127,28 @@ test("a newly held appearance read clears a previous progress choice", () => {
   reconcile({ outfit: "stripe" }, true);
   expect(context.CL.pick).toBeNull();
   expect(calls).toEqual([["cloudPick", false]]);
+});
+
+test("a fresh unowned browser adopts an unprotected account pair through the restore entry point", () => {
+  const { calls, context, reconcile } = harness({ outfit: "palms" });
+  context.CL.meta.owner = null;
+  context.SAVE.bootGen = 0;
+  context.clFresh = () => true;
+  reconcile(future);
+  expect(calls).toEqual(["restore"]);
+});
+
+test("Model Detail leaves a deferred owner or appearance choice to normal reconciliation", () => {
+  for (const [other, candidate] of [[true, { outfit: "stripe" }], [false, future]]) {
+    const { calls, context } = harness({ outfit: "palms" }, other);
+    const doc = { rev: 8, save: JSON.stringify({ owned: ["golf"], cr: 500, ...candidate }) };
+    context.CL.deferredDoc = doc;
+    vm.runInContext(section(screens, "function modelFlushDeferredAuthorized(", "function modelGuardEndCancel(") +
+      "\nmodelFlushDeferredAuthorized();", context);
+    expect(context.CL.deferredDoc).toBe(doc);
+    expect(context.CL.meta.rev).toBe(1);
+    expect(calls).toEqual([]);
+  }
 });
 
 test("a matching unprotected pair leaves equal gameplay on the existing sync path", () => {
