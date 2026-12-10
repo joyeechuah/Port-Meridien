@@ -42,3 +42,25 @@ test("an authenticated player can create, update, and release their slot", { tim
   await remove(slot);
   assert.equal((await get(slot)).exists(), false);
 });
+
+// PM-RULES-01 and PM-RULES-02: what the stricter rules must turn away, each against a valid slot already stored
+test("a slot with an empty, control or direction-override name or outfit, or a far-future time, is refused", { timeout: 20_000 }, async () => {
+  const valid = { ...roomRecord, t: Date.now() };
+  await set(slot, valid);
+  const refused = [
+    ["an empty name", { n: "" }],
+    ["an empty outfit", { o: "" }],
+    ["a control character in the name", { n: "Pla\u0007yer" }],
+    ["a control character in the outfit", { o: "pal\u0000ms" }],
+    ["a C1 control character in the name", { n: "Play\u0085er" }],
+    ["a right-to-left override in the name", { n: "‮yalP" }],
+    ["a direction isolate in the outfit", { o: "palms⁦" }],
+    ["a name over 12 units", { n: "ThirteenChars" }],
+    ["a time more than five minutes ahead", { t: Date.now() + 10 * 60_000 }],
+  ];
+  for (const [what, change] of refused) {
+    await assert.rejects(set(slot, { ...valid, ...change }), /permission[_ ]denied/i, what);
+  }
+  assert.deepEqual((await get(slot)).val(), valid, "a refused write leaves the stored slot as it was");
+  await remove(slot);
+});
