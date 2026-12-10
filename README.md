@@ -212,6 +212,7 @@ npx playwright install chromium               # once
 npx playwright test --project=chromium        # logic tests (about an hour on two workers, as on GitHub Actions)
 npx playwright test --project=webgl           # drawn tests, slow with a software GPU
 npm run test:physics                          # the driving assist scenarios in Node: about 10 s, no browser
+npm run test:node                             # those and the handover regressions, as CI runs them
 ```
 
 GitHub Actions runs lint and both test projects on every pull request, in six shards at once, balanced by each test's measured time (`tests/support/ci-shards.js`; refresh the times with `tests/support/ci-weights.js`). The game is published to GitHub Pages by the **Pages** workflow, which copies `index.html`, `404.html`, `js/`, `audio/`, `fonts/`, `vendor/` and `assets/` via `tests/support/stage-site.js` and stamps each script tag from its file (see [docs/SCRIPT_RELEASES.md](docs/SCRIPT_RELEASES.md)). The drawn tests can also be run on their own: Actions → **Drawn browser tests (WebGL)** → Run workflow.
