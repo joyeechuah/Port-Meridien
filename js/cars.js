@@ -1655,7 +1655,9 @@ function updateTraffic(dt){
     // through each other)
     const jn=t.dir>0?t.e.b:t.e.a,dEnd=t.dir>0?t.e.len-t.s:t.s;
     if(jn.adj.length>2&&dEnd<Math.max(18,11.5+t.v*t.v/14)){
-      const h=jn.res;if(h&&h!==t&&!(h.e&&Math.hypot(h.wx-jn.x,h.wz-jn.z)<14))jn.res=null;
+      // a holder that stopped (broken down, wrecked), went chasing or off the road, or stood still in it for 3 s lets it go:
+      // it used to keep it for good, and every other road into the junction waited behind it (Antigravity's audit, PM-S3-04)
+      const h=jn.res;if(h&&h!==t&&!(h.e&&!h.chase&&!h.free&&!(h.stopT>0)&&!((h.jnWait||0)>3)&&Math.hypot(h.wx-jn.x,h.wz-jn.z)<14))jn.res=null;
       // with no way out free yet, it waits at the stop line too, and lets the others cross meanwhile (it used to roll
       // up to the middle of the junction and wait there, in the way of cars crossing)
       // Once over its stop line (7.5 m out) it is committed: it drives on and clears the junction, for you and for the
@@ -1668,7 +1670,8 @@ function updateTraffic(dt){
         pBehind=(P.x-t.wx)*tx+(P.z-t.wz)*tz<0&&Math.abs((P.x-t.wx)*-tz+(P.z-t.wz)*tx)<4,
         you=!over&&jn.res!==t&&!pBehind&&(pd<10||(pTo>2&&pd<10+pTo*2.2));
       if((jn.res&&jn.res!==t)||stuck||you){target=Math.min(target,Math.sqrt(14*Math.max(0,dEnd-7.5)),Math.max(0,(dEnd-7.5)*1.2+(dEnd>12?6:0)));if(dEnd<12)close=true;if(stuck&&jn.res===t)jn.res=null}
-      else if(dEnd<12)jn.res=t;
+      else if(dEnd<12&&!(t.stopT>0))jn.res=t;
+      t.jnWait=jn.res===t&&t.v<.2?(t.jnWait||0)+dt:0;
       // until it has its turn it comes in at a speed it can stop from: 40 km/h by 12 m out, where it takes its turn
       // if the junction is free (a car off the highway at 78 km/h found the junction taken when it was 13 m out,
       // overshot the stop line and stood in the junction, and the car crossing drove through it)
@@ -1677,9 +1680,17 @@ function updateTraffic(dt){
     // slow down behind you (or a car left standing in its lane); if it stays stopped in its way it pulls out and drives round
     if(t.passT>0){t.passT-=dt;target=Math.min(target,8)}
     else{let inWay=false,slow=false;
+      // it looks as far ahead as it needs to stop at 7 m/s2, as it does behind other traffic: seeing you only 24 m ahead,
+      // a car at highway speed ran into your parked car (Antigravity's audit, PM-S3-02)
+      const lookP=Math.max(24,10+t.v*t.v/14);
       for(let i=-1;i<LEFT.length;i++){const b=i<0?P:LEFT[i],ddx=b.x-t.wx,ddz=b.z-t.wz,ah=ddx*tx+ddz*tz,lt=ddx*-tz+ddz*tx;
-        if(!(ah>0&&ah<24&&Math.abs(lt)<2.4))continue;
-        const pv=i<0&&!FOOT.on?P.vx*tx+P.vz*tz:0;inWay=true;target=Math.min(target,Math.max(0,pv*(ah<10?.5:.95)));if(pv<1.5)slow=true}
+        if(!(ah>0&&ah<lookP&&Math.abs(lt)<2.4))continue;
+        const pv=i<0&&!FOOT.on?P.vx*tx+P.vz*tz:0;
+        // and brakes hard when a gentle stop would no longer leave a car length (one that came round a bend onto you)
+        if((t.v*t.v-Math.max(0,pv)**2)/(2*Math.max(1,ah-7))>7)close=true;
+        // further out it slows so as to reach your speed by 24 m, and from there on it behaves as before
+        if(ah>=24){target=Math.min(target,Math.sqrt(Math.max(0,pv)**2+14*(ah-24)));continue}
+        inWay=true;target=Math.min(target,Math.max(0,pv*(ah<10?.5:.95)));if(ah<10)close=true;if(pv<1.5)slow=true}
       // counts from wherever it stopped: a car that pulled up more than 16 m back used to wait for good
       if(inWay){if(slow){t.waitT+=dt;if(t.waitT>2){t.waitT=0;t.passT=4.5}}}
       else t.waitT=Math.max(0,t.waitT-dt)}
