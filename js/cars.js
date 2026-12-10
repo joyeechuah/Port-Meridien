@@ -1179,6 +1179,8 @@ const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()||kH
 const kH=()=>!locked&&(keys[" "]||pad.H||GP.hb);
 // how far the pedals are pressed: keys, pads and auto gas are all the way; a controller's triggers anywhere between
 const gasAmt=()=>{const g=gasIn();return g>0?g:kG()?1:0};
+// the throttle comes from a controller's trigger, not a key, the GAS pad or auto gas (which are all on or all off)
+const gasAnalog=()=>!locked&&!(keys.arrowup||keys.w||pad.G)&&GP.gas>.05;
 
 /* ================================================================ PLAYER CAR PHYSICS
    Arcade model: throttle/brake along the car, tyres bleed
@@ -1216,7 +1218,7 @@ function kphNow(){return Math.abs(speedF())*3.6}
 // junction's middle plus jIn, at least jMin) and brakes at up to csTurn m/s² to suit
 const STEER_SENS=[.7,1,1.35];
 const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
-  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.65,offDragV:.048,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,jR:18,jIn:4,jMin:10,csTurn:10};
+  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.65,offDragV:.048,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,thrKey0:2,jR:18,jIn:4,jMin:10,csTurn:10};
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
@@ -1340,7 +1342,10 @@ function stepPlayer(dt){
   // throttle comes in over a fraction of a second instead of all at once (quicker pulling away, 0.1 s, than at speed).
   // Near the speed the assist allows for the bend ahead it eases off gradually over the last csBand m/s instead of
   // cutting out and coming back each step (Nov 2026: the car lost 50-70 km/h before bends with W held)
-  const thrCap=gas&&!brake&&over<=0?(over===0?1:Math.min(1,-over/HD.csBand)):0,thrUp=lerp(HD.thrUp0,HD.thrUp,clamp(vF/15,0,1));
+  // W, the GAS pad and auto gas can't be pressed part-way, so pulling away they build up over about half a second
+  // (HD.thrKey0) rather than a tenth (Dec 2026: a tap of W was a burst of full power, too touchy to drive gently).
+  // A controller's trigger is the player's own ramp and keeps the quick one; at speed both share HD.thrUp
+  const thrCap=gas&&!brake&&over<=0?(over===0?1:Math.min(1,-over/HD.csBand)):0,thrUp=lerp(gasAnalog()?HD.thrUp0:HD.thrKey0,HD.thrUp,clamp(vF/15,0,1));
   // it eases towards how far the pedal is pressed (a controller's trigger part-way), never past it: ramping towards full
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
   const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=!gas||brake?0:t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);

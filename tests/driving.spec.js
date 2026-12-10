@@ -110,8 +110,9 @@ test.describe("driving", () => {
     });
     test.info().annotations.push({ type: "5 to 40 km/h after braking (s)", description: JSON.stringify(r) });
     for (const id in r) {
-      // the throttle bites within a tenth of a second at a crawl, and nothing has to undo a reverse first
-      expect(r[id].moving, id + ": s until it picks up").toBeLessThan(0.15);
+      // the car picks up within a quarter of a second at a crawl, and nothing has to undo a reverse first (W builds up
+      // over about half a second from a standstill since Dec 2026; it bit within a tenth before, too touchy to drive gently)
+      expect(r[id].moving, id + ": s until it picks up").toBeLessThan(0.25);
       expect(r[id].to40, id + ": s to 40 km/h").toBeLessThan(1.6);
     }
     // each car keeps its own pace
