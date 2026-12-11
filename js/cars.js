@@ -1216,9 +1216,12 @@ function kphNow(){return Math.abs(speedF())*3.6}
 // Junction turns with the assist (Jo Yee's video, 24 Nov 2026): a right-angle turn is planned as an arc of jR m. A
 // steering key held into a junction sets how much room the turn has from where it began (its distance to the
 // junction's middle plus jIn, at least jMin) and brakes at up to csTurn m/s² to suit
+// Slowdown report, 11 Dec 2026: with GAS held the assist had the throttle cut half the time at speed, which read as a
+// broken car. It now takes bends at 95% of the tyres' grip (csGrip, was .83) and plans its braking at 5 m/s² (csPlan,
+// was 4), and the HUD says when it is holding the car back (P.aCut). Braking later than 5 misses country T-junctions
 const STEER_SENS=[.7,1,1.35];
 const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
-  asK:2.6,asLim:.9,csGrip:.83,csBrake:5,csPlan:4,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.65,offDragV:.048,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,thrKey0:2,jR:18,jIn:4,jMin:10,csTurn:10};
+  asK:2.6,asLim:.9,csGrip:.95,csBrake:5,csPlan:5,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.65,offDragV:.048,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,thrKey0:2,jR:18,jIn:4,jMin:10,csTurn:10};
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
@@ -1317,7 +1320,7 @@ function stepPlayer(dt){
   // and holding a steering key into a junction slows the car enough to make the turn
   const si=steerIn(),tgt0=Math.abs(si)>.5?Math.sign(si):0;
   P.holdT=tgt0&&tgt0===P.holdDir?(P.holdT||0)+dt:0;P.holdDir=tgt0;
-  let over=0,brkMax=HD.csBrake;P.aBrk=false;
+  let over=0,brkMax=HD.csBrake;P.aBrk=false;P.aCut=false;
   if(!P.holdT)P.turnRoom=null;
   if(save.assist&&vF>12&&!brake&&!hb&&nr&&nr.d<nr.e.half+5){
     const aC=aLatRoad*HD.csGrip;let jD=1e9,jN=null,path=null,ps=0;
@@ -1345,6 +1348,8 @@ function stepPlayer(dt){
   // W, the GAS pad and auto gas can't be pressed part-way, so pulling away they build up over about half a second
   // (HD.thrKey0) rather than a tenth (Dec 2026: a tap of W was a burst of full power, too touchy to drive gently).
   // A controller's trigger is the player's own ramp and keeps the quick one; at speed both share HD.thrUp
+  // the assist is holding the car back with GAS held: the HUD says so (Dec 2026: players took the slowdown for a broken car)
+  P.aCut=save.assist&&gas&&!brake&&over>0;
   const thrCap=gas&&!brake&&over<=0?(over===0?1:Math.min(1,-over/HD.csBand)):0,thrUp=lerp(gasAnalog()?HD.thrUp0:HD.thrKey0,HD.thrUp,clamp(vF/15,0,1));
   // it eases towards how far the pedal is pressed (a controller's trigger part-way), never past it: ramping towards full
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
