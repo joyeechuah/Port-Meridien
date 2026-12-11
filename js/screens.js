@@ -130,7 +130,7 @@ function updateLampLights(){
 }
 function placeOnRoad(nr,dirSign){
   const ux=nr.dx*dirSign,uz=nr.dz*dirSign,off=RT[nr.e.type].lanes[0]*SIDE();
-  P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.steer=0;P.steerS=0;P.thr=0;P.brkT=0;P.brkHold=false;P.aBrk=false;P.air=false;
+  P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.steer=0;P.steerS=0;P.thr=0;P.brkT=0;P.brkHold=false;P.aBrk=false;P.aCut=false;P.air=false;
   P.ty=surfH(P.x,P.z);P.y=P.ty;P.pitch=0;P.roll=0;streakReset();autoHold=true;
   // set down, not driven there: the passport's 25 m of driving starts again (a short reset beside a landmark found it
   // without any; Codex's audit)
