@@ -480,7 +480,7 @@ function char2ReceiptOk(r) {
  * or unknown (a format this build can't read, or a damaged one: left as it is, and Apply waits)
  * @param {string} owner
  * @param {string|null} text
- * @returns {{state: "none"|"foreign"|"unknown"}|{state: "ok", m: {v: 1, owner: string, rev: number, char2: any, pending: null|{id: string, base: number, rev: number, char2: any}, lastCommittedAtMs?: number}}}
+ * @returns {{state: "none"|"foreign"|"unknown"}|{state: "ok", m: {v: 1, owner: string, rev: number, char2: any, pending: null|{id: string, base: number, rev: number, char2: any}, lastCommittedAtMs?: number, cloudBase?: unknown}}}
  */
 function char2MirrorParse(owner, text) {
   if (text === null) return { state: "none" };
@@ -515,9 +515,18 @@ function char2MirrorList() {
   return out;
 }
 
-// The oldest mirror that may go to make room: never the active owner or the guest, never one mid-commit or of a
-// format this build can't read, and never one holding an appearance without a confirmed cloud copy. Cloud publishing
-// of appearances comes in a later step, so until then only a mirror recording no appearance can go.
+// A past cloud confirmation is useful for conflict resolution after a local edit, but only the current
+// committed revision and appearance can make this mirror eligible for eviction.
+/** @param {{rev: number, char2: any, cloudBase?: unknown}} mirror */
+function char2MirrorHasProtectedCopy(mirror) {
+  const base = /** @type {any} */ (mirror.cloudBase);
+  return char2Object(base) && base.protected === true && Number.isSafeInteger(base.rev) && base.rev > 0 &&
+    base.mirrorRev === mirror.rev && OUTFITS.some(o => o.id === base.outfit) &&
+    char2StorageJSON(base.char2) !== null && clCanon(base.char2) === clCanon(mirror.char2);
+}
+
+// The oldest mirror that may go to make room: keep active, guest, pending and unreadable mirrors.
+// A committed appearance can go only with evidence of its protected cloud copy.
 /**
  * @param {{key: string, owner: string}[]} list
  * @param {string} active
@@ -528,9 +537,10 @@ function char2MirrorPrunable(list, active) {
     if (entry.owner === active || entry.owner === "guest") continue;
     let found;
     try { found = char2MirrorRead(entry.owner); } catch { continue; }
-    if (found.state !== "ok" || found.m.pending || found.m.char2 !== null) continue;
+    if (found.state !== "ok" || found.m.pending) continue;
+    if (found.m.char2 !== null && !char2MirrorHasProtectedCopy(found.m)) continue;
     const at = found.m.lastCommittedAtMs ?? 0;
-    if (at < bestAt) { best = entry; bestAt = at; }
+    if (!best || at < bestAt || (at === bestAt && entry.key < best.key)) { best = entry; bestAt = at; }
   }
   return best;
 }
@@ -581,12 +591,13 @@ function commitChar2Appearance(appearance) {
   const had = found.state === "ok";
   // the appearance committed before this one; with no mirror yet, the one the save holds (or none)
   const prior = found.state === "ok" ? { ...found.m, pending: null } :
-    { v: 1, owner, rev: 0, char2: char2StorageJSON(save.char2) === null ? null : save.char2, pending: null };
+    { v: 1, owner, rev: 0, char2: char2StorageJSON(save.char2) === null ? null : save.char2, pending: null, cloudBase: undefined };
   let prune = null;
   if (!had && owner !== "guest") {
     char2MirrorTrim(owner);
     const others = char2MirrorList().filter(e => e.owner !== owner && e.owner !== "guest");
-    if (others.length >= CHAR2_MIRROR_CAP) {
+    if (others.length > CHAR2_MIRROR_CAP) return "full";
+    if (others.length === CHAR2_MIRROR_CAP) {
       prune = char2MirrorPrunable(others, owner);
       if (!prune) return "full";
     }
@@ -604,7 +615,8 @@ function commitChar2Appearance(appearance) {
   if (!saveWriteFull({ ...candidate, char2Receipt: receipt })) { unstage(); return "storage"; }
   // 3. promote
   try {
-    localStorage.setItem(key, JSON.stringify({ v: 1, owner, rev, char2: candidate.char2, pending: null, lastCommittedAtMs: Date.now() }));
+    localStorage.setItem(key, JSON.stringify({ v: 1, owner, rev, char2: candidate.char2, pending: null,
+      lastCommittedAtMs: Date.now(), cloudBase: prior.cloudBase }));
   } catch {
     // Restore the previous appearance and generation while retaining the latest progress and ghost laps.
     // If rollback also fails, keep the generation of the candidate still on disk so another Apply can retry.
@@ -617,7 +629,7 @@ function commitChar2Appearance(appearance) {
   Object.assign(save, { char2: candidate.char2, char2Receipt: receipt });
   SAVE.ok = true;
   // make room only after the new mirror is committed, and only if the one picked may still go
-  if (prune && char2MirrorPrunable([prune], owner)) try { localStorage.removeItem(prune.key); } catch {}
+  if (!tabIdle && prune && char2MirrorPrunable([prune], owner)) try { localStorage.removeItem(prune.key); } catch {}
   return "saved";
 }
 

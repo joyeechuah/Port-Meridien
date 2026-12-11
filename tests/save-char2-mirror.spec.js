@@ -299,6 +299,55 @@ test("at the cap of four signed-in mirrors plus the guest, a fifth account waits
   expect(boot(busy, "u5")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("full");
 });
 
+const confirmedBase = (char2, mirrorRev = 2) => ({ rev: 9, mirrorRev, protected: true, char2, outfit: "stripe" });
+const keptMirror = (owner, cloudBase) => JSON.stringify({
+  v: 1, owner, rev: 2, char2: A, pending: null, lastCommittedAtMs: 50, cloudBase,
+});
+
+test("a fifth mirror evicts the first tied key with a confirmed protected copy after promotion", () => {
+  const reversed = Object.fromEntries(Object.entries(A).reverse());
+  const storage = makeStorage({
+    [MAIN]: JSON.stringify(oldSave),
+    [M("guest")]: keptMirror("guest", confirmedBase(A)),
+    [M("u4")]: keptMirror("u4", confirmedBase(A)),
+    [M("u3")]: keptMirror("u3", confirmedBase(reversed)),
+    [M("u2")]: keptMirror("u2", confirmedBase(A, 1)),
+    [M("u1")]: keptMirror("u1"),
+  });
+  expect(boot(storage, "u5")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("saved");
+  expect(storage.log.slice(-4)).toEqual([M("u5"), MAIN, M("u5"), "-" + M("u3")]);
+  expect([...storage.keys.keys()].filter(k => k.startsWith("port-meridien-char2:")).sort())
+    .toEqual(["guest", "u1", "u2", "u4", "u5"].map(M));
+});
+
+test("incomplete, unprotected, stale or unrelated cloud metadata cannot evict an appearance", () => {
+  const storage = makeStorage({
+    [MAIN]: JSON.stringify(oldSave),
+    [M("u1")]: keptMirror("u1", { ...confirmedBase(A), protected: false }),
+    [M("u2")]: keptMirror("u2", confirmedBase(A, 1)),
+    [M("u3")]: keptMirror("u3", confirmedBase(B)),
+    [M("u4")]: keptMirror("u4", { protected: true }),
+  });
+  const before = new Map(storage.keys);
+  expect(boot(storage, "u5")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("full");
+  expect(storage.keys).toEqual(before);
+});
+
+test("a local appearance edit retains the confirmed baseline for reconciliation but cannot evict that newer revision", () => {
+  const base = confirmedBase(A), storage = makeStorage({
+    [MAIN]: JSON.stringify(oldSave),
+    [M("u1")]: keptMirror("u1", base),
+    [M("u2")]: keptMirror("u2"),
+    [M("u3")]: keptMirror("u3"),
+    [M("u4")]: keptMirror("u4"),
+  });
+  expect(boot(storage, "u1")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("saved");
+  expect(mirror(storage, "u1")).toMatchObject({ rev: 3, char2: B, cloudBase: base });
+  const before = new Map(storage.keys);
+  expect(boot(storage, "u5")(`commitChar2Appearance(${JSON.stringify(C)})`)).toBe("full");
+  expect(storage.keys).toEqual(before);
+});
+
 test("whole-origin quota: the commit needs room for the mirror and the save together, and fails cleanly one byte short", () => {
   // White Isle Drive shares the origin's storage: a stand-in for its save and cloud note, untouched throughout
   const wid = { "white-isle-drive-v1": "w".repeat(40000), "white-isle-drive-cloud": JSON.stringify({ uid: null, rev: 0 }) };
@@ -321,6 +370,46 @@ test("whole-origin quota: the commit needs room for the mirror and the save toge
   expect(boot(exact)(`commitChar2Appearance(${JSON.stringify(A)})`)).toBe("saved");
   for (const [k, v] of Object.entries(wid)) expect(exact.keys.get(k)).toBe(v);
   expect(main(exact)).toMatchObject({ char2: A, ghost });
+});
+
+test("whole-origin quota accounts for the confirmed baseline beside the staged mirror", () => {
+  const widKey = "white-isle-drive-v1", widValue = "w".repeat(40000);
+  const base = confirmedBase(A);
+  const entries = { [widKey]: widValue, [MAIN]: JSON.stringify(oldSave), [M("u1")]: keptMirror("u1", base) };
+  const commit = (storage) => boot(storage, "u1")(`commitChar2Appearance(${JSON.stringify(B)})`);
+  const probe = makeStorage(entries);
+  expect(commit(probe)).toBe("saved");
+  const staged = JSON.stringify({
+    ...JSON.parse(entries[M("u1")]), pending: { id: "id-1", base: 2, rev: 3, char2: B },
+  });
+  const peak = used(new Map(probe.keys).set(M("u1"), staged));
+  expect(peak).toBeGreaterThan(used(probe.keys));
+
+  const short = makeStorage(entries);
+  short.quota = peak - 1;
+  expect(commit(short)).toBe("storage");
+  expect(short.keys).toEqual(new Map(Object.entries(entries)));
+
+  const exact = makeStorage(entries);
+  exact.quota = peak;
+  expect(commit(exact)).toBe("saved");
+  expect(mirror(exact, "u1").cloudBase).toEqual(base);
+  expect(exact.keys.get(widKey)).toBe(widValue);
+});
+
+test("an interrupted cap cleanup never admits a sixth signed-in mirror", () => {
+  const storage = makeStorage({
+    [MAIN]: JSON.stringify(oldSave),
+    [M("u1")]: keptMirror("u1", confirmedBase(A)),
+    [M("u2")]: keptMirror("u2"),
+    [M("u3")]: keptMirror("u3"),
+    [M("u4")]: keptMirror("u4"),
+    [M("u5")]: keptMirror("u5"),
+  });
+  storage.crashAfter = 0;
+  const before = new Map(storage.keys);
+  expect(boot(storage, "u6")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("full");
+  expect(storage.keys).toEqual(before);
 });
 
 test("after sign-out, account-owned progress waits instead of recovering or committing as guest", () => {
