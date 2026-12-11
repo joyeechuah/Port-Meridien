@@ -33,7 +33,7 @@ function createDrivingSim() {
     section("world", "  const SZ=2800,SEG=", "  for(let i=0;i<p.count;i++){\n"),
     "g.dispose();}",
     `const V3=THREE.Vector3, isTouch=false, keys={}, pad={}, GP={}, FOOT={stop:0};
-     const save={side:"L",steer:1,assist:true,auto:false}, gps={route:null}, ev=null;
+     const save={side:"L",steer:1,assist:true,speedAssist:true,auto:false}, gps={route:null}, ev=null;
      let locked=false, autoHold=false, selected=CARS[0];
      const curCar=()=>selected, tiltSteer=()=>0;
      function attachCar(id){

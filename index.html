@@ -299,6 +299,7 @@ body.touch #howto dl div.tc{display:grid}
 /* the driving assist is holding the car back with GAS held: said above the speedo, and the GAS pad dims */
 #assistCue{position:absolute;right:calc(14px + var(--sr));bottom:calc(16px + var(--sb) + var(--speedo-w));white-space:nowrap;background:rgba(8,13,18,.78);border:1px solid var(--acc);border-radius:999px;color:var(--acc-hi);font-family:var(--f-num);font-weight:700;font-size:12px;letter-spacing:.08em;padding:4px 10px;pointer-events:none}
 #bG.held{opacity:.55;border-color:var(--acc)}
+#pSpeed:disabled{opacity:.5;cursor:default}
 #prompt{position:absolute;left:50%;bottom:calc(120px + var(--sb));transform:translateX(-50%);background:var(--panel2);border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:10px 18px;font-size:13px;font-weight:700;letter-spacing:.08em;pointer-events:auto;cursor:pointer;white-space:nowrap}
 #prompt:hover{border-color:#fff}
 /* talking to someone (js/life.js): who they are, how they feel about you, what just happened, and what you can say */
@@ -1071,6 +1072,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn" id="pRepair">VEHICLE CONDITION</button>
   <button class="mbtn" id="pTime">TIME OF DAY: AUTO</button>
   <button class="mbtn" id="pAssist">DRIVING ASSIST: ON</button>
+  <button class="mbtn" id="pSpeed">SPEED ASSIST: ON</button>
   <button class="mbtn" id="pAuto">AUTO GAS: OFF</button>
   <button class="mbtn" id="pSnd">SOUND FX: ON</button>
   <button class="mbtn" id="pMus">MUSIC: ON</button>

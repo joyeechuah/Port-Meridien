@@ -1322,7 +1322,8 @@ function stepPlayer(dt){
   P.holdT=tgt0&&tgt0===P.holdDir?(P.holdT||0)+dt:0;P.holdDir=tgt0;
   let over=0,brkMax=HD.csBrake;P.aBrk=false;P.aCut=false;
   if(!P.holdT)P.turnRoom=null;
-  if(save.assist&&vF>12&&!brake&&!hb&&nr&&nr.d<nr.e.half+5){
+  // the corner-speed part: only with SPEED ASSIST on as well (players who want to keep their speed keep lane keeping)
+  if(save.assist&&save.speedAssist&&vF>12&&!brake&&!hb&&nr&&nr.d<nr.e.half+5){
     const aC=aLatRoad*HD.csGrip;let jD=1e9,jN=null,path=null,ps=0;
     if(ev&&ev.phase==="run"&&ev.d<14){path=ev.R;ps=ev.sNow}
     else if(!ev&&gps.route&&gps.route.len>40){const tr=trackRoute(gps.route,P.x,P.z,0);if(tr.d<14){path=gps.route;ps=tr.s}}
@@ -1341,7 +1342,7 @@ function stepPlayer(dt){
   }
   // the assist is already turning the car as hard as the tyres allow and the road wants more: lift off rather than
   // accelerate wide (out of a hairpin the car used to power across the centre line)
-  if(save.assist&&P.asSat&&!brake)over=Math.max(over,HD.satLift);
+  if(save.assist&&save.speedAssist&&P.asSat&&!brake)over=Math.max(over,HD.satLift);
   // throttle comes in over a fraction of a second instead of all at once (quicker pulling away, 0.1 s, than at speed).
   // Near the speed the assist allows for the bend ahead it eases off gradually over the last csBand m/s instead of
   // cutting out and coming back each step (Nov 2026: the car lost 50-70 km/h before bends with W held)
@@ -1349,7 +1350,7 @@ function stepPlayer(dt){
   // (HD.thrKey0) rather than a tenth (Dec 2026: a tap of W was a burst of full power, too touchy to drive gently).
   // A controller's trigger is the player's own ramp and keeps the quick one; at speed both share HD.thrUp
   // the assist is holding the car back with GAS held: the HUD says so (Dec 2026: players took the slowdown for a broken car)
-  P.aCut=save.assist&&gas&&!brake&&over>0;
+  P.aCut=save.assist&&save.speedAssist&&gas&&!brake&&over>0;
   const thrCap=gas&&!brake&&over<=0?(over===0?1:Math.min(1,-over/HD.csBand)):0,thrUp=lerp(gasAnalog()?HD.thrUp0:HD.thrKey0,HD.thrUp,clamp(vF/15,0,1));
   // it eases towards how far the pedal is pressed (a controller's trigger part-way), never past it: ramping towards full
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
