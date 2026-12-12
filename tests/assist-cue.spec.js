@@ -2,10 +2,14 @@
 // to the redline on each downshift (slowdown report, 11 Dec 2026).
 const { test, expect } = require("./support/game");
 
-// at speed with W held, step the physics until the assist cuts the throttle (or give up after 20 s)
+// at speed with W held, step the physics until the assist cuts the throttle (or give up after 20 s);
+// assist is DRIVING ASSIST, or [DRIVING ASSIST, SPEED ASSIST]
 const untilCut = (assist) => {
   const T = __T, P = T.P;
-  T.save.assist = assist;
+  const [on, speed] = Array.isArray(assist) ? assist : [assist, true];
+  T.save.assist = on;
+  T.save.speedAssist = speed;
+  P.laneT = null;
   P.vx = Math.sin(P.h) * 55;
   P.vz = Math.cos(P.h) * 55;
   T.keys.w = true;
@@ -40,6 +44,41 @@ test.describe("driving assist cue", () => {
     await game.park();
     expect(await game.eval(untilCut, false)).toBeNull();
     await game.eval(() => { __T.keys.w = false; });
+  });
+
+  test("with SPEED ASSIST off the assist still keeps the car in its lane but never slows it for bends", async ({ game }) => {
+    await game.open({ save: { v: 3, assist: true, speedAssist: false, auto: false } });
+    await game.driveOut();
+    await game.park();
+    expect(await game.eval(untilCut, [true, false])).toBeNull();
+    // lane keeping ran: it picked a line to hold
+    expect(await game.eval(() => __T.P.laneT)).not.toBeNull();
+    await game.eval(() => { __T.keys.w = false; });
+  });
+});
+
+test.describe("assist settings", () => {
+  test("SPEED ASSIST toggles from the pause menu, is saved, is greyed out while DRIVING ASSIST is off, and old saves start with it on", async ({ game }) => {
+    // a save from before the switch existed
+    await game.open({ save: { v: 3, assist: true } });
+    // (and nothing is written for it until the player changes it, so untouched saves keep their bytes)
+    expect(await game.eval(() => "speedAssist" in __T.save)).toBe(false);
+    await game.driveOut();
+    await game.park();
+    await game.eval(() => __T.pauseOn());
+    await game.waitState("PAUSE");
+    const read = () => game.eval(() => ({ text: document.getElementById("pSpeed").textContent, off: document.getElementById("pSpeed").disabled, saved: __T.save.speedAssist }));
+    expect(await read()).toEqual({ text: "SPEED ASSIST: ON", off: false, saved: undefined });
+    await game.eval(() => document.getElementById("pSpeed").click());
+    expect(await read()).toEqual({ text: "SPEED ASSIST: OFF", off: false, saved: false });
+    // written to the device's save
+    await expect.poll(() => game.eval(() => JSON.parse(localStorage.getItem("port-meridien-v1") || "{}").speedAssist)).toBe(false);
+    await game.eval(() => document.getElementById("pSpeed").click());
+    // DRIVING ASSIST off: SPEED ASSIST reads OFF, can't be pressed, and keeps its own setting for when the assist comes back
+    await game.eval(() => document.getElementById("pAssist").click());
+    expect(await read()).toEqual({ text: "SPEED ASSIST: OFF", off: true, saved: true });
+    await game.eval(() => document.getElementById("pAssist").click());
+    expect(await read()).toEqual({ text: "SPEED ASSIST: ON", off: false, saved: true });
   });
 });
 
