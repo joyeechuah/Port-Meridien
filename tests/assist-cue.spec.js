@@ -61,13 +61,14 @@ test.describe("assist settings", () => {
   test("SPEED ASSIST toggles from the pause menu, is saved, is greyed out while DRIVING ASSIST is off, and old saves start with it on", async ({ game }) => {
     // a save from before the switch existed
     await game.open({ save: { v: 3, assist: true } });
-    expect(await game.eval(() => __T.save.speedAssist)).toBe(true);
+    // (and nothing is written for it until the player changes it, so untouched saves keep their bytes)
+    expect(await game.eval(() => "speedAssist" in __T.save)).toBe(false);
     await game.driveOut();
     await game.park();
     await game.eval(() => __T.pauseOn());
     await game.waitState("PAUSE");
     const read = () => game.eval(() => ({ text: document.getElementById("pSpeed").textContent, off: document.getElementById("pSpeed").disabled, saved: __T.save.speedAssist }));
-    expect(await read()).toEqual({ text: "SPEED ASSIST: ON", off: false, saved: true });
+    expect(await read()).toEqual({ text: "SPEED ASSIST: ON", off: false, saved: undefined });
     await game.eval(() => document.getElementById("pSpeed").click());
     expect(await read()).toEqual({ text: "SPEED ASSIST: OFF", off: false, saved: false });
     // written to the device's save

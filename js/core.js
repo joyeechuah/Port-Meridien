@@ -690,8 +690,9 @@ try{
   // auto gas starts off on every device; saves from before version 3 had it on by default on touch screens
   if(typeof save.auto!=="boolean"||loadedV<3)save.auto=false;
   if(typeof save.assist!=="boolean")save.assist=true;
-  // the assist's slowing for bends and junctions, on its own switch under DRIVING ASSIST (Dec 2026); saves from before have it on
-  if(typeof save.speedAssist!=="boolean")save.speedAssist=true;
+  // the assist's slowing for bends and junctions, on its own switch under DRIVING ASSIST (Dec 2026). Missing means on, and it
+  // is only written once a player changes it, so a save that never touched it keeps the same bytes (golden save tests)
+  if("speedAssist" in save&&typeof save.speedAssist!=="boolean")delete save.speedAssist;
   if(typeof save.sound!=="boolean")save.sound=true;
   if(typeof save.music!=="boolean")save.music=true;
   save.gfx=Math.round(num(save.gfx,0,0,2));save.cam=Math.round(num(save.cam,0,0,3));
