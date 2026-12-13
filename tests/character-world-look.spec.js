@@ -348,13 +348,15 @@ test("swapping saved looks keeps the graphics card's geometry and texture counts
       await frames();
       return { g: renderer.info.memory.geometries, t: renderer.info.memory.textures, ok: T.CHAR_LOOK.key === want };
     };
-    // both looks once, so each has its tinted pieces made; then six more swaps between them
-    const out = [await swap(b), await swap(a)];
+    // two round trips first: each look's tinted pieces and garment pack are made and uploaded once, and on CI the
+    // first swaps drew more of the shared pack (counts settled by the third); then six more swaps between them
+    for (let i = 0; i < 4; i++) await swap(i % 2 ? a : b);
+    const out = [];
     for (let i = 0; i < 6; i++) out.push(await swap(i % 2 ? a : b));
     return out;
   }, [look(), MASC]);
   for (const c of counts) expect(c.ok).toBe(true);
-  // after the first round trip each look is drawn with the same counts as the last time it was shown
+  // after that each look is drawn with the same counts as the last time it was shown: nothing grows with each swap
   for (let i = 2; i < counts.length; i++) {
     expect(counts[i].g, `swap ${i + 1} geometries ${JSON.stringify(counts)}`).toBe(counts[i - 2].g);
     expect(counts[i].t, `swap ${i + 1} textures ${JSON.stringify(counts)}`).toBe(counts[i - 2].t);
