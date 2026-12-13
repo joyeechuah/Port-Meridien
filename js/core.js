@@ -865,7 +865,7 @@ const MODEL_MODES={
   vehicles:{id:"vehicles",short:"VEHICLES (EXP)",title:"Enhanced Vehicles",badge:"EXPERIMENTAL",
     desc:"Blender 3D vehicles and harbour boat with procedural characters. Liveries and contrast roofs use Classic bodies."},
   world:{id:"world",short:"WORLD (EXP)",title:"Enhanced World",badge:"EXPERIMENTAL",
-    desc:"Blender 3D vehicles, harbour boat and rigged player character. NPCs, cops and multiplayer peers remain Classic."},
+    desc:"Blender vehicles, harbour boat, rigged player, Harbour Hall and fountain. NPCs, cops and multiplayer peers remain Classic."},
 };
 /** @returns {"classic"|"vehicles"|"world"} */
 function modelPrefGet(){
