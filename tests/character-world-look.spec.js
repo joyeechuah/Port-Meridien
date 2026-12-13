@@ -332,7 +332,11 @@ test("swapping saved looks keeps the graphics card's geometry and texture counts
   await game.waitState("GARAGE");
   await onFootWithLook(game, page);
   const counts = await game.eval(async ([a, b]) => {
-    const T = __T, frames = () => new Promise(r => { let n = 0; const f = () => (++n >= 4 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    // the world held still (traffic, streaming and the clock stop with the frames' time step), so only the character
+    // changes what the graphics card holds; each swap is then drawn once
+    window.__DTMAX = 1e-9;
+    await new Promise(r => setTimeout(r, 500));
+    const T = __T, frames = async () => { renderer.render(scene, T.camera); await new Promise(r => requestAnimationFrame(() => r())); };
     const swap = async f => {
       T.save.char2 = JSON.parse(JSON.stringify(f));
       T.charLookTick();
