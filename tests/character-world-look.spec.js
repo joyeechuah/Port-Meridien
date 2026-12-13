@@ -331,6 +331,9 @@ test("swapping saved looks keeps the graphics card's geometry and texture counts
   await game.open({ path: WORLD, render: true, save: { char2: look() } });
   await game.waitState("GARAGE");
   await onFootWithLook(game, page);
+  // every model the world asked for has arrived or failed (on CI the cars' models were still landing between swaps)
+  await page.waitForFunction(() => [...__T.MODELS.files.values()].every(f => f.state !== "loading"), null, { timeout: 60000 });
+  await page.waitForTimeout(2000);
   const counts = await game.eval(async ([a, b]) => {
     // the world held still (traffic, streaming and the clock stop with the frames' time step), so only the character
     // changes what the graphics card holds; each swap is then drawn once
@@ -353,7 +356,7 @@ test("swapping saved looks keeps the graphics card's geometry and texture counts
   for (const c of counts) expect(c.ok).toBe(true);
   // after the first round trip each look is drawn with the same counts as the last time it was shown
   for (let i = 2; i < counts.length; i++) {
-    expect(counts[i].g, `swap ${i + 1} geometries`).toBe(counts[i - 2].g);
-    expect(counts[i].t, `swap ${i + 1} textures`).toBe(counts[i - 2].t);
+    expect(counts[i].g, `swap ${i + 1} geometries ${JSON.stringify(counts)}`).toBe(counts[i - 2].g);
+    expect(counts[i].t, `swap ${i + 1} textures ${JSON.stringify(counts)}`).toBe(counts[i - 2].t);
   }
 });
