@@ -14,16 +14,22 @@ function surfaces() {
   T.scene.traverseVisible(o => {
     if (o.isMesh && !o.isInstancedMesh && !o.material.transparent) meshes.push(o);
   });
+  const first = (p, dir) => new THREE.Raycaster(p, dir, 0, 10).intersectObjects(meshes)[0];
   function hit(p, dir) {
-    const h = new THREE.Raycaster(p, dir, 0, 10).intersectObjects(meshes)[0];
+    const h = first(p, dir);
     const c = h.object.geometry.attributes.color;
     // r128 returns the stored bytes even when the GPU normalises them.
     return [c.getX(h.face.a), c.getY(h.face.a), c.getZ(h.face.a)].map(v => c.normalized ? v / 255 : v);
   }
+  const [fx, fz] = T.QUAY.fountain, [x0, x1, z0, z1] = T.QUAY.plaza;
+  const py = T.meshH((x0 + x1) / 2, (z0 + z1) / 2);
+  const top = radius => first(new V(fx, py + 2, fz + radius), new V(0, -1, 0)).point.y - py;
   return {
     door: hit(new V(655.7, y + 2, 87), new V(0, 0, -1)),
     // Between the eight jets, clear of the white foam at radius 3.28.
     water: hit(new V(657.5, y + 2, 135.75), new V(0, -1, 0)),
+    poolTop: top(2.5),
+    rimTop: top(4.6),
   };
 }
 function visible({ door, water }) {
@@ -35,7 +41,10 @@ test("Classic exposes the timber doors and basin water without fetching scenery"
   const requests = [];
   page.on("request", r => { if (r.url().endsWith(file)) requests.push(r.url()); });
   await game.open();
-  visible(await game.eval(surfaces));
+  const view = await game.eval(surfaces);
+  visible(view);
+  expect(view.poolTop).toBeCloseTo(.87, 3);
+  expect(view.rimTop - view.poolTop).toBeCloseTo(.02, 3);
   expect(requests).toEqual([]);
 });
 
@@ -102,6 +111,34 @@ test("a delayed Enhanced World swap keeps the same obstacles, floor and seats", 
       s.getObjectByName("Fountain").position.z, glass.material.emissiveIntensity > day];
   })).toEqual([false, 655, 135, true]);
   visible(await game.eval(surfaces));
+});
+
+test("Enhanced World retains both wall lights and the flag above the hall after the swap", async ({ game, page }) => {
+  await game.open({ path: world });
+  await page.waitForFunction(url => __T.MODELS.files.get(url)?.state === "ready", file);
+  const result = await game.eval(() => {
+    const t = __T, [x, z, , depth] = t.QUAY.hall, y = t.meshH(x, z);
+    t.scene.updateMatrixWorld(true);
+    const meshes = [];
+    t.scene.traverseVisible(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); });
+    function at(dx, dy, dz) {
+      return new THREE.Raycaster(new THREE.Vector3(x + dx, y + dy, z + dz + 5),
+        new THREE.Vector3(0, 0, -1), 0, 5).intersectObjects(meshes)[0];
+    }
+    // From outside the colonnade, neither pier should hide a wall lantern.
+    const lights = [-2.6, 2.6].map(dx => at(dx, 3.2, depth)?.object.material);
+    t.save.tod = 13; t.applyDayNight();
+    const day = lights.map(m => m?.color.r);
+    t.save.tod = 22.5; t.applyDayNight();
+    const flag = at(1.1, 19.8, 0);
+    return {
+      swapped: !!t.scene.getObjectByName("HarbourHall") && !t.scene.getObjectByName("ClassicSquare"),
+      brighter: lights.map((m, i) => m === lampMat && m.color.r > day[i]),
+      pole: !!at(0, 18.5, 0),
+      flag: !!flag && flag.object.geometry.attributes.color.getY(flag.face.a) > .1,
+    };
+  });
+  expect(result).toEqual({ swapped: true, brighter: [true, true], pole: true, flag: true });
 });
 
 test("a valid but unrelated model cannot displace the fallback", async ({ game, page }) => {

@@ -895,7 +895,7 @@ async function harbourSquareModel(fallback){
 }
 
 function buildOldQuay(){
-  const civic=MODEL_STATE.mode==="world"?{solid:[],win:[],glow:[]}:null;
+  const civic=MODEL_STATE.mode==="world"?{solid:[],win:[]}:null;
   const civicTile=(x,z)=>civic||tileOf(x,z);
   const detail=(x,y,z,w,h,d,c,ry=0,g=GEO.box)=>civicTile(x,z).solid.push({g,m:mat(x,y,z,ry,w,h,d),c});
   const WARM=[0xebd09a,0xe3ab85,0xede0c2,0xe1bf9a,0xf0e7d4,0xd99f86],MARKET=[0xeee0c0,0xe8c284,0xd2dac0,0xf0e8d4,0xe0b294],
@@ -1193,8 +1193,12 @@ function buildOldQuay(){
       detail(hx+.84*s,y+2.1,hz+hd+.44,1.54,2.92,.07,WOOD);
       detail(hx+.2*s,y+2.3,hz+hd+.52,.09,.59,.1,0xd1a453);
     }
-    for(const ls of[-2.6,2.6]){detail(hx+ls,y+3.2,hz+hd+.28,.22,.42,.22,IRON);civicTile(hx+ls,hz+hd).glow.push({g:GEO.box,m:mat(hx+ls,y+3.2,hz+hd+.34,0,.16,.26,.16),c:0xffe2a2})}
-    detail(hx,y+H+3.8,hz,.14,7.4,.14,0x5d6268);detail(hx+1.1,y+H+6.6,hz,2,1.2,.06,0x1d7d86);
+    // Both halls share the wall lanterns and flag. Keep them in the permanent town batches.
+    for(const ls of[-2.6,2.6]){
+      box(hx+ls,y+3.2,hz+hd+.28,.22,.42,.22,IRON);
+      tileOf(hx+ls,hz+hd).glow.push({g:GEO.box,m:mat(hx+ls,y+3.2,hz+hd+.34,0,.16,.26,.16),c:0xffe2a2});
+    }
+    box(hx,y+H+3.8,hz,.14,7.4,.14,0x5d6268);box(hx+1.1,y+H+6.6,hz,2,1.2,.06,0x1d7d86);
     addBox(hx,hz,hw,hd,0);addBox(hx,hz+hd+1.7,16,1.8,0);
     const[px0,px1,pz0,pz1]=QUAY.plaza,pcx=(px0+px1)/2,pcz=(pz0+pz1)/2,py=gy(pcx,pcz);
     const paving=[];
@@ -1212,7 +1216,7 @@ function buildOldQuay(){
     slab(pcx,pcz,5.2,pz1-pz0-10,.084,0x82705f);
     slab(pcx,fz,px1-px0-9,5.2,.084,0x82705f);
     slab(fx,fz,13.6,13.6,.086,0x786252);
-    // Flush marble ribbons and a two-tone compass rose at each approach.
+    // Marble ribbons and two-tone diamonds mark the axial walk.
     const strip=(x,z,w,d,c)=>paving.push({g:GEO.box,m:mat(x,py+.087,z,0,w,.006,d),c});
     for(const s of [-1,1]){
       strip(pcx+s*2.4,pcz,.32,81,0x255555);
@@ -1224,14 +1228,21 @@ function buildOldQuay(){
     paving.push({g:ring,m:mat(fx,py+.098,fz),c:0x205359});
     const tick=new THREE.RingGeometry(5.8,6.46,48,1,0,.09).rotateX(-Math.PI/2);
     for(let i=0;i<48;i++)paving.push({g:tick,m:mat(fx,py+.104,fz,i*TAU/48),c:i%4?0xe4c28a:0xf1e7c8});
-    const rose=new THREE.Shape();rose.moveTo(0,0);rose.lineTo(.36,.48);rose.lineTo(0,2);rose.closePath();
-    const half=new THREE.ShapeGeometry(rose).rotateX(-Math.PI/2);
-    for(const z of [104,116,154,166])for(let i=0;i<8;i++)for(const s of [-1,1])
-      paving.push({g:half,m:mat(pcx,py+.098,z,i*TAU/8,s,1,i%2?.7:1),c:s>0?0xe4be7a:0x22494c});
+    const diamond=new THREE.Shape();diamond.moveTo(0,-1.8);diamond.lineTo(.86,0);diamond.lineTo(0,1.8);diamond.closePath();
+    const half=new THREE.ShapeGeometry(diamond).rotateX(-Math.PI/2);
+    for(const z of [104,116,154,166])for(const s of [-1,1])
+      paving.push({g:half,m:mat(pcx,py+.098,z,0,s,1,1),c:s>0?0xe4be7a:0x22494c});
     quayPaving(paving);
     ring.dispose();tick.dispose();half.dispose();
 
-    detail(fx,py+.4,fz,9.6,.8,9.6,STONE,0,DRUM_GEO);detail(fx,py+.82,fz,9.95,.14,9.95,TRIM,0,DRUM_GEO);detail(fx,py+.893,fz,8.6,.06,8.6,0x45a3b8,0,DRUM_GEO);detail(fx,py+1.5,fz,1.15,2.4,1.15,STONE,0,DRUM_GEO);
+    // A hollow coping leaves the water visible 2 cm below the lip. Match the basin's 14 sides.
+    const rim=new THREE.LatheGeometry([[4.975,.75],[4.975,.89],[4.2,.89],[4.2,.8]]
+      .map(([r,h])=>new THREE.Vector2(r,h)),14).toNonIndexed();
+    rim.computeVertexNormals();
+    detail(fx,py+.4,fz,9.6,.8,9.6,STONE,0,DRUM_GEO);
+    detail(fx,py,fz,1,1,1,TRIM,0,rim);
+    detail(fx,py+.84,fz,8.6,.06,8.6,0x45a3b8,0,DRUM_GEO);
+    detail(fx,py+1.5,fz,1.15,2.4,1.15,STONE,0,DRUM_GEO);
     detail(fx,py+2.75,fz,3.2,.3,3.2,STONE,0,DRUM_GEO);detail(fx,py+2.92,fz,2.7,.1,2.7,0x45a3b8,0,DRUM_GEO);detail(fx,py+3.5,fz,.4,1,.4,STONE,0,DRUM_GEO);
     addCircle(fx,fz,4.85);
     // benches facing the fountain, palms at the corners, lamps, and planters along the two streets
@@ -1381,9 +1392,9 @@ function buildScenery(){
   tiles.clear();
   if(civic){
     const fallback=new THREE.Group();fallback.name="ClassicSquare";
-    for(const [items,material] of [[civic.solid,solidM],[civic.win,winGlowMat],[civic.glow,lampMat]]){
+    for(const [items,material] of [[civic.solid,solidM],[civic.win,winGlowMat]]){
       const mesh=new THREE.Mesh(merge(items),material);
-      mesh.castShadow=material===solidM;mesh.receiveShadow=material!==lampMat;fallback.add(mesh);
+      mesh.castShadow=material===solidM;mesh.receiveShadow=true;fallback.add(mesh);
     }
     scene.add(fallback);harbourSquareModel(fallback);
   }

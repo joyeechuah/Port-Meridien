@@ -22,8 +22,8 @@ args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # Stone in sun, shaded reveals, lime render, patinated copper and oiled iroko.
-LIME, STONE, SAND, SHADE = 0xffedcd, 0xd9bd94, 0xc78352, 0x905d42
-INK, SEA, MINT, GOLD, WOOD = 0x142939, 0x196562, 0x41998a, 0xe6ac52, 0x804329
+LIME, STONE, SAND, SHADE = 0xffedcd, 0xd9bd94, 0xd88566, 0x905d42
+INK, SEA, MINT, GOLD, WOOD = 0x142939, 0x14606a, 0x41998a, 0xe6ac52, 0x804329
 HALL, GLASS, BASIN, WATER = 'HarbourHall', 'Fanlights', 'Fountain', 'Water'
 parts = defaultdict(list)
 side = 0
@@ -60,20 +60,6 @@ def line(x, y, u, v, z, w, colour, part=HALL):
     face([(x-a,y-b,z), (u-a,v-b,z), (u+a,v+b,z), (x+a,y+b,z)], colour, part)
 
 
-def arch(x, y, z, r, width, colour, depth=0, part=HALL, steps=10):
-    """A radial moulding, or a filled fan when the inner radius is zero."""
-    def pt(i, radius, back=0):
-        a = pi*i/steps
-        return (x+radius*cos(a), y+radius*sin(a), z-back)
-    for i in range(steps):
-        j = i+1
-        edge = [pt(i, r+width), pt(j, r+width), pt(j, r)]
-        face(edge + ([pt(i, r)] if r else []), colour, part)
-        if depth:
-            face([pt(i,r), pt(j,r), pt(j,r,depth), pt(i,r,depth)], STONE)
-            face([pt(i,r+width,depth), pt(j,r+width,depth), pt(j,r+width), pt(i,r+width)], colour)
-
-
 def turn(x, z, profile, n, part=HALL):
     """Lathe a profile in order from bottom to top. Each stop colours the incoming band."""
     for (r,y,_), (s,h,c) in zip(profile, profile[1:]):
@@ -99,142 +85,134 @@ def window(x, y, z, lit=True, shutters=False):
             panel(x+s*1.49, y, z+.055, .45, 2.69, 0x114848)
 
 
-# Main volume and hipped pantile roof. The two lower eaves continue round the back.
-block(0, 6, 0, 39.8, 12.6, 23.8, SAND)
-for y,w,h,d,c in [(.58,40,1.3,24,STONE), (4.87,40.24,.28,24.24,LIME),
-                  (11.86,40,.32,24,STONE), (12.32,40.6,.44,24.6,LIME),
-                  (12.61,40.8,.14,24.8,0x66382c)]:
+# Streamline Moderne. Continuous shade ledges, a recessed roof terrace
+# and a single stepped central pavilion in the manner of a ferry terminal.
+block(0,5.84,0,39.8,12.28,23.8,SAND)
+for y,w,h,d,c in [(.51,40,1.12,24,STONE), (1.12,40.06,.12,24.06,SEA),
+                  (4.54,40.4,.26,24.4,LIME), (4.78,40.42,.13,24.42,SEA),
+                  (9.15,40.64,.27,24.64,LIME), (9.38,40.57,.14,24.57,SEA),
+                  (11.93,40.7,.44,24.7,LIME), (12.24,40.78,.17,24.78,SEA),
+                  (12.48,39.78,.32,23.78,STONE),(12.74,39.98,.2,23.98,LIME)]:
     block(0,y,0,w,h,d,c)
-for s in [-1, 1]:
-    face([(-20.4*s,12.68,12.4*s), (20.4*s,12.68,12.4*s),
-          (11*s,15.6,0), (-11*s,15.6,0)], 0xb45537)
-    face([(20.4*s,12.68,12.4*s), (20.4*s,12.68,-12.4*s), (11*s,15.6,0)], 0x92432d)
-block(0,15.61,0,22.5,.22,.32,0x813b2b)
+block(0,12.87,0,38.8,.15,22.8,0x7f695a)
+block(0,13.55,0,18,1.32,9,STONE)
+block(0,14.26,0,18.5,.2,9.5,SEA)
+block(0,14.57,0,14,.44,7,LIME)
 
-# The public elevations are read obliquely through a windscreen.
-for side in [1, 2, 3]:
+# The side streets see a long run of sunshades and recessed upper windows.
+for side in [1,2,3]:
     z = 19.9 if side != 2 else 11.9
-    bays = range(-8, 9, 4) if side != 2 else range(-16, 17, 4)
+    bays = range(-8,9,4) if side != 2 else range(-16,17,4)
+    panel(0,10.52,z+.02,2*max(bays)+3.5,1.62,INK)
     for i,x in enumerate(bays):
-        if side != 2 and x == (8 if side == 3 else -8):
-            continue  # south corner pavilion
-        window(x,2.64,z,False)
-        window(x,7.1,z,i%3 != 1,True)
-        arch(x,8.74,z+.025,0,1.16,INK,steps=6)
-        arch(x,8.74,z+.08,1.16,.18,LIME,steps=6)
-        panel(x,10.89,z+.05,2.42,.72,SEA)
-        panel(x,10.89,z+.075,2.18,.51,INK)
+        window(x,2.62,z,False)
+        window(x,6.93,z,i%3 != 1,True)
+        block(x,8.62,z+.2,3.34,.16,.56,LIME)
+        panel(x,10.52,z+.06,3.24,1.24,0x32647a,GLASS if i%3==0 else HALL)
+        panel(x,10.52,z+.08,.12,1.34,INK)
+        panel(x,10.52,z+.1,3.27,.085,INK)
     for x in range(min(bays)-2,max(bays)+3,4):
-        block(x,6,z+.09,.34,11.8,.3,STONE)
+        block(x,4.54,z+.08,.33,8.91,.32,LIME)
 
+# Two low wings with corner glazing and three parallel bands like ship rails.
 side = 0
-for s in [-1, 1]:
+for s in [-1,1]:
     x = 16.95*s
-    block(x,7.1,9,6.1,14.4,6,SAND)
-    for dx in [-2.8,2.8]:
-        block(x+dx,7.2,11.96,.51,14.4,.16,LIME)
-    for y,w,h,c in [(.5,6.16,1.12,STONE),(5,6.34,.26,LIME),(11.86,6.34,.32,LIME),
-                    (14.3,6.48,.4,LIME),(14.65,6.68,.3,SEA)]:
-        block(x,y,9,w,h,w,c)
-    for side in [0, 1 if s>0 else 3]:
-        u,z = (x,12) if not side else (-9*s,20)
-        window(u,2.68,z,False,True)
-        window(u,7.53,z,True,True)
-        arch(u,9.16,z+.06,0,1.12,0x1f454e,steps=8)
-        arch(u,9.16,z+.16,1.12,.22,LIME,.13,steps=8)
-        for dx in [-1.4,0,1.4]:
-            panel(u+dx,13.12,z+.07,.86,1.18,INK)
-            panel(u+dx,13.12,z+.09,.6,.95,SEA)
-    side = 0
-    turn(x,9,[(3.04,14.8,None),(2.65,15.5,SEA),(2.35,16.85,MINT),
-              (1.81,17.91,0x2d807b),(.96,18.62,SEA),(.42,18.8,0x155551),
-              (.41,19.2,GOLD),(.11,19.48,INK),(0,20.72,GOLD)],12)
-    # Weathered metal joints bring out the ribs at road distance.
-    for i in range(12):
-        a = (i+.5)*tau/12
-        def rib(r,y,b):
-            return (x+r*sin(a+b), y, 9+r*cos(a+b))
-        for (r,y),(q,h) in [((2.68,15.5),(2.38,16.85)), ((2.38,16.85),(1.84,17.91)),
-                             ((1.84,17.91),(.99,18.62))]:
-            face([rib(r,y,-.017),rib(r,y,.017),rib(q,h,.017),rib(q,h,-.017)],0x195954)
-# Five open arches, recessed timber doors and gilded fanlights.
+    window(x,2.62,11.9,False,True)
+    panel(x,6.95,11.94,5.43,3.52,LIME)
+    panel(x,6.95,11.97,4.99,3.18,INK)
+    for k in [-1,0,1]:
+        panel(x+1.57*k,6.95,12.01,1.42,2.87,0x214960,GLASS if k==0 else HALL)
+        panel(x+1.57*k,7.61,12.04,1.44,.105,INK)
+    for j in range(3):
+        block(x,8.43+.21*j,12.17,5.55,.11,.69-.14*j,LIME)
+    for k in [-1,1]:
+        block(x+k*2.84,6.35,11.96,.34,11.95,.2,LIME)
+    block(s*10.2,10.56,12.04,19.25,1.69,.28,INK)
+    for j in range(6):
+        u = s*(5.45+j*2.56)
+        panel(u,10.56,12.21,2.37,1.41,0x316277,GLASS if j in (1,4) else HALL)
+        panel(u,10.56,12.23,.08,1.41,INK)
+    block(s*9.2,12.98,11.53,10.56,.43,1.48,LIME)
+    block(s*8.35,13.29,11.52,8.86,.2,1.54,SEA)
+
+# Five open bays beneath a straight projecting marquee with a brass edge.
 for i in range(4):
     block(0,.09+.16*i,13.7-.19*i,32-.56*i,.18+.32*i,3.4-.38*i,STONE if i%2 else LIME)
-block(0,8.48,13.05,27,1.34,2.5,LIME)
-block(0,9.25,13.07,27.5,.24,2.84,STONE)
-block(0,9.5,13.07,27.8,.28,2.9,SEA)
-for i in range(6):
-    x = (i-2.5)*5.2
-    block(x,3.16,13.8,.86,5.12,.85,LIME)
+for y,h,w,z,d,c in [(6.49,.19,27.37,13.23,2.76,SEA),(6.76,.36,27.91,13.27,3.11,LIME),
+                    (7.33,.78,27.42,13.17,2.82,SAND),(7.83,.24,28.12,13.27,3.17,LIME),
+                    (8.06,.22,28.32,13.26,3.35,SEA),(8.23,.14,28.43,13.26,3.39,GOLD)]:
+    block(0,y,z,w,h,d,c)
+for i,x in enumerate([-13, -7.8, -3.35, 3.35, 7.8, 13]):
+    # Widen the central opening so the town's wall lanterns remain visible.
+    block(x,3.58,13.8,.91,5.96,.85,LIME)
     block(x,1.01,13.8,1.23,.78,1.21,STONE)
-    block(x,5.54,13.8,1.2,.46,1.3,STONE)
-    block(x,5.85,13.8,1.34,.18,1.42,LIME)
-    panel(x,3.44,14.24,.41,3.4,STONE)
-    panel(x,3.44,14.25,.26,3.18,0xe7ceae)
+    block(x,6.26,13.8,1.18,.34,1.11,STONE)
+    for dx in [-.21,0,.21]:
+        panel(x+dx,3.74,14.24,.088,4.07,STONE)
     if i in (0,2,3,5):
         block(x,3.69,14.4,.38,1.08,.32,INK)
         panel(x,3.69,14.57,.27,.79,0xffd482,GLASS)
         block(x,4.27,14.4,.53,.12,.51,GOLD)
 
-for x in [-10.4,-5.2,0,5.2,10.4]:
-    arch(x,5.91,14.25,2.15,.45,LIME,.93,steps=12)
-    arch(x,5.91,14.27,2.14,.09,0xba8560,steps=12)
-    # Fill the spandrels. The clear span below is real, right through to the back wall.
-    for i in range(12):
-        a,b = pi*i/12, pi*(i+1)/12
-        l,r = x+2.6*cos(a), x+2.6*cos(b)
-        face([(l,5.91+2.6*sin(a),14.2),(l,8.55,14.2),
-              (r,8.55,14.2),(r,5.91+2.6*sin(b),14.2)],STONE)
-    block(x,8.21,14.31,.42,.83,.24,STONE)
-    panel(x,8.2,14.45,.22,.38,SEA)
-    if x:
-        window(x,2.64,11.9,True,True)
-        window(x,6.98,11.9,False)
-        window(x,10.65,11.9,True)
-    else:
-        panel(0,2.65,11.94,4.75,4.31,INK)
-        arch(0,4.79,12.08,0,1.98,0x276979,part=GLASS)
-        arch(0,4.79,12.15,1.98,.34,LIME,.2)
-        for i in range(1,8):
-            line(0,4.79,1.99*cos(i*pi/8),4.79+1.99*sin(i*pi/8),12.12,.075,GOLD)
-        for s in [-1,1]:
-            block(2.18*s,2.73,12.04,.38,4.12,.34,LIME)
-            panel(s,2.7,12.03,1.94,4.03,WOOD)
-            for y in [1.78,3.64]:
-                panel(s,y,12.06,1.57,1.58,0x462820)
-                panel(s,y,12.09,1.4,1.42,0x693627)
-            block(.22*s,2.51,12.18,.09,.79,.1,GOLD)
-        block(0,4.74,12.1,4.85,.18,.35,GOLD)
+for x in [-10.4,-5.2,5.2,10.4]:
+    window(x,2.64,11.9,True,True)
+    panel(x,5.51,11.94,3.65,1.01,INK)
+    panel(x,5.51,11.99,3.36,.78,0x285168)
+    panel(x,5.51,12.02,.1,.78,STONE)
+for s in [-1,1]:
+    block(s*10.51,7.29,14.61,6.32,.24,.12,SEA)
+    for j in range(3):
+        panel(s*10.42,7.34+.19*(j-1),14.69,6.1-.36*j,.065,LIME)
 
-# Hand-drawn monoline sign and the harbour compass, no font file.
+panel(0,2.65,11.94,4.75,4.31,INK)
+block(0,5.39,12.04,4.75,1.33,.26,INK)
+panel(0,5.39,12.2,4.36,1.07,0x255868,GLASS)
+for i in range(-3,4):
+    panel(i*.58,5.39,12.23,.065,1.08,GOLD)
+for s in [-1,1]:
+    block(2.18*s,2.73,12.04,.38,4.12,.34,LIME)
+    panel(s,2.7,12.03,1.94,4.03,WOOD)
+    for y in [1.78,3.64]:
+        panel(s,y,12.06,1.57,1.58,0x462820)
+        panel(s,y,12.09,1.4,1.42,0x693627)
+    block(.22*s,2.51,12.18,.09,.79,.1,GOLD)
+block(0,4.74,12.1,4.85,.18,.35,GOLD)
+
+# Hand-drawn monoline sign, no font file.
 letters = {
     'H': ['06','28','35'], 'A': ['072','35'], 'R': ['06853','42'],
     'B': ['068520','35'], 'O': ['02860'], 'U': ['6028'], 'L': ['602']
 }
 # Numbers run from bottom left to top right in rows of three.
-block(0,8.76,14.37,14.8,1.13,.28,INK)
+block(0,7.34,14.79,14.8,1.13,.45,INK)
 for i,char in enumerate('HARBOUR HALL'):
     for stroke in letters.get(char,[]):
         def point(d):
             n = int(d)
-            return ((i-5.5)*1.1+(n%3-1)*.27,8.76+(n//3-1)*.38)
+            return ((i-5.5)*1.1+(n%3-1)*.27,7.34+(n//3-1)*.38)
         for a,b in zip(stroke,stroke[1:]):
-            line(*point(a),*point(b),14.53,.096,0xffda88,GLASS)
+            line(*point(a),*point(b),15.04,.096,0xffda88,GLASS)
 
-face([(-11,9.6,14.1),(11,9.6,14.1),(0,14.6,14.1)],LIME)
-face([(-9.3,9.87,14.14),(9.3,9.87,14.14),(0,14.07,14.14)],SEA)
+# A single stepped centre with fluted piers and a harbour sail in low relief.
+block(0,10.76,12.48,8.8,5.16,2.48,LIME)
+block(0,12.02,12.35,7.04,6.02,2.93,STONE)
+block(0,12.61,12.19,5.62,6.18,3.46,LIME)
+block(0,12.32,13.94,4.43,5.84,.21,SEA)
 for s in [-1,1]:
-    line(0,14.6,s*11.3,9.5,14.23,.31,0x93523a)
-    face([(0,14.6,14.1),(11.3*s,9.5,14.1),(11.3*s,9.5,11.8),(0,14.6,11.8)][::s],0xb25337)
-for i in range(8):
-    def star(angle,r,z):
-        return (sin(angle)*r,11.6+cos(angle)*r,z)
-    a = i*tau/8
-    tip = star(a,1.69 if i%2==0 else 1.12,14.29)
-    face([star(a,0,14.29),tip,star(a-pi/8,.54,14.29)],GOLD)
-    face([star(a,0,14.29),star(a+pi/8,.54,14.29),tip],LIME)
-block(0,16.82,0,.1,3,.1,INK)
-block(1.05,17.76,0,2.1,1.1,.045,SEA)
+    for i in range(3):
+        u = s*(2.54+i*.55)
+        block(u,11.82,13.84,.22,7.09-.52*i,.42,GOLD if i==0 else LIME)
+    block(s*4.27,11.09,13.72,.37,5.47,.34,SEA)
+for j in range(3):
+    block(0,15.76+.23*j,12.33,5.91-1.09*j,.24,3.74-.05*j,SEA if j==1 else LIME)
+# Cut from three brass and ivory sheets, facing the square.
+face([(-1.24,10.72,14.12),(1.06,10.72,14.12),(1.71,11.27,14.12),(-1.73,11.27,14.12)],GOLD)
+face([(-1.56,11.55,14.12),(.13,11.55,14.12),(.13,14.44,14.12)],LIME)
+face([(.39,11.55,14.12),(1.57,11.55,14.12),(.39,13.72,14.12)],GOLD)
+for i in range(2):
+    panel(0,10.37-.26*i,14.1,3.86-i*.74,.1,LIME)
+# The town supplies the shared flag, pole and two wall lanterns in both modes.
 
 # Compass fountain. Coping, recessed tile band and glazed bowls share one mesh.
 turn(0,0,[(4.79,0,None),(4.79,.22,SHADE),(4.58,.32,STONE),(4.58,.65,SEA),
@@ -245,8 +223,8 @@ turn(0,0,[(1.14,.65,None),(1.14,.98,SEA),(.72,1.1,STONE),(.43,1.5,LIME),
           (1.69,2.66,LIME),(1.58,2.4,SEA)],24,BASIN)
 turn(0,0,[(.45,2.4,None),(.28,3.05,SEA),(.91,3.3,MINT),(.96,3.42,GOLD),
           (.81,3.42,LIME),(.79,3.25,SEA)],20,BASIN)
-turn(0,0,[(.26,3.25,None),(.11,3.75,SEA),(.27,3.93,GOLD),(.03,4.32,GOLD),
-          (0,4.39,SEA)],12,BASIN)
+turn(0,0,[(.26,3.25,None),(.18,3.75,SEA),(.32,3.84,GOLD),(.32,3.99,GOLD),
+          (.21,4.05,SEA),(0,4.05,SEA)],12,BASIN)
 for r,h,n in [(4.22,.9,32),(1.68,2.59,24),(.82,3.37,20)]:
     turn(0,0,[(r,h,None),(.88*r,h,0x3bafbb),(0,h,0x147c91)],n,WATER)
 # Slender streams follow ballistic arcs. Narrow rings mark the impact points.
