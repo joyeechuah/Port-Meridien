@@ -55,7 +55,7 @@ def _body_bounds(z):
         haunch = smoothstep(0.05, -0.75, z)
         top = 0.94 + 0.075 * haunch
         # Sculpted waist tuck before dramatic mid-engine rear haunches
-        waist = -0.025 * math.exp(-((z - 0.10) / 0.45) ** 2)
+        waist = -0.059 * math.exp(-((z - 0.10) / 0.45) ** 2)
         hw = 0.995 + waist + 0.032 * haunch
     else:
         t = smoothstep(-0.75, Z_REAR, z)
@@ -76,9 +76,9 @@ def _super_body_section(z):
 
     # Dramatic deep mid-body side air-channel scallop between axles
     mid_flank = (1.0 - smoothstep(WB - WR - 0.16, WB - WR + 0.08, z)) * smoothstep(-WB + WR - 0.14, -WB + WR + 0.16, z)
-    rock_in = 0.045 * mid_flank if arch <= 0.0 else 0.0
+    rock_in = 0.092 * mid_flank if arch <= 0.0 else 0.0
     # Slight sunken front bonnet aero channel (twin fender crests)
-    hood_dip = -0.022 * smoothstep(0.75, 1.35, z) * (1.0 - smoothstep(1.85, 2.22, z))
+    hood_dip = -0.046 * smoothstep(0.75, 1.35, z) * (1.0 - smoothstep(1.85, 2.22, z))
 
     floor_x = min(hw * 0.72, TR - 0.36) if arch > 0.0 else hw * 0.72
     h = max(0.08, top_s - sill_y)
@@ -86,11 +86,12 @@ def _super_body_section(z):
         (0.0, bot),
         (floor_x, bot + 0.008),
         (hw * 0.89 - rock_in, sill_y + 0.018),
-        (hw * 0.97 - rock_in * 0.9, sill_y + h * 0.16),
-        (hw * 1.00 - rock_in * 0.3, sill_y + h * 0.45),
+        (hw * 0.997 - rock_in * 0.15, sill_y + h * 0.12),
+        (hw * 0.986 - rock_in, sill_y + h * (0.25 + 0.15 * smoothstep(0.9, -0.81, z))),
+        (hw * 0.996 - rock_in * 0.72, sill_y + h * 0.58),
         (hw * 0.98, sill_y + h * 0.76),
-        (hw * 0.89, top_s - 0.018),
-        (hw * 0.77, top_s + 0.010),
+        (hw * 0.91, top_s - 0.022 - hood_dip * 0.45),
+        (hw * 0.77, top_s + 0.010 - hood_dip),
         (hw * 0.42, (top_s + top) * 0.5 + 0.008 + hood_dip * 0.6),
         (0.0, top + 0.012 + hood_dip),
     ]
@@ -118,7 +119,7 @@ def build():
     # 1. Sculpted wedge lower body
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-0.82, -0.30, 0.25, 0.68))
     body.add_symmetric_loft(body_zs, _super_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_super_body_ao,
-                            bonnet=(0.9, 2.1))
+                            round_ends=True, bonnet=(0.9, 2.1))
 
     # 2. Teardrop cab-forward supercar greenhouse (low 1.27 m roof + flying buttress rear deck!)
     def belt_y(z):
@@ -127,39 +128,46 @@ def build():
 
     def belt_hw(z):
         _, _, hw = _body_bounds(z)
-        return hw * 0.78
+        return hw * 0.829
 
     def roof_y(z):
-        t = smoothstep(-0.88, -0.06, z)
-        return 1.255 + 0.020 * math.sin(t * math.pi)
+        t = (z + 0.166) / 0.591
+        return 1.275 - 0.058 * t**2
 
     def roof_hw(z):
-        t = smoothstep(-0.88, -0.06, z)
-        return 0.54 + 0.028 * math.sin(t * math.pi)
+        t = (z + 0.166) / 0.591
+        return 0.595 - 0.042 * t**2
 
     build_watertight_greenhouse(
         body, trim, glass,
-        z_rear_base=-1.82, z_roof_rear=-0.88, z_roof_front=-0.06, z_front_base=0.87,
+        z_rear_base=-1.70, z_roof_rear=-0.757, z_roof_front=0.425, z_front_base=1.24,
         belt_y_fn=belt_y, belt_hw_fn=belt_hw, roof_y_fn=roof_y, roof_hw_fn=roof_hw,
-        b_pillar_z=-0.62, c_pillar_w_top=0.12, c_pillar_w_bot=0.18, a_pillar_w=0.048,
+        b_pillar_z=None, c_pillar_w_top=0.21, c_pillar_w_bot=0.38, a_pillar_w=0.048,
         painted_a_pillar=False, painted_c_pillar=True, chrome_dlo=False,
+        roof_slot=SLOT_CARBON, roof_hex=0x26333D,
     )
 
     # Mid-engine slatted carbon rear engine-bay louvres framed between the C-pillar buttresses
     for lz in (-1.06, -1.24, -1.42, -1.60):
-        t = smoothstep(-0.88, -1.82, lz)
-        ly = lerp(1.24, 1.01, t) + 0.015
+        t = (lz + 0.757) / (-1.70 + 0.757)
+        ly = lerp(roof_y(-0.757), belt_y(lz) - 0.002, t) + 0.014
         lw = lerp(0.84, 0.72, t)
         trim.add_box(0.0, ly, lz, lw, 0.018, 0.065, SLOT_CARBON, 0x16191F, rot_x=0.28, ao=0.86)
 
     # 3. Sculpted mirrors, dramatic mid-engine side air intakes & carbon side blades
     for s in (-1.0, 1.0):
-        trim.add_mirror_pod(s, x_root=0.84, y_root=0.975, z_root=0.46, reach=0.177, cap_w=0.161, cap_h=0.084, cap_l=0.175, body_builder=body)
+        trim.add_mirror_pod(s, x_root=0.84, y_root=0.975, z_root=0.64, reach=0.177, cap_w=0.161, cap_h=0.084, cap_l=0.175, body_builder=body)
         # Dramatic mid-engine side intake scoop ahead of rear wheel arch
-        trim.add_side_panel(s, [-0.88, -0.68, -0.46, -0.28], lambda z: 0.44 + 0.22 * (z + 0.88), lambda z: 0.80 - 0.32 * (z + 0.88), _super_body_section, 0.043, 0.032, SLOT_GRILLE, 0x101318, ao=0.72)
-        trim.add_side_panel(s, [-0.86, -0.60, -0.34], lambda z: 0.56, lambda z: 0.595, _super_body_section, 0.054, 0.020, SLOT_CARBON, 0x222730, ao=0.90)
+        trim.add_side_panel(s, [-0.93, -0.84, -0.65, -0.43, -0.315],
+                            lambda z: 0.398 + 1.08 * (z + 0.876)**2,
+                            lambda z: 0.849 - 0.281 * (z + 0.875)**2,
+                            _super_body_section, 0.043, 0.030, SLOT_GRILLE, 0x101318, ao=0.72)
+        trim.add_side_panel(s, [-0.89, -0.80, -0.64, -0.48, -0.33],
+                            lambda z: 0.388 + 1.08 * (z + 0.876)**2,
+                            lambda z: 0.424 + 1.08 * (z + 0.876)**2,
+                            _super_body_section, 0.055, 0.032, SLOT_CARBON, 0x222730, ao=0.90)
         # Aggressive carbon side sill aero blade
-        trim.add_side_panel(s, [-0.90, -0.42, 0.0, 0.45, 0.90], lambda z: 0.19, lambda z: 0.255, _super_body_section, 0.022, 0.045, SLOT_CARBON, 0x16191E, ao=0.78)
+        trim.add_side_panel(s, [-0.90, -0.42, 0.0, 0.45, 0.90], lambda z: 0.19, lambda z: 0.260 + 0.11 * smoothstep(0.18, -0.90, z), _super_body_section, 0.022, 0.045, SLOT_CARBON, 0x16191E, ao=0.78)
 
     # 4. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.93, inner_x=0.54, arch_pad=ARCH_PAD, segs=10)
@@ -179,14 +187,13 @@ def build():
     trim.add_fascia_band(m_xs, lambda x: 0.275, lambda x: 0.445 - 0.04 * (abs(x) / 0.74) ** 2, z_nose, 0.07, SLOT_GRILLE, 0x101318, forward_sign=1.0, ao=0.74)
     # Centre fin ends 5.5 mm behind the game's plate at Z = 2.302.
     trim.add_box(0.0, 0.36, 2.259, 0.045, 0.16, 0.075, SLOT_CARBON, 0x20252E, ao=0.86)
-    trim.add_box(0.0, 0.545, 2.248, 0.068, 0.020, 0.020, SLOT_CHROME, 0xE6ECF2, rot_x=0.45, ao=0.98)
 
     # 7. Swept headlamps
     for s in (-1.0, 1.0):
         h_xs = sorted([s * lerp(0.42, 0.86, i / 6.0) for i in range(7)])
         z_hl = lambda x: surface_z_for_fascia(_body_bounds, x, 1.72, Z_FRONT, out_pad=0.012)
-        y_hl_lo = lambda x: lerp(0.475, 0.585, clamp((abs(x) - 0.42) / 0.44, 0.0, 1.0))
-        y_hl_hi = lambda x: lerp(0.575, 0.678, clamp((abs(x) - 0.42) / 0.44, 0.0, 1.0))
+        y_hl_lo = lambda x: lerp(0.473, 0.595, clamp((abs(x) - 0.42) / 0.44, 0.0, 1.0))
+        y_hl_hi = lambda x: lerp(0.542, 0.715, clamp((abs(x) - 0.42) / 0.44, 0.0, 1.0))
         trim.add_fascia_band(h_xs, y_hl_lo, y_hl_hi, z_hl, 0.11, SLOT_LAMP_DARK, 0x121820, forward_sign=1.0, ao=0.88)
         drl_xs = sorted([s * lerp(0.44, 0.84, i / 6.0) for i in range(7)])
         trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.028, lambda x: z_hl(x) + 0.008, 0.028, SLOT_DRL, 0xFFF4DF, forward_sign=1.0, ao=1.0)

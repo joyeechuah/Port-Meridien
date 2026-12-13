@@ -1,16 +1,16 @@
 {
   "asset": "sports-coupe-1.glb",
   "blender_version": "5.3.1",
-  "bytes": 123028,
-  "sha256": "18b7f2ec40838577046df23fcee1621cf97b9ee1570f411e5d1bef16048b7ec3",
+  "bytes": 127092,
+  "sha256": "6f7aeca0c1bcf6cb9cd23d340477c27388b9f28cfa27a8068981edfa08129d33",
   "meshes": 3,
-  "triangles": 3972,
+  "triangles": 4220,
   "triangles_by_mesh": {
-    "Body": 1784,
-    "Trim": 2028,
+    "Body": 2096,
+    "Trim": 1964,
     "Glass": 160
   },
-  "vertices": 2600,
+  "vertices": 2704,
   "bounds_gltf_m": {
     "x": [
       -1.09,

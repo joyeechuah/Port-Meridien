@@ -48,14 +48,14 @@ The ceilings remain **200,000 bytes, 5,000 triangles and three meshes per vehicl
 
 | Vehicle | Bytes | Triangles | Meshes | GLB draws |
 | --- | ---: | ---: | ---: | ---: |
-| Sports coupé | 173,684 → 123,028 | 3,884 → 3,972 | 3 → 3 | 3 → 3 |
-| Luxury sedan | 175,740 → 122,956 | 4,152 → 4,156 | 3 → 3 | 3 → 3 |
-| SUV | 185,424 → 130,760 | 4,228 → 4,272 | 3 → 3 | 3 → 3 |
-| Supercar | 171,636 → 121,840 | 3,720 → 3,888 | 3 → 3 | 3 → 3 |
-| Police cruiser | 174,588 → 122,296 | 3,768 → 3,924 | 3 → 3 | 3 → 3 |
+| Sports coupé | 173,684 → 127,092 | 3,884 → 4,220 | 3 → 3 | 3 → 3 |
+| Luxury sedan | 175,740 → 127,356 | 4,152 → 4,468 | 3 → 3 | 3 → 3 |
+| SUV | 185,424 → 135,052 | 4,228 → 4,576 | 3 → 3 | 3 → 3 |
+| Supercar | 171,636 → 127,072 | 3,720 → 4,220 | 3 → 3 | 3 → 3 |
+| Police cruiser | 174,588 → 140,908 | 3,768 → 4,188 | 3 → 3 | 3 → 3 |
 | Delivery van | 146,492 → 112,456 | 3,444 → 3,652 | 3 → 3 | 3 → 3 |
 
-The six GLBs together fell from 1,027,564 to 733,336 bytes, a 28.6% reduction. Existing filenames mean clients may retain the previous files until their cache refreshes.
+The six GLBs together fell from 1,027,564 to 769,936 bytes, a 25.1% reduction. Existing filenames mean clients may retain the previous files until their cache refreshes.
 
 ## Performance
 
@@ -76,7 +76,7 @@ The first three original runs recorded 41.55, 37.38, 37.64 FPS. The three revise
 
 The first alternating comparison measured a 1.6% increase in median FPS. After the SUV mirror adjustment, another six runs used the same order with the final assets. The traffic mix included no SUVs.
 
-| Final alternating test | Original | Revised |
+| Preliminary mirror test | Original | Revised |
 | --- | ---: | ---: |
 | FPS by run | 59.36, 45.20, 40.01 | 43.05, 45.39, 40.46 |
 | Median FPS | 45.20 | 43.05 |
@@ -85,7 +85,13 @@ The first alternating comparison measured a 1.6% increase in median FPS. After t
 | Draw calls | 595 | 595 |
 | Visible triangles | 1,625,760 | 1,628,568 |
 
-The final comparison measured 4.8% lower median FPS. The drive submitted 2,808 additional triangles per frame (0.17%) and the same number of calls in both alternating comparisons. The two comparisons disagree on the direction of the FPS change. The variation between runs warrants a longer drive on another GPU before drawing conclusions about sustained speed.
+The mirror comparison measured 4.8% lower median FPS. The drive submitted 2,808 additional triangles per frame (0.17%) and the same number of calls in both alternating comparisons. The two comparisons disagree on the direction of the FPS change. The variation between runs warrants a longer drive on another GPU before drawing conclusions about sustained speed.
+
+## Photo reference pass
+
+The sedan has a longer sweep into the boot. The SUV has a dark roof and a higher shoulder. The coupé has a curved roof and raised wings. The supercar places the cabin farther forward and the cruiser uses a blue and gold check band with geometric lettering. The photographs informed proportions only.
+
+Three new alternating runs per build measured 47.59, 48.45, 47.38 FPS on main and 59.36, 53.22, 53.48 on the revised models. Median FPS was 47.59 → 53.48. Mean intervals were 21.01 → 18.70 ms and median intervals were 16.7 ms for both. Calls remained at 595 and triangles rose from 1,625,760 to 1,637,736. The spread in the earlier measurements makes a speed gain uncertain.
 
 ## Matched gameplay views
 

@@ -278,11 +278,22 @@ class MeshBuilder:
         ao_fn=None,
         smooth=True,
         bonnet=None,
+        round_ends=False,
     ):
         """Build a closed symmetric loft around X=0 from half-sections [(x>=0, y), ...]."""
         rings = []
-        for z in zs:
+        # Roll the outer edges into the bumper without moving the centre
+        # of the fascia, where the plate and lamps are anchored.
+        stations = [(z, 0.0) for z in zs]
+        if round_ends:
+            bevel = [(0.0, 1.0), (0.009, 0.38), (0.032, 0.0)]
+            stations[:1] = [(zs[0] + inset, roll) for inset, roll in bevel]
+            stations[-1:] = [(zs[-1] - inset, roll) for inset, roll in reversed(bevel)]
+        for z, roll in stations:
             half = section_fn(z)
+            if roll:
+                centre = (half[0][1] + half[-1][1]) / 2
+                half = [(x * (1 - 0.048 * roll), lerp(y, centre, 0.15 * roll)) for x, y in half]
             if bonnet:
                 # Press a shoulder into the actual skin, fading out at both ends.
                 # Keep the same ring size through the deck and under the cabin.
