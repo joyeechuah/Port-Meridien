@@ -62,10 +62,13 @@ The current implementation constructs the harbour boat, Old Quay environment and
 
 ### Blender model files
 
-Each file records what made it, so it can be made again and checked. `tests/models-asset.spec.js` and `tests/vehicle-glb-asset.spec.js` fail if the files and these numbers disagree.
+Harbour Hall and the compass fountain are original repository assets for Enhanced World. The geometry, lettering, palette and paving were made from scratch with no imported fonts, pictures or models. The project retains its existing rights and licence terms. See [Harbour Square](HARBOUR_SQUARE.md) for the build and capture notes.
+
+Each file records what made it, so it can be made again and checked. The model, vehicle and harbour square asset tests check these files.
 
 | File | Generator and command | Blender | SHA-256 | Size | Triangles | Draw calls |
 | --- | --- | --- | --- | --- | --- | --- |
+| `assets/models/harbour-square-1.glb` | `tools/blender/harbour_square.py` ([build](HARBOUR_SQUARE.md)) | 5.3.0 | `d6abaec63285d8b0d54351c5a303fa71c5e84dbde977096c42048be46c84d917` | 266,608 bytes | 5,932 (hall 3,010, glazing and lettering 146, basin 1,380, water 1,396) | Four opaque draws |
 | `assets/models/harbour-boat-1.glb` | `tools/blender/harbour_boat.py`: `blender --background --factory-startup --python tools/blender/harbour_boat.py -- --out assets/models/harbour-boat-1.glb --stats tools/blender/harbour-boat-1.stats.json` (`tools/blender/README.md`) | 5.3.0 | `7523378d5d09668e6b8a4840308fced14579a3bdc704ac596febab086a1dc40b` | 199,088 bytes | 4,015 (hull and fittings 3,979, windscreen 36) | 2 meshes, plus the game's own wake: 3 |
 | `assets/models/vehicles/sports-coupe-1.glb` | `tools/blender/build_vehicles.py`: `blender --background --factory-startup --python tools/blender/build_vehicles.py -- --vehicle sports-coupe --verify-deterministic` (`tools/blender/README.md`) | 5.3.0 | `c0cec514b557bb72caafdf6d1f1846e97fba0ce76a84787b1d946947365499d6` | 173,684 bytes | 3,884 (Body 1,632, Trim 2,092, Glass 160) | 3 meshes (retains procedural wheels/calipers, plates, tips, wings & dynamic lamp glow) |
 | `assets/models/vehicles/luxury-sedan-1.glb` | `tools/blender/build_vehicles.py`: `blender --background --factory-startup --python tools/blender/build_vehicles.py -- --vehicle luxury-sedan --verify-deterministic` (`tools/blender/README.md`) | 5.3.0 | `686b8b4e5b0781a07b0fb83544aa5c8a45693909ee3bdacf3e4e9d8ce14b9a43` | 175,740 bytes | 4,152 (Body 1,704, Trim 2,288, Glass 160) | 3 meshes (retains procedural wheels & traffic collision footprint) |
