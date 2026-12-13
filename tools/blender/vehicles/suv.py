@@ -114,7 +114,8 @@ def build():
 
     # 1. Sculpted tall SUV lower body
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-1.18, -0.16, 0.82, 1.18))
-    body.add_symmetric_loft(body_zs, _suv_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_suv_body_ao)
+    body.add_symmetric_loft(body_zs, _suv_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_suv_body_ao,
+                            bonnet=(1.18, 2.24))
 
     # 2. Upright commanding SUV 2-box greenhouse (long roof + D-pillar + roof spoiler)
     def belt_y(z):
@@ -156,7 +157,7 @@ def build():
         for rz in (0.28, -0.78, -1.82):
             trim.add_box(s * 0.65, 1.765, rz, 0.030, 0.040, 0.075, SLOT_TRIM_BLK, 0x171A1F, ao=0.84)
         # Side mirrors, 4 chrome door handles, rugged lower rocker cladding
-        trim.add_mirror_pod(s, x_root=0.90, y_root=1.20, z_root=0.84, reach=0.145, cap_w=0.15, cap_h=0.095, cap_l=0.185, body_builder=body)
+        trim.add_mirror_pod(s, x_root=0.90, y_root=1.255, z_root=0.84, reach=0.177, cap_w=0.176, cap_h=0.111, cap_l=0.185, body_builder=body)
         for hz in (0.24, -0.78):
             trim.add_side_panel(s, [hz - 0.075, hz, hz + 0.075], lambda z: 1.02, lambda z: 1.055, _suv_body_section, 0.015, 0.016, SLOT_CHROME, 0xD4DCE4, ao=0.94)
         trim.add_side_panel(s, [-0.94, -0.45, 0.0, 0.45, 0.94], lambda z: 0.31, lambda z: 0.43, _suv_body_section, 0.016, 0.030, SLOT_RUBBER, 0x181B20, ao=0.78)
@@ -164,6 +165,8 @@ def build():
 
     # 3. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.93, inner_x=0.54, arch_pad=ARCH_PAD, segs=10)
+    trim.add_coachwork(_suv_body_section, WB, WR, (-0.93, -0.16, 0.84), 0.46, 1.14, cladding=True)
+    trim.add_rear_apron(Z_REAR, 0.80, 0.39, 0.59, bright=True)
 
     # 4. Commanding upright SUV front fascia: bold octagonal chrome grille + brushed skid plate
     z_nose = lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.012)
@@ -172,7 +175,7 @@ def build():
     g_in = [lerp(-0.45, 0.45, i / 8.0) for i in range(9)]
     trim.add_fascia_band(g_in, lambda x: 0.57, lambda x: 0.90, lambda x: z_nose(x) + 0.008, 0.06, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
     for gy in (0.62, 0.68, 0.74, 0.80, 0.86):
-        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.009, lambda x, y=gy: y + 0.009, lambda x: z_nose(x) + 0.014, 0.02, SLOT_CHROME, 0xBCC4CE, forward_sign=1.0, ao=0.92)
+        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.013, lambda x, y=gy: y + 0.013, lambda x: z_nose(x) + 0.014, 0.02, SLOT_CHROME, 0xBCC4CE, forward_sign=1.0, ao=0.92)
     # Rugged lower front bumper cladding & brushed aluminum skid plate
     sk_xs = [lerp(-0.66, 0.66, i / 10.0) for i in range(11)]
     trim.add_fascia_band(sk_xs, lambda x: 0.41, lambda x: 0.51, lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.010), 0.06, SLOT_RUBBER, 0x15181C, forward_sign=1.0, ao=0.78)
@@ -195,6 +198,9 @@ def build():
         axs = sorted([s * 0.84, s * 0.885])
         trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.014, lambda x: y_hl_hi(x) - 0.018, lambda x: z_hl(x) + 0.007, 0.025, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
+    trim.add_box(0, 1.724, -2.161, 0.57, 0.029, 0.018, SLOT_TAIL, 0xDF1C14)
+    trim.add_box(0, 0.875, -2.465, 0.51, 0.032, 0.022, SLOT_CHROME, 0xBCC7CF)
+
     # 6. Rear SUV tailgate: full-width sculpted ruby LED lightbar + rugged diffuser skid plate
     z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -1.96, Z_REAR, out_pad=0.014)
     t_xs = [lerp(-0.88, 0.88, i / 14.0) for i in range(15)]
@@ -209,9 +215,6 @@ def build():
     trim.add_curved_splitter(_body_bounds, -2.42, -2.06, 0.34, 0.49, 0.88, SLOT_RUBBER, 0x16191E, ao=0.80)
     rsk_xs = [lerp(-0.52, 0.52, i / 6.0) for i in range(7)]
     trim.add_fascia_band(rsk_xs, lambda x: 0.42, lambda x: 0.48, lambda x: surface_z_for_fascia(_body_bounds, x, -1.96, -2.42, out_pad=0.012), 0.03, SLOT_CHROME, 0xB8C0CA, forward_sign=-1.0, ao=0.92)
-
-    # 7. Elevated 4-seat luxury SUV cabin interior
-    trim.add_interior(cabin_w=1.52, floor_y=0.62, dash_z=0.92, seat_z=0.14, rear_seat_z=-0.92, seat_hex=0x3B2E26, seat_h=0.60)
 
     objs = [
         body.to_object(mat_body),

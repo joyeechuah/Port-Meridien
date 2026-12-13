@@ -47,7 +47,7 @@ def _body_bounds(z):
     if z > 1.88:
         t = smoothstep(1.88, Z_FRONT, z)
         bot = 0.24 + 0.11 * (t ** 1.8)
-        top = 0.84 - 0.16 * (t ** 1.65)
+        top = 0.84 - 0.11 * (t ** 1.65)
         hw = 0.89 - 0.16 * (t ** 1.9)
     elif z > 0.62:
         t = (z - 0.62) / (1.88 - 0.62)
@@ -117,7 +117,8 @@ def build():
 
     # 1. Sculpted interceptor sedan body
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-1.24, -0.36, 0.50, 0.84))
-    body.add_symmetric_loft(body_zs, _cop_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_cop_body_ao)
+    body.add_symmetric_loft(body_zs, _cop_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_cop_body_ao,
+                            bonnet=(0.75, 2.17))
 
     # 2. Watertight patrol cruiser greenhouse (satin-black window surrounds)
     def belt_y(z):
@@ -146,12 +147,12 @@ def build():
 
     # 3. Civic-blue patrol side stripes, black interceptor mirrors, 4 matte-black handles, searchlight pod
     for s in (-1.0, 1.0):
-        trim.add_mirror_pod(s, x_root=0.79, y_root=0.95, z_root=0.46, reach=0.135, cap_w=0.13, cap_h=0.074, cap_l=0.165,
+        trim.add_mirror_pod(s, x_root=0.79, y_root=1.005, z_root=0.46, reach=0.167, cap_w=0.156, cap_h=0.090, cap_l=0.165,
                             body_builder=trim, u_slot=SLOT_TRIM_BLK, color_hex=0x16191E)
         # Civic-blue side patrol band hugging the door flank cleanly
-        trim.add_side_panel(s, [-1.18, -0.76, -0.36, 0.06, 0.48], lambda z: 0.62, lambda z: 0.77, _cop_body_section, 0.010, 0.016, SLOT_LIVERY_BLU, 0x1B4FA8, ao=0.94)
+        trim.add_side_panel(s, [-1.18, -0.76, -0.36, 0.06, 0.48], lambda z: 0.62, lambda z: 0.77, _cop_body_section, 0.010, 0.016, SLOT_LIVERY_BLU, 0x2966BE, ao=0.94)
         trim.add_side_panel(s, [-1.18, -0.36, 0.48], lambda z: 0.59, lambda z: 0.62, _cop_body_section, 0.011, 0.014, SLOT_CHROME, 0xDCE3EC, ao=0.96)
-        for hz in (-0.04, -0.96):
+        for hz in (-0.20, -0.84):
             trim.add_side_panel(s, [hz - 0.07, hz, hz + 0.07], lambda z: 0.80, lambda z: 0.828, _cop_body_section, 0.014, 0.015, SLOT_TRIM_BLK, 0x16191E, ao=0.86)
         # Matte-black rocker trim
         trim.add_side_panel(s, [-0.94, 0.0, 0.94], lambda z: 0.245, lambda z: 0.285, _cop_body_section, 0.012, 0.022, SLOT_RUBBER, 0x16191E, ao=0.80)
@@ -173,6 +174,8 @@ def build():
 
     # 5. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.85, inner_x=0.48, arch_pad=ARCH_PAD, segs=10)
+    trim.add_coachwork(_cop_body_section, WB, WR, (-0.99, -0.36, 0.58), 0.30, 0.90)
+    trim.add_rear_apron(Z_REAR, 0.75, 0.30, 0.45)
 
     # 6. Dark interceptor front grille + heavy-duty push-bar / bullbar
     z_nose = lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.012)
@@ -204,6 +207,8 @@ def build():
         axs = sorted([s * 0.75, s * 0.79])
         trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.014, lambda x: z_hl(x) + 0.007, 0.024, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
+    trim.add_box(0, 0.798, -2.371, 0.78, 0.122, 0.019, SLOT_LIVERY_BLU, 0x528FF0)
+
     # 8. Rear cruiser fascia + ruby LED taillights + matte-black valance
     z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -1.85, Z_REAR, out_pad=0.014)
     for s in (-1.0, 1.0):
@@ -215,10 +220,6 @@ def build():
         rv_t = sorted([s * 0.40, s * 0.50])
         trim.add_fascia_band(rv_t, lambda x: 0.752, lambda x: 0.776, lambda x: z_tail(x) - 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
     trim.add_curved_splitter(_body_bounds, -2.33, -2.00, 0.235, 0.345, 0.86, SLOT_RUBBER, 0x15181C, ao=0.80)
-
-    # 9. Cruiser cabin interior + security partition behind front seats
-    trim.add_interior(cabin_w=1.26, floor_y=0.38, dash_z=0.50, seat_z=-0.12, rear_seat_z=-1.02, seat_hex=0x22262C, seat_h=0.54)
-    trim.add_box(0.0, 0.96, -0.44, 1.24, 0.34, 0.025, SLOT_INT_DARK, 0x14171C, ao=0.84)
 
     objs = [
         body.to_object(mat_body),

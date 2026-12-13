@@ -1,4 +1,4 @@
-"""Store a wardrobe pack's garment attributes in smaller formats, deterministically.
+"""Store model attributes in smaller formats, deterministically.
 
 Garments keep float positions. Normals become normalised bytes (KHR_mesh_quantization), and vertex colours and skin
 weights become normalised unsigned bytes (core glTF). Skin patches (Skin_*) keep the foundation skin's exact formats,
@@ -119,9 +119,12 @@ def quantize(data):
                 weights = [weight_bytes(t) for t in values(doc, blob, at["WEIGHTS_0"])]
                 joints[at["JOINTS_0"]] = [tuple(j if w else 0 for j, w in zip(js, ws))
                                           for js, ws in zip(values(doc, blob, at["JOINTS_0"]), weights)]
-    if (len({a["bufferView"] for a in doc["accessors"]}) != len(doc["accessors"])
-            or len(doc["accessors"]) != len(doc["bufferViews"]) or any(a.get("byteOffset") for a in doc["accessors"])):
-        raise ValueError("Expected one buffer view per accessor")
+    # Blender intersperses embedded vehicle palette images with the geometry.
+    # Copy these views verbatim and remap their indices after packing the accessors.
+    images = [im for im in doc.get("images", []) if "bufferView" in im]
+    refs = [v["bufferView"] for v in doc["accessors"] + images]
+    if sorted(refs) != list(range(len(doc["bufferViews"]))) or any(a.get("byteOffset") for a in doc["accessors"]):
+        raise ValueError("Expected one buffer view per accessor or embedded image")
     groups = {}
     for index, a in enumerate(doc["accessors"]):
         old = doc["bufferViews"][a["bufferView"]]
@@ -169,6 +172,13 @@ def quantize(data):
         a["bufferView"] = place[a["bufferView"]]
         if not a["byteOffset"]:
             a.pop("byteOffset")
+    for image in images:
+        old = doc["bufferViews"][image["bufferView"]]
+        start = old.get("byteOffset", 0)
+        out += b"\0" * (-len(out) % 4)
+        image["bufferView"] = len(views)
+        views.append(dict(old, byteOffset=len(out)))
+        out += blob[start:start + old["byteLength"]]
     doc["bufferViews"] = views
     doc["buffers"] = [{"byteLength": len(out)}]
     tidy_numbers(doc)

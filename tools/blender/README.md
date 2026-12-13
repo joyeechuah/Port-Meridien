@@ -76,28 +76,28 @@ model under the same name could be served stale beside new code. Update the stat
 
 All experimental vehicle GLBs under `assets/models/vehicles/` are built by a single deterministic Blender 5.3 pipeline (`vehicle_kit.py` + `vehicles/*.py` specs + `build_vehicles.py` CLI). They reuse the shared `?models=glb` loader in `js/core.js` (`MODELS`, `loadModel`, `modelsReady`, `modelFree`, `modelFailed`, `vendor/GLTFLoader.js`) and share one 16×1 `metallicRoughness` + 16×1 `emissive` palette texture layout across all archetypes so swapping in multiple vehicle models compiles **zero extra WebGL shader programs**.
 
-Reproduce all vehicles and verify byte-for-byte determinism (Blender 5.3, from the repository root):
+The [second vehicle pass](../../docs/VEHICLE_MODELS_2.md) keeps the original filenames and game anchors. The exporter runs `glb_quantize.py` to pack normals and vertex colours, preserving the two embedded PNG palettes. Reproduce the recorded files with Blender 5.3.1 from the repository root.
 
 ```sh
-blender --background --factory-startup --python tools/blender/build_vehicles.py -- --all --verify-deterministic
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/build_vehicles.py -- --all --verify-deterministic
 ```
 
 Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `rear_3q`, `side`, `top_3q`), or `--vehicle <name>` to build a single archetype.
 
 ### Vehicle budgets & runtime integration
 
-| Vehicle (`assets/models/vehicles/`) | Game class | Size (`<= 200 KB`) | Triangles (`<= 5,000`) | Meshes (`<= 3`) | SHA-256 |
+| Vehicle (`assets/models/vehicles/`) | Game class | Size (`<= 200,000 B`) | Triangles (`<= 5,000`) | Meshes (`<= 3`) | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| `sports-coupe-1.glb` | `gt` (hero coupé) | `173,684 B` (`169.6 KB`) | `3,884` (`Body` 1,632, `Trim` 2,092, `Glass` 160) | `3` | `c0cec514b557bb72caafdf6d1f1846e97fba0ce76a84787b1d946947365499d6` |
-| `luxury-sedan-1.glb` | `sedan` (hero & traffic) | `175,740 B` (`171.6 KB`) | `4,152` (`Body` 1,704, `Trim` 2,288, `Glass` 160) | `3` | `686b8b4e5b0781a07b0fb83544aa5c8a45693909ee3bdacf3e4e9d8ce14b9a43` |
-| `suv-1.glb` | `suv` (hero SUV) | `185,424 B` (`181.1 KB`) | `4,228` (`Body` 1,580, `Trim` 2,488, `Glass` 160) | `3` | `240d7b06d46f8065177330aa8d4cb75ec0f879a51eaa0c567b721d1492763e39` |
-| `supercar-1.glb` | `super` (hero supercar) | `171,636 B` (`167.6 KB`) | `3,720` (`Body` 1,616, `Trim` 1,944, `Glass` 160) | `3` | `46135348efacefe16137affdca66fd04c8a7a0d0e5efa77e27b7b8418ea397d3` |
-| `police-cruiser-1.glb` | `police` (patrol cruiser) | `174,588 B` (`170.5 KB`) | `3,768` (`Body` 1,584, `Trim` 2,024, `Glass` 160) | `3` | `abe61a3a8a0b82a970e359a5718e92ac6097da79c6224c1df10669f96447cdc4` |
-| `delivery-van-1.glb` | `van` (traffic commercial van) | `146,492 B` (`143.1 KB`) | `3,444` (`Body` 1,672, `Trim` 1,676, `Glass` 96) | `3` | `28699ed2aff0d6fbce34e69ed3975d36c58807d3221f3ca972931eb677b1009b` |
+| `sports-coupe-1.glb` | `gt` (hero coupé) | `123,028 B` (`120.1 KiB`) | `3,972` (`Body` 1,784, `Trim` 2,028, `Glass` 160) | `3` | `18b7f2ec40838577046df23fcee1621cf97b9ee1570f411e5d1bef16048b7ec3` |
+| `luxury-sedan-1.glb` | `sedan` (hero & traffic) | `122,956 B` (`120.1 KiB`) | `4,156` (`Body` 1,864, `Trim` 2,132, `Glass` 160) | `3` | `df53f113d9d8d323e61d3a7f3c77928f6781482a05621fbc171551ccb291a121` |
+| `suv-1.glb` | `suv` (hero SUV) | `130,760 B` (`127.7 KiB`) | `4,272` (`Body` 1,736, `Trim` 2,376, `Glass` 160) | `3` | `d1ec1d3652bb2071ce35850a5a383f8af2657e58e93c6e59bed26ffb80b3de7e` |
+| `supercar-1.glb` | `super` (hero supercar) | `121,840 B` (`119.0 KiB`) | `3,888` (`Body` 1,776, `Trim` 1,952, `Glass` 160) | `3` | `c60e598927a32d34ceb30293dd2aee5335bedfcf8a97328f8f052b7cff5ad0bd` |
+| `police-cruiser-1.glb` | `police` (patrol cruiser) | `122,296 B` (`119.4 KiB`) | `3,924` (`Body` 1,744, `Trim` 2,020, `Glass` 160) | `3` | `a45edc4e51e045ef64a6d7c01b11578d3318510dc97cace2e09eb67b51f053fc` |
+| `delivery-van-1.glb` | `van` (traffic commercial van) | `112,456 B` (`109.8 KiB`) | `3,652` (`Body` 1,672, `Trim` 1,884, `Glass` 96) | `3` | `6b6d48c3c21aa827342535241a270c7940d81f2dc3c0b3b79c3b8cc53648563c` |
 
 - **Preserved gameplay & customization**: exact `PROF` wheelbases/wheel-arch alignment, procedural animated wheels & brake calipers, customizable plates, exhaust tips, rear wings, dynamic paint + finish + per-car window tint, dynamic night headlights & brake lights (`headM`/`tailM`), Play Together multiplayer sync, and clean procedural fallbacks.
 - **Shader warm-up**: `carGlbWarm()` compiles matching stand-in materials inside `warmUp()` when `?models=glb` is active, and subsequent vehicle GLBs reuse the shared palette textures.
-- **Versioning**: when changing a vehicle's geometry, bump its filename version (`-2.glb`) and update `CAR_GLB_SPECS` in `js/cars.js` so browsers never pair a cached GLB with updated script anchors.
+- **Versioning**: when changing a vehicle's attachment points or loader contract, bump its filename version (`-2.glb`) and update `CAR_GLB_SPECS` in `js/cars.js` so browsers never pair a cached GLB with updated script anchors.
 
 Benchmark on a hardware GPU (Windows D3D11):
 

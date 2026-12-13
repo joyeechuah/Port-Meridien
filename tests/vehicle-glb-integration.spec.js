@@ -17,6 +17,29 @@ async function openGlb(game, page) {
 }
 
 test.describe("GLB car models keep the hero car's parts", () => {
+  test("the bumpers leave the front and rear plates visible", async ({ game, page }) => {
+    await openGlb(game, page);
+    await page.waitForFunction(() => __T.CAR_GLB.models.van !== undefined);
+    const hidden = await game.eval(() => {
+      const missed = [];
+      for (const key of ["gt", "sedan", "suv", "super", "van"]) {
+        const { bodyGeo, trimGeo, spec } = __T.CAR_GLB.models[key];
+        const parts = [bodyGeo, trimGeo].map(g => new THREE.Mesh(g));
+        // Sample the centre and four corners just inside each 46 x 10 cm plate.
+        for (const [x, y, z] of spec.plates) {
+          const sign = Math.sign(z);
+          for (const [dx, dy] of [[0, 0], [-.21, -.04], [.21, -.04], [-.21, .04], [.21, .04]]) {
+            const from = new THREE.Vector3(x + dx, y + dy, z + sign);
+            const ray = new THREE.Raycaster(from, new THREE.Vector3(0, 0, -sign), 0, 1);
+            if (ray.intersectObjects(parts).length) missed.push([key, z, dx, dy]);
+          }
+        }
+      }
+      return missed;
+    });
+    expect(hidden).toEqual([]);
+  });
+
   test("lights, plates, tips and wing stay on the car and the old glasshouse goes", async ({ game, page }) => {
     await openGlb(game, page);
     const r = await game.eval(() => {
