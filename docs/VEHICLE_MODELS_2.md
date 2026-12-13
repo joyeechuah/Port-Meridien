@@ -23,6 +23,8 @@ The exterior now has a dark inner surface behind the glass. This stops paint sho
 
 The GLBs retain the original names, axes, wheel clearances, light and plate anchors. The lowest and highest Y coordinates, wheelbase, track and tyre radius match the previous records for each model. Wheels, custom parts and moving lights remain procedural. Model Detail still defaults to Classic, which fetches no GLBs. Choose Enhanced Vehicles or Enhanced World in Pause to see the replacements. Existing liveries and contrast roofs that require procedural cars still use them. No runtime scripts, saves, cloud services or dependencies changed.
 
+The SUV uses the original mirror stalk reach with larger painted caps. The first revision measured 2.324 m across the mirrors and failed the game's collision width check. The adjusted model measures 2.260 m against a 2.040 m profile, leaving 110 mm of overhang on each side. The hero car integration tests now check the body and trim on each side independently.
+
 ## Build and verify
 
 Use Blender 5.3.1 from the repository root. The assets on main were built with 5.3.0. A different exporter version can change the file hash. All six files matched byte for byte on repeated builds with the installed exporter.
@@ -72,7 +74,18 @@ The first three original runs recorded 41.55, 37.38, 37.64 FPS. The three revise
 | Draw calls | 595 | 595 |
 | Visible triangles | 1,625,760 | 1,628,568 |
 
-The alternating comparison measured a 1.6% increase in median FPS. The same drive submitted 2,808 additional triangles per frame (0.17%) and the same number of calls. Short runs depend on GPU load and frame pacing. Both comparisons are included because the earlier timing difference warrants testing on other hardware.
+The first alternating comparison measured a 1.6% increase in median FPS. After the SUV mirror adjustment, another six runs used the same order with the final assets. The traffic mix included no SUVs.
+
+| Final alternating test | Original | Revised |
+| --- | ---: | ---: |
+| FPS by run | 59.36, 45.20, 40.01 | 43.05, 45.39, 40.46 |
+| Median FPS | 45.20 | 43.05 |
+| Mean frame interval (ms) | 22.12 | 23.23 |
+| Median frame interval (ms) | 16.7 | 16.7 |
+| Draw calls | 595 | 595 |
+| Visible triangles | 1,625,760 | 1,628,568 |
+
+The final comparison measured 4.8% lower median FPS. The drive submitted 2,808 additional triangles per frame (0.17%) and the same number of calls in both alternating comparisons. The two comparisons disagree on the direction of the FPS change. The variation between runs warrants a longer drive on another GPU before drawing conclusions about sustained speed.
 
 ## Matched gameplay views
 

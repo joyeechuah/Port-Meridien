@@ -90,7 +90,7 @@ Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `
 | --- | --- | --- | --- | --- | --- |
 | `sports-coupe-1.glb` | `gt` (hero coupé) | `123,028 B` (`120.1 KiB`) | `3,972` (`Body` 1,784, `Trim` 2,028, `Glass` 160) | `3` | `18b7f2ec40838577046df23fcee1621cf97b9ee1570f411e5d1bef16048b7ec3` |
 | `luxury-sedan-1.glb` | `sedan` (hero & traffic) | `122,956 B` (`120.1 KiB`) | `4,156` (`Body` 1,864, `Trim` 2,132, `Glass` 160) | `3` | `df53f113d9d8d323e61d3a7f3c77928f6781482a05621fbc171551ccb291a121` |
-| `suv-1.glb` | `suv` (hero SUV) | `130,760 B` (`127.7 KiB`) | `4,272` (`Body` 1,736, `Trim` 2,376, `Glass` 160) | `3` | `d1ec1d3652bb2071ce35850a5a383f8af2657e58e93c6e59bed26ffb80b3de7e` |
+| `suv-1.glb` | `suv` (hero SUV) | `130,760 B` (`127.7 KiB`) | `4,272` (`Body` 1,736, `Trim` 2,376, `Glass` 160) | `3` | `f2bab757f18196e4c50a6265544cf542bd2a4c69d60937b5225878df88165b27` |
 | `supercar-1.glb` | `super` (hero supercar) | `121,840 B` (`119.0 KiB`) | `3,888` (`Body` 1,776, `Trim` 1,952, `Glass` 160) | `3` | `c60e598927a32d34ceb30293dd2aee5335bedfcf8a97328f8f052b7cff5ad0bd` |
 | `police-cruiser-1.glb` | `police` (patrol cruiser) | `122,296 B` (`119.4 KiB`) | `3,924` (`Body` 1,744, `Trim` 2,020, `Glass` 160) | `3` | `a45edc4e51e045ef64a6d7c01b11578d3318510dc97cace2e09eb67b51f053fc` |
 | `delivery-van-1.glb` | `van` (traffic commercial van) | `112,456 B` (`109.8 KiB`) | `3,652` (`Body` 1,672, `Trim` 1,884, `Glass` 96) | `3` | `6b6d48c3c21aa827342535241a270c7940d81f2dc3c0b3b79c3b8cc53648563c` |

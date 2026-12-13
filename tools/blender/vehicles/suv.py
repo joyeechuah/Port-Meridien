@@ -157,7 +157,7 @@ def build():
         for rz in (0.28, -0.78, -1.82):
             trim.add_box(s * 0.65, 1.765, rz, 0.030, 0.040, 0.075, SLOT_TRIM_BLK, 0x171A1F, ao=0.84)
         # Side mirrors, 4 chrome door handles, rugged lower rocker cladding
-        trim.add_mirror_pod(s, x_root=0.90, y_root=1.255, z_root=0.84, reach=0.177, cap_w=0.176, cap_h=0.111, cap_l=0.185, body_builder=body)
+        trim.add_mirror_pod(s, x_root=0.90, y_root=1.255, z_root=0.84, reach=0.145, cap_w=0.176, cap_h=0.111, cap_l=0.185, body_builder=body)
         for hz in (0.24, -0.78):
             trim.add_side_panel(s, [hz - 0.075, hz, hz + 0.075], lambda z: 1.02, lambda z: 1.055, _suv_body_section, 0.015, 0.016, SLOT_CHROME, 0xD4DCE4, ao=0.94)
         trim.add_side_panel(s, [-0.94, -0.45, 0.0, 0.45, 0.94], lambda z: 0.31, lambda z: 0.43, _suv_body_section, 0.016, 0.030, SLOT_RUBBER, 0x181B20, ao=0.78)

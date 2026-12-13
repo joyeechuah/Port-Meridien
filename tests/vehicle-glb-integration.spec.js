@@ -202,6 +202,24 @@ test.describe("GLB car models keep the hero car's parts", () => {
     expect(after).toBe(true);
   });
 
+  test("hero mirrors fit each side of the collision footprint", async ({ game, page }) => {
+    await openGlb(game, page);
+    const sides = await game.eval(() => ["gt", "sedan", "suv", "super"].map(shape => {
+      const { bodyGeo, trimGeo } = __T.CAR_GLB.models[shape];
+      // A painted cap belongs to Body while its stalk belongs to Trim.
+      bodyGeo.computeBoundingBox();
+      trimGeo.computeBoundingBox();
+      const a = bodyGeo.boundingBox, b = trimGeo.boundingBox;
+      const half = __T.PROF[shape].w / 2;
+      return { shape, left: -Math.min(a.min.x, b.min.x) - half, right: Math.max(a.max.x, b.max.x) - half };
+    }));
+    // Split the existing 0.25 m total width tolerance equally across the two sides.
+    for (const { shape, left, right } of sides) {
+      expect(left, shape + " left overhang").toBeLessThan(0.125);
+      expect(right, shape + " right overhang").toBeLessThan(0.125);
+    }
+  });
+
   test("sports-coupe and luxury-sedan wheel arches align over the game's wheels", async ({ game, page }) => {
     await openGlb(game, page);
     const r = await game.eval(() => {

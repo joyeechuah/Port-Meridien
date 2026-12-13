@@ -2,7 +2,7 @@
   "asset": "suv-1.glb",
   "blender_version": "5.3.1",
   "bytes": 130760,
-  "sha256": "d1ec1d3652bb2071ce35850a5a383f8af2657e58e93c6e59bed26ffb80b3de7e",
+  "sha256": "f2bab757f18196e4c50a6265544cf542bd2a4c69d60937b5225878df88165b27",
   "meshes": 3,
   "triangles": 4272,
   "triangles_by_mesh": {
@@ -13,8 +13,8 @@
   "vertices": 2846,
   "bounds_gltf_m": {
     "x": [
-      -1.162,
-      1.162
+      -1.13,
+      1.13
     ],
     "y": [
       0.31,
