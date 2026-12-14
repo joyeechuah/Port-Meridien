@@ -113,15 +113,28 @@ test.describe("no zooming on phones and tablets", () => {
     // on the road: the second tap of a double tap is held back from the browser, so it can't zoom
     await game.driveOut();
     await game.park();
-    await game.eval(() => {
+    // CDP touch round trips plus the 30 ms wait can land more than 300 ms apart by the page's own
+    // performance.now() when the game thread is busy after park(), so the double-tap handler correctly
+    // skips preventDefault. Fire both taps in one page-side sequence so the gap is measured on the same
+    // clock as lastTapEnd and stays a genuine quick double tap (< 300 ms).
+    const roadEnds = await game.eval(async () => {
       window.__ends = [];
       window.addEventListener("touchend", (e) => window.__ends.push(e.defaultPrevented));
+      const target = document.elementFromPoint(512, 300) || document.getElementById("c") || document.body;
+      const tapOnce = () => {
+        const touch = new Touch({ identifier: 1, target, clientX: 512, clientY: 300 });
+        const opts = { bubbles: true, cancelable: true, touches: [touch], targetTouches: [touch], changedTouches: [touch] };
+        target.dispatchEvent(new TouchEvent("touchstart", opts));
+        target.dispatchEvent(
+          new TouchEvent("touchend", { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [touch] }),
+        );
+      };
+      tapOnce();
+      await new Promise((r) => setTimeout(r, 30));
+      tapOnce();
+      return window.__ends;
     });
-    await tap(512, 300);
-    // a quick double tap, well inside Safari's 0.3 s (a longer pause here sometimes ran past it on a busy machine)
-    await page.waitForTimeout(30);
-    await tap(512, 300);
-    expect(await game.eval(() => window.__ends)).toEqual([false, true]);
+    expect(roadEnds).toEqual([false, true]);
     expect(await game.eval(() => window.visualViewport.scale)).toBe(1);
     // a two-finger move is held back too (an iPad zoomed in on one), and so are Safari's own pinch events
     const held = () =>
