@@ -1,8 +1,8 @@
 {
   "asset": "police-cruiser-1.glb",
   "blender_version": "5.3.1",
-  "bytes": 140908,
-  "sha256": "6d1bee8f6aa36e62362e5c068516d7174c073d9904b5f1dc6b4a9b3af5e21751",
+  "bytes": 140572,
+  "sha256": "4f0cad76911e2c76848fc1935cb6a74522d07362d9e63c79b950b6562ff8070d",
   "meshes": 3,
   "triangles": 4188,
   "triangles_by_mesh": {

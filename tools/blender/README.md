@@ -88,11 +88,11 @@ Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `
 
 | Vehicle (`assets/models/vehicles/`) | Game class | Size (`<= 200,000 B`) | Triangles (`<= 5,000`) | Meshes (`<= 3`) | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| `sports-coupe-1.glb` | `gt` (hero coupé) | `127,092 B` (`124.1 KiB`) | `4,220` (`Body` 2,096, `Trim` 1,964, `Glass` 160) | `3` | `6f7aeca0c1bcf6cb9cd23d340477c27388b9f28cfa27a8068981edfa08129d33` |
-| `luxury-sedan-1.glb` | `sedan` (hero & traffic) | `127,356 B` (`124.4 KiB`) | `4,468` (`Body` 2,344, `Trim` 1,964, `Glass` 160) | `3` | `2cf8e632a4050810387849d80f09228df861d8fc325bb2f05446ac1cca58980a` |
-| `suv-1.glb` | `suv` (hero SUV) | `135,052 B` (`131.9 KiB`) | `4,576` (`Body` 1,992, `Trim` 2,424, `Glass` 160) | `3` | `a13d1f3d8c701b8b6b0a3e1216d7c66f134cb257ac045d036704be00878ca98f` |
-| `supercar-1.glb` | `super` (hero supercar) | `127,072 B` (`124.1 KiB`) | `4,220` (`Body` 1,984, `Trim` 2,076, `Glass` 160) | `3` | `f4c2e98f2f79e311828b3404c9011267c9a3c2de3fbd710b7c8c31ec693a2fde` |
-| `police-cruiser-1.glb` | `police` (patrol cruiser) | `140,908 B` (`137.6 KiB`) | `4,188` (`Body` 1,904, `Trim` 2,124, `Glass` 160) | `3` | `6d1bee8f6aa36e62362e5c068516d7174c073d9904b5f1dc6b4a9b3af5e21751` |
+| `sports-coupe-1.glb` | `gt` (hero coupé) | `126,840 B` (`123.9 KiB`) | `4,220` (`Body` 2,096, `Trim` 1,964, `Glass` 160) | `3` | `8a7f4e2dcf8c859442b0788087bf1f3f1bfa85a31b0e0487e381f6b5671cd439` |
+| `luxury-sedan-1.glb` | `sedan` (hero & traffic) | `127,020 B` (`124.0 KiB`) | `4,468` (`Body` 2,344, `Trim` 1,964, `Glass` 160) | `3` | `1df6f5c852274490af36c1226cbb0556fbf3b87a4f753cc0bf5829e7ce7adebc` |
+| `suv-1.glb` | `suv` (hero SUV) | `134,464 B` (`131.3 KiB`) | `4,576` (`Body` 1,992, `Trim` 2,424, `Glass` 160) | `3` | `2ebae8bfb9f5d2ba82cbc50737a538a8c982103cb7658e706d385a781094f8e3` |
+| `supercar-1.glb` | `super` (hero supercar) | `128,412 B` (`125.4 KiB`) | `4,308` (`Body` 2,072, `Trim` 2,076, `Glass` 160) | `3` | `78eee47211a90779f030da566bf11ceba14d8492397675e41e74cd3bcf7f2188` |
+| `police-cruiser-1.glb` | `police` (patrol cruiser) | `140,572 B` (`137.3 KiB`) | `4,188` (`Body` 1,904, `Trim` 2,124, `Glass` 160) | `3` | `4f0cad76911e2c76848fc1935cb6a74522d07362d9e63c79b950b6562ff8070d` |
 | `delivery-van-1.glb` | `van` (traffic commercial van) | `112,456 B` (`109.8 KiB`) | `3,652` (`Body` 1,672, `Trim` 1,884, `Glass` 96) | `3` | `6b6d48c3c21aa827342535241a270c7940d81f2dc3c0b3b79c3b8cc53648563c` |
 
 - **Preserved gameplay & customization**: exact `PROF` wheelbases/wheel-arch alignment, procedural animated wheels & brake calipers, customizable plates, exhaust tips, rear wings, dynamic paint + finish + per-car window tint, dynamic night headlights & brake lights (`headM`/`tailM`), Play Together multiplayer sync, and clean procedural fallbacks.

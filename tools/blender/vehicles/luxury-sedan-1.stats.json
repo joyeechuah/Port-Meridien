@@ -1,8 +1,8 @@
 {
   "asset": "luxury-sedan-1.glb",
   "blender_version": "5.3.1",
-  "bytes": 127356,
-  "sha256": "2cf8e632a4050810387849d80f09228df861d8fc325bb2f05446ac1cca58980a",
+  "bytes": 127020,
+  "sha256": "1df6f5c852274490af36c1226cbb0556fbf3b87a4f753cc0bf5829e7ce7adebc",
   "meshes": 3,
   "triangles": 4468,
   "triangles_by_mesh": {

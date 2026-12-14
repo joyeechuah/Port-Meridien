@@ -78,7 +78,7 @@ def _super_body_section(z):
     mid_flank = (1.0 - smoothstep(WB - WR - 0.16, WB - WR + 0.08, z)) * smoothstep(-WB + WR - 0.14, -WB + WR + 0.16, z)
     rock_in = 0.092 * mid_flank if arch <= 0.0 else 0.0
     # Slight sunken front bonnet aero channel (twin fender crests)
-    hood_dip = -0.046 * smoothstep(0.75, 1.35, z) * (1.0 - smoothstep(1.85, 2.22, z))
+    hood_dip = -0.043 * smoothstep(1.22, 1.59, z) * (1.0 - smoothstep(1.85, 2.22, z))
 
     floor_x = min(hw * 0.72, TR - 0.36) if arch > 0.0 else hw * 0.72
     h = max(0.08, top_s - sill_y)
@@ -117,9 +117,9 @@ def build():
     glass = MeshBuilder("Glass")
 
     # 1. Sculpted wedge lower body
-    body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-0.82, -0.30, 0.25, 0.68))
+    body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-0.82, -0.30, 0.25, 0.68, 1.19, 1.28))
     body.add_symmetric_loft(body_zs, _super_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_super_body_ao,
-                            round_ends=True, bonnet=(0.9, 2.1))
+                            round_ends=True, bonnet=(1.23, 2.13))
 
     # 2. Teardrop cab-forward supercar greenhouse (low 1.27 m roof + flying buttress rear deck!)
     def belt_y(z):
@@ -157,15 +157,15 @@ def build():
     # 3. Sculpted mirrors, dramatic mid-engine side air intakes & carbon side blades
     for s in (-1.0, 1.0):
         trim.add_mirror_pod(s, x_root=0.84, y_root=0.975, z_root=0.64, reach=0.177, cap_w=0.161, cap_h=0.084, cap_l=0.175, body_builder=body)
-        # Dramatic mid-engine side intake scoop ahead of rear wheel arch
-        trim.add_side_panel(s, [-0.93, -0.84, -0.65, -0.43, -0.315],
+        # Keep the lower edge of the scoop clear of the door seam.
+        trim.add_side_panel(s, [-0.93, -0.84, -0.65, -0.47, -0.39],
                             lambda z: 0.398 + 1.08 * (z + 0.876)**2,
                             lambda z: 0.849 - 0.281 * (z + 0.875)**2,
                             _super_body_section, 0.043, 0.030, SLOT_GRILLE, 0x101318, ao=0.72)
-        trim.add_side_panel(s, [-0.89, -0.80, -0.64, -0.48, -0.33],
+        trim.add_side_panel(s, [-0.93, -0.84, -0.65, -0.47, -0.39],
                             lambda z: 0.388 + 1.08 * (z + 0.876)**2,
                             lambda z: 0.424 + 1.08 * (z + 0.876)**2,
-                            _super_body_section, 0.055, 0.032, SLOT_CARBON, 0x222730, ao=0.90)
+                            _super_body_section, 0.059, 0.032, SLOT_CARBON, 0x667887, ao=0.96)
         # Aggressive carbon side sill aero blade
         trim.add_side_panel(s, [-0.90, -0.42, 0.0, 0.45, 0.90], lambda z: 0.19, lambda z: 0.260 + 0.11 * smoothstep(0.18, -0.90, z), _super_body_section, 0.022, 0.045, SLOT_CARBON, 0x16191E, ao=0.78)
 

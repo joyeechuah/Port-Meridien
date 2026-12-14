@@ -1,8 +1,8 @@
 {
   "asset": "sports-coupe-1.glb",
   "blender_version": "5.3.1",
-  "bytes": 127092,
-  "sha256": "6f7aeca0c1bcf6cb9cd23d340477c27388b9f28cfa27a8068981edfa08129d33",
+  "bytes": 126840,
+  "sha256": "8a7f4e2dcf8c859442b0788087bf1f3f1bfa85a31b0e0487e381f6b5671cd439",
   "meshes": 3,
   "triangles": 4220,
   "triangles_by_mesh": {

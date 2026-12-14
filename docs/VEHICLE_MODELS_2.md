@@ -25,6 +25,10 @@ The GLBs retain the original names, axes, wheel clearances, light and plate anch
 
 The SUV uses the original mirror stalk reach with larger painted caps. The first revision measured 2.324 m across the mirrors and failed the game's collision width check. The adjusted model measures 2.260 m against a 2.040 m profile, leaving 110 mm of overhang on each side. The hero car integration tests now check the body and trim on each side independently.
 
+The reference photos guided the proportions, window lines and body curves. The sports cars have different silhouettes. The coupé has a rounded fastback and raised front wings. The supercar has a shorter bonnet, a forward cabin and a separate graphite lip around the intake. The sedan's glazing sweeps down to a short boot. A dark roof and a more upright rear window distinguish the SUV. The patrol car has a fictional blue and gold livery. Its beacons, animated by the game, sit on a slim cradle.
+
+The side views exposed gaps under three rear bumpers. The rear trim now follows the rising floor. A ray test checks for daylight above it. Further checks keep the supercar bonnet clear of the windscreen and the lettering inside both patrol car door seams. In the parked models, the lowest tyre point at each of the 24 wheel positions was within 0.001 mm of ground level. The existing game wheels stay in use, including the simple solid discs on traffic cars.
+
 ## Build and verify
 
 Use Blender 5.3.1 from the repository root. The assets on main were built with 5.3.0. A different exporter version can change the file hash. All six files matched byte for byte on repeated builds with the installed exporter.
@@ -34,11 +38,11 @@ blender --background --factory-startup --python-exit-code 1 --python tools/blend
 npm run lint
 export PORT=4175
 npx playwright test tests/vehicle-glb-asset.spec.js tests/models-asset.spec.js tests/models-render.spec.js tests/models.spec.js tests/model-settings.spec.js --project=chromium
-npx playwright test tests/vehicle-glb.spec.js tests/vehicle-glb-integration.spec.js --project=chromium
+npx playwright test tests/vehicle-glb.spec.js tests/vehicle-glb-integration.spec.js tests/glb-integration-coverage.spec.js --project=chromium
 npx playwright test tests/vehicle-glb-render.spec.js tests/models-render.spec.js --project=webgl
 ```
 
-In PowerShell use `$env:PORT='4175'` instead of the export command. The Chromium project filters out tests tagged `@webgl`. The last command exercises those separately.
+In PowerShell use `$env:PORT='4175'` instead of the export command. The Chromium project filters out tests tagged `@webgl`. The last command exercises those separately. The local WebGL run used Chromium with Direct3D 11 on the Intel GPU.
 
 [The generator](../tools/blender/build_vehicles.py) builds the original geometry and two 16 × 1 PNG palettes locally. No imported models, branding, fonts or textures were used. [The quantiser](../tools/blender/glb_quantize.py) copies embedded image data when repacking the geometry. It preserves float positions, packs normals as signed bytes with `KHR_mesh_quantization` and stores colours as normalised unsigned bytes. No external decoder is required. The glTF validator reported zero errors and warnings across all six files. The asset checks read index counts, nodes, palette dimensions, formats and hashes from the exported files. A visibility test checks the centre and four corners of each player plate from outside the bumpers.
 
@@ -48,14 +52,14 @@ The ceilings remain **200,000 bytes, 5,000 triangles and three meshes per vehicl
 
 | Vehicle | Bytes | Triangles | Meshes | GLB draws |
 | --- | ---: | ---: | ---: | ---: |
-| Sports coupé | 173,684 → 127,092 | 3,884 → 4,220 | 3 → 3 | 3 → 3 |
-| Luxury sedan | 175,740 → 127,356 | 4,152 → 4,468 | 3 → 3 | 3 → 3 |
-| SUV | 185,424 → 135,052 | 4,228 → 4,576 | 3 → 3 | 3 → 3 |
-| Supercar | 171,636 → 127,072 | 3,720 → 4,220 | 3 → 3 | 3 → 3 |
-| Police cruiser | 174,588 → 140,908 | 3,768 → 4,188 | 3 → 3 | 3 → 3 |
+| Sports coupé | 173,684 → 126,840 | 3,884 → 4,220 | 3 → 3 | 3 → 3 |
+| Luxury sedan | 175,740 → 127,020 | 4,152 → 4,468 | 3 → 3 | 3 → 3 |
+| SUV | 185,424 → 134,464 | 4,228 → 4,576 | 3 → 3 | 3 → 3 |
+| Supercar | 171,636 → 128,412 | 3,720 → 4,308 | 3 → 3 | 3 → 3 |
+| Police cruiser | 174,588 → 140,572 | 3,768 → 4,188 | 3 → 3 | 3 → 3 |
 | Delivery van | 146,492 → 112,456 | 3,444 → 3,652 | 3 → 3 | 3 → 3 |
 
-The six GLBs together fell from 1,027,564 to 769,936 bytes, a 25.1% reduction. Existing filenames mean clients may retain the previous files until their cache refreshes.
+The six GLBs together fell from 1,027,564 to 769,764 bytes, a 25.1% reduction. Existing filenames mean clients may retain the previous files until their cache refreshes.
 
 ## Performance
 
@@ -63,102 +67,91 @@ Windows 11, Core i5-1155G7, 16 GB RAM, Intel Iris Xe via Direct3D 11, Playwright
 
 The script waits for all six assets in each fresh context, warms up for 60 frames, then measures 180 animation intervals with real WebGL draws. Draw calls and visible triangles include shadow passes. The table uses the median across three runs per build. FPS is calculated from elapsed time for the 180 frames. Frame time is the median individual interval in each run.
 
-The first three original runs recorded 41.55, 37.38, 37.64 FPS. The three revised runs taken later recorded 31.14, 31.22, 29.12 FPS. Their medians were 37.64 and 31.14 FPS. Given the difference, a second check alternated the actual GLBs from main and this change in one Chromium session. The order was original, revised, revised, original, original, revised. Both sets used identical request handling.
-
-| Alternating test | Original | Revised |
+| Main → final build | Main at `13357b1` | Revised |
 | --- | ---: | ---: |
-| FPS by run | 44.64, 43.21, 41.55 | 43.92, 41.40, 45.78 |
-| Median FPS | 43.21 | 43.92 |
-| Mean frame interval (ms) | 23.14 | 22.77 |
-| Median frame interval (ms) | 16.7 | 16.7 |
+| FPS by run | 33.25, 37.25, 36.62 | 37.91, 38.59, 37.91 |
+| Median FPS | 36.62 | 37.91 |
+| Mean frame interval (ms) | 27.31 | 26.38 |
+| Median frame interval (ms) | 33.3 | 33.1 |
 | Draw calls | 595 | 595 |
-| Visible triangles | 1,625,760 | 1,628,568 |
+| Visible triangles | 1,625,760 | 1,637,736 |
 
-The first alternating comparison measured a 1.6% increase in median FPS. After the SUV mirror adjustment, another six runs used the same order with the final assets. The traffic mix included no SUVs.
+The final drive submitted 11,976 extra triangles per frame (0.74%) with the same draw count. The run order was original, revised, revised, original, original, revised. Both builds used the same browser session and request handling. The harness checked the total bytes of the six loaded files against the build records.
 
-| Preliminary mirror test | Original | Revised |
-| --- | ---: | ---: |
-| FPS by run | 59.36, 45.20, 40.01 | 43.05, 45.39, 40.46 |
-| Median FPS | 45.20 | 43.05 |
-| Mean frame interval (ms) | 22.12 | 23.23 |
-| Median frame interval (ms) | 16.7 | 16.7 |
-| Draw calls | 595 | 595 |
-| Visible triangles | 1,625,760 | 1,628,568 |
-
-The mirror comparison measured 4.8% lower median FPS. The drive submitted 2,808 additional triangles per frame (0.17%) and the same number of calls in both alternating comparisons. The two comparisons disagree on the direction of the FPS change. The variation between runs warrants a longer drive on another GPU before drawing conclusions about sustained speed.
-
-## Photo reference pass
-
-The sedan has a longer sweep into the boot. The SUV has a dark roof and a higher shoulder. The coupé has a curved roof and raised wings. The supercar places the cabin farther forward and the cruiser uses a blue and gold check band with geometric lettering. The photographs informed proportions only.
-
-Three new alternating runs per build measured 47.59, 48.45, 47.38 FPS on main and 59.36, 53.22, 53.48 on the revised models. Median FPS was 47.59 → 53.48. Mean intervals were 21.01 → 18.70 ms and median intervals were 16.7 ms for both. Calls remained at 595 and triangles rose from 1,625,760 to 1,637,736. The spread in the earlier measurements makes a speed gain uncertain.
+Earlier trials varied enough to rule out a reliable speed claim. Separate batches on an early build measured 37.64 → 31.14 median FPS. Alternating builds gave 43.21 → 43.92 before the mirror adjustment, 45.20 → 43.05 afterwards and 47.59 → 53.48 on the first photo reference pass. These short samples on one laptop do not establish sustained performance on other devices.
 
 ## Matched gameplay views
 
-The pictures come directly from the WebGL canvas with the HUD and surrounding traffic hidden. All use (620, 116) facing north, seed 5527 and scale 1. The chase camera uses the game’s parked settings, including extra space for the SUV. Daylight, the 32° front three-quarter and the 45° rear portrait use 14:00. The night view uses 22:30 with lights on. Desktop is 864 × 486. Portrait uses an emulated 390 × 844 viewport. The capture check compared camera position, quaternion, field of view and canvas size for every group.
+The pictures are WebGL canvas captures with the HUD and surrounding traffic hidden. The vehicle faces north at (620, 116), seed 5527 and scale 1. Each row uses matched camera position, rotation, field of view, paint selection and canvas size. The three-quarter camera uses 32°, the side profile 26° and the rear portrait 45°. The side view uses an alternate paint selection and the sunlit side of the vehicle. The chase views use the game's parked camera at 14:00 and 22:30, with the lights on at night. Desktop is 864 × 486. Portrait is an emulated 390 × 844 viewport.
 
 ### Sports coupé
 
-A longer fastback, wider mirrors and a dark cabin separate the blue body from the glazing. The nose keeps a deep central intake.
+A curved fastback roof runs into the rear deck. Raised front wings frame a lower bonnet, with a small vent behind each front arch.
 
 | Camera | Procedural | Original GLB | Revised GLB |
 | --- | --- | --- | --- |
 | Three-quarter | ![Sports coupé, Three-quarter, classic](images/vehicles-2/gt-photo-classic.jpg) | ![Sports coupé, Three-quarter, before](images/vehicles-2/gt-photo-before.jpg) | ![Sports coupé, Three-quarter, after](images/vehicles-2/gt-photo-after.jpg) |
+| Side profile | ![Sports coupé, Side profile, classic](images/vehicles-2/gt-side-classic.jpg) | ![Sports coupé, Side profile, before](images/vehicles-2/gt-side-before.jpg) | ![Sports coupé, Side profile, after](images/vehicles-2/gt-side-after.jpg) |
 | Chase, 14:00 | ![Sports coupé, Chase, 14:00, classic](images/vehicles-2/gt-day-classic.jpg) | ![Sports coupé, Chase, 14:00, before](images/vehicles-2/gt-day-before.jpg) | ![Sports coupé, Chase, 14:00, after](images/vehicles-2/gt-day-after.jpg) |
 | Chase, 22:30 | ![Sports coupé, Chase, 22:30, classic](images/vehicles-2/gt-night-classic.jpg) | ![Sports coupé, Chase, 22:30, before](images/vehicles-2/gt-night-before.jpg) | ![Sports coupé, Chase, 22:30, after](images/vehicles-2/gt-night-after.jpg) |
 | Portrait | ![Sports coupé, Portrait, classic](images/vehicles-2/gt-phone-classic.jpg) | ![Sports coupé, Portrait, before](images/vehicles-2/gt-phone-before.jpg) | ![Sports coupé, Portrait, after](images/vehicles-2/gt-phone-after.jpg) |
 
 ### Luxury sedan
 
-Door returns now align with the handles. A bright border outlines the glass, and the grille and rear lamps sit in separate housings.
+A longer sweep of glass meets a short boot. The lower door crease rises towards the rear wheels and the upper intake tapers at the corners.
 
 | Camera | Procedural | Original GLB | Revised GLB |
 | --- | --- | --- | --- |
 | Three-quarter | ![Luxury sedan, Three-quarter, classic](images/vehicles-2/sedan-photo-classic.jpg) | ![Luxury sedan, Three-quarter, before](images/vehicles-2/sedan-photo-before.jpg) | ![Luxury sedan, Three-quarter, after](images/vehicles-2/sedan-photo-after.jpg) |
+| Side profile | ![Luxury sedan, Side profile, classic](images/vehicles-2/sedan-side-classic.jpg) | ![Luxury sedan, Side profile, before](images/vehicles-2/sedan-side-before.jpg) | ![Luxury sedan, Side profile, after](images/vehicles-2/sedan-side-after.jpg) |
 | Chase, 14:00 | ![Luxury sedan, Chase, 14:00, classic](images/vehicles-2/sedan-day-classic.jpg) | ![Luxury sedan, Chase, 14:00, before](images/vehicles-2/sedan-day-before.jpg) | ![Luxury sedan, Chase, 14:00, after](images/vehicles-2/sedan-day-after.jpg) |
 | Chase, 22:30 | ![Luxury sedan, Chase, 22:30, classic](images/vehicles-2/sedan-night-classic.jpg) | ![Luxury sedan, Chase, 22:30, before](images/vehicles-2/sedan-night-before.jpg) | ![Luxury sedan, Chase, 22:30, after](images/vehicles-2/sedan-night-after.jpg) |
 | Portrait | ![Luxury sedan, Portrait, classic](images/vehicles-2/sedan-phone-classic.jpg) | ![Luxury sedan, Portrait, before](images/vehicles-2/sedan-phone-before.jpg) | ![Luxury sedan, Portrait, after](images/vehicles-2/sedan-phone-after.jpg) |
 
 ### SUV
 
-A high shoulder, dark wheel surrounds and a wider lower step give the tall body a clearer stance. The tailgate has a high lamp and release.
+The dark roof and window band sit above a strong shoulder. Wheel surrounds, recessed handles and a low step break up the tall sides.
 
 | Camera | Procedural | Original GLB | Revised GLB |
 | --- | --- | --- | --- |
 | Three-quarter | ![SUV, Three-quarter, classic](images/vehicles-2/suv-photo-classic.jpg) | ![SUV, Three-quarter, before](images/vehicles-2/suv-photo-before.jpg) | ![SUV, Three-quarter, after](images/vehicles-2/suv-photo-after.jpg) |
+| Side profile | ![SUV, Side profile, classic](images/vehicles-2/suv-side-classic.jpg) | ![SUV, Side profile, before](images/vehicles-2/suv-side-before.jpg) | ![SUV, Side profile, after](images/vehicles-2/suv-side-after.jpg) |
 | Chase, 14:00 | ![SUV, Chase, 14:00, classic](images/vehicles-2/suv-day-classic.jpg) | ![SUV, Chase, 14:00, before](images/vehicles-2/suv-day-before.jpg) | ![SUV, Chase, 14:00, after](images/vehicles-2/suv-day-after.jpg) |
 | Chase, 22:30 | ![SUV, Chase, 22:30, classic](images/vehicles-2/suv-night-classic.jpg) | ![SUV, Chase, 22:30, before](images/vehicles-2/suv-night-before.jpg) | ![SUV, Chase, 22:30, after](images/vehicles-2/suv-night-after.jpg) |
 | Portrait | ![SUV, Portrait, classic](images/vehicles-2/suv-phone-classic.jpg) | ![SUV, Portrait, before](images/vehicles-2/suv-phone-before.jpg) | ![SUV, Portrait, after](images/vehicles-2/suv-phone-after.jpg) |
 
 ### Supercar
 
-A longer windscreen meets a pressed bonnet. The tapered air intake, louvres and shallow V in the tail lamp distinguish the supercar from the coupé.
+The cabin sits farther forward. The lower windscreen edge clears the bonnet ridges and the side intake has a raised graphite lip.
 
 | Camera | Procedural | Original GLB | Revised GLB |
 | --- | --- | --- | --- |
 | Three-quarter | ![Supercar, Three-quarter, classic](images/vehicles-2/super-photo-classic.jpg) | ![Supercar, Three-quarter, before](images/vehicles-2/super-photo-before.jpg) | ![Supercar, Three-quarter, after](images/vehicles-2/super-photo-after.jpg) |
+| Side profile | ![Supercar, Side profile, classic](images/vehicles-2/super-side-classic.jpg) | ![Supercar, Side profile, before](images/vehicles-2/super-side-before.jpg) | ![Supercar, Side profile, after](images/vehicles-2/super-side-after.jpg) |
 | Chase, 14:00 | ![Supercar, Chase, 14:00, classic](images/vehicles-2/super-day-classic.jpg) | ![Supercar, Chase, 14:00, before](images/vehicles-2/super-day-before.jpg) | ![Supercar, Chase, 14:00, after](images/vehicles-2/super-day-after.jpg) |
 | Chase, 22:30 | ![Supercar, Chase, 22:30, classic](images/vehicles-2/super-night-classic.jpg) | ![Supercar, Chase, 22:30, before](images/vehicles-2/super-night-before.jpg) | ![Supercar, Chase, 22:30, after](images/vehicles-2/super-night-after.jpg) |
 | Portrait | ![Supercar, Portrait, classic](images/vehicles-2/super-phone-classic.jpg) | ![Supercar, Portrait, before](images/vehicles-2/super-phone-before.jpg) | ![Supercar, Portrait, after](images/vehicles-2/super-phone-after.jpg) |
 
 ### Police cruiser
 
-The patrol band returns across the boot. The roof beacons and their animation remain on the original traffic car.
+Blue and gold checks follow the doors. The lettering fits inside both front door seams. The game still animates the red and blue beacons.
 
 | Camera | Procedural | Original GLB | Revised GLB |
 | --- | --- | --- | --- |
 | Three-quarter | ![Police cruiser, Three-quarter, classic](images/vehicles-2/police-photo-classic.jpg) | ![Police cruiser, Three-quarter, before](images/vehicles-2/police-photo-before.jpg) | ![Police cruiser, Three-quarter, after](images/vehicles-2/police-photo-after.jpg) |
+| Side profile | ![Police cruiser, Side profile, classic](images/vehicles-2/police-side-classic.jpg) | ![Police cruiser, Side profile, before](images/vehicles-2/police-side-before.jpg) | ![Police cruiser, Side profile, after](images/vehicles-2/police-side-after.jpg) |
 | Chase, 14:00 | ![Police cruiser, Chase, 14:00, classic](images/vehicles-2/police-day-classic.jpg) | ![Police cruiser, Chase, 14:00, before](images/vehicles-2/police-day-before.jpg) | ![Police cruiser, Chase, 14:00, after](images/vehicles-2/police-day-after.jpg) |
 | Chase, 22:30 | ![Police cruiser, Chase, 22:30, classic](images/vehicles-2/police-night-classic.jpg) | ![Police cruiser, Chase, 22:30, before](images/vehicles-2/police-night-before.jpg) | ![Police cruiser, Chase, 22:30, after](images/vehicles-2/police-night-after.jpg) |
 | Portrait | ![Police cruiser, Portrait, classic](images/vehicles-2/police-phone-classic.jpg) | ![Police cruiser, Portrait, before](images/vehicles-2/police-phone-before.jpg) | ![Police cruiser, Portrait, after](images/vehicles-2/police-phone-after.jpg) |
 
 ### Delivery van
 
-Upright rear lamp clusters, two rear panes, hinges and a lower step tie the doors together. Pressed lines divide the cargo sides.
+Pressed cargo panels, hinges, a door track and a lower step give the van depth. Upright lamps frame the two rear windows.
 
 | Camera | Procedural | Original GLB | Revised GLB |
 | --- | --- | --- | --- |
 | Three-quarter | ![Delivery van, Three-quarter, classic](images/vehicles-2/van-photo-classic.jpg) | ![Delivery van, Three-quarter, before](images/vehicles-2/van-photo-before.jpg) | ![Delivery van, Three-quarter, after](images/vehicles-2/van-photo-after.jpg) |
+| Side profile | ![Delivery van, Side profile, classic](images/vehicles-2/van-side-classic.jpg) | ![Delivery van, Side profile, before](images/vehicles-2/van-side-before.jpg) | ![Delivery van, Side profile, after](images/vehicles-2/van-side-after.jpg) |
 | Chase, 14:00 | ![Delivery van, Chase, 14:00, classic](images/vehicles-2/van-day-classic.jpg) | ![Delivery van, Chase, 14:00, before](images/vehicles-2/van-day-before.jpg) | ![Delivery van, Chase, 14:00, after](images/vehicles-2/van-day-after.jpg) |
 | Chase, 22:30 | ![Delivery van, Chase, 22:30, classic](images/vehicles-2/van-night-classic.jpg) | ![Delivery van, Chase, 22:30, before](images/vehicles-2/van-night-before.jpg) | ![Delivery van, Chase, 22:30, after](images/vehicles-2/van-night-after.jpg) |
 | Portrait | ![Delivery van, Portrait, classic](images/vehicles-2/van-phone-classic.jpg) | ![Delivery van, Portrait, before](images/vehicles-2/van-phone-before.jpg) | ![Delivery van, Portrait, after](images/vehicles-2/van-phone-after.jpg) |

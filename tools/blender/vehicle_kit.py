@@ -517,14 +517,17 @@ class MeshBuilder:
         zs = [lerp(z0, z1, i / 6.0) for i in range(7)]
 
         def sec(z):
-            _, _, hw = bounds_fn(z)
+            floor, _, hw = bounds_fn(z)
+            # The raised floor near the tail can clear a constant-height diffuser.
+            # Tuck its upper edge into the body and keep the exposed side upright.
+            top = max(y_top, floor + 0.020) if z1 < 0 else y_top
             w = hw * x_scale
             return [
                 (0.0, y_bot),
                 (w * 0.92, y_bot),
                 (w, lerp(y_bot, y_top, 0.45)),
-                (w * 0.94, y_top),
-                (0.0, y_top),
+                (w if z1 < 0 else w * 0.94, top),
+                (0.0, top),
             ]
 
         self.add_symmetric_loft(zs, sec, u_slot=u_slot, base_hex=color_hex, cap_ends=True, ao_fn=lambda x, y, z: ao, smooth=False)

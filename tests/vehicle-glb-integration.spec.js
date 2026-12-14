@@ -202,6 +202,60 @@ test.describe("GLB car models keep the hero car's parts", () => {
     expect(after).toBe(true);
   });
 
+  test("the rear valance meets the body behind the wheel openings", async ({ game, page }) => {
+    await openGlb(game, page);
+    await page.waitForFunction(() => !!__T.CAR_GLB.models.police);
+    const gaps = await game.eval(() => {
+      const missed = [];
+      for (const key of ["gt", "sedan", "police", "super"]) {
+        const { bodyGeo, trimGeo } = __T.CAR_GLB.models[key];
+        const parts = [bodyGeo, trimGeo].map(g => new THREE.Mesh(g));
+        // A side view used to show daylight between the flat diffuser and the rising boot floor.
+        for (const z of [-2.22, -2.27, -2.29]) {
+          for (const y of [0.343, 0.351, 0.359, 0.367]) {
+            const ray = new THREE.Raycaster(new THREE.Vector3(2, y, z), new THREE.Vector3(-1, 0, 0), 0, 2);
+            if (!ray.intersectObjects(parts).length) missed.push([key, z, y]);
+          }
+        }
+      }
+      return missed;
+    });
+    expect(gaps).toEqual([]);
+  });
+
+  test("the front doors contain the patrol lettering and the supercar bonnet clears the screen", async ({ game, page }) => {
+    await openGlb(game, page);
+    await page.waitForFunction(() => !!__T.CAR_GLB.models.police);
+    const result = await game.eval(() => {
+      const { police, super: sport } = __T.CAR_GLB.models;
+      // Below the checker band, the blue livery slot (12 of 16) is only used for lettering.
+      const { position, uv } = police.trimGeo.attributes;
+      const lettering = [[], []];
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) < 0.60 && Math.floor(16 * uv.getX(i)) === 12) {
+          lettering[position.getX(i) < 0 ? 0 : 1].push(position.getZ(i));
+        }
+      }
+      // Look down either side of the bonnet/glass join. A ridge used to cut into the glass.
+      const bonnet = new THREE.Mesh(sport.bodyGeo), screen = new THREE.Mesh(sport.glassGeo);
+      const visible = z => [-0.54, -0.36, 0, 0.36, 0.54].map(x => {
+        const ray = new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+        const hit = ray.intersectObjects([bonnet, screen])[0];
+        return hit && hit.object === screen;
+      });
+      return { lettering: lettering.map(a => [a.length, Math.min(...a), Math.max(...a)]),
+        glass: visible(1.17), paint: visible(1.23) };
+    });
+    // Keep both sets of letters inside the front seams at -0.36 and 0.58 m.
+    for (const [count, rear, front] of result.lettering) {
+      expect(count).toBeGreaterThan(0);
+      expect(rear).toBeGreaterThan(-0.36);
+      expect(front).toBeLessThan(0.58);
+    }
+    expect(result.glass).toEqual(Array(5).fill(true));
+    expect(result.paint).toEqual(Array(5).fill(false));
+  });
+
   test("hero mirrors fit each side of the collision footprint", async ({ game, page }) => {
     await openGlb(game, page);
     const sides = await game.eval(() => ["gt", "sedan", "suv", "super"].map(shape => {

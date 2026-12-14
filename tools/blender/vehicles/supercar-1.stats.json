@@ -1,16 +1,16 @@
 {
   "asset": "supercar-1.glb",
   "blender_version": "5.3.1",
-  "bytes": 127072,
-  "sha256": "f4c2e98f2f79e311828b3404c9011267c9a3c2de3fbd710b7c8c31ec693a2fde",
+  "bytes": 128412,
+  "sha256": "78eee47211a90779f030da566bf11ceba14d8492397675e41e74cd3bcf7f2188",
   "meshes": 3,
-  "triangles": 4220,
+  "triangles": 4308,
   "triangles_by_mesh": {
-    "Body": 1984,
+    "Body": 2072,
     "Trim": 2076,
     "Glass": 160
   },
-  "vertices": 2632,
+  "vertices": 2676,
   "bounds_gltf_m": {
     "x": [
       -1.095,

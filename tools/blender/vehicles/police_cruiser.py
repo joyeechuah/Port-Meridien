@@ -137,10 +137,17 @@ def _patrol_markings(trim, side):
                (left, right, (1, 4, 6, 7), (1, 4, 0, 1)),
                (left, base), ((2, 3, 0, 7),),
                (left, top, base), (left, top, mid, base)]
-    for i, strokes in enumerate(letters):
+    # Centre the lettering on the front door between the two seams at -0.36 and 0.58.
+    # Advance by each glyph's ink width so the narrow I has the same spacing.
+    spans = [(min(r[0] for r in glyph), max(r[1] for r in glyph)) for glyph in letters]
+    gap = 1.5
+    width = sum(b - a for a, b in spans) + (len(letters) - 1) * gap
+    cursor = -width / 2
+    for strokes, (a, b) in zip(letters, spans):
         for x0, x1, y0, y1 in strokes:
-            zs = [side * (0.48 - 0.207 * i - 0.031 * x) for x in (x0, x1)]
-            panel(min(zs), max(zs), 0.363 + 0.028 * y0, 0.363 + 0.028 * y1, 0x123678)
+            zs = [0.11 - side * 0.024 * (cursor + x - a) for x in (x0, x1)]
+            panel(min(zs), max(zs), 0.382 + 0.026 * y0, 0.382 + 0.026 * y1, 0x123678)
+        cursor += b - a + gap
 
 
 def build():
