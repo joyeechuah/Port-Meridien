@@ -1692,7 +1692,7 @@ function clReconcile(doc,choice={}){
   // Retry by reading it again before either copy can be replaced.
   CL.mustRead=!!doc&&(!cloud||!Array.isArray(cloud.owned)||!Number.isFinite(cloud.cr));
   if(CL.mustRead){clSet("error","Your account backup could not be read. Your progress is still on this device.");return}
-  if(CL.pick&&!CL.pick.stage&&CL.st!=="conflict")CL.pick=null;
+  if(CL.pick){CL.pick=null;show("cloudPick",false)}
   CL.observed=doc;
   const foreign=CL.other||!!(CL.meta?.owner&&CL.user&&CL.meta.owner!==CL.user.uid);
   const protectedBackup=!!doc&&("char2Guard" in doc||"char2WriterRev" in doc);
