@@ -1854,8 +1854,10 @@ function clAppearancePair(sv,protectedBackup=false){
   if(char2===undefined)return {kind:protectedBackup?"invalid":"legacy",outfit,char2:null};
   if(char2StorageJSON(char2)===null)return {kind:"invalid",outfit,char2};
   if(char2.v!==1)return {kind:"opaque",outfit,char2};
-  const supported=protectedBackup?char2Complete(char2):char2Clean(char2);
+  const supported=char2Complete(char2);
   if(supported&&clCanon(supported)===clCanon(char2))return {kind:"supported",outfit,char2};
+  // Pre-guard clients retained partial recipes. Keep the bytes, but never render missing slots in the chooser.
+  if(!protectedBackup&&clCanon(char2Clean(char2))===clCanon(char2))return {kind:"opaque",outfit,char2};
   const opaqueV1=char2Id(char2.body)&&char2Id(char2.shirt)&&char2Object(char2.outfit)&&char2Object(char2.colors)&&
     CHAR2_SLOTS.every(slot=>char2Id(char2.outfit[slot])&&char2Id(char2.colors[slot]));
   return {kind:opaqueV1?"opaque":"invalid",outfit,char2};
@@ -2104,7 +2106,7 @@ function clPeople(sv,other){
 function clLookRow(id,sv){
   const pair=clAppearancePair(sv),o=OUTFITS.find(x=>x.id===pair.outfit);
   const rows=[o?.name||"Legacy outfit"];
-  if(pair.kind==="opaque")rows.push("Newer Wardrobe format · saved intact");
+  if(pair.kind==="opaque")rows.push("Wardrobe details unavailable · saved intact");
   else if(pair.kind==="supported"){
     rows.push("Shirt · "+pair.char2.shirt);
     for(const slot of CHAR2_SLOTS)rows.push(slot+" · "+pair.char2.outfit[slot]+" / "+pair.char2.colors[slot]);

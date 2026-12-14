@@ -71,6 +71,9 @@ test("classifies complete supported and bounded opaque pairs without normalizing
   expect(classify(future, true).char2).toBe(future.char2);
   const futureV1 = { ...palms, char2: { ...palms.char2, shirt: "future-shirt" } };
   expect(classify(futureV1, true)).toEqual({ kind: "opaque", ...futureV1 });
+  const partial = { outfit: "stripe", char2: { v: 1, shirt: "light" } };
+  expect(classify(partial)).toEqual({ kind: "opaque", ...partial });
+  expect(classify(partial, true).kind).toBe("invalid");
   expect(classify({ outfit: "stripe" })).toEqual({ kind: "legacy", outfit: "stripe", char2: null });
   expect(classify({ outfit: "stripe" }, true).kind).toBe("invalid");
   expect(classify({ outfit: "stripe", char2: { v: 1, shirt: "unknown" } }, true).kind).toBe("invalid");
