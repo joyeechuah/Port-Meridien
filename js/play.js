@@ -561,10 +561,18 @@ if(window.ResizeObserver){const ro=new ResizeObserver(hudStack);ro.observe($("tl
 function layoutHUD(){const small=isTouch||W<700,short=isTouch&&H<=400;SPS=small?(short?104:128):220;MMS=small?(short?100:118):184;spD=fitCanvas(spc,SPS);mmD=fitCanvas(mm,MMS);
   document.documentElement.style.setProperty("--speedo-w",SPS+"px")}
 const RATIOS=[0,.2,.36,.52,.68,.84,1.05];
+// the gearbox is only for show (speedo and engine note): each gear's band ends at a share of top speed. Slowing, the
+// gear is held until the one below would sit at or under GEAR_DOWN of its band, so a downshift lands mid-band; it used to
+// drop as soon as speed left the band and the needle jumped to the redline (slowdown report, 11 Dec 2026)
+const GEAR_DOWN=.75;let gearHeld=0;
+function gearRpm(g,kph,top){const hi=top*RATIOS[g],lo=g===1?0:top*RATIOS[g-1]*.72;return(kph-lo)/(hi-lo)}
 function gearInfo(kph,top,rev){
-  if(rev)return{g:"R",n:1,rpm:clamp(kph/40,.12,.9)};
-  if(kph<3)return{g:"N",n:0,rpm:.11};
-  for(let g=1;g<=6;g++){const hi=top*RATIOS[g];if(kph<=hi||g===6){const lo=g===1?0:top*RATIOS[g-1]*.72;return{g:String(g),n:g,rpm:clamp((kph-lo)/(hi-lo),.12,1)}}}
+  if(rev){gearHeld=0;return{g:"R",n:1,rpm:clamp(kph/40,.12,.9)}}
+  if(kph<3){gearHeld=0;return{g:"N",n:0,rpm:.11}}
+  let g=1;while(g<6&&kph>top*RATIOS[g])g++;
+  if(g<gearHeld){g=gearHeld;while(g>1&&gearRpm(g-1,kph,top)<=GEAR_DOWN)g--}
+  gearHeld=g;
+  return{g:String(g),n:g,rpm:clamp(gearRpm(g,kph,top),.12,1)};
 }
 function drawSpeedo(kph,rpm,gear){
   const S=SPS,c=spx,cx=S/2,cy=S/2,R=S*.42;c.setTransform(spD,0,0,spD,0,0);c.clearRect(0,0,S,S);

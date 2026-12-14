@@ -44,7 +44,7 @@ def _body_bounds(z):
     if z > 1.98:
         t = smoothstep(1.98, Z_FRONT, z)
         bot = 0.34 + 0.14 * (t ** 1.7)
-        top = 1.10 - 0.14 * (t ** 1.65)
+        top = 1.10 - 0.095 * (t ** 1.65)
         hw = 0.99 - 0.16 * (t ** 1.85)
     elif z > 1.08:
         t = (z - 1.08) / (1.98 - 1.08)
@@ -74,7 +74,9 @@ def _suv_body_section(z):
     sill_y = max(bot, min(top_s - 0.10, arch)) if arch > 0.0 else bot
 
     mid_flank = (1.0 - smoothstep(WB - WR - 0.12, WB - WR + 0.10, z)) * smoothstep(-WB + WR - 0.10, -WB + WR + 0.12, z)
-    rock_in = 0.024 * mid_flank if arch <= 0.0 else 0.0
+    # A concave door above the sill gives the wheel shoulders more volume.
+    sweep = smoothstep(0.91, -0.99, z)
+    rock_in = (0.036 + 0.018 * sweep) * mid_flank
     dome = 0.022 * smoothstep(1.12, 1.62, z) * (1.0 - smoothstep(2.00, 2.34, z))
 
     floor_x = min(hw * 0.74, TR - 0.36) if arch > 0.0 else hw * 0.74
@@ -83,9 +85,11 @@ def _suv_body_section(z):
         (0.0, bot),
         (floor_x, bot + 0.010),
         (hw * 0.92 - rock_in, sill_y + 0.020),
-        (hw * 0.985 - rock_in * 0.7, sill_y + h * 0.18),
-        (hw * 1.00, sill_y + h * 0.50),
-        (hw * 0.99, sill_y + h * 0.80),
+        (hw * 0.986, sill_y + h * 0.13),
+        (hw * 0.997 - rock_in, sill_y + h * (0.23 + 0.13 * sweep)),
+        (hw - rock_in * 0.38, sill_y + h * 0.58),
+        (hw, sill_y + h * 0.80),
+        (hw * 0.988, sill_y + h * 0.86),
         (hw * 0.94, top_s - 0.018),
         (hw * 0.84, top_s + 0.005),
         (hw * 0.45, (top_s + top) * 0.5 + 0.018 + dome * 0.7),
@@ -114,7 +118,8 @@ def build():
 
     # 1. Sculpted tall SUV lower body
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-1.18, -0.16, 0.82, 1.18))
-    body.add_symmetric_loft(body_zs, _suv_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_suv_body_ao)
+    body.add_symmetric_loft(body_zs, _suv_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_suv_body_ao,
+                            round_ends=True, bonnet=(1.18, 2.24))
 
     # 2. Upright commanding SUV 2-box greenhouse (long roof + D-pillar + roof spoiler)
     def belt_y(z):
@@ -123,62 +128,64 @@ def build():
 
     def belt_hw(z):
         _, _, hw = _body_bounds(z)
-        return hw * 0.88
+        return hw * 0.902
 
     def roof_y(z):
         t = smoothstep(-2.02, 0.44, z)
-        return 1.745 + 0.018 * math.sin(t * math.pi)
+        return 1.723 + 0.026 * math.sin(t * math.pi) + 0.017 * t
 
     def roof_hw(z):
         t = smoothstep(-2.02, 0.44, z)
-        return 0.72 + 0.025 * math.sin(t * math.pi)
+        return 0.763 + 0.017 * math.sin(t * math.pi)
 
     build_watertight_greenhouse(
         body, trim, glass,
-        z_rear_base=-2.36, z_roof_rear=-1.98, z_roof_front=0.44, z_front_base=1.14,
+        z_rear_base=-2.38, z_roof_rear=-1.99, z_roof_front=0.44, z_front_base=1.28,
         belt_y_fn=belt_y, belt_hw_fn=belt_hw, roof_y_fn=roof_y, roof_hw_fn=roof_hw,
         b_pillar_z=-0.16, c_pillar_w_top=0.14, c_pillar_w_bot=0.19, a_pillar_w=0.058,
-        painted_a_pillar=False, painted_c_pillar=True, chrome_dlo=True,
+        painted_a_pillar=False, painted_c_pillar=False, chrome_dlo=False,
+        roof_slot=SLOT_TRIM_BLK, roof_hex=0x283443,
     )
 
     # Integrated rear roof wing spoiler & satin-black C-pillar divider + brushed aluminum roof rails
-    trim.add_box(0.0, 1.755, -2.06, 1.40, 0.042, 0.22, SLOT_TRIM_BLK, 0x14171C, rot_x=0.10, ao=0.90)
+    trim.add_box(0.0, 1.727, -2.085, 1.515, 0.045, 0.26, SLOT_TRIM_BLK, 0x14171C, rot_x=0.10, ao=0.90)
     for s in (-1.0, 1.0):
         # C-pillar glass divider between rear door and cargo quarter window
         trim.add_tapered_box(
-            (s * 0.86, 1.20, -1.16),
-            (s * 0.725, 1.74, -1.20),
+            (s * 0.902, 1.20, -1.075),
+            (s * 0.78, 1.735, -1.225),
             0.036, 0.068, 0.032, 0.062, SLOT_TRIM_BLK, 0x121519, ao=0.86,
         )
         # Brushed aluminum longitudinal roof rails
-        rail_pts = [(s * 0.65, 1.785, z) for z in (0.36, -0.40, -1.15, -1.90)]
+        rail_pts = [(s * 0.70, roof_y(z) + 0.030, z) for z in (0.36, -0.40, -1.15, -1.90)]
         trim.add_curved_ribbon(rail_pts, 0.028, 0.028, SLOT_CHROME, 0xCDD4DC, ao=0.94)
         for rz in (0.28, -0.78, -1.82):
-            trim.add_box(s * 0.65, 1.765, rz, 0.030, 0.040, 0.075, SLOT_TRIM_BLK, 0x171A1F, ao=0.84)
-        # Side mirrors, 4 chrome door handles, rugged lower rocker cladding
-        trim.add_mirror_pod(s, x_root=0.90, y_root=1.20, z_root=0.84, reach=0.145, cap_w=0.15, cap_h=0.095, cap_l=0.185, body_builder=body)
-        for hz in (0.24, -0.78):
-            trim.add_side_panel(s, [hz - 0.075, hz, hz + 0.075], lambda z: 1.02, lambda z: 1.055, _suv_body_section, 0.015, 0.016, SLOT_CHROME, 0xD4DCE4, ao=0.94)
+            trim.add_box(s * 0.70, roof_y(rz) + 0.011, rz, 0.030, 0.030, 0.075, SLOT_TRIM_BLK, 0x171A1F, ao=0.84)
+        # Side mirrors, 4 recessed-look door handles, rugged lower rocker cladding
+        trim.add_mirror_pod(s, x_root=0.90, y_root=1.255, z_root=0.84, reach=0.145, cap_w=0.176, cap_h=0.111, cap_l=0.185, body_builder=body)
+        for hz in (0.035, -0.745):
+            trim.add_side_panel(s, [hz - 0.075, hz, hz + 0.075], lambda z: 1.02, lambda z: 1.055, _suv_body_section, 0.012, 0.016, SLOT_TRIM_BLK, 0x272D34, ao=0.94)
         trim.add_side_panel(s, [-0.94, -0.45, 0.0, 0.45, 0.94], lambda z: 0.31, lambda z: 0.43, _suv_body_section, 0.016, 0.030, SLOT_RUBBER, 0x181B20, ao=0.78)
         trim.add_side_panel(s, [-0.92, 0.0, 0.92], lambda z: 0.425, lambda z: 0.450, _suv_body_section, 0.018, 0.018, SLOT_CHROME, 0xCFD6DE, ao=0.92)
 
     # 3. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.93, inner_x=0.54, arch_pad=ARCH_PAD, segs=10)
+    trim.add_coachwork(_suv_body_section, WB, WR, (-0.93, -0.16, 0.84), 0.46, 1.14, cladding=True)
+    trim.add_rear_apron(Z_REAR, 0.80, 0.39, 0.59, bright=True)
 
-    # 4. Commanding upright SUV front fascia: bold octagonal chrome grille + brushed skid plate
+    # 4. Commanding upright SUV front fascia: shallow intake, body-colour bumper and brushed skid plate
     z_nose = lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.012)
     g_xs = [lerp(-0.50, 0.50, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_xs, lambda x: 0.54, lambda x: 0.93, z_nose, 0.07, SLOT_CHROME, 0xD4DCE4, forward_sign=1.0, ao=0.96)
-    g_in = [lerp(-0.45, 0.45, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_in, lambda x: 0.57, lambda x: 0.90, lambda x: z_nose(x) + 0.008, 0.06, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
-    for gy in (0.62, 0.68, 0.74, 0.80, 0.86):
-        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.009, lambda x, y=gy: y + 0.009, lambda x: z_nose(x) + 0.014, 0.02, SLOT_CHROME, 0xBCC4CE, forward_sign=1.0, ao=0.92)
+    trim.add_fascia_band(g_xs, lambda x: 0.677 + 0.155 * x*x, lambda x: 0.929 - 0.08 * x*x, z_nose, 0.07, SLOT_CHROME, 0xD4DCE4, forward_sign=1.0, ao=0.96)
+    g_in = [lerp(-0.477, 0.477, i / 8.0) for i in range(9)]
+    trim.add_fascia_band(g_in, lambda x: 0.694 + 0.155 * x*x, lambda x: 0.910 - 0.08 * x*x, lambda x: z_nose(x) + 0.008, 0.06, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
+    for gy in (0.766, 0.838):
+        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.013, lambda x, y=gy: y + 0.013, lambda x: z_nose(x) + 0.014, 0.02, SLOT_CHROME, 0xBCC4CE, forward_sign=1.0, ao=0.92)
     # Rugged lower front bumper cladding & brushed aluminum skid plate
     sk_xs = [lerp(-0.66, 0.66, i / 10.0) for i in range(11)]
-    trim.add_fascia_band(sk_xs, lambda x: 0.41, lambda x: 0.51, lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.010), 0.06, SLOT_RUBBER, 0x15181C, forward_sign=1.0, ao=0.78)
+    trim.add_fascia_band(sk_xs, lambda x: 0.405, lambda x: 0.540 + 0.13 * x*x, lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.010), 0.06, SLOT_RUBBER, 0x15181C, forward_sign=1.0, ao=0.78)
     sk_in = [lerp(-0.44, 0.44, i / 6.0) for i in range(7)]
     trim.add_fascia_band(sk_in, lambda x: 0.405, lambda x: 0.465, lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.016), 0.04, SLOT_CHROME, 0xB8C0CA, forward_sign=1.0, ao=0.92)
-    trim.add_box(0.0, 0.99, 2.38, 0.085, 0.024, 0.022, SLOT_CHROME, 0xE6ECF2, rot_x=0.30, ao=0.98)
 
     # 5. Tall modern split LED SUV headlamps (upper DRL eyebrow + dual matrix projectors + amber marker)
     for s in (-1.0, 1.0):
@@ -195,6 +202,9 @@ def build():
         axs = sorted([s * 0.84, s * 0.885])
         trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.014, lambda x: y_hl_hi(x) - 0.018, lambda x: z_hl(x) + 0.007, 0.025, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
+    trim.add_box(0, 1.701, -2.204, 0.57, 0.029, 0.018, SLOT_TAIL, 0xDF1C14)
+    trim.add_box(0, 0.875, -2.465, 0.96, 0.021, 0.022, SLOT_CHROME, 0xBCC7CF)
+
     # 6. Rear SUV tailgate: full-width sculpted ruby LED lightbar + rugged diffuser skid plate
     z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -1.96, Z_REAR, out_pad=0.014)
     t_xs = [lerp(-0.88, 0.88, i / 14.0) for i in range(15)]
@@ -209,9 +219,6 @@ def build():
     trim.add_curved_splitter(_body_bounds, -2.42, -2.06, 0.34, 0.49, 0.88, SLOT_RUBBER, 0x16191E, ao=0.80)
     rsk_xs = [lerp(-0.52, 0.52, i / 6.0) for i in range(7)]
     trim.add_fascia_band(rsk_xs, lambda x: 0.42, lambda x: 0.48, lambda x: surface_z_for_fascia(_body_bounds, x, -1.96, -2.42, out_pad=0.012), 0.03, SLOT_CHROME, 0xB8C0CA, forward_sign=-1.0, ao=0.92)
-
-    # 7. Elevated 4-seat luxury SUV cabin interior
-    trim.add_interior(cabin_w=1.52, floor_y=0.62, dash_z=0.92, seat_z=0.14, rear_seat_z=-0.92, seat_hex=0x3B2E26, seat_h=0.60)
 
     objs = [
         body.to_object(mat_body),

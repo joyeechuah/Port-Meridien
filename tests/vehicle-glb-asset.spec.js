@@ -46,7 +46,7 @@ const VEHICLES = [
 ];
 
 for (const v of VEHICLES) {
-  test(`${v.name}.glb matches stats SHA-256, meets size/tri/mesh budgets, and uses plain glTF 2.0`, () => {
+  test(`${v.name}.glb matches stats SHA-256, meets size/tri/mesh budgets, and uses quantised glTF 2.0`, async () => {
     const raw = fs.readFileSync(v.glb);
     const stats = JSON.parse(fs.readFileSync(v.stats, "utf8"));
     const sha = crypto.createHash("sha256").update(raw).digest("hex");
@@ -62,7 +62,37 @@ for (const v of VEHICLES) {
     // Verify JSON chunk declares no Draco/meshopt/WebP extensions blocked by CSP/r128
     const jsonLen = raw.readUInt32LE(12);
     const gltf = JSON.parse(raw.subarray(20, 20 + jsonLen).toString("utf8"));
-    expect(gltf.extensionsRequired || []).toEqual([]);
+    // The same byte-normal format as Harbour Square. No external decoder or texture requests.
+    expect(gltf.extensionsRequired).toEqual(["KHR_mesh_quantization"]);
+    expect(gltf.extensionsUsed).toEqual(["KHR_mesh_quantization"]);
+    const { issues } = await require("gltf-validator").validateBytes(new Uint8Array(raw));
+    expect([issues.numErrors, issues.numWarnings], JSON.stringify(issues.messages.slice(0, 2))).toEqual([0, 0]);
+    expect(gltf.nodes.map(n => n.name).sort()).toEqual(["Body", "Glass", "Trim"]);
+    expect(gltf.meshes).toHaveLength(stats.meshes);
+    let tris = 0;
+    for (const node of gltf.nodes) {
+      expect(Object.keys(node).sort()).toEqual(["mesh", "name"]);
+      const mesh = gltf.meshes[node.mesh];
+      expect(mesh.primitives).toHaveLength(1);
+      const p = mesh.primitives[0], a = p.attributes;
+      const count = gltf.accessors[p.indices].count / 3;
+      expect(count).toBe(stats.triangles_by_mesh[node.name]);
+      tris += count;
+      expect(gltf.accessors[a.POSITION].componentType).toBe(5126);
+      expect(gltf.accessors[a.NORMAL]).toMatchObject({ componentType: 5120, normalized: true });
+      if (node.name !== "Glass") {
+        expect(gltf.accessors[a.COLOR_0]).toMatchObject({ componentType: 5121, normalized: true });
+        expect(gltf.accessors[a.TEXCOORD_0].count).toBe(gltf.accessors[a.POSITION].count);
+      }
+    }
+    expect(tris).toBe(stats.triangles);
+    expect(gltf.images).toHaveLength(2);
+    for (const image of gltf.images) {
+      expect(image.mimeType).toBe("image/png");
+      const view = gltf.bufferViews[image.bufferView];
+      const start = 28 + jsonLen + (view.byteOffset || 0);
+      expect([raw.readUInt32BE(start + 16), raw.readUInt32BE(start + 20)]).toEqual([16, 1]);
+    }
     const used = gltf.extensionsUsed || [];
     expect(used).not.toContain("KHR_draco_mesh_compression");
     expect(used).not.toContain("EXT_meshopt_compression");

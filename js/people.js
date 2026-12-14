@@ -7,6 +7,8 @@ let hudT=0,waterT=0;
 // the on-screen brake also reverses when pressed again once the car has stopped, so its label says which it will do; the first time
 // it reverses in a session, a message says so
 let padRevShown=false;
+// how long the ASSIST: SLOWING cue stays up after the assist lets go, so it doesn't flicker as the limit comes and goes
+let assistCueT=0;
 function updateHUD(dt){
   const damage=$("damageHud"),amount=damagePct(),label="DAMAGE "+amount+"% · REPAIR";
   // (shown or hidden every time, not only when the label changes: repaired and hit back to the same percentage before
@@ -19,6 +21,9 @@ function updateHUD(dt){
   const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB())&&!(kG()&&kB()),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
   drawSpeedo(kph,gi.rpm*8,gi.g);
+  // the assist cutting the throttle or braking with GAS held: the car isn't broken, so the HUD says who is slowing it
+  assistCueT=P.aCut?.6:Math.max(0,assistCueT-dt);
+  const cue=assistCueT>0;if($("assistCue").classList.contains("hide")===cue){show("assistCue",cue);$("bG").classList.toggle("held",cue)}
   if(camMode===3)drawGauges(kph,gi.rpm*8,gi.g);
   const fr=$("streak");fr.classList.toggle("off",!(FR.pts>0&&!ev));
   if(FR.pts>0){$("frLab").textContent=FR.label;$("frPts").textContent=fmtCr(FR.pts);$("frMul").textContent="x"+FR.mult.toFixed(2).replace(/0$/,"");$("frBar").style.width=clamp(FR.timer/4,0,1)*100+"%"}

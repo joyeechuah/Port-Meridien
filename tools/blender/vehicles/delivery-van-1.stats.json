@@ -1,16 +1,16 @@
 {
   "asset": "delivery-van-1.glb",
-  "blender_version": "5.3.0",
-  "bytes": 146492,
-  "sha256": "28699ed2aff0d6fbce34e69ed3975d36c58807d3221f3ca972931eb677b1009b",
+  "blender_version": "5.3.1",
+  "bytes": 112456,
+  "sha256": "6b6d48c3c21aa827342535241a270c7940d81f2dc3c0b3b79c3b8cc53648563c",
   "meshes": 3,
-  "triangles": 3444,
+  "triangles": 3652,
   "triangles_by_mesh": {
     "Body": 1672,
-    "Trim": 1676,
+    "Trim": 1884,
     "Glass": 96
   },
-  "vertices": 1904,
+  "vertices": 2410,
   "bounds_gltf_m": {
     "x": [
       -1.077,
@@ -22,7 +22,7 @@
     ],
     "z": [
       -2.407,
-      2.352
+      2.346
     ]
   },
   "budgets": {
