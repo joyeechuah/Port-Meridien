@@ -41,7 +41,7 @@ const FAKE_CLOUD = () => {
       s.docs[uid] = Object.assign({}, data, { rev: rev + 1, at: Date.now() });
       s.puts++;
       keep(s);
-      return Promise.resolve({ ok: true, rev: rev + 1 });
+      return Promise.resolve({ ok: true, rev: rev + 1, doc: s.docs[uid] });
     },
   };
 };
@@ -533,6 +533,44 @@ test.describe("cloud save", () => {
       expect(JSON.parse((await cloud(game)).docs.u1.save).cr).toBe(345678);
     });
   }
+
+  test("appearance choice keeps account gameplay and the complete device look independently", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await progress(game, 325000);
+    await signIn(page, game);
+    await expect.poll(() => status(game).then(s => s.st)).toBe("synced");
+    await game.eval(() => {
+      window.__cloudNoReload = true;
+      const T = __T, s = JSON.parse(localStorage.getItem("__fakeCloud"));
+      T.save.char2 = { v: 7, layers: ["blue"] };
+      T.save.outfit = "stripe";
+      T.save.cr += 100;
+      T.persist();
+      const remote = { ...JSON.parse(s.docs.u1.save), cr: 440000, outfit: "club", char2: { v: 8, layers: ["red"] } };
+      s.docs.u1 = { save: JSON.stringify(remote), rev: 9, at: Date.now(), char2Guard: 1, char2WriterRev: 9 };
+      localStorage.setItem("__fakeCloud", JSON.stringify(s));
+      T.clReconcile(s.docs.u1);
+    });
+    const before = await cloud(game);
+    await expect(page.locator("#cloudPick")).toBeVisible();
+    await expect(page.locator("#cpkTitle")).toContainText("progress");
+    await page.locator("#cpkKeepAcc").click();
+    await expect(page.locator("#cpkTitle")).toContainText("look");
+    await expect(page.locator("#cpkDev")).toContainText("Boardwalk stripe");
+    await expect(page.locator("#cpkAcc")).toContainText("Night shift");
+    await expect(page.locator("#cpkKeepDev")).toBeFocused();
+    await page.locator("#cpkLater").click();
+    expect(await game.eval(() => JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr)).toBe(325100);
+    await game.eval(() => __T.clOpen());
+    await page.locator("#cpkKeepDev").click();
+    await expect.poll(() => game.eval(() => JSON.parse(localStorage.getItem(__T.SAVE_KEY)).cr)).toBe(440000);
+    expect(await game.eval(() => JSON.parse(localStorage.getItem(__T.SAVE_KEY)))).toMatchObject({
+      outfit: "stripe", char2: { v: 7, layers: ["blue"] }, ghost: { south: { t: 61 } }
+    });
+    expect((await cloud(game)).docs).toEqual(before.docs);
+    expect(await game.eval(() => JSON.parse(localStorage.getItem("port-meridien-char2:u1")).cloudBase)).toBeUndefined();
+  });
 
   test("an explicit account restore commits the appearance mirror and preserves both backups", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);

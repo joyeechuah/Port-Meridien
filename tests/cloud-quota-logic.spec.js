@@ -15,7 +15,7 @@ const trim = (s) => { const keys = Object.keys(s.rec || {}); for (const k of key
 function boot(store, room, account) {
   const applied = [], chosen = [];
   const g = {
-    store, account, applied, chosen, room, tabIdle: false, SAVE_KEY: "game", CLOUD_KEY: "meta", saveWarned: false, Date, saveRaw: store.game ?? null,
+    store, account, applied, chosen, room, TextEncoder, clVersion: d => d?.rev, tabIdle: false, SAVE_KEY: "game", CHAR2_MIRROR_PREFIX: "looks:", CLOUD_KEY: "meta", saveWarned: false, Date, saveRaw: store.game ?? null,
     localStorage: { getItem: (k) => store[k] ?? null, setItem(k, v) { if (k === "game" && !g.room) throw new Error("QuotaExceededError"); store[k] = v; } },
     CL: { user: { uid: "u1" }, meta: JSON.parse(store.meta || "{}"), ad: { put: async (uid, data, rev) => { account.doc = { ...data, rev: rev + 1 }; return { ok: true, rev: rev + 1 }; } } },
     clChanged() {}, clRender() {}, clSet: (st) => { if (st === "conflict") chosen.push("asked"); }, clOwn() {}, clPickShow() {}, clSummary: () => ({}), clAt: () => 0, clFresh: () => false,

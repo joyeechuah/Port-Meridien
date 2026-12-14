@@ -672,3 +672,14 @@ test("a legacy cloud restore that drops char2 recovers the owner's committed app
   expect(reload("[save.cr, save.outfit, JSON.stringify(save.ghost)]")).toEqual([500000, "club", JSON.stringify(ghost)]);
   expect(reload("Object.prototype.hasOwnProperty.call(save, 'char2Receipt')")).toBe(false);
 });
+
+test("a same-owner protected restore promotes both outfit and record, never just the receipt", () => {
+  const disk = transferFixture(), run = boot(disk, "uidA", "uidA");
+  run('CL.user={uid:"uidA"}');
+  const cloud = { ...oldSave, cr: 510000, outfit: "club", char2: B };
+  run('clApply({rev:9,char2Guard:1,char2WriterRev:9},' + JSON.stringify(cloud) + ')');
+  expect(main(disk)).toMatchObject({ cr: 510000, ghost, outfit: "club", char2: B });
+  expect(mirror(disk, "uidA")).toMatchObject({ outfit: "club", char2: B, pending: null,
+    cloudBase: { rev: 9, protected: true, outfit: "club", char2: B } });
+  expect(boot(snapshot(disk), "uidA", "uidA")('char2MirrorRecover(); save.char2')).toEqual(B);
+});

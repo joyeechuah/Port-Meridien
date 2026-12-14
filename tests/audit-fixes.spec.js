@@ -104,7 +104,7 @@ function reconcile(other) {
   const base = { v: 3, owned: ["starter"], cr: 120000, skills: { v: 1, photography: 2750 } };
   let uploaded = null;
   const save = JSON.parse(JSON.stringify(base)), ctx = vm.createContext({ save, Date, Math, clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
-    CL: { meta: {}, user: { uid: "B" }, other }, clAt: () => 0, clWork() {}, clNeeds() {}, clSaveMeta() {}, clUpload() { uploaded = JSON.parse(JSON.stringify(save)); },
+    SAVE: { gen: 1 }, CL: { meta: {}, user: { uid: "B" }, other }, clAt: () => 0, clWork() {}, clNeeds() {}, clSaveMeta() {}, clUpload() { uploaded = JSON.parse(JSON.stringify(save)); },
     homeProgress: () => null, persist() {}, clPickShow() {}, clSet() {}, updateMoney() {}, toast() {} });
   const run = (s) => vm.runInContext(s, ctx);
   run([cut("core", "const fmtCr=", "\n"), cut("core", "function photoDayClean(", "function skillPhoto("), cut("core", "const WANT_CATALOG=", "const save="),
@@ -118,6 +118,11 @@ test("on equal progress, another account's save keeps its own photo count; the s
     save.photoDay = { day: today, count: mine };
     ctx.remote = { ...base, photoDay: { day: today, count: theirs } };
     run("clReconcile({rev:1,save:JSON.stringify(remote)})");
+    if (other) {
+      expect(uploaded()).toBeNull();
+      expect(ctx.CL.pick.stage).toBe("transfer");
+      run('CL.pick=null;clReconcile({rev:1,save:JSON.stringify(remote)},{transfer:"dev"})');
+    }
     expect(uploaded().photoDay.count, (other ? "another" : "the same") + " account, " + mine + " here, " + theirs + " there").toBe(want);
     expect(ctx.CL.meta.owner).toBe("B");
   }

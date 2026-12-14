@@ -108,7 +108,8 @@ test("a divergent protected appearance holds both copies before reconciling equa
   reconcile(future, true);
   expect(context.CL).toMatchObject({ mustRead: true, meta: { rev: 1, owner: "account" } });
   expect(context.save).toMatchObject(stripe);
-  expect(calls).toEqual([]);
+  expect(calls).toEqual(["choice"]);
+  expect(context.CL.pick.stage).toBe("look");
 });
 
 test("an existing account with equal gameplay still requires a choice for prior-owner progress", () => {
@@ -151,10 +152,10 @@ test("Model Detail leaves a deferred owner or appearance choice to normal reconc
   }
 });
 
-test("a matching unprotected pair leaves equal gameplay on the existing sync path", () => {
+test("a matching unprotected pair without a mirror requires durable adoption before upload", () => {
   const { calls, context, reconcile } = harness(future);
   reconcile({ outfit: "club", char2: { variant: { layers: ["coat", { trim: "blue" }] }, v: 9 } });
-  expect(context.CL).toMatchObject({ mustRead: false, meta: { rev: 2, owner: "account" } });
+  expect(context.CL).toMatchObject({ mustRead: false, meta: { rev: 1, owner: "account" } });
   expect(context.save.char2).toBe(future.char2);
-  expect(calls).toEqual(["ownership", "metadata", "upload"]);
+  expect(calls).toEqual(["restore"]);
 });
