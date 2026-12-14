@@ -169,6 +169,7 @@ def build():
             (0.0, yt + 0.012),
         ]
 
+    trim.add_cabin_lining(glass_zs, cab_glass_sec)
     glass.add_symmetric_loft(glass_zs, cab_glass_sec, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True)
 
     # Flush A-pillars, large commercial twin-arm mirrors, sliding cargo door track, lower rubber cladding
@@ -190,7 +191,18 @@ def build():
         # Sliding cargo door recessed track rail along right/left cargo flank
         trim.add_side_panel(s, [-1.96, -1.10, -0.18], lambda z: 1.14, lambda z: 1.18, _van_body_section, 0.012, 0.016, SLOT_TRIM_BLK, 0x14171C, ao=0.82)
         # Subtle coastal utility stripe along cargo body
-        trim.add_side_panel(s, [-2.18, -1.15, 0.0, 0.88], lambda z: 0.92, lambda z: 0.98, _van_body_section, 0.010, 0.014, SLOT_LIVERY_BLU, 0x26548A, ao=0.92)
+        trim.add_side_panel(s, [-2.18, -1.15, 0.0, 0.88], lambda z: 0.92, lambda z: 0.98, _van_body_section, 0.010, 0.014, SLOT_LIVERY_BLU, 0x357C9F, ao=0.92)
+
+    # Pressed cargo panels, rail stops and rear door hardware.
+    for s in (-1, 1):
+        for y in (1.30, 1.73):
+            trim.add_side_panel(s, [-1.94, -1.66, -1.43, -1.22, -0.93, 0.1, 0.74], lambda z: y, lambda z: y + 0.015,
+                                _van_body_section, 0.017, 0.012, SLOT_RUBBER, 0xA2A9B1)
+        for y in (0.68, 1.65):
+            trim.add_box(s * 0.62, y, -2.37, 0.105, 0.056, 0.041, SLOT_TRIM_BLK, 0x384248)
+        trim.add_box(s * 0.36, 1.54, -2.363, 0.62, 0.48, 0.012, SLOT_TRIM_BLK, 0x243948)
+        trim.add_box(s * 0.73, 1.08, -2.364, 0.10, 0.65, 0.028, SLOT_LAMP_DARK, 0x272D32)
+        trim.add_box(s * 0.73, 1.17, -2.381, 0.049, 0.39, 0.012, SLOT_TAIL, 0xDE2620)
 
     # Roof amber clearance marker lamps above windscreen
     for mx in (-0.42, 0.0, 0.42):
@@ -198,6 +210,8 @@ def build():
 
     # 4. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.86, inner_x=0.48, arch_pad=ARCH_PAD, segs=10)
+    trim.add_coachwork(_van_body_section, WB, WR, (-0.84, 0.82), 0.53, 1.81, cladding=True)
+    trim.add_rear_apron(Z_REAR, 0.76, 0.32, 0.392)
 
     # 5. Commercial front fascia: rugged dark grille, matte bumper, headlamps
     z_nose = lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.012)
@@ -207,7 +221,12 @@ def build():
         trim.add_fascia_band(g_xs, lambda x, y=gy: y - 0.010, lambda x, y=gy: y + 0.010, lambda x: z_nose(x) + 0.010, 0.02, SLOT_GRILLE, 0x2A3038, forward_sign=1.0, ao=0.88)
     # Rugged matte-black full-width front bumper
     b_xs = [lerp(-0.78, 0.78, i / 10.0) for i in range(11)]
-    trim.add_fascia_band(b_xs, lambda x: 0.34, lambda x: 0.56, lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.016), 0.08, SLOT_RUBBER, 0x16191E, forward_sign=1.0, ao=0.80)
+    # Recess the middle of the bumper behind the fixed front plate.
+    def bumper(x):
+        nose = surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.016)
+        return nose - 0.022 * (1 - smoothstep(0.30, 0.55, abs(x)))
+
+    trim.add_fascia_band(b_xs, lambda x: 0.34, lambda x: 0.56, bumper, 0.08, SLOT_RUBBER, 0x16191E, ao=0.80)
     trim.add_box(0.0, 1.03, 2.28, 0.080, 0.028, 0.022, SLOT_CHROME, 0xD8DFE6, rot_x=0.25, ao=0.96)
 
     # Tall commercial rectangular LED headlamps
@@ -224,7 +243,7 @@ def build():
     # 6. Rear twin cargo doors (vertical seam, vertical stacked ruby taillights, high 3rd brake light, rear step bumper)
     z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -2.05, Z_REAR, out_pad=0.012)
     # Center twin cargo door seam + handle
-    trim.add_box(0.0, 1.18, Z_REAR - 0.012, 0.018, 1.46, 0.022, SLOT_TRIM_BLK, 0x14171C, ao=0.82)
+    trim.add_box(0.0, 1.25, Z_REAR - 0.012, 0.018, 1.32, 0.022, SLOT_TRIM_BLK, 0x14171C, ao=0.82)
     trim.add_box(0.09, 1.08, Z_REAR - 0.018, 0.045, 0.14, 0.028, SLOT_TRIM_BLK, 0x16191E, ao=0.86)
     # High-mount 3rd brake light at top of rear doors
     trim.add_box(0.0, 1.91, Z_REAR + 0.015, 0.28, 0.042, 0.036, SLOT_TAIL, 0xE61E14, ao=1.0)
@@ -236,11 +255,7 @@ def build():
         trim.add_fascia_band(t_xs, lambda x: 0.82, lambda x: 0.93, lambda x: z_tail(x) - 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
     # Rugged rear step bumper
     rb_xs = [lerp(-0.84, 0.84, i / 10.0) for i in range(11)]
-    trim.add_fascia_band(rb_xs, lambda x: 0.31, lambda x: 0.48, lambda x: surface_z_for_fascia(_body_bounds, x, -2.05, Z_REAR, out_pad=0.035), 0.12, SLOT_RUBBER, 0x16191E, forward_sign=-1.0, ao=0.80)
-
-    # 7. Commercial 2-seat cab interior + cargo bulkhead
-    trim.add_interior(cabin_w=1.42, floor_y=0.72, dash_z=1.62, seat_z=1.18, rear_seat_z=None, seat_hex=0x282B30, seat_h=0.54)
-    trim.add_box(0.0, 1.42, 0.96, 1.56, 0.96, 0.04, SLOT_INT_DARK, 0x16191E, ao=0.82)
+    trim.add_fascia_band(rb_xs, lambda x: 0.31, lambda x: 0.394, lambda x: surface_z_for_fascia(_body_bounds, x, -2.05, Z_REAR, out_pad=0.035), 0.12, SLOT_RUBBER, 0x16191E, forward_sign=-1.0, ao=0.80)
 
     objs = [
         body.to_object(mat_body),
