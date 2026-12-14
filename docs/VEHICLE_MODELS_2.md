@@ -10,7 +10,7 @@ The baseline is main at `13357b1`. The design pass compared each existing Blende
 | Luxury sedan | Four handles sit on a continuous silver flank. The rear reads as a single slab below two thin lights. | Delineate the doors, give the side glass a bright border and separate the boot, lamp housings and lower bumper. |
 | SUV | The tall sides have little relief, the tyres disappear into the dark green arches and the front markers dominate the lamps. | Wrap the wheel openings with dark cladding, add a lower step and give the grille and tailgate clearer edges. |
 | Supercar | The glass takes on the orange of the deck. The intake breaks into three lines and the rear is close to the coupé. | Use a low canopy with a longer rake, a tapered intake and a dark rear light panel below the louvres. |
-| Police cruiser | The patrol stripe disappears into the doors. The lightbar has little contrast against the roof. | Keep the patrol beacons and anchors, brighten the side band and repeat blue on the boot. |
+| Police cruiser | The patrol stripe disappears into the doors. The lightbar has little contrast against the roof. | Keep the patrol beacons and anchors, draw a navy sweep with a teal accent and repeat navy on the boot. |
 | Delivery van | Blank cargo sides, a sliver of rear lamp and an unframed screen make the cab hard to read. | Add pressed panels, door tracks and hinges, delineate the cab and use upright rear light clusters. |
 
 Keep all four wheel positions and tyre sizes. Shape the openings around them. The existing wheels, animated lights, paint, plates and points of attachment stay under game control. All six designs use original geometric details without badges.
@@ -25,7 +25,7 @@ The GLBs retain the original names, axes, wheel clearances, light and plate anch
 
 The SUV uses the original mirror stalk reach with larger painted caps. The first revision measured 2.324 m across the mirrors and failed the game's collision width check. The adjusted model measures 2.260 m against a 2.040 m profile, leaving 110 mm of overhang on each side. The hero car integration tests now check the body and trim on each side independently.
 
-The reference photos guided the proportions, window lines and body curves. The sports cars have different silhouettes. The coupé has a rounded fastback and raised front wings. The supercar has a shorter bonnet, a forward cabin and a separate graphite lip around the intake. The sedan's glazing sweeps down to a short boot. A dark roof and a more upright rear window distinguish the SUV. The patrol car has a fictional blue and gold livery. Its beacons, animated by the game, sit on a slim cradle.
+The reference photos guided the proportions, window lines and body curves. The sports cars have different silhouettes. The coupé has a rounded fastback and raised front wings. The supercar has a shorter bonnet, a forward cabin and a separate graphite lip around the intake. The sedan's glazing sweeps down to a short boot. A dark roof and a more upright rear window distinguish the SUV. The white patrol car carries Port Meridien’s navy sweep, a thin teal accent and a small eight-point compass on each rear door. Its beacons, animated by the game, sit on a slim cradle.
 
 The side views exposed gaps under three rear bumpers. The rear trim now follows the rising floor. A ray test checks for daylight above it. Further checks keep the supercar bonnet clear of the windscreen and the lettering inside both patrol car door seams. In the parked models, the lowest tyre point at each of the 24 wheel positions was within 0.001 mm of ground level. The existing game wheels stay in use, including the simple solid discs on traffic cars.
 
@@ -56,10 +56,10 @@ The ceilings remain **200,000 bytes, 5,000 triangles and three meshes per vehicl
 | Luxury sedan | 175,740 → 127,020 | 4,152 → 4,468 | 3 → 3 | 3 → 3 |
 | SUV | 185,424 → 134,464 | 4,228 → 4,576 | 3 → 3 | 3 → 3 |
 | Supercar | 171,636 → 128,412 | 3,720 → 4,308 | 3 → 3 | 3 → 3 |
-| Police cruiser | 174,588 → 140,572 | 3,768 → 4,188 | 3 → 3 | 3 → 3 |
+| Police cruiser | 174,588 → 148,644 | 3,768 → 4,516 | 3 → 3 | 3 → 3 |
 | Delivery van | 146,492 → 112,456 | 3,444 → 3,652 | 3 → 3 | 3 → 3 |
 
-The six GLBs together fell from 1,027,564 to 769,764 bytes, a 25.1% reduction. Existing filenames mean clients may retain the previous files until their cache refreshes.
+The six GLBs together fell from 1,027,564 to 777,836 bytes, a 24.3% reduction. Existing filenames mean clients may retain the previous files until their cache refreshes.
 
 ## Performance
 
@@ -76,7 +76,7 @@ The script waits for all six assets in each fresh context, warms up for 60 frame
 | Draw calls | 595 | 595 |
 | Visible triangles | 1,625,760 | 1,637,736 |
 
-The final drive submitted 11,976 extra triangles per frame (0.74%) with the same draw count. The run order was original, revised, revised, original, original, revised. Both builds used the same browser session and request handling. The harness checked the total bytes of the six loaded files against the build records.
+The drive at `11f26ba`, before the police markings changed, submitted 11,976 extra triangles per frame (0.74%) with the same draw count. The run order was original, revised, revised, original, original, revised. Both builds used the same browser session and request handling. The harness checked the total bytes of the six loaded files against the build records.
 
 Earlier trials varied enough to rule out a reliable speed claim. Separate batches on an early build measured 37.64 → 31.14 median FPS. Alternating builds gave 43.21 → 43.92 before the mirror adjustment, 45.20 → 43.05 afterwards and 47.59 → 53.48 on the first photo reference pass. These short samples on one laptop do not establish sustained performance on other devices.
 
@@ -134,7 +134,7 @@ The cabin sits farther forward. The lower windscreen edge clears the bonnet ridg
 
 ### Police cruiser
 
-Blue and gold checks follow the doors. The lettering fits inside both front door seams. The game still animates the red and blue beacons.
+A navy stripe runs low along the doors and rises above the rear wheels. A teal line follows its upper edge. The lettering fits inside both front door seams. The game still animates the red and blue beacons.
 
 | Camera | Procedural | Original GLB | Revised GLB |
 | --- | --- | --- | --- |

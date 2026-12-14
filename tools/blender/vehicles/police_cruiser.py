@@ -109,26 +109,37 @@ def _cop_body_ao(gx, gy, gz):
 
 
 def _patrol_markings(trim, side):
-    """Paint the check band and block lettering on the door contours in Trim."""
-    def panel(start, end, low, high, colour, slot=SLOT_LIVERY_BLU):
-        rows = []
-        for z in (start, end):
-            rows.append([(side * (sample_section_xy(_cop_body_section, z, y) + 0.008), y, z)
-                         for y in (low, high)])
-        trim.add_open_loft(rows if side > 0 else rows[::-1], slot, colour, smooth=False)
+    """Follow the door skin with a harbour sweep and a small compass rose."""
+    navy, teal = 0x14305A, 0x2A9DA0
 
-    blue, gold = 0x1757BF, 0xFFDD36
-    for index in range(10):
-        z = -0.98 + index * 0.194
-        for row in range(2):
-            y = 0.604 + row * 0.088
-            tint = blue if (index + row) % 2 else gold
-            panel(z, z + 0.194, y, y + 0.088, tint, SLOT_PAINT)
-    for end in (-1, 1):
-        for i in range(5):
-            z = 0.98 + i * 0.15
-            low, high = sorted((end * z, end * (z + 0.15)))
-            panel(low, high, 0.797, 0.835, blue)
+    def point(z, y):
+        x = sample_section_xy(_cop_body_section, z, y) + 0.010
+        return side * x, y, z
+
+    def panel(start, end, low, high, colour):
+        rows = [[point(z, low), point(z, high)] for z in (start, end)]
+        trim.add_open_loft(rows if side > 0 else rows[::-1], SLOT_LIVERY_BLU, colour, smooth=False)
+
+    # One continuous loft per colour. Lift the tail clear of the rear arch.
+    stripe, accent = [], []
+    for i in range(49):
+        z = lerp(-1.89, 0.98, i / 48)
+        rise = smoothstep(-0.22, -1.35, z)
+        low = 0.318 + 0.039 * smoothstep(0.94, -0.35, z) + 0.428 * rise
+        high = low + 0.106 - 0.046 * rise - 0.051 * smoothstep(0.58, 0.98, z)
+        stripe.append([point(z, low), point(z, high)])
+        accent.append([point(z, high + 0.009), point(z, high + 0.032)])
+    for rows, colour in ((stripe, navy), (accent, teal)):
+        trim.add_open_loft(rows if side > 0 else rows[::-1], SLOT_PAINT, colour)
+
+    # Alternate the long cardinal points and shorter diagonal points.
+    rose = []
+    for i in range(17):
+        a = i * math.pi / 8
+        radius = 0.032 if i % 2 else (0.065 if i % 4 else 0.091)
+        rose.append([point(-0.67 + r * math.sin(a), 0.718 + r * math.cos(a))
+                     for r in (0.014, radius)])
+    trim.add_open_loft(rose if side > 0 else rose[::-1], SLOT_PAINT, navy, smooth=False)
 
     # Each stroke is one quad. Reverse the reading direction on the far door.
     left, right = (0, 1, 0, 7), (4, 5, 0, 7)
@@ -146,7 +157,7 @@ def _patrol_markings(trim, side):
     for strokes, (a, b) in zip(letters, spans):
         for x0, x1, y0, y1 in strokes:
             zs = [0.11 - side * 0.024 * (cursor + x - a) for x in (x0, x1)]
-            panel(min(zs), max(zs), 0.382 + 0.026 * y0, 0.382 + 0.026 * y1, 0x123678)
+            panel(min(zs), max(zs), 0.535 + 0.026 * y0, 0.535 + 0.026 * y1, navy)
         cursor += b - a + gap
 
 
@@ -188,7 +199,7 @@ def build():
         painted_a_pillar=True, painted_c_pillar=True, chrome_dlo=False,
     )
 
-    # 3. Civic-blue patrol side stripes, black interceptor mirrors, 4 matte-black handles, searchlight pod
+    # 3. Harbour sweep and compass, black interceptor mirrors, 4 matte-black handles, searchlight pod
     for s in (-1.0, 1.0):
         trim.add_mirror_pod(s, x_root=0.79, y_root=1.005, z_root=0.46, reach=0.167, cap_w=0.156, cap_h=0.090, cap_l=0.165,
                             body_builder=trim, u_slot=SLOT_TRIM_BLK, color_hex=0x16191E)
@@ -251,7 +262,7 @@ def build():
         axs = sorted([s * 0.75, s * 0.79])
         trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.014, lambda x: z_hl(x) + 0.007, 0.024, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
-    trim.add_box(0, 0.798, -2.371, 0.78, 0.122, 0.019, SLOT_LIVERY_BLU, 0x528FF0)
+    trim.add_box(0, 0.798, -2.371, 0.78, 0.122, 0.019, SLOT_LIVERY_BLU, 0x14305A)
 
     # 8. Rear cruiser fascia + ruby LED taillights + matte-black valance
     z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -1.85, Z_REAR, out_pad=0.014)

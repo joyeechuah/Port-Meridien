@@ -223,16 +223,50 @@ test.describe("GLB car models keep the hero car's parts", () => {
     expect(gaps).toEqual([]);
   });
 
+  test("the patrol livery has continuous navy and teal sweeps on both sides", async ({ game, page }) => {
+    await openGlb(game, page);
+    await page.waitForFunction(() => !!__T.CAR_GLB.models.police);
+    const runs = await game.eval(() => {
+      const geo = __T.CAR_GLB.models.police.trimGeo;
+      const { position, uv, color } = geo.attributes;
+      const index = geo.index.array;
+      const spans = { left: { navy: [], teal: [] }, right: { navy: [], teal: [] } };
+      // Trim slot 0 carries the side graphics. The exported colours are linear RGB bytes.
+      for (let i = 0; i < index.length; i += 3) {
+        const a = index[i];
+        if (Math.floor(16 * uv.getX(a)) !== 0) continue;
+        const side = position.getX(a) > 0 ? spans.left : spans.right;
+        // The loader exposes three channels with a padded four-byte stride.
+        const rgb = [color.getX(a), color.getY(a), color.getZ(a)].join(",");
+        if (rgb !== "2,8,26" && rgb !== "6,86,90") throw Error("Unexpected patrol colour " + rgb);
+        const z = [a, index[i + 1], index[i + 2]].map(j => position.getZ(j));
+        side[rgb === "2,8,26" ? "navy" : "teal"].push([Math.min(...z), Math.max(...z)]);
+      }
+      return spans;
+    });
+    for (const side of Object.values(runs)) {
+      for (const spans of Object.values(side)) {
+        // A checker pattern leaves gaps in each colour's run along the car.
+        let end = -1.85;
+        for (const [lo, hi] of spans.sort((a, b) => a[0] - b[0])) {
+          expect(lo).toBeLessThanOrEqual(end + 0.001);
+          end = Math.max(end, hi);
+        }
+        expect(end).toBeGreaterThan(0.94);
+      }
+    }
+  });
+
   test("the front doors contain the patrol lettering and the supercar bonnet clears the screen", async ({ game, page }) => {
     await openGlb(game, page);
     await page.waitForFunction(() => !!__T.CAR_GLB.models.police);
     const result = await game.eval(() => {
       const { police, super: sport } = __T.CAR_GLB.models;
-      // Below the checker band, the blue livery slot (12 of 16) is only used for lettering.
+      // Slot 12 on the flanks is lettering. Exclude the central boot trim.
       const { position, uv } = police.trimGeo.attributes;
       const lettering = [[], []];
       for (let i = 0; i < position.count; i++) {
-        if (position.getY(i) < 0.60 && Math.floor(16 * uv.getX(i)) === 12) {
+        if (Math.abs(position.getX(i)) > 0.7 && Math.floor(16 * uv.getX(i)) === 12) {
           lettering[position.getX(i) < 0 ? 0 : 1].push(position.getZ(i));
         }
       }

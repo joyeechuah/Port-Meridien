@@ -92,7 +92,7 @@ Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `
 | `luxury-sedan-1.glb` | `sedan` (hero & traffic) | `127,020 B` (`124.0 KiB`) | `4,468` (`Body` 2,344, `Trim` 1,964, `Glass` 160) | `3` | `1df6f5c852274490af36c1226cbb0556fbf3b87a4f753cc0bf5829e7ce7adebc` |
 | `suv-1.glb` | `suv` (hero SUV) | `134,464 B` (`131.3 KiB`) | `4,576` (`Body` 1,992, `Trim` 2,424, `Glass` 160) | `3` | `2ebae8bfb9f5d2ba82cbc50737a538a8c982103cb7658e706d385a781094f8e3` |
 | `supercar-1.glb` | `super` (hero supercar) | `128,412 B` (`125.4 KiB`) | `4,308` (`Body` 2,072, `Trim` 2,076, `Glass` 160) | `3` | `78eee47211a90779f030da566bf11ceba14d8492397675e41e74cd3bcf7f2188` |
-| `police-cruiser-1.glb` | `police` (patrol cruiser) | `140,572 B` (`137.3 KiB`) | `4,188` (`Body` 1,904, `Trim` 2,124, `Glass` 160) | `3` | `4f0cad76911e2c76848fc1935cb6a74522d07362d9e63c79b950b6562ff8070d` |
+| `police-cruiser-1.glb` | `police` (patrol cruiser) | `148,644 B` (`145.2 KiB`) | `4,516` (`Body` 1,904, `Trim` 2,452, `Glass` 160) | `3` | `5d89c9888fa0349c8307010d838c9937950090f3b72a22413cd2c0a48357d70d` |
 | `delivery-van-1.glb` | `van` (traffic commercial van) | `112,456 B` (`109.8 KiB`) | `3,652` (`Body` 1,672, `Trim` 1,884, `Glass` 96) | `3` | `6b6d48c3c21aa827342535241a270c7940d81f2dc3c0b3b79c3b8cc53648563c` |
 
 - **Preserved gameplay & customization**: exact `PROF` wheelbases/wheel-arch alignment, procedural animated wheels & brake calipers, customizable plates, exhaust tips, rear wings, dynamic paint + finish + per-car window tint, dynamic night headlights & brake lights (`headM`/`tailM`), Play Together multiplayer sync, and clean procedural fallbacks.
