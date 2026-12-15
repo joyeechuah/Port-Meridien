@@ -935,7 +935,10 @@ function footUpdate(dt){
   let strideSpeed=0;
   if(SIT.on)FOOT.v=0;
   else if(Math.abs(FOOT.v)>.01){
-    let nx=FOOT.x+Math.sin(FOOT.h)*FOOT.v*dt,nz=FOOT.z+Math.cos(FOOT.h)*FOOT.v*dt;
+    // Follow the stick immediately while the body turns. Stepping along the old facing
+    // would take a forward step on a backward push and arc across the screen on turns.
+    const travel=stickHeading??FOOT.h;
+    let nx=FOOT.x+Math.sin(travel)*FOOT.v*dt,nz=FOOT.z+Math.cos(travel)*FOOT.v*dt;
     [nx,nz]=footClear(nx,nz,FOOT.y);
     // Pedestrians already yield when approaching a walker. Also stop the walker
     // from entering their space from behind, allowing a sideways step or retreat.
