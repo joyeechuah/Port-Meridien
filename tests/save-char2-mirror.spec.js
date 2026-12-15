@@ -43,6 +43,7 @@ function boot(storage, uid = null, owner = uid) {
       if (storage.writes >= storage.crashAfter) throw new Error("crashed");
       if (storage.fail(key, value)) throw new Error("QuotaExceededError");
       const next = new Map(storage.keys).set(key, value);
+      storage.observe?.(next);
       if (used(next) > storage.quota) throw new Error("QuotaExceededError");
       storage.keys = next;
       storage.writes++;
@@ -67,11 +68,13 @@ function boot(storage, uid = null, owner = uid) {
     window: { __cloudNoReload: true },
     clearTimeout() {},
     // a save is normally followed by a backup; there's no cloud here
-    clChanged() {},
+    clChanged() { storage.changed = true; },
+    toast(title) { storage.warning = title; },
+    clRecoveryShow() { storage.recovery = true; },
     clSaveMeta() {},
     clOwn() {},
     clAt: () => 0,
-    clSet() {},
+    clSet(state) { storage.state = state; },
     // js/home.js, which the progress check asks about the home
     homeClean: () => ({}),
     homeProgress: () => null,
@@ -80,6 +83,7 @@ function boot(storage, uid = null, owner = uid) {
   const run = (source) => vm.runInContext(source, context);
   run(bootSource);
   run(cloudSource);
+  run(screens.slice(screens.indexOf("function clStorageError("), screens.indexOf("function clHasMirror(")));
   run(restoreSource);
   run(`CL = { meta: { uid: ${JSON.stringify(uid)}, owner: ${JSON.stringify(owner)} }, user: null, other: false, applying: false, timer: 0 }`);
   return run;
@@ -801,4 +805,158 @@ test("stuck transfer rechecks the journal after archiving before replacing any s
   expect(run("char2TransferChoose(shown,true)")).toBe("changed");
   expect(disk.keys.get(MAIN)).toBe(device);
   expect(disk.keys.get(TRANSFER)).toBe("newer");
+});
+
+// Generated with white-isle-drive c3bbfac's saveWrite, gen 17, six cars and
+// two sampled laps. The tab entry is the storage fallback, not the channel.
+const island = require("./fixtures/white-isle-quota.json");
+const capacity = 5 * 1024 ** 2;
+function atLimit(bytes) {
+  const record = look("dark", { extension: { note: "" } });
+  const room = bytes - Buffer.byteLength(JSON.stringify(record));
+  record.extension.note = "海".repeat(Math.floor(room / 3)) + "x".repeat(room % 3);
+  return record;
+}
+
+function quotaSession(mode) {
+  const meta = { uid: "u1", owner: "u1", rev: 9, pendingPair: { owner: "u1", gen: 4, id: "prior" } };
+  const disk = makeStorage({
+    ...island,
+    [CLOUD]: JSON.stringify(meta),
+    [M("guest")]: keptMirror("guest"),
+    [M("u1")]: keptMirror("u1", confirmedBase(A)),
+    [MAIN]: JSON.stringify({ ...oldSave, char2: A, ghost: mode === "autosave" ? {} : ghost }),
+  });
+  const run = boot(disk, "u1");
+  run('CL.user={uid:"u1"}; CL.meta=JSON.parse(localStorage.getItem("port-meridien-cloud")); char2MirrorRecover()');
+  const laps = { south: { ...ghost.south, d: Array.from({ length: 480 }, (_, i) => i % 40) } };
+  run("save.cr=550000;save.ghost=" + JSON.stringify(laps));
+  const full = JSON.parse(run("JSON.stringify(save)"));
+  const candidate = mode === "autosave" ? A : atLimit(2048);
+  const restore = { ...full, char2: candidate, outfit: "club" };
+  const execute = () => {
+    if (mode === "autosave") return run("persist()");
+    if (mode === "apply") return run("commitChar2Appearance(" + JSON.stringify(candidate) + ")");
+    run("clApply({rev:10,char2Guard:1,char2WriterRev:10}," + JSON.stringify(restore) + ")");
+    return disk.state;
+  };
+  const cost = (obj) => used(new Map(disk.keys).set(MAIN, JSON.stringify({ ...obj, gen: full.gen + 1 })));
+  const legacy = cost({ ...full, char2: undefined, char2Receipt: undefined });
+  const lite = cost({ ...full, ghost: {} });
+  return { disk, run, execute, legacy, lite, laps, candidate };
+}
+
+function fill(disk, bytes) {
+  // An odd shortfall cannot be represented by another UTF-16 code unit.
+  const units = Math.floor((capacity - bytes) / 2);
+  disk.keys.set("pad", ".".repeat(units - 3));
+  disk.quota = units * 2 + bytes;
+  expect(used(disk.keys)).toBeLessThanOrEqual(disk.quota);
+}
+
+test("Apply accepts 2048 UTF-8 bytes and refuses 2049 before staging", () => {
+  const { disk, run } = quotaSession("apply");
+  const before = disk.writes;
+  expect(run("commitChar2Appearance(" + JSON.stringify(atLimit(2049)) + ")")).toBe("invalid");
+  expect(disk.writes).toBe(before);
+  expect(run("commitChar2Appearance(" + JSON.stringify(atLimit(2048)) + ")")).toBe("saved");
+  expect(Buffer.byteLength(JSON.stringify(main(disk).char2))).toBe(2048);
+});
+
+for (const mode of ["apply", "restore", "autosave"]) {
+  test("shared origin exact boundaries for " + mode, () => {
+    expect(Buffer.byteLength(island["white-isle-drive-v1"], "utf16le")).toBe(37422);
+    const probe = quotaSession(mode);
+    let peak = 0, staged = false, journal = false;
+    probe.disk.observe = (next) => {
+      peak = Math.max(peak, used(next));
+      staged ||= !!JSON.parse(next.get(M("u1"))).pending;
+      journal ||= next.has(TRANSFER);
+    };
+    const success = { apply: "saved", restore: "synced", autosave: 2 }[mode];
+    expect(probe.execute()).toBe(success);
+    expect(staged).toBe(mode !== "autosave");
+    expect(journal).toBe(mode === "restore");
+    expect(peak).toBeGreaterThan(probe.legacy);
+    const limits = { legacy: probe.legacy, short: peak - 1, full: peak };
+    if (mode === "autosave") Object.assign(limits, { tooSmall: probe.lite - 1, lite: probe.lite });
+    for (const [label, bytes] of Object.entries(limits)) {
+      const { disk, run, execute, laps, candidate } = quotaSession(mode);
+      fill(disk, bytes);
+      const before = new Map(disk.keys);
+      let attempted = 0;
+      disk.observe = (next) => { attempted = Math.max(attempted, used(next)); };
+      const state = () => run("JSON.stringify([save.gen,SAVE.gen,SAVE.liteUntil,save.char2,save.ghost,CL.meta])");
+      if (mode !== "autosave") run("SAVE.liteUntil=Date.now()+300000");
+      const prev = state();
+      const result = execute();
+      const full = label === "full", auto = mode === "autosave";
+      if (full || label === "short") expect(attempted - disk.quota).toBe(full ? 0 : 1);
+      if (!full && (!auto || label === "tooSmall")) {
+        expect(result, label).toBe(auto ? 0 : mode === "apply" ? "storage" : "error");
+        expect([...disk.keys].every(([k, v]) => before.get(k) === v) && disk.keys.size === before.size).toBe(true);
+        if (auto) {
+          expect(disk.warning).toBe("PROGRESS NOT SAVED");
+          expect(run("SAVE.ok")).toBe(false);
+        } else {
+          expect(state()).toBe(prev);
+          expect(disk.changed).toBeFalsy();
+          expect(disk.warning).toBeUndefined();
+          if (mode === "restore") expect(run("CL.mustRead && !CL.applying")).toBe(true);
+        }
+        disk.keys.delete("pad");
+        run("SAVE.liteUntil=0");
+        expect(execute()).toBe(success);
+      } else {
+        expect(result, label).toBe(full ? success : 1);
+        if (!full) {
+          expect(disk.warning).toBe("GHOST LAPS NOT SAVED");
+          expect(run("SAVE.liteUntil>Date.now()")).toBe(true);
+        } else expect(disk.warning).toBeUndefined();
+      }
+      const expectedGhost = auto && (label === "lite" || label === "legacy" || label === "short") ? {} : laps;
+      expect(main(disk)).toMatchObject({ cr: 550000, gen: 5, char2: candidate });
+      expect(main(disk).ghost).toEqual(expectedGhost);
+      if (mode === "restore") {
+        expect(mirror(disk, "u1").cloudBase).toMatchObject({ rev: 10, protected: true, char2: candidate });
+        expect(JSON.parse(disk.keys.get(CLOUD)).pendingPair).toBeUndefined();
+      } else expect(mirror(disk, "u1").cloudBase).toEqual(confirmedBase(A));
+      expect(mirror(disk, "u1")).toMatchObject({ pending: null, char2: candidate });
+      expect(disk.keys.has(TRANSFER)).toBe(false);
+      const restart = boot(disk, "u1");
+      expect(restart("char2MirrorRecover();save.char2")).toEqual(candidate);
+      expect(restart("save.ghost")).toEqual(expectedGhost);
+      for (const [key, value] of Object.entries(island)) expect(disk.keys.get(key)).toBe(value);
+    }
+  });
+}
+
+test("a guest with no mirror keeps the default or surviving legacy outfit on denied Apply", () => {
+  for (const entries of [{}, { [MAIN]: JSON.stringify(oldSave) }]) {
+    const disk = makeStorage(entries), run = boot(disk);
+    const outfit = run("save.outfit");
+    expect(outfit).toBe(entries[MAIN] ? "stripe" : run("OUTFITS[0].id"));
+    disk.quota = 0;
+    expect(run("commitChar2Appearance(" + JSON.stringify(A) + ")")).toBe("storage");
+    expect(run("save.outfit")).toBe(outfit);
+    expect(run("save.char2")).toBeUndefined();
+    expect(Object.fromEntries(disk.keys)).toEqual(entries);
+    disk.quota = capacity;
+    expect(run("commitChar2Appearance(" + JSON.stringify(A) + ")")).toBe("saved");
+    expect(mirror(disk, "guest").char2).toEqual(A);
+  }
+});
+
+test("a crash before promotion recovers the old bytes on either side of releasing the reservation", () => {
+  for (const writes of [3, 4]) {
+    const { disk, execute } = quotaSession("restore");
+    const before = new Map(disk.keys);
+    disk.crashAfter = disk.writes + writes;
+    execute();
+    expect(disk.keys.has(TRANSFER)).toBe(true);
+    disk.crashAfter = Infinity;
+    const reload = boot(disk, "u1");
+    expect(reload("char2TransferRecover()")).toBe(true);
+    expect(disk.keys).toEqual(before);
+  }
 });

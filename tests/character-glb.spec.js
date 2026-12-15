@@ -246,6 +246,7 @@ test.describe("experimental rigged humanoid runtime (?models=glb&char=glb)", () 
       const f = __T.MODELS.files.get(u);
       return f && f.state === "ready" && __T.CHAR_GLB.ready;
     }, CHAR_URL, { timeout: 25000 });
+    await page.waitForFunction(() => !!__T.BOAT.skin, null, { timeout: 30000 });
 
     const r = await game.eval(() => {
       const T = __T, C = T.CHAR_GLB;
@@ -299,7 +300,23 @@ test.describe("experimental rigged humanoid runtime (?models=glb&char=glb)", () 
       T.keys.w = false; T.keys.a = false;
       const boatOn = T.BOAT.on;
       const boatClip = C.active;
-      const boatHelmYRel = T.FOOT.m.G.position.y - T.BOAT.y;
+      // Hips vs Blender cushion top (harbour_boat.py SOLE+0.41+0.065 = 0.635) — same bounds as boat-helm-seat.spec.js.
+      // (The old boatHelmYRel > 0.45 checked root height for the floating seat; root is now ~0.195 on the skinned boat.)
+      const B = T.BOAT;
+      B.m.updateMatrixWorld(true);
+      T.FOOT.m.G.updateWorldMatrix(true, true);
+      let hipsW = null;
+      C.root.traverse((o) => {
+        if (o.name === "Hips") {
+          const w = new THREE.Vector3();
+          o.getWorldPosition(w);
+          hipsW = w;
+        }
+      });
+      const hipLocal = hipsW.clone();
+      B.m.worldToLocal(hipLocal);
+      const boatHipAbove = hipLocal.y - 0.635;
+      const boatSkin = !!B.skin;
 
       // 5. Return alongside pier and disembark via boatLand()
       T.BOAT.v = 0;
@@ -314,7 +331,7 @@ test.describe("experimental rigged humanoid runtime (?models=glb&char=glb)", () 
         benchPromptOk, sitActive, sitClip, sitYOffset,
         stoodUp, afterStandClip, standGroundErr,
         resatClip, interruptedSit, afterInterruptClip,
-        boatPromptOk, gunOnBoard, boatOn, boatClip, boatHelmYRel,
+        boatPromptOk, gunOnBoard, boatOn, boatClip, boatSkin, boatHipAbove,
         landed, afterLandClip, onPierYErr,
       };
     });
@@ -334,7 +351,9 @@ test.describe("experimental rigged humanoid runtime (?models=glb&char=glb)", () 
     expect(r.gunOnBoard).toBe(false);
     expect(r.boatOn).toBe(true);
     expect(r.boatClip).toBe("Sit");
-    expect(r.boatHelmYRel).toBeGreaterThan(0.45);
+    expect(r.boatSkin, "Enhanced World loads the Blender boat").toBe(true);
+    expect(r.boatHipAbove, `Hips ${r.boatHipAbove.toFixed(3)} m above cushion top`).toBeGreaterThanOrEqual(0.04);
+    expect(r.boatHipAbove, `Hips ${r.boatHipAbove.toFixed(3)} m above cushion top`).toBeLessThanOrEqual(0.14);
     expect(r.landed).toBe(true);
     expect(r.afterLandClip).toBe("Idle");
     expect(r.onPierYErr).toBeLessThan(0.05);
