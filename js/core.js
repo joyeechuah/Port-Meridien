@@ -769,6 +769,15 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     const meta = JSON.stringify(nextMeta);
     journal = JSON.stringify({ v: 1, receipt, protected: options.protected, unconfirmed: options.unconfirmed, previousMain, previousMirror, previousMeta,
       nextMain: main, nextMeta: meta, stagedMirror, promotedMirror });
+    // Promotion is the point of no return. Reserve any later growth of the owner metadata
+    // and confirmed baseline while failure can still roll back. Trailing JSON whitespace
+    // keeps the same journal readable by crash recovery, including older builds.
+    const compact = journal;
+    const parsed = char2TransferJournal(compact);
+    if (!parsed) return "blocked";
+    const extra = Math.max(promotedMirror.length,
+      Math.max(promotedMirror.length, parsed.confirmedMirror.length) + meta.length - (previousMeta?.length || 0)) - stagedMirror.length;
+    if (extra > 0) journal += " ".repeat(extra);
     const pinned = (mainBytes, mirrorBytes) => !tabIdle && localStorage.getItem(CHAR2_TRANSFER_KEY) === journal &&
       localStorage.getItem(SAVE_KEY) === mainBytes && localStorage.getItem(key) === mirrorBytes &&
       localStorage.getItem(CHAR2_CLOUD_META_KEY) === previousMeta;
@@ -783,6 +792,11 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     if (!pinned(previousMain, stagedMirror)) return "pending";
     localStorage.setItem(SAVE_KEY, main);
     if (!pinned(main, stagedMirror)) return "pending";
+    if (extra > 0) {
+      localStorage.setItem(CHAR2_TRANSFER_KEY, compact);
+      journal = compact;
+      if (!pinned(main, stagedMirror)) return "pending";
+    }
     localStorage.setItem(key, promotedMirror);
     if (!char2TransferRecover(journal)) return "pending";
     SAVE.gen = save.gen = gen;

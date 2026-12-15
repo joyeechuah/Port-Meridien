@@ -100,3 +100,19 @@ test("a stored save older than the one the backup noted can't be placed: the pla
   await run(next, "clReconcile(" + JSON.stringify(account.doc) + ")");
   expect([next.applied, next.chosen]).toEqual([[], ["asked"]]);
 });
+
+test("cloud upload counts UTF-8 bytes and excludes exactly 900000", async () => {
+  for (const size of [899999, 900000]) {
+    const data = { v: 3, cr: 200, owned: ["golf"], note: "" };
+    const room = size - Buffer.byteLength(JSON.stringify(data));
+    data.note = "海".repeat(Math.floor(room / 3)) + "x".repeat(room % 3);
+    const account = { doc: null }, g = boot(synced(data), true, account);
+    expect(Buffer.byteLength(JSON.stringify(g.clPayload(g.save)))).toBe(size);
+    await run(g, "clUpload(0)");
+    if (size === 899999) expect(Buffer.byteLength(account.doc.save)).toBe(size);
+    else {
+      expect(account.doc).toBeNull();
+      expect(g.CL.mustRead).toBe(true);
+    }
+  }
+});

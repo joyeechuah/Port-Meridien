@@ -1978,6 +1978,7 @@ function clApply(doc,cloud,selection=null){
     if(result!=="saved"){
       CL.applying=false;CL.transferBlocked=result==="pending";CL.mustRead=true;CL.pick=null;
       if(CL.transferBlocked){clRecoveryShow();return}
+      if(result==="storage"&&doc.rev)return clStorageError();
       const msg=result==="full"?"This browser already keeps four account appearances. You can keep playing and saving this device’s progress.":
         "This browser could not store the account’s progress and appearance.";
       clSet("error",msg);return;
