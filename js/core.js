@@ -567,6 +567,28 @@ function char2TransferWrite(key, value) {
   else localStorage.setItem(key, value);
 }
 
+function char2TransferJournal(raw) {
+  const j = JSON.parse(raw);
+  if (!char2Object(j) || j.v !== 1 || !char2ReceiptOk(j.receipt) || j.receipt.owner === "guest" ||
+      ![j.previousMain, j.previousMirror, j.previousMeta].every(v => v === null || typeof v === "string") ||
+      ![j.nextMain, j.stagedMirror, j.promotedMirror, j.nextMeta].every(v => typeof v === "string")) return null;
+  const owner = j.receipt.owner, key = CHAR2_MIRROR_PREFIX + owner;
+  const nextMeta = JSON.parse(j.nextMeta), nextMain = JSON.parse(j.nextMain);
+  const staged = char2MirrorParse(owner, j.stagedMirror), promoted = char2MirrorParse(owner, j.promotedMirror);
+  if (!char2Object(nextMeta) || nextMeta.owner !== owner || nextMeta.uid !== owner ||
+      !char2ReceiptOk(nextMain?.char2Receipt) || nextMain.char2Receipt.id !== j.receipt.id ||
+      nextMain.char2Receipt.owner !== owner || nextMain.char2Receipt.rev !== j.receipt.rev ||
+      staged.state !== "ok" || staged.m.pending?.id !== j.receipt.id ||
+      promoted.state !== "ok" || promoted.m.pending !== null || promoted.m.rev !== j.receipt.rev ||
+      JSON.parse(j.promotedMirror).transferId !== j.receipt.id) return null;
+  const committed = JSON.parse(j.promotedMirror);
+  const cloudBase = { rev: nextMeta.rev, mirrorRev: committed.rev, char2: committed.char2,
+    outfit: committed.outfit, protected: j.protected === true };
+  const confirmedMirror = !j.unconfirmed && Number.isSafeInteger(nextMeta.rev) && nextMeta.rev > 0 ?
+    JSON.stringify({ ...committed, cloudBase }) : j.promotedMirror;
+  return { j, key, confirmedMirror };
+}
+
 // Before loading the save, finish a promoted transfer or restore its exact prior bytes. If another writer
 // changed any of these keys, leave the journal and both accounts' data available for recovery.
 /** @param {string|null} [expected] */
@@ -575,24 +597,9 @@ function char2TransferRecover(expected = null) {
     const raw = localStorage.getItem(CHAR2_TRANSFER_KEY);
     if (expected !== null && raw !== expected) return false;
     if (raw === null) return true;
-    const j = JSON.parse(raw);
-    if (!char2Object(j) || j.v !== 1 || !char2ReceiptOk(j.receipt) || j.receipt.owner === "guest" ||
-        ![j.previousMain, j.previousMirror, j.previousMeta].every(v => v === null || typeof v === "string") ||
-        ![j.nextMain, j.stagedMirror, j.promotedMirror, j.nextMeta].every(v => typeof v === "string")) return false;
-    const owner = j.receipt.owner, key = CHAR2_MIRROR_PREFIX + owner;
-    const nextMeta = JSON.parse(j.nextMeta), nextMain = JSON.parse(j.nextMain);
-    const staged = char2MirrorParse(owner, j.stagedMirror), promoted = char2MirrorParse(owner, j.promotedMirror);
-    if (!char2Object(nextMeta) || nextMeta.owner !== owner || nextMeta.uid !== owner ||
-        !char2ReceiptOk(nextMain?.char2Receipt) || nextMain.char2Receipt.id !== j.receipt.id ||
-        nextMain.char2Receipt.owner !== owner || nextMain.char2Receipt.rev !== j.receipt.rev ||
-        staged.state !== "ok" || staged.m.pending?.id !== j.receipt.id ||
-        promoted.state !== "ok" || promoted.m.pending !== null || promoted.m.rev !== j.receipt.rev ||
-        JSON.parse(j.promotedMirror).transferId !== j.receipt.id) return false;
-    const committed = JSON.parse(j.promotedMirror);
-    const cloudBase = { rev: nextMeta.rev, mirrorRev: committed.rev, char2: committed.char2,
-      outfit: committed.outfit, protected: j.protected === true };
-    const confirmedMirror = !j.unconfirmed && Number.isSafeInteger(nextMeta.rev) && nextMeta.rev > 0 ?
-      JSON.stringify({ ...committed, cloudBase }) : j.promotedMirror;
+    const parsed = char2TransferJournal(raw);
+    if (!parsed) return false;
+    const { j, key, confirmedMirror } = parsed;
     const main = localStorage.getItem(SAVE_KEY), mirror = localStorage.getItem(key), meta = localStorage.getItem(CHAR2_CLOUD_META_KEY);
     if (meta !== j.previousMeta && meta !== j.nextMeta) return false;
     if (mirror === j.promotedMirror || mirror === confirmedMirror) {
@@ -611,6 +618,79 @@ function char2TransferRecover(expected = null) {
   } catch {
     return false;
   }
+}
+
+// Capture what the player actually sees. A malformed journal is still valuable as an archive,
+// but cannot supply a destination key or authorize restoring anything from its contents.
+function char2TransferChoice() {
+  const raw = localStorage.getItem(CHAR2_TRANSFER_KEY);
+  if (raw === null) return null;
+  let parsed = null;
+  try { parsed = char2TransferJournal(raw); } catch {}
+  const key = parsed?.key, j = parsed?.j || null;
+  return { raw, j, key, main: localStorage.getItem(SAVE_KEY), meta: localStorage.getItem(CHAR2_CLOUD_META_KEY),
+    mirror: key ? localStorage.getItem(key) : null };
+}
+
+// Only called by an explicit choice. The automatic recovery path above never discards an ambiguous journal.
+function char2TransferChoose(shown, before, withoutBackup = false) {
+  if (!shown || tabIdle || (before && (!shown.j || withoutBackup))) return "changed";
+  const { raw, j, key, main } = shown;
+  let { meta, mirror } = shown, expected = raw;
+  const pinned = () => !tabIdle && localStorage.getItem(CHAR2_TRANSFER_KEY) === expected &&
+    localStorage.getItem(SAVE_KEY) === main && localStorage.getItem(CHAR2_CLOUD_META_KEY) === meta &&
+    (!key || localStorage.getItem(key) === mirror);
+  try {
+    if (!pinned()) return "changed";
+    if (!withoutBackup) {
+      const archive = before ? JSON.stringify({ main, mirror, meta, journal: raw }) : raw;
+      try { localStorage.setItem(CHAR2_TRANSFER_KEY + "-archive", archive); }
+      catch { return "full"; }
+      if (!pinned()) return "changed";
+    }
+    if (j) {
+      let targetMirror = mirror, targetMeta = meta;
+      if (before || main === j.previousMain) {
+        targetMirror = j.previousMirror;
+        targetMeta = j.previousMeta;
+      } else {
+        let receipt;
+        try { receipt = JSON.parse(main)?.char2Receipt; } catch {}
+        const candidate = char2ReceiptOk(receipt) && receipt.owner === j.receipt.owner &&
+          receipt.rev === j.receipt.rev && receipt.id === j.receipt.id;
+        if (candidate && (mirror === j.stagedMirror || mirror === j.promotedMirror || mirror === j.previousMirror) &&
+            (meta === j.previousMeta || meta === j.nextMeta)) {
+          // The receipt identifies the destination, not a cloud acknowledgement. Force a fresh comparison.
+          targetMirror = j.promotedMirror;
+          targetMeta = JSON.stringify({ uid: receipt.owner, owner: receipt.owner, rev: 0 });
+          // At exact capacity even a new owner key can fail. After archiving or explicit opt-out,
+          // reclaim the redundant candidate payload, keeping the receipt and rollback data pinned.
+          // A reload mid-choice still sees a journal and cannot mistake the device save for nextMain.
+          if (!meta || targetMeta.length > meta.length || !mirror || targetMirror.length > mirror.length) {
+            const compact = JSON.stringify({ ...j, nextMain: JSON.stringify({ char2Receipt: j.receipt }) });
+            if (!pinned()) return "changed";
+            char2TransferWrite(CHAR2_TRANSFER_KEY, compact);
+            expected = compact;
+            if (!pinned()) return "changed";
+          }
+        } else if (mirror === j.stagedMirror) {
+          targetMirror = j.previousMirror;
+        }
+      }
+      char2TransferWrite(CHAR2_CLOUD_META_KEY, targetMeta);
+      meta = targetMeta;
+      if (!pinned()) return "changed";
+      char2TransferWrite(key, targetMirror);
+      mirror = targetMirror;
+      if (!pinned()) return "changed";
+      if (before) char2TransferWrite(SAVE_KEY, j.previousMain);
+    }
+    if (tabIdle || localStorage.getItem(CHAR2_TRANSFER_KEY) !== expected ||
+        localStorage.getItem(SAVE_KEY) !== (before ? j.previousMain : main) ||
+        localStorage.getItem(CHAR2_CLOUD_META_KEY) !== meta || (key && localStorage.getItem(key) !== mirror)) return "changed";
+    localStorage.removeItem(CHAR2_TRANSFER_KEY);
+    return "saved";
+  } catch { return "storage"; }
 }
 
 /**

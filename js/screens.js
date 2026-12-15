@@ -1625,7 +1625,7 @@ function clRetry(){
 }
 function clBoot(){
   CL.ad=clAdapter();
-  if(CL.transferBlocked){SAVE.ok=false;clSet("error","Cloud save recovery is waiting. Your stored copies are intact. Reload to retry.");return}
+  if(CL.transferBlocked){clRecoveryShow();return}
   // straight after a restore from the account: the save as this game reads it is the version now in step
   // (unless today's allowances differ from the account's, or the restore didn't note them: then it goes up once)
   if(CL.meta.rehash){const got=CL.meta.claims;delete CL.meta.claims;CL.meta.rehash=false;CL.meta.prog=clProg(save);CL.meta.diskGen=SAVE.gen;CL.meta.disk=SAVE.gen?"":CL.meta.prog;
@@ -1975,9 +1975,8 @@ function clApply(doc,cloud,selection=null){
       unconfirmed,archiveSource:!!selection});
     if(result!=="saved"){
       CL.applying=false;CL.transferBlocked=result==="pending";CL.mustRead=true;CL.pick=null;
-      if(CL.transferBlocked)SAVE.ok=false;
+      if(CL.transferBlocked){clRecoveryShow();return}
       const msg=result==="full"?"This browser already keeps four account appearances. You can keep playing and saving this device’s progress.":
-        result==="pending"?"Cloud save recovery is waiting. Your stored copies are intact. Reload to retry.":
         "This browser could not store the account’s progress and appearance.";
       clSet("error",msg);return;
     }
@@ -2115,6 +2114,66 @@ function clLookRow(id,sv){
   }else rows.push("Original outfit");
   $(id).replaceChildren(...rows.map(text=>{const li=document.createElement("li");li.textContent=text;return li}));
 }
+function clRecoverySummary(raw){
+  if(raw===null)return "No saved progress";
+  try{
+    const sv=JSON.parse(raw);
+    if(Number.isFinite(sv?.cr))return fmtCr(sv.cr)+" credits · Driver level "+lvlOf(Number.isFinite(sv.xp)?sv.xp:0);
+  }catch{}
+  return "Save details unavailable";
+}
+function clRecoveryShow(message=""){
+  if(tabIdle)return;
+  SAVE.ok=false;
+  const warning="Your progress isn't being saved until you choose which copy to keep.";
+  clSet("error",warning);
+  let s=null;
+  try{s=char2TransferChoice()}catch{}
+  CL.recovery=s;
+  const panel=$("cloudPick"),previous=!!s?.j;
+  panel.classList.add("recover");
+  panel.querySelector("h3").textContent="SAVE RECOVERY";
+  $("cpkTitle").textContent="Which save should we keep?";
+  $("cpkP").textContent=message||(!s?"Storage changed or is unavailable. Reload to check again.":
+    warning+(previous?" The other copy will be backed up on this device.":" The earlier save can't be read."));
+  $("cpkP").setAttribute("role","alert");
+  const device=$("cpkDev"),old=$("cpkAcc");
+  device.previousElementSibling.textContent="THIS DEVICE";
+  old.previousElementSibling.textContent="BEFORE THE SWITCH";
+  device.textContent=s?clRecoverySummary(s.main):"";
+  old.textContent=previous?clRecoverySummary(s.j.previousMain):"";
+  old.parentElement.classList.toggle("hide",!previous);
+  $("cpkKeepDev").textContent=s?"Keep this device’s save":"Reload";
+  $("cpkKeepAcc").textContent="Keep the save from before the switch";
+  show("cpkLater",false);show("cpkOut",false);
+  show("cloud",false);show("cloudPick",true);
+  if(!CL.recoveryWarned){
+    CL.recoveryWarned=true;
+    toast("PROGRESS NOT SAVED",warning,"bad");
+    // Put the warning above the modal backdrop, in the dialog itself.
+    $("cpkP").before($("toasts").firstElementChild);
+  }
+  $("cpkKeepDev").focus({preventScroll:true});
+}
+function clRecoveryKeep(before){
+  if(tabIdle||CL.applying)return;
+  $("cloudPick").querySelector(".toast")?.remove();
+  const s=CL.recovery;
+  if(!s){location.reload();return}
+  const result=char2TransferChoose(s,before,!!s.noBackup&&!before);
+  if(result==="saved"){
+    // Reload the chosen bytes before any autosave or cloud read can see stale in-memory progress.
+    CL.applying=true;location.reload();return;
+  }
+  if(result==="full"){
+    s.noBackup=true;
+    $("cpkP").textContent="Storage is full. The other copy could not be archived. Free space and try again, or keep this device’s save without a backup.";
+    $("cpkKeepDev").textContent="Keep this device’s save without a backup";
+    return;
+  }
+  clRecoveryShow(result==="changed"?"The stored saves changed. Check the copies and choose again.":
+    "Storage is unavailable. Saving is still paused. Free space and try again.");
+}
 function clPickShow(){if(!CL.pick)return;
   // not over a race or a drive: it waits for the pause menu or the garage, and a message says so
   if(state!=="GARAGE"&&state!=="PAUSE"&&state!=="LOAD"&&state!=="ARRIVAL"){toast("CLOUD SAVE","Your account has different progress. Pause to choose which to keep");return}
@@ -2144,6 +2203,7 @@ function clStartNew(doc){CL.applying=true;clearTimeout(CL.timer);CL.timer=0;
   CL.meta.rev=doc&&doc.rev||0;CL.meta.rehash=true;clOwn();CL.meta.at=0;clSaveMeta();
   clSet("synced","Starting new progress…");if(window.__cloudNoReload){window.__cloudApplied="new";return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
 function clKeep(which){
+  if(CL.transferBlocked)return clRecoveryKeep(which==="acc");
   const p=CL.pick;
   if(tabIdle||CL.signingOut||CL.transferBlocked||!p||CL.busy||CL.applying)return;
   CL.pick=null;show("cloudPick",false);
@@ -2152,13 +2212,13 @@ function clKeep(which){
   const choice={game:p.game,[p.stage]:which};
   return clReadAccount({pick:p,choice}).catch(clAccountError);
 }
-function clOpen(){if(CL.pick){clPickShow();return}show("cloud",true);
+function clOpen(){if(CL.transferBlocked)return clRecoveryShow();if(CL.pick){clPickShow();return}show("cloud",true);
   // the service loads while the panel is open, so SIGN IN can open Google's window at once
   if(CL.ad&&!CL.user&&CL.ad.init&&!CL.ad.loaded&&CL.st!=="connecting")clConnect(false);
   clRender();try{$(CL.user?"clClose":"clIn").focus({preventScroll:true})}catch(e){}}
 const clOverlayOpen=()=>!$("cloud").classList.contains("hide")||!$("cloudPick").classList.contains("hide");
 function clDeferPick(){if(CL.pick)CL.pick.deferred=true;show("cloudPick",false);clRender()}
-function clEscape(){if(!$("cloudPick").classList.contains("hide"))clDeferPick();else show("cloud",false)}
+function clEscape(){if(CL.transferBlocked)return;if(!$("cloudPick").classList.contains("hide"))clDeferPick();else show("cloud",false)}
 function clLine(){const m=CL.meta;
   if(!CL.ad)return "";
   if(CL.st==="conflict")return CL.pick?.stage==="look"?"Choose which look to keep":"Choose which progress to keep";
@@ -2172,10 +2232,10 @@ function clLine(){const m=CL.meta;
 // NOT SAVED (js/core.js persist) shows on the drive HUD and in the garage until a save goes in. Signed in, with the
 // account holding all of the progress so far, it says IN YOUR ACCOUNT ONLY: the next start brings it back from there
 function saveMark(){
-  const acct=!SAVE.ok&&!!CL&&!!CL.user&&!!CL.meta.full&&clHash(clCanon(clPayload(save)))===CL.meta.full;
+  const acct=!SAVE.ok&&!!CL&&!CL.transferBlocked&&!!CL.user&&!!CL.meta.full&&clHash(clCanon(clPayload(save)))===CL.meta.full;
   for(const id of ["saveHud","gSave"]){const b=$(id);if(!b)continue;
     b.textContent=acct?"IN YOUR ACCOUNT ONLY":"NOT SAVED";b.classList.toggle("acct",acct);show(id,!SAVE.ok)}}
-function saveWhy(){const acct=$("saveHud").classList.contains("acct");
+function saveWhy(){if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
   toast(acct?"IN YOUR ACCOUNT ONLY":"PROGRESS NOT SAVED",acct?"This browser isn't storing your progress, but your account has all of it, for next time":
     CL&&CL.user?"This browser isn't storing your progress. It goes to your account a few seconds after each change":
     CL&&CL.ad?"This browser isn't storing your progress. SAVE MY PROGRESS in the garage backs it up to your Google account":
@@ -2183,9 +2243,9 @@ function saveWhy(){const acct=$("saveHud").classList.contains("acct");
 $("saveHud").onclick=saveWhy;$("gSave").onclick=saveWhy;
 function clRender(){if(!CL)return;const on=!!CL.user,line=clLine(),bad=CL.st==="offline"||CL.st==="pending"||CL.st==="error"||CL.st==="signedout"||CL.st==="conflict";
   const g=$("gCloud");g.textContent=on||CL.meta.uid?(line||"SAVED").toUpperCase():"SAVE MY PROGRESS";g.classList.toggle("warn",bad&&!!CL.meta.uid);show("gCloud",!!CL.ad);
-  $("pCloud").textContent=on?"CLOUD SAVE: "+(bad?"CHECK":"ON"):"SAVE MY PROGRESS";
+  $("pCloud").textContent=CL.transferBlocked?"PROGRESS NOT SAVED · CHOOSE SAVE":on?"CLOUD SAVE: "+(bad?"CHECK":"ON"):"SAVE MY PROGRESS";
   $("lcl").textContent=CL.meta.uid?(CL.user&&CL.user.name?"Signed in as "+CL.user.name+" · ":"")+line:CL.ad?"Sign in with Google to back up your cars and credits and play on any device":"";
-  show("clIntro",!on);show("clWho",on);show("clIn",!on);show("clNow",on);show("clOut",on||CL.st==="signedout");show("cpkOut",on);
+  show("clIntro",!on);show("clWho",on);show("clIn",!on);show("clNow",on);show("clOut",on||CL.st==="signedout");show("cpkOut",on&&!CL.transferBlocked);
   $("clWho").innerHTML=on?"Signed in as <b>"+(CL.user.name||"you").replace(/[<>&]/g,"")+"</b>"+(CL.user.email?" ("+CL.user.email.replace(/[<>&]/g,"")+")":"")+". Your progress backs up by itself, and a copy stays on this device for playing offline.":"";
   $("clIn").disabled=!CL.ad||CL.st==="connecting"||!!CL.signingOut||CL.transferBlocked;$("clIn").textContent=CL.st==="connecting"?"CONNECTING…":"SIGN IN WITH GOOGLE";$("clNow").disabled=CL.busy||!!CL.signingOut||CL.transferBlocked;$("clOut").disabled=CL.applying||!!CL.signingOut||CL.transferBlocked;
   $("cpkKeepDev").disabled=$("cpkKeepAcc").disabled=!!CL.signingOut;

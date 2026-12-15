@@ -683,3 +683,122 @@ test("a same-owner protected restore promotes both outfit and record, never just
     cloudBase: { rev: 9, protected: true, outfit: "club", char2: B } });
   expect(boot(snapshot(disk), "uidA", "uidA")('char2MirrorRecover(); save.char2')).toEqual(B);
 });
+
+const ARCHIVE = TRANSFER + "-archive";
+function stuckTransfer() {
+  const disk = transferFixture(), session = boot(disk, "uidB", "uidA");
+  disk.crashAfter = 3;
+  session(transferCommand);
+  const held = snapshot(disk);
+  held.keys.set(MAIN, JSON.stringify({ ...main(held), cr: 555000 }));
+  const run = boot(held, "uidB", "uidA");
+  run("CL.transferBlocked=char2TransferBlocked; const shown=char2TransferChoice()");
+  return { disk: held, run, journal: JSON.parse(held.keys.get(TRANSFER)), device: held.keys.get(MAIN) };
+}
+
+for (const before of [false, true]) {
+  test("stuck transfer keeps exact bytes and resumes saving for " + (before ? "the previous save" : "this device"), () => {
+    const { disk, run, journal, device } = stuckTransfer();
+    const raw = disk.keys.get(TRANSFER);
+    expect(run("persist()")).toBe(0);
+    expect(run("persistFull()")).toBe(0);
+    expect(run("char2TransferChoose(shown," + before + ")")).toBe("saved");
+    expect(disk.keys.has(TRANSFER)).toBe(false);
+    expect(disk.keys.get(MAIN)).toBe(before ? journal.previousMain : device);
+    if (before) {
+      expect(disk.keys.get(M("uidB"))).toBe(journal.previousMirror);
+      expect(disk.keys.get(CLOUD)).toBe(journal.previousMeta);
+      expect(JSON.parse(disk.keys.get(ARCHIVE))).toMatchObject({ main: device, journal: raw });
+    } else {
+      expect(mirror(disk, "uidB")).toMatchObject({ char2: B, pending: null });
+      expect(JSON.parse(disk.keys.get(CLOUD))).toMatchObject({ owner: "uidB" });
+      expect(disk.keys.get(ARCHIVE)).toBe(raw);
+    }
+    const again = boot(disk, "uidB", before ? "uidA" : "uidB");
+    expect(again("char2TransferBlocked")).toBe(false);
+    expect(again("char2MirrorRecover();save.cr++;persist()")).toBe(2);
+    expect(main(disk).cr).toBe((before ? oldSave.cr : 555000) + 1);
+    expect(main(disk).char2).toEqual(before ? A : B);
+  });
+}
+
+test("stuck transfer with unreadable journal keeps only the device option and archives the raw bytes", () => {
+  const disk = transferFixture();
+  disk.keys.set(TRANSFER, "{broken");
+  disk.keys.set(ARCHIVE, "older");
+  const run = boot(disk);
+  expect(run("const shown=char2TransferChoice();shown.j")).toBeNull();
+  expect(run("char2TransferChoose(shown,true)")).not.toBe("saved");
+  expect(disk.keys.get(TRANSFER)).toBe("{broken");
+  expect(run("char2TransferChoose(shown,false)")).toBe("saved");
+  expect(disk.keys.get(ARCHIVE)).toBe("{broken");
+  expect(boot(disk)("char2TransferBlocked")).toBe(false);
+});
+
+test("stuck transfer at capacity requires explicit consent to continue without an archive", () => {
+  const { disk, run, device } = stuckTransfer();
+  disk.quota = used(disk.keys);
+  const original = new Map(disk.keys);
+  expect(run("char2TransferChoose(shown,false)")).toBe("full");
+  expect(disk.keys).toEqual(original);
+  expect(run("char2TransferChoose(shown,false,true)")).toBe("saved");
+  expect(disk.keys.has(ARCHIVE)).toBe(false);
+  expect(disk.keys.has(TRANSFER)).toBe(false);
+  expect(disk.keys.get(MAIN)).toBe(device);
+  expect(boot(disk, "uidB")("char2TransferBlocked")).toBe(false);
+});
+
+for (const backup of [true, false]) {
+  test("stuck transfer makes room for first owner metadata at capacity, backup " + backup, () => {
+    const { disk, device, journal } = stuckTransfer();
+    const raw = JSON.stringify({ ...journal, previousMeta: null });
+    disk.keys.delete(CLOUD);
+    disk.keys.set(TRANSFER, raw);
+    disk.quota = used(backup ? new Map(disk.keys).set(ARCHIVE, raw) : disk.keys);
+    const run = boot(disk, "uidB", null);
+    expect(run("const choice=char2TransferChoice();char2TransferChoose(choice,false)")).toBe(backup ? "saved" : "full");
+    if (!backup) expect(run("char2TransferChoose(choice,false,true)")).toBe("saved");
+    expect(disk.keys.get(MAIN)).toBe(device);
+    expect(disk.keys.get(ARCHIVE)).toBe(backup ? raw : undefined);
+    expect(disk.keys.has(TRANSFER)).toBe(false);
+    expect(JSON.parse(disk.keys.get(CLOUD))).toMatchObject({ owner: "uidB", rev: 0 });
+    expect(mirror(disk, "uidB")).toMatchObject({ pending: null, char2: B });
+  });
+}
+
+test("stuck transfer interrupted while freeing space remains pinned and retryable", () => {
+  const { disk, device, journal } = stuckTransfer();
+  disk.keys.delete(CLOUD);
+  disk.keys.set(TRANSFER, JSON.stringify({ ...journal, previousMeta: null }));
+  disk.quota = used(disk.keys);
+  const run = boot(disk, "uidB", null);
+  expect(run("const choice=char2TransferChoice();char2TransferChoose(choice,false)")).toBe("full");
+  disk.crashAfter = disk.writes + 1;
+  expect(run("char2TransferChoose(choice,false,true)")).toBe("storage");
+  expect(disk.keys.get(MAIN)).toBe(device);
+  const restarted = snapshot(disk), retry = boot(restarted, "uidB", null);
+  expect(retry("char2TransferBlocked")).toBe(true);
+  expect(retry("const choice=char2TransferChoice();choice.j.previousMain")).toBe(journal.previousMain);
+  expect(retry("char2TransferChoose(choice,false)")).toBe("saved");
+  expect(restarted.keys.get(MAIN)).toBe(device);
+  expect(restarted.keys.has(TRANSFER)).toBe(false);
+});
+
+for (const key of [MAIN, CLOUD, M("uidB"), TRANSFER, "idle tab"]) {
+  test("stuck transfer ignores a stale choice after a change to " + key, () => {
+    const { disk, run } = stuckTransfer();
+    if (key === "idle tab") run("tabIdle=true");
+    else disk.keys.set(key, "changed");
+    const original = new Map(disk.keys);
+    expect(run("char2TransferChoose(shown,true)")).toBe("changed");
+    expect(disk.keys).toEqual(original);
+  });
+}
+
+test("stuck transfer rechecks the journal after archiving before replacing any save", () => {
+  const { disk, run, device } = stuckTransfer();
+  disk.fail = key => { if (key === ARCHIVE) disk.keys.set(TRANSFER, "newer"); return false; };
+  expect(run("char2TransferChoose(shown,true)")).toBe("changed");
+  expect(disk.keys.get(MAIN)).toBe(device);
+  expect(disk.keys.get(TRANSFER)).toBe("newer");
+});
