@@ -1,13 +1,17 @@
 // Helm seat placement: Classic keeps the procedural centre-line bench; with the Blender boat the character
-// sits in the starboard helm bucket (tools/blender/harbour_boat.py seat(-0.45)), not in the aisle between seats.
+// sits in the starboard helm bucket (tools/blender/harbour_boat.py seat(-0.45)). Asserts hip/pelvis against the
+// cushion top (not the figure root) and that knees/shins clear the wheel — the root-vs-cushion-centre check on
+// a5d3540 let both Enhanced modes float ~25 cm and stab the console.
 const { test, expect } = require("./support/game");
 
-// Cushion centre from harbour_boat.py: seat(x) cushion at (x, SOLE+0.41, -0.18) with SOLE=0.16 → y 0.57.
-const HELM_SKIN = { x: -0.45, y: 0.57, z: -0.18 };
-// Procedural bench the Classic boat builds in buildHarbour (js/people.js): character root at (0, 0.22, -0.82).
+// harbour_boat.py: SOLE=0.16; cushion centre y=SOLE+0.41=0.57, half-height 0.065 → top 0.635; centre z −0.18,
+// depth 0.52 → spans z [−0.44, 0.08]. Wheel centre (−0.45, 0.86, 0.17), rim radius 0.17.
+const CUSHION = { x: -0.45, yTop: 0.635, z: -0.18, halfZ: 0.26, halfX: 0.27 };
+const WHEEL = { x: -0.45, y: 0.86, z: 0.17, r: 0.17 };
+const SOLE = 0.16;
+// Sitting hips sit a little above the cushion; trousers seat within ~3 cm of the top ⇒ hip ~5–12 cm above.
+const HIP_ABOVE = { min: 0.04, max: 0.14 };
 const HELM_PROC = { x: 0, y: 0.22, z: -0.82 };
-// Half a bucket (~0.27 m wide): hips must be over that seat, not in the 0.9 m aisle between the two.
-const TOL = { xz: 0.12, yGlb: 0.12, yProc: 0.05 };
 
 async function boardAtPier(game, page, { path, waitSkin, waitChar }) {
   await game.open({ path });
@@ -41,54 +45,117 @@ async function boardAtPier(game, page, { path, waitSkin, waitChar }) {
   if (waitChar) await page.waitForFunction(() => __T.CHAR_GLB.ready, null, { timeout: 30000 });
   await game.key("e");
   await game.eval(() => {
-    for (let i = 0; i < 12; i++) __T.driveUpdate(1 / 60);
+    for (let i = 0; i < 20; i++) __T.driveUpdate(1 / 60);
   });
 }
 
-function helmLocal(game) {
+/** Boat-local hip (or Hips bone), knee/shin samples, and feet — not the figure root. */
+function helmBody(game) {
   return game.eval(() => {
     const T = __T,
+      B = T.BOAT,
       G = T.FOOT.m.G,
-      B = T.BOAT;
+      THREE = window.THREE;
     B.m.updateMatrixWorld(true);
-    const p = G.position.clone();
-    B.m.worldToLocal(p);
-    return { x: p.x, y: p.y, z: p.z, on: B.on, skin: !!B.skin, glb: !!T.CHAR_GLB.ready };
+    G.updateWorldMatrix(true, true);
+    const toLocal = (w) => {
+      const p = w.clone();
+      B.m.worldToLocal(p);
+      return { x: p.x, y: p.y, z: p.z };
+    };
+    const wpos = (o) => {
+      const w = new THREE.Vector3();
+      o.getWorldPosition(w);
+      return w;
+    };
+    const root = toLocal(G.position.clone());
+    if (T.CHAR_GLB.ready && T.CHAR_GLB.root) {
+      let hips = null,
+        shins = [],
+        feet = [];
+      T.CHAR_GLB.root.traverse((o) => {
+        if (o.name === "Hips") hips = toLocal(wpos(o));
+        if (/^Shin\./.test(o.name)) shins.push(toLocal(wpos(o)));
+        if (/^Foot\./.test(o.name)) feet.push(toLocal(wpos(o)));
+      });
+      return { root, hip: hips, shins, feet, on: B.on, skin: !!B.skin, glb: true };
+    }
+    const hips = T.FOOT.m.legs.map((h) => toLocal(wpos(h)));
+    const knees = T.FOOT.m.knees.map((k) => toLocal(wpos(k)));
+    // shoe mesh origin sits on the knee pivot; the sole is ~0.42 m down the shin in knee space
+    const feet = T.FOOT.m.knees.map((k) => {
+      k.updateWorldMatrix(true, false);
+      const tip = new THREE.Vector3(0, -0.42, 0).applyMatrix4(k.matrixWorld);
+      return toLocal(tip);
+    });
+    const hip = {
+      x: (hips[0].x + hips[1].x) / 2,
+      y: (hips[0].y + hips[1].y) / 2,
+      z: (hips[0].z + hips[1].z) / 2,
+    };
+    return { root, hip, shins: knees, feet, on: B.on, skin: !!B.skin, glb: false };
   });
+}
+
+function expectOnCushion(hip, label) {
+  const above = hip.y - CUSHION.yTop;
+  expect(above, `${label} hip ${above.toFixed(3)} m above cushion top`).toBeGreaterThanOrEqual(HIP_ABOVE.min);
+  expect(above, `${label} hip ${above.toFixed(3)} m above cushion top`).toBeLessThanOrEqual(HIP_ABOVE.max);
+  expect(Math.abs(hip.x - CUSHION.x), `${label} hip x`).toBeLessThan(CUSHION.halfX);
+  // Over the cushion pad, not its forward lip toward the console (front edge z = +0.08).
+  expect(hip.z, `${label} hip z ${hip.z}`).toBeGreaterThanOrEqual(CUSHION.z - CUSHION.halfZ - 0.02);
+  expect(hip.z, `${label} hip z ${hip.z} (front edge)`).toBeLessThan(CUSHION.z + 0.05);
+}
+
+function expectClearOfWheel(shins, label) {
+  for (const s of shins) {
+    const d = Math.hypot(s.x - WHEEL.x, s.y - WHEEL.y, s.z - WHEEL.z);
+    expect(d, `${label} shin/knee at (${s.x.toFixed(2)},${s.y.toFixed(2)},${s.z.toFixed(2)}) hits wheel`).toBeGreaterThan(
+      WHEEL.r + 0.03
+    );
+  }
+}
+
+function expectFeetOnDeck(feet, label) {
+  for (const f of feet) {
+    expect(f.y, `${label} foot through deck at y=${f.y}`).toBeGreaterThan(SOLE - 0.02);
+    expect(f.y, `${label} foot floating high at y=${f.y}`).toBeLessThan(SOLE + 0.35);
+  }
 }
 
 test.describe("boat helm seat", () => {
   test("Classic keeps the procedural centre-line helm", async ({ game, page }) => {
     await boardAtPier(game, page, { path: "/index.html" });
-    const r = await helmLocal(game);
+    const r = await helmBody(game);
     expect(r.on).toBe(true);
     expect(r.skin).toBe(false);
-    expect(r.x).toBeCloseTo(HELM_PROC.x, 3);
-    expect(r.y).toBeCloseTo(HELM_PROC.y, 3);
-    expect(r.z).toBeCloseTo(HELM_PROC.z, 3);
+    expect(r.root.x).toBeCloseTo(HELM_PROC.x, 3);
+    expect(r.root.y).toBeCloseTo(HELM_PROC.y, 3);
+    expect(r.root.z).toBeCloseTo(HELM_PROC.z, 3);
   });
 
-  test("Enhanced Vehicles: procedural figure sits in the Blender helm seat, not the aisle", async ({ game, page }) => {
+  test("Enhanced Vehicles: procedural hips rest on the Blender cushion, knees clear the wheel", async ({ game, page }) => {
     await boardAtPier(game, page, { path: "/index.html?models=glb", waitSkin: true });
-    const r = await helmLocal(game);
+    const r = await helmBody(game);
     expect(r.on).toBe(true);
     expect(r.skin).toBe(true);
     expect(r.glb).toBe(false);
-    expect(Math.abs(r.x - HELM_SKIN.x), `x ${r.x}`).toBeLessThan(TOL.xz);
-    expect(Math.abs(r.z - HELM_SKIN.z), `z ${r.z}`).toBeLessThan(TOL.xz);
-    expect(Math.abs(r.y - HELM_PROC.y), `y ${r.y}`).toBeLessThan(TOL.yProc);
-    expect(Math.abs(r.x), "still on the centre line").toBeGreaterThan(0.25);
+    expectOnCushion(r.hip, "Vehicles");
+    expectClearOfWheel(r.shins, "Vehicles");
+    expectFeetOnDeck(r.feet, "Vehicles");
+    expect(Math.abs(r.hip.x), "still on the centre line").toBeGreaterThan(0.25);
   });
 
-  test("Enhanced World: rigged character sits in the Blender helm seat, hips near the cushion", async ({ game, page }) => {
+  test("Enhanced World: Hips bone rests on the Blender cushion, shins clear the wheel", async ({ game, page }) => {
     await boardAtPier(game, page, { path: "/index.html?models=glb&char=glb", waitSkin: true, waitChar: true });
-    const r = await helmLocal(game);
+    const r = await helmBody(game);
     expect(r.on).toBe(true);
     expect(r.skin).toBe(true);
     expect(r.glb).toBe(true);
-    expect(Math.abs(r.x - HELM_SKIN.x), `x ${r.x}`).toBeLessThan(TOL.xz);
-    expect(Math.abs(r.z - HELM_SKIN.z), `z ${r.z}`).toBeLessThan(TOL.xz);
-    expect(Math.abs(r.y - HELM_SKIN.y), `y ${r.y}`).toBeLessThan(TOL.yGlb);
-    expect(Math.abs(r.x), "still on the centre line").toBeGreaterThan(0.25);
+    expect(r.hip, "Hips bone").toBeTruthy();
+    expectOnCushion(r.hip, "World");
+    expectClearOfWheel(r.shins, "World");
+    expectFeetOnDeck(r.feet, "World");
+    expect(Math.abs(r.hip.x), "still on the centre line").toBeGreaterThan(0.25);
   });
 });

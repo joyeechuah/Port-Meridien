@@ -1994,17 +1994,18 @@ function boatSkin(g){
 const BOAT_HELM=new THREE.Vector3();
 // Helm seat in the boat's local frame. The procedural boat (Classic) builds one bench on the centre line
 // (x 0, z −0.82). The Blender model (tools/blender/harbour_boat.py seat(−0.45)) puts the helm bucket under the
-// wheel at starboard −x, cushion centre z −0.18 / y ≈ 0.57; that GLB has no named seat node (only Boat +
-// Windscreen), so these offsets are taken from that script. BOAT.skin is set only once boatSkin has swapped
-// the model in.
-const BOAT_HELM_PROC={x:0,z:-.82},BOAT_HELM_SKIN={x:-.45,z:-.18};
+// wheel at starboard −x; cushion top is SOLE+0.41+0.065 = 0.635 (no named seat node). Root height matches
+// sitPose on a bench: GLB Sit drops Hips by 0.40 so root = top−0.44; procedural hip pivot is at +0.92 so
+// root = top−0.84. z sits aft of the cushion centre so knees clear the wheel. Classic keeps .22/.58.
+const BOAT_CUSHION_TOP=.635,BOAT_HELM_PROC={x:0,z:-.82},BOAT_HELM_SKIN={x:-.45,z:-.36};
 function boatSeatPose(dt=0){
   const m=FOOT.m;if(!m||!BOAT.m)return;
   if(!BOAT.on){if(!FOOT.on)m.G.visible=false;return}
   // seat the player avatar at the helm bench in world space (without adding to BOAT.m.children)
   BOAT.m.updateMatrixWorld();
   const helm=BOAT.skin?BOAT_HELM_SKIN:BOAT_HELM_PROC;
-  BOAT_HELM.set(helm.x,CHAR_GLB.ready?.58:.22,helm.z).applyMatrix4(BOAT.m.matrixWorld);
+  const y=BOAT.skin?(CHAR_GLB.ready?BOAT_CUSHION_TOP-.44:BOAT_CUSHION_TOP-.84):(CHAR_GLB.ready?.58:.22);
+  BOAT_HELM.set(helm.x,y,helm.z).applyMatrix4(BOAT.m.matrixWorld);
   m.G.position.copy(BOAT_HELM);m.G.quaternion.copy(BOAT.m.quaternion);m.G.visible=true;
   if(CHAR_GLB.ready){charGlbUpdate(dt,0);return}
   m.legs[0].rotation.x=m.legs[1].rotation.x=-1.42;m.knees[0].rotation.x=m.knees[1].rotation.x=1.42;
