@@ -165,17 +165,25 @@ test.describe("no zooming on phones and tablets", () => {
         return !document.getElementById("zoomed").classList.contains("hide");
       }, s);
     const meta0 = set.meta;
-    expect(await zoom(2)).toBe(true);
-    expect(await held()).toEqual({ gesturestart: false, gesturechange: false, two: false, one: false });
-    const z = await game.eval(() => ({
-      canvas: getComputedStyle(document.getElementById("c")).touchAction,
-      body: getComputedStyle(document.body).touchAction,
-      pad: getComputedStyle(document.querySelector(".pb")).touchAction,
-      meta: document.querySelector('meta[name="viewport"]').content,
-    }));
+    // zoomReset() writes minimum-scale=1 then restores the old tag after 300 ms. Read meta in the same
+    // evaluate as entering zoomed mode so a slow held() round-trip can't race that restore (2/5 flakes).
+    const z = await game.eval((s) => {
+      Object.defineProperty(visualViewport, "scale", { configurable: true, get: () => s });
+      visualViewport.dispatchEvent(new Event("resize"));
+      const on = !document.getElementById("zoomed").classList.contains("hide");
+      return {
+        on,
+        canvas: getComputedStyle(document.getElementById("c")).touchAction,
+        body: getComputedStyle(document.body).touchAction,
+        pad: getComputedStyle(document.querySelector(".pb")).touchAction,
+        meta: document.querySelector('meta[name="viewport"]').content,
+      };
+    }, 2);
+    expect(z.on).toBe(true);
     expect([z.canvas, z.body, z.pad].every((t) => t === "manipulation"), JSON.stringify(z)).toBe(true);
     // and the game asks the browser to go back to its normal size by itself (the viewport tag, fixed at 1, then restored)
     expect(z.meta).toContain("minimum-scale=1");
+    expect(await held()).toEqual({ gesturestart: false, gesturechange: false, two: false, one: false });
     await expect.poll(() => game.eval(() => document.querySelector('meta[name="viewport"]').content)).toBe(meta0);
     // the button asks again
     await game.eval(() => document.getElementById("zoomed").click());
