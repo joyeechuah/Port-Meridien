@@ -90,9 +90,18 @@ function buildTerrain(){
   }
   g.setAttribute("color",new THREE.BufferAttribute(col,3));g.computeVertexNormals();
   const tm=new THREE.MeshLambertMaterial({vertexColors:true,map:groundDetailTex()});
-  // two scales of the detail texture so it does not visibly repeat; the vertex colours carry the ground type
-  tm.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace("#include <map_fragment>",
-    "vec3 dA=texture2D(map,vUv*"+(SZ/9).toFixed(1)+").rgb,dB=texture2D(map,vUv*"+(SZ/53).toFixed(1)+"+.37).rgb;diffuseColor.rgb*=dA*dB*1.55;")};
+  // two scales of the detail texture so it does not visibly repeat; UVs are snapped per-tile
+  // around cameraPosition in the vertex shader so fragment UVs stay small everywhere (no FP16 mosaic near the coast)
+  tm.onBeforeCompile=sh=>{
+    sh.vertexShader="varying vec2 vGroundUvA,vGroundUvB;\n"+sh.vertexShader.replace("#include <uv_vertex>",
+      "#include <uv_vertex>\n"+
+      "vec2 gOffA=floor(cameraPosition.xz/9.0)*9.0,gOffB=floor(cameraPosition.xz/53.0)*53.0;\n"+
+      "vGroundUvA=vec2(position.x-gOffA.x,-(position.z-gOffA.y))/9.0;\n"+
+      "vGroundUvB=vec2(position.x-gOffB.x,-(position.z-gOffB.y))/53.0+.37;");
+    sh.fragmentShader="varying vec2 vGroundUvA,vGroundUvB;\n"+sh.fragmentShader.replace("#include <map_fragment>",
+      "vec3 dA=texture2D(map,vGroundUvA).rgb,dB=texture2D(map,vGroundUvB).rgb;diffuseColor.rgb*=dA*dB*1.55;");
+  };
+  tm.customProgramCacheKey=()=>"terrain-detail-v2";
   const m=new THREE.Mesh(g,tm);
   m.receiveShadow=true;scene.add(m);
   buildSea();
@@ -864,7 +873,7 @@ function quayPaving(slabs){
   }
   const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;
   const g=merge(slabs),{position,uv}=g.attributes;
-  for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/8,position.getZ(i)/8);
+  for(let i=0;i<position.count;i++)uv.setXY(i,(position.getX(i)-656)/8,(position.getZ(i)-136)/8);
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:tex}));
   m.receiveShadow=true;scene.add(m);
 }
@@ -2086,15 +2095,29 @@ function buildSea(){
   g.setAttribute("color",new THREE.BufferAttribute(col,3));
   const m=new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.87,shininess:140,specular:0xd8ecf5,normalMap:waveNormalTex(),normalScale:new THREE.Vector2(.34,.34)});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,seaU);
+    // Compute camera-snapped world-space wave UVs in the highp vertex shader so fragment
+    // coordinates stay near [-2, 2] even 1.2 km east at the harbour (avoiding FP16 mosaic
+    // quantization and giving perturbNormal2Arb a 196x larger dFdx(vUv)). Rotate the ripple
+    // layer by an exact 3-4-5 basis (0.8, 0.6) to break up repeating diagonal wave plaid.
+    s.vertexShader="uniform vec2 wO1,wO2;\nvarying vec2 vSeaUv1,vSeaUv2;\n"+s.vertexShader.replace("#include <uv_vertex>",
+      "#include <uv_vertex>\n"+
+      "vec2 sOff1=floor(cameraPosition.xz/46.0)*46.0;\n"+
+      "vSeaUv1=vec2(position.x-sOff1.x,-(position.z-sOff1.y))/46.0+wO1;\n"+
+      "mat2 sRot=mat2(0.8,0.6,-0.6,0.8);\n"+
+      "vec2 sPos2=sRot*vec2(position.x,-position.z),sCam2=sRot*vec2(cameraPosition.x,-cameraPosition.z);\n"+
+      "vSeaUv2=(sPos2-floor(sCam2/17.0)*17.0)/17.0+wO2;\n"+
+      "vUv=vSeaUv1;");
     // Three r128 expands shader includes after onBeforeCompile. Edit the normal-map
     // chunk itself so both scrolling samples reach the compiled fragment shader.
     const waveChunk=THREE.ShaderChunk.normal_fragment_maps.replace(
       "vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;",
-      `vec3 swell = texture2D(normalMap, vUv * ${(SZ/46).toFixed(1)} + wO1).xyz * 2.0 - 1.0;
-       vec3 ripple = texture2D(normalMap, vUv * ${(SZ/17).toFixed(1)} + wO2).xyz * 2.0 - 1.0;
+      `vec3 swell = texture2D(normalMap, vSeaUv1).xyz * 2.0 - 1.0;
+       vec3 ripple = texture2D(normalMap, vSeaUv2).xyz * 2.0 - 1.0;
+       ripple.xy = mat2(0.8,-0.6,0.6,0.8) * ripple.xy;
        vec3 mapN = normalize(swell + 0.55 * ripple);`);
-    s.fragmentShader="uniform vec2 wO1,wO2;\n"+s.fragmentShader.replace("#include <normal_fragment_maps>",waveChunk);
+    s.fragmentShader="varying vec2 vSeaUv1,vSeaUv2;\n"+s.fragmentShader.replace("#include <normal_fragment_maps>",waveChunk);
   };
+  m.customProgramCacheKey=()=>"sea-waves-v2";
   water=new THREE.Mesh(g,m);water.receiveShadow=true;scene.add(water);
   buildFoam();buildVedra();buildBoats();
 }
@@ -2104,20 +2127,39 @@ function waterline(a){const cx=Math.cos(a),cz=Math.sin(a);let lo=Math.max(50,coa
   for(let k=0;k<30;k++){const md=(lo+hi)/2;if(Hf(cx*md,cz*md)>.15)lo=md;else hi=md}return(lo+hi)/2}
 function foamTex(){
   const c=document.createElement("canvas");c.width=512;c.height=64;const x=c.getContext("2d");
-  for(let i=0;i<700;i++){const px=Math.random()*512,py=Math.pow(Math.random(),1.6)*64,r=1+Math.random()*5*(1-py/64);
+  // Keep foam bubbles off the seaward bottom rows (py >= 52) so ClampToEdgeWrapping
+  // never streaks white bars across shallow water while offset.y oscillates.
+  for(let i=0;i<700;i++){const px=Math.random()*512,py=2+Math.pow(Math.random(),1.6)*48,r=1+Math.random()*4.6*(1-py/56);
     x.fillStyle=`rgba(255,255,255,${.35+Math.random()*.5})`;for(const o of [-512,0,512]){x.beginPath();x.ellipse(px+o,py,r*2.2,r,0,0,TAU);x.fill()}}
-  const g=x.createLinearGradient(0,0,0,64);g.addColorStop(0,"rgba(255,255,255,.55)");g.addColorStop(.25,"rgba(255,255,255,.15)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,512,64);
-  const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;return t;
+  const g=x.createLinearGradient(0,0,0,56);g.addColorStop(0,"rgba(255,255,255,.55)");g.addColorStop(.28,"rgba(255,255,255,.15)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,512,56);
+  // Feather both vertical texture borders cleanly to alpha=0 for safe V-clamping.
+  x.globalCompositeOperation="destination-in";
+  const mask=x.createLinearGradient(0,0,0,64);
+  mask.addColorStop(0,"rgba(255,255,255,0)");mask.addColorStop(.03,"rgba(255,255,255,0)");mask.addColorStop(.1,"rgba(255,255,255,1)");
+  mask.addColorStop(.78,"rgba(255,255,255,1)");mask.addColorStop(.92,"rgba(255,255,255,0)");mask.addColorStop(1,"rgba(255,255,255,0)");
+  x.fillStyle=mask;x.fillRect(0,0,512,64);x.globalCompositeOperation="source-over";
+  const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;
+  if(typeof renderer!=="undefined"&&renderer.capabilities)t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return t;
 }
 function buildFoam(){
   const N=1500,P=[],U=[],I=[];let prev=null,cum=0;
   for(let k=0;k<=N;k++){const a=k/N*TAU,r=waterline(a);
     if(r===null){prev=null;continue}
     const cx=Math.cos(a),cz=Math.sin(a),x=cx*r,z=cz*r;
-    if(prev)cum+=Math.hypot(x-prev[0],z-prev[1]);
-    const base=P.length/3;
-    P.push(cx*(r-2.5),.07,cz*(r-2.5),cx*(r+7),.07,cz*(r+7));U.push(cum/14,1,cum/14,0);
-    if(prev)I.push(base-2,base,base-1,base-1,base,base+1);
+    const step=prev?Math.hypot(x-prev[0],z-prev[1]):0;
+    if(prev&&cum+step>14){
+      const b0=P.length/3,uEnd=(cum+step)/14;
+      P.push(cx*(r-2.5),.07,cz*(r-2.5),cx*(r+7),.07,cz*(r+7));U.push(uEnd,1,uEnd,0);
+      I.push(b0-2,b0,b0-1,b0-1,b0,b0+1);
+      cum=(cum+step)%14;
+      P.push(cx*(r-2.5),.07,cz*(r-2.5),cx*(r+7),.07,cz*(r+7));U.push(cum/14,1,cum/14,0);
+    }else{
+      cum+=step;
+      const base=P.length/3;
+      P.push(cx*(r-2.5),.07,cz*(r-2.5),cx*(r+7),.07,cz*(r+7));U.push(cum/14,1,cum/14,0);
+      if(prev)I.push(base-2,base,base-1,base-1,base,base+1);
+    }
     prev=[x,z];
   }
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(P,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(U,2));
@@ -2201,8 +2243,8 @@ const VEDRA_A=2.5;
 function cruisePos(a,off){const k=smooth(.5,.22,Math.abs(wrapA(a-VEDRA_A))),r=coastR(Math.cos(a)*1000,Math.sin(a)*1000)+off+k*(680-off);return[Math.cos(a)*r,Math.sin(a)*r]}
 function updateSea(dt){
   seaT+=dt;if(BOAT.m&&!BOAT.on)boatPlace(0);
-  seaU.wO1.value.set(seaT*.011,seaT*.006);seaU.wO2.value.set(-seaT*.008,seaT*.013);
-  if(foam){foam.material.opacity=.62+.22*Math.sin(seaT*1.1);foam.material.map.offset.x=seaT*.01;foam.material.map.offset.y=Math.sin(seaT*.55)*.08}
+  seaU.wO1.value.set((seaT*.011)%1,(seaT*.006)%1);seaU.wO2.value.set(((-seaT*.008)%1+1)%1,(seaT*.013)%1);
+  if(foam){foam.material.opacity=.62+.22*Math.sin(seaT*1.1);foam.material.map.offset.x=(seaT*.01)%1;foam.material.map.offset.y=Math.sin(seaT*.55)*.08}
   const cx=camera.position.x,cz=camera.position.z;
   for(const b of BOATS){
     if(b.move){const p0=cruisePos(b.a,b.off);b.a+=b.sp/Math.hypot(p0[0],p0[1])*dt;const p1=cruisePos(b.a,b.off),p2=cruisePos(b.a+.002*Math.sign(b.sp),b.off);
