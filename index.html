@@ -387,6 +387,15 @@ body.walking :is(#bL,#bR,#bH),body.walking #pads>.pz:last-child{display:none}
 /* the cloud save's dialog and chooser over everything but the "playing in another tab" screen: opened from the loading
    screen (z-index 200) they were behind it, out of reach (Gemini's audit) */
 #cloud,#cloudPick{z-index:250}
+#cloudPick.recover .clw{grid-template-columns:1fr;gap:8px}
+#cloudPick.recover .clw>div{padding:12px 14px}
+#cloudPick.recover .mbtn{letter-spacing:.04em;font-size:13px;min-height:44px}
+#cloudPick.recover .toast:not(.out)+#cpkP{display:none}
+#cloudPick.recover .toast.out{display:none}
+#cloudPick.recover .toast{width:100%}
+@media(min-width:561px){#cloudPick.recover .clw{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+#cloudPick.recover .mbtn{min-height:58px}}
+@media(max-height:520px){#cloudPick.recover .card{padding:14px 18px}#cloudPick.recover h2{font-size:23px;margin-bottom:6px}}
 .ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,6,8,.62);backdrop-filter:blur(10px);padding:16px}
 .card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:26px 28px;width:min(420px,100%);max-height:100%;overflow:auto}
 .card h3{margin:0 0 4px;font-size:10px;letter-spacing:.5em;color:var(--mute)}

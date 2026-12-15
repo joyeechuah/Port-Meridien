@@ -445,6 +445,8 @@ function buildChar2Candidate(snapshot, appearance) {
    candidate in the mirror: promotion is the acknowledgement. Recovery on load trusts only a promoted (committed)
    appearance for the same owner. Apply stays off: nothing in the game calls commitChar2Appearance yet. */
 const CHAR2_MIRROR_PREFIX = "port-meridien-char2:";
+const CHAR2_TRANSFER_KEY = "port-meridien-char2-transfer";
+const CHAR2_CLOUD_META_KEY = "port-meridien-cloud";
 // signed-in accounts whose mirrors a browser keeps (the guest mirror comes on top). Owner decision on #194, 8 Dec 2026
 const CHAR2_MIRROR_CAP = 4;
 
@@ -480,7 +482,7 @@ function char2ReceiptOk(r) {
  * or unknown (a format this build can't read, or a damaged one: left as it is, and Apply waits)
  * @param {string} owner
  * @param {string|null} text
- * @returns {{state: "none"|"foreign"|"unknown"}|{state: "ok", m: {v: 1, owner: string, rev: number, char2: any, pending: null|{id: string, base: number, rev: number, char2: any}, lastCommittedAtMs?: number}}}
+ * @returns {{state: "none"|"foreign"|"unknown"}|{state: "ok", m: {v: 1, owner: string, rev: number, char2: any, pending: null|{id: string, base: number, rev: number, char2: any}, outfit?: string, lastCommittedAtMs?: number, cloudBase?: unknown}}}
  */
 function char2MirrorParse(owner, text) {
   if (text === null) return { state: "none" };
@@ -515,9 +517,18 @@ function char2MirrorList() {
   return out;
 }
 
-// The oldest mirror that may go to make room: never the active owner or the guest, never one mid-commit or of a
-// format this build can't read, and never one holding an appearance without a confirmed cloud copy. Cloud publishing
-// of appearances comes in a later step, so until then only a mirror recording no appearance can go.
+// A past cloud confirmation is useful for conflict resolution after a local edit, but only the current
+// committed revision and appearance can make this mirror eligible for eviction.
+/** @param {{rev: number, char2: any, cloudBase?: unknown}} mirror */
+function char2MirrorHasProtectedCopy(mirror) {
+  const base = /** @type {any} */ (mirror.cloudBase);
+  return char2Object(base) && base.protected === true && Number.isSafeInteger(base.rev) && base.rev > 0 &&
+    (!("outfit" in mirror) || mirror.outfit === base.outfit) && base.mirrorRev === mirror.rev && OUTFITS.some(o => o.id === base.outfit) &&
+    char2StorageJSON(base.char2) !== null && clCanon(base.char2) === clCanon(mirror.char2);
+}
+
+// The oldest mirror that may go to make room: keep active, guest, pending and unreadable mirrors.
+// A committed appearance can go only with evidence of its protected cloud copy.
 /**
  * @param {{key: string, owner: string}[]} list
  * @param {string} active
@@ -528,9 +539,10 @@ function char2MirrorPrunable(list, active) {
     if (entry.owner === active || entry.owner === "guest") continue;
     let found;
     try { found = char2MirrorRead(entry.owner); } catch { continue; }
-    if (found.state !== "ok" || found.m.pending || found.m.char2 !== null) continue;
+    if (found.state !== "ok" || found.m.pending) continue;
+    if (found.m.char2 !== null && !char2MirrorHasProtectedCopy(found.m)) continue;
     const at = found.m.lastCommittedAtMs ?? 0;
-    if (at < bestAt) { best = entry; bestAt = at; }
+    if (!best || at < bestAt || (at === bestAt && entry.key < best.key)) { best = entry; bestAt = at; }
   }
   return best;
 }
@@ -548,6 +560,246 @@ function char2MirrorTrim(active) {
   }
 }
 
+/** @param {string} key @param {string|null} value */
+function char2TransferWrite(key, value) {
+  if (localStorage.getItem(key) === value) return;
+  if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+}
+
+function char2TransferJournal(raw) {
+  const j = JSON.parse(raw);
+  if (!char2Object(j) || j.v !== 1 || !char2ReceiptOk(j.receipt) || j.receipt.owner === "guest" ||
+      ![j.previousMain, j.previousMirror, j.previousMeta].every(v => v === null || typeof v === "string") ||
+      ![j.nextMain, j.stagedMirror, j.promotedMirror, j.nextMeta].every(v => typeof v === "string")) return null;
+  const owner = j.receipt.owner, key = CHAR2_MIRROR_PREFIX + owner;
+  const nextMeta = JSON.parse(j.nextMeta), nextMain = JSON.parse(j.nextMain);
+  const staged = char2MirrorParse(owner, j.stagedMirror), promoted = char2MirrorParse(owner, j.promotedMirror);
+  if (!char2Object(nextMeta) || nextMeta.owner !== owner || nextMeta.uid !== owner ||
+      !char2ReceiptOk(nextMain?.char2Receipt) || nextMain.char2Receipt.id !== j.receipt.id ||
+      nextMain.char2Receipt.owner !== owner || nextMain.char2Receipt.rev !== j.receipt.rev ||
+      staged.state !== "ok" || staged.m.pending?.id !== j.receipt.id ||
+      promoted.state !== "ok" || promoted.m.pending !== null || promoted.m.rev !== j.receipt.rev ||
+      JSON.parse(j.promotedMirror).transferId !== j.receipt.id) return null;
+  const committed = JSON.parse(j.promotedMirror);
+  const cloudBase = { rev: nextMeta.rev, mirrorRev: committed.rev, char2: committed.char2,
+    outfit: committed.outfit, protected: j.protected === true };
+  const confirmedMirror = !j.unconfirmed && Number.isSafeInteger(nextMeta.rev) && nextMeta.rev > 0 ?
+    JSON.stringify({ ...committed, cloudBase }) : j.promotedMirror;
+  return { j, key, confirmedMirror };
+}
+
+// Before loading the save, finish a promoted transfer or restore its exact prior bytes. If another writer
+// changed any of these keys, leave the journal and both accounts' data available for recovery.
+/** @param {string|null} [expected] */
+function char2TransferRecover(expected = null) {
+  try {
+    const raw = localStorage.getItem(CHAR2_TRANSFER_KEY);
+    if (expected !== null && raw !== expected) return false;
+    if (raw === null) return true;
+    const parsed = char2TransferJournal(raw);
+    if (!parsed) return false;
+    const { j, key, confirmedMirror } = parsed;
+    const main = localStorage.getItem(SAVE_KEY), mirror = localStorage.getItem(key), meta = localStorage.getItem(CHAR2_CLOUD_META_KEY);
+    if (meta !== j.previousMeta && meta !== j.nextMeta) return false;
+    if (mirror === j.promotedMirror || mirror === confirmedMirror) {
+      if (main !== j.nextMain) return false;
+      char2TransferWrite(CHAR2_CLOUD_META_KEY, j.nextMeta);
+      char2TransferWrite(key, confirmedMirror);
+    } else {
+      if ((main !== j.previousMain && main !== j.nextMain) ||
+          (mirror !== j.previousMirror && mirror !== j.stagedMirror)) return false;
+      char2TransferWrite(SAVE_KEY, j.previousMain);
+      char2TransferWrite(key, j.previousMirror);
+      char2TransferWrite(CHAR2_CLOUD_META_KEY, j.previousMeta);
+    }
+    localStorage.removeItem(CHAR2_TRANSFER_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Capture what the player actually sees. A malformed journal is still valuable as an archive,
+// but cannot supply a destination key or authorize restoring anything from its contents.
+function char2TransferChoice() {
+  const raw = localStorage.getItem(CHAR2_TRANSFER_KEY);
+  if (raw === null) return null;
+  let parsed = null;
+  try { parsed = char2TransferJournal(raw); } catch {}
+  const key = parsed?.key, j = parsed?.j || null;
+  return { raw, j, key, main: localStorage.getItem(SAVE_KEY), meta: localStorage.getItem(CHAR2_CLOUD_META_KEY),
+    mirror: key ? localStorage.getItem(key) : null };
+}
+
+// Only called by an explicit choice. The automatic recovery path above never discards an ambiguous journal.
+function char2TransferChoose(shown, before, withoutBackup = false) {
+  if (!shown || tabIdle || (before && (!shown.j || withoutBackup))) return "changed";
+  const { raw, j, key, main } = shown;
+  let { meta, mirror } = shown, expected = raw;
+  const pinned = () => !tabIdle && localStorage.getItem(CHAR2_TRANSFER_KEY) === expected &&
+    localStorage.getItem(SAVE_KEY) === main && localStorage.getItem(CHAR2_CLOUD_META_KEY) === meta &&
+    (!key || localStorage.getItem(key) === mirror);
+  try {
+    if (!pinned()) return "changed";
+    if (!withoutBackup) {
+      const archive = before ? JSON.stringify({ main, mirror, meta, journal: raw }) : raw;
+      try { localStorage.setItem(CHAR2_TRANSFER_KEY + "-archive", archive); }
+      catch { return "full"; }
+      if (!pinned()) return "changed";
+    }
+    if (j) {
+      let targetMirror = mirror, targetMeta = meta;
+      if (before || main === j.previousMain) {
+        targetMirror = j.previousMirror;
+        targetMeta = j.previousMeta;
+      } else {
+        let receipt;
+        try { receipt = JSON.parse(main)?.char2Receipt; } catch {}
+        const candidate = char2ReceiptOk(receipt) && receipt.owner === j.receipt.owner &&
+          receipt.rev === j.receipt.rev && receipt.id === j.receipt.id;
+        if (candidate && (mirror === j.stagedMirror || mirror === j.promotedMirror || mirror === j.previousMirror) &&
+            (meta === j.previousMeta || meta === j.nextMeta)) {
+          // The receipt identifies the destination, not a cloud acknowledgement. Force a fresh comparison.
+          targetMirror = j.promotedMirror;
+          targetMeta = JSON.stringify({ uid: receipt.owner, owner: receipt.owner, rev: 0 });
+          // At exact capacity even a new owner key can fail. After archiving or explicit opt-out,
+          // reclaim the redundant candidate payload, keeping the receipt and rollback data pinned.
+          // A reload mid-choice still sees a journal and cannot mistake the device save for nextMain.
+          if (!meta || targetMeta.length > meta.length || !mirror || targetMirror.length > mirror.length) {
+            const compact = JSON.stringify({ ...j, nextMain: JSON.stringify({ char2Receipt: j.receipt }) });
+            if (!pinned()) return "changed";
+            char2TransferWrite(CHAR2_TRANSFER_KEY, compact);
+            expected = compact;
+            if (!pinned()) return "changed";
+          }
+        } else if (mirror === j.stagedMirror) {
+          targetMirror = j.previousMirror;
+        }
+      }
+      char2TransferWrite(CHAR2_CLOUD_META_KEY, targetMeta);
+      meta = targetMeta;
+      if (!pinned()) return "changed";
+      char2TransferWrite(key, targetMirror);
+      mirror = targetMirror;
+      if (!pinned()) return "changed";
+      if (before) char2TransferWrite(SAVE_KEY, j.previousMain);
+    }
+    if (tabIdle || localStorage.getItem(CHAR2_TRANSFER_KEY) !== expected ||
+        localStorage.getItem(SAVE_KEY) !== (before ? j.previousMain : main) ||
+        localStorage.getItem(CHAR2_CLOUD_META_KEY) !== meta || (key && localStorage.getItem(key) !== mirror)) return "changed";
+    localStorage.removeItem(CHAR2_TRANSFER_KEY);
+    return "saved";
+  } catch { return "storage"; }
+}
+
+/**
+ * Persist one reconciled snapshot. Same-owner changes use the same rollback journal so the outfit,
+ * gameplay and appearance cannot split across a crash. No network work can start between
+ * staging and promotion. The journal reserves quota before touching either save and is cleared after metadata.
+ * @param {any} candidate
+ * @param {{uid: string, owner: string, rev: number}} nextMeta
+ */
+function char2TransferRestore(candidate, nextMeta, options = { protected: false, unconfirmed: false, archiveSource: false }) {
+  if (tabIdle || CL?.transferBlocked || !char2OwnerOk(nextMeta.owner) || nextMeta.owner === "guest" ||
+      nextMeta.uid !== nextMeta.owner || !OUTFITS.some(o => o.id === candidate.outfit) ||
+      ('char2' in candidate && char2StorageJSON(candidate.char2) === null)) return "blocked";
+  const owner = nextMeta.owner, key = CHAR2_MIRROR_PREFIX + owner;
+  let journal = null;
+  try {
+    if (localStorage.getItem(CHAR2_TRANSFER_KEY) !== null) return "pending";
+    const previousMain = localStorage.getItem(SAVE_KEY), previousMeta = localStorage.getItem(CHAR2_CLOUD_META_KEY);
+    const previousMirror = localStorage.getItem(key), found = char2MirrorParse(owner, previousMirror);
+    if (found.state === "unknown" || found.state === "foreign" || (found.state === "ok" && found.m.pending)) return "blocked";
+    const disk = JSON.parse(previousMain || "null");
+    if (disk?.gen > SAVE.gen) return "blocked";
+    const previous = JSON.parse(previousMeta || "null");
+    const previousOwner = previous && !Object.prototype.hasOwnProperty.call(previous, "owner") ? previous.uid || null : previous?.owner || null;
+    if (previousOwner !== (CL?.meta.owner || null)) return "blocked";
+    const switching = previousOwner !== owner;
+    if (switching && found.state === "ok" && found.m.char2 !== null) {
+      const m = found.m, outfit = "outfit" in m ? m.outfit : null;
+      const identical = outfit === candidate.outfit && clCanon(m.char2) === clCanon(candidate.char2);
+      const base = /** @type {any} */ (m.cloudBase);
+      const unchanged = outfit && char2Object(base) && Number.isSafeInteger(base.rev) && base.rev > 0 &&
+        base.mirrorRev === m.rev && base.outfit === outfit && char2StorageJSON(base.char2) !== null &&
+        clCanon(base.char2) === clCanon(m.char2);
+      if (!identical && !unchanged) return "blocked";
+    }
+    const prior = found.state === "ok" ? found.m : { v: 1, owner, rev: 0, char2: null, pending: null };
+    // A pre-mirror save may be the only copy of the previous player's look. Archive it under that
+    // player's own key after reserving the journal, before touching the destination. The archive is
+    // independently valid even if the transfer rolls back.
+    const sourceOwner = previousOwner || "guest", sourceKey = CHAR2_MIRROR_PREFIX + sourceOwner;
+    const sourceBytes = localStorage.getItem(sourceKey);
+    let archive = null;
+    if (switching && char2StorageJSON(save.char2) !== null) {
+      if (!char2OwnerOk(sourceOwner)) return "blocked";
+      const source = char2MirrorParse(sourceOwner, sourceBytes);
+      if (source.state === "none" && options.archiveSource) {
+        archive = JSON.stringify({ v: 1, owner: sourceOwner, rev: 1, char2: save.char2, outfit: save.outfit,
+          pending: null, lastCommittedAtMs: Date.now() });
+      } else if (source.state === "ok" && !source.m.pending && clCanon(source.m.char2) === clCanon(save.char2)) {
+        if (source.m.outfit !== save.outfit) {
+          if (!options.archiveSource) return "blocked";
+          archive = JSON.stringify({ ...source.m, outfit: save.outfit });
+        }
+      } else return "blocked";
+    }
+    const otherMirrors = char2MirrorList().filter(e => e.owner !== owner && e.owner !== "guest");
+    let prune = null;
+    const addingSource = archive && sourceBytes === null && previousOwner ? 1 : 0;
+    const count = otherMirrors.length + addingSource + 1;
+    if ((previousMirror === null || addingSource) && count > CHAR2_MIRROR_CAP) {
+      if (count > CHAR2_MIRROR_CAP + 1) return "full";
+      prune = char2MirrorPrunable(otherMirrors.filter(e => e.owner !== previousOwner), owner);
+      if (!prune) return "full";
+    }
+    const receipt = { owner, rev: prior.rev + 1, id: char2MirrorUuid() };
+    if (!char2ReceiptOk(receipt)) return "blocked";
+    const gen = Math.min(Number.MAX_SAFE_INTEGER, (SAVE.gen || 0) + 1);
+    const main = JSON.stringify({ ...candidate, gen, char2Receipt: receipt });
+    const stagedMirror = JSON.stringify({ ...prior, pending: { id: receipt.id, base: prior.rev, rev: receipt.rev,
+      char2: candidate.char2 ?? null, beforeOutfit: switching ? ('outfit' in prior ? prior.outfit : undefined) : save.outfit, outfit: candidate.outfit } });
+    const promoted = { ...prior, rev: receipt.rev, char2: candidate.char2 ?? null, outfit: candidate.outfit,
+      pending: null, transferId: receipt.id, lastCommittedAtMs: Date.now() };
+    const promotedMirror = JSON.stringify(promoted);
+    const pendingPair = /** @type {any} */ (nextMeta).pendingPair;
+    if (pendingPair) Object.assign(pendingPair, { gen, id: receipt.id });
+    const meta = JSON.stringify(nextMeta);
+    journal = JSON.stringify({ v: 1, receipt, protected: options.protected, unconfirmed: options.unconfirmed, previousMain, previousMirror, previousMeta,
+      nextMain: main, nextMeta: meta, stagedMirror, promotedMirror });
+    const pinned = (mainBytes, mirrorBytes) => !tabIdle && localStorage.getItem(CHAR2_TRANSFER_KEY) === journal &&
+      localStorage.getItem(SAVE_KEY) === mainBytes && localStorage.getItem(key) === mirrorBytes &&
+      localStorage.getItem(CHAR2_CLOUD_META_KEY) === previousMeta;
+    localStorage.setItem(CHAR2_TRANSFER_KEY, journal);
+    if (!pinned(previousMain, previousMirror)) return "pending";
+    if (archive) {
+      if (localStorage.getItem(sourceKey) !== sourceBytes) return "pending";
+      localStorage.setItem(sourceKey, archive);
+      if (!pinned(previousMain, previousMirror)) return "pending";
+    }
+    localStorage.setItem(key, stagedMirror);
+    if (!pinned(previousMain, stagedMirror)) return "pending";
+    localStorage.setItem(SAVE_KEY, main);
+    if (!pinned(main, stagedMirror)) return "pending";
+    localStorage.setItem(key, promotedMirror);
+    if (!char2TransferRecover(journal)) return "pending";
+    SAVE.gen = save.gen = gen;
+    SAVE.liteUntil = 0;
+    if (!tabIdle && prune && char2MirrorPrunable([prune], owner)) try { localStorage.removeItem(prune.key); } catch {}
+    return "saved";
+  } catch {
+    try {
+      const stored = localStorage.getItem(CHAR2_TRANSFER_KEY);
+      if (stored === null) return "storage";
+      return journal !== null && stored === journal && char2TransferRecover(journal) ? "storage" : "pending";
+    } catch {
+      return "pending";
+    }
+  }
+}
+
 function char2MirrorUuid() {
   try { if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID(); } catch {}
   return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
@@ -559,7 +811,7 @@ function char2MirrorUuid() {
 // committed appearance stays
 /** @param {unknown} appearance */
 function commitChar2Appearance(appearance) {
-  if (tabIdle || CL?.applying) return "blocked";
+  if (tabIdle || CL?.applying || CL?.transferBlocked) return "blocked";
   const owner = char2MirrorOwner();
   if (!owner) return "blocked";
   let diskRaw;
@@ -581,12 +833,13 @@ function commitChar2Appearance(appearance) {
   const had = found.state === "ok";
   // the appearance committed before this one; with no mirror yet, the one the save holds (or none)
   const prior = found.state === "ok" ? { ...found.m, pending: null } :
-    { v: 1, owner, rev: 0, char2: char2StorageJSON(save.char2) === null ? null : save.char2, pending: null };
+    { v: 1, owner, rev: 0, char2: char2StorageJSON(save.char2) === null ? null : save.char2, pending: null, cloudBase: undefined };
   let prune = null;
   if (!had && owner !== "guest") {
     char2MirrorTrim(owner);
     const others = char2MirrorList().filter(e => e.owner !== owner && e.owner !== "guest");
-    if (others.length >= CHAR2_MIRROR_CAP) {
+    if (others.length > CHAR2_MIRROR_CAP) return "full";
+    if (others.length === CHAR2_MIRROR_CAP) {
       prune = char2MirrorPrunable(others, owner);
       if (!prune) return "full";
     }
@@ -604,7 +857,8 @@ function commitChar2Appearance(appearance) {
   if (!saveWriteFull({ ...candidate, char2Receipt: receipt })) { unstage(); return "storage"; }
   // 3. promote
   try {
-    localStorage.setItem(key, JSON.stringify({ v: 1, owner, rev, char2: candidate.char2, pending: null, lastCommittedAtMs: Date.now() }));
+    localStorage.setItem(key, JSON.stringify({ v: 1, owner, rev, char2: candidate.char2, pending: null,
+      lastCommittedAtMs: Date.now(), cloudBase: prior.cloudBase, outfit: "outfit" in prior ? candidate.outfit : undefined }));
   } catch {
     // Restore the previous appearance and generation while retaining the latest progress and ghost laps.
     // If rollback also fails, keep the generation of the candidate still on disk so another Apply can retry.
@@ -617,7 +871,7 @@ function commitChar2Appearance(appearance) {
   Object.assign(save, { char2: candidate.char2, char2Receipt: receipt });
   SAVE.ok = true;
   // make room only after the new mirror is committed, and only if the one picked may still go
-  if (prune && char2MirrorPrunable([prune], owner)) try { localStorage.removeItem(prune.key); } catch {}
+  if (!tabIdle && prune && char2MirrorPrunable([prune], owner)) try { localStorage.removeItem(prune.key); } catch {}
   return "saved";
 }
 
@@ -626,6 +880,7 @@ function commitChar2Appearance(appearance) {
 // main save comes back. Gameplay progress and ghost laps stay as the main save has them. Only memory changes here:
 // the next save writes it. Returns what it did (for the tests)
 function char2MirrorRecover() {
+  if (char2TransferBlocked || CL?.transferBlocked) return "none";
   const owner = char2MirrorOwner();
   if (!owner) return "none";
   let found;
@@ -649,7 +904,10 @@ function char2MirrorRecover() {
 }
 
 const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gifted:/** @type {number[]} */ ([]),traits:traitsClean(null),aspire:{v:1,claimed:{}},wants:wantsClean(null),home:{v:1,wall:"plaster",floor:"oak",items:[]},homeWait:{snack:0,play:0},work:workClean(null),v:2,outfit:"palms",nick:"",cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",armed:false,flash:true,violence:1,mods:{},rel:{},skills:skillsClean(null),photoDay:photoDayClean(null),needs:Object.assign({v:1},NEEDS_START)};
+const initialProgress=JSON.stringify(save);
+function clNewProgress(){return JSON.parse(initialProgress)}
 let loadedV=0;
+const char2TransferBlocked = !char2TransferRecover();
 // Keep the original save for the legacy cloud fingerprint, even if a checkpoint rewrites the disk before reconciliation.
 let saveRaw=/** @type {string|null} */ (null);
 // the needs as a save holds them: version 1, each a whole number from 0 to 100. Anything but a plain object of this
@@ -759,8 +1017,14 @@ if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 // saveWrite for what it tries)
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
-function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
+function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying||CL.transferBlocked)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWrite();SAVE.ok=r>0;
+  // Keep the disk comparison valid through a second restart before the server answers.
+  // Never advance it across earned progress, or when this disk was already ahead of the last backup.
+  if(r&&CL?.st==="connecting"&&CL.meta?.diskGen>0&&CL.meta.diskGen===SAVE.bootGen&&
+      SAVE.bootProg&&SAVE.bootProg===clProg(save)){
+    CL.meta.diskGen=SAVE.gen;clSaveMeta();
+  }
   if(typeof toast==="function"){
     if(!r&&!saveWarned){saveWarned=true;toast("PROGRESS NOT SAVED","This browser isn't letting the game store your progress","bad")}
     if(r===1&&!SAVE.liteWarned){SAVE.liteWarned=true;toast("GHOST LAPS NOT SAVED","Storage is full: your progress is saved, but not your time trial ghost laps","bad")}}
@@ -807,7 +1071,7 @@ function saveWriteFull(snapshot=save, fixedGen=null){
 function persistFull(){
   if(tabIdle)return 0;
   if(typeof needsCommit==="function")needsCommit();
-  if(CL&&CL.applying)return 0;
+  if(CL&&(CL.applying||CL.transferBlocked))return 0;
   if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWriteFull(save);
   if(!r)return 0;

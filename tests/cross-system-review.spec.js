@@ -29,7 +29,7 @@ test("post-restore backup sends daily claims merged locally that the account lac
   const adapter = { put: async (_, doc) => { sent.push(JSON.parse(doc.save)); return { ok: true, rev: 4 }; } };
   const g = { save: { ...cloud, gift: { ...cloud.gift, ids: [0, 1] } }, SAVE: { gen: 1 },
     CL: { user: { uid: "fixture" }, meta: { rev: 3, rehash: true } }, tabIdle: false,
-    clAdapter: () => adapter, clPayload: v => v, clProg: () => "same",
+    TextEncoder, clPin: () => () => true, clVersion: () => "3@fixture", clAdapter: () => adapter, clPayload: v => v, clProg: () => "same",
     needsKey: () => "", clSummary: () => ({}), clSaveMeta() {}, clRender() {}, clSet() {}, clOwn() {},
     clForUser: (_, f) => f(), clConnect() {}, addEventListener() {}, document: {addEventListener() {}}, setInterval() {} };
   await vm.runInNewContext(screens("function clCanon(", "// (the save's number") +

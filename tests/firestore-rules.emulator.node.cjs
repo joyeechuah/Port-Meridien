@@ -89,11 +89,12 @@ async function deleteDoc(docPath, who) {
   return fetch(`${DOC_BASE}/${docPath}`, { method: "DELETE", headers: authHeader(who) });
 }
 
-async function writeDoc(docPath, data, who, { serverAt = true } = {}) {
+async function writeDoc(docPath, data, who, { serverAt = true, partial = false } = {}) {
   const name = `projects/${PROJECT_ID}/databases/(default)/documents/${docPath}`;
   const write = {
     update: { name, fields: makeDocFields(data) },
   };
+  if (partial) write.updateMask = { fieldPaths: Object.keys(data) };
   if (serverAt) {
     write.updateTransforms = [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }];
   }
@@ -231,4 +232,78 @@ test("opaque char2 round-trips only inside the owner save string at sequential r
   const { fields } = await backup.json();
   assert.equal(fields.rev.integerValue, "2");
   assert.equal(fields.save.stringValue, save);
+});
+
+test("protected saves resist old whole and partial writers and remain owner deletable", async () => {
+  const key = "saves/u1";
+  const legacy = validPayload(1);
+  const appearance = { ...JSON.parse(legacy.save), outfit: "stripe", char2: { v: 7, label: "🌊" } };
+  const save = JSON.stringify(appearance);
+  const guarded = rev => validPayload(rev, { save, char2Guard: 1, char2WriterRev: rev });
+  assert.equal((await writeDoc(key, legacy, u1)).status, 200);
+  assert.equal((await writeDoc(key, guarded(2), u1)).status, 200);
+  const secondDevice = { ...u1 };
+  const before = (await (await getDoc(key, secondDevice)).json()).fields;
+  const rev = Number(before.rev.integerValue) + 1;
+  for (const old of [validPayload(rev), validPayload(rev, { save })]) {
+    for (const partial of [false, true]) {
+      assert.equal((await writeDoc(key, old, secondDevice, { partial })).status, 403);
+      assert.deepEqual((await (await getDoc(key, u1)).json()).fields, before);
+    }
+  }
+  for (const change of [{ char2Guard: 2 }, { char2WriterRev: 2 }, { char2WriterRev: "3" }]) {
+    assert.equal((await writeDoc(key, { ...guarded(rev), ...change }, u1)).status, 403);
+  }
+  for (const actor of [u1Anon, u2, null]) {
+    assert.equal((await writeDoc(key, guarded(rev), actor)).status, 403);
+    assert.equal((await getDoc(key, actor)).status, 403);
+    assert.equal((await deleteDoc(key, actor)).status, 403);
+  }
+  assert.equal((await writeDoc(key, guarded(rev), u1)).status, 200);
+  assert.equal((await deleteDoc(key, u1)).status, 200);
+});
+
+test("protected creation requires both fields and the exclusive UTF-8 cap", async () => {
+  const put = async extra => (await writeDoc("saves/u1", validPayload(1, extra), u1)).status;
+  assert.equal(await put({ char2Guard: 1 }), 403);
+  assert.equal(await put({ char2WriterRev: 1 }), 403);
+  const proof = { char2Guard: 1, char2WriterRev: 1 };
+  const save = "🌊".repeat(224999) + "abc";
+  assert.equal(Buffer.byteLength(save), 899999);
+  assert.equal(await put({ ...proof, save: save + "d" }), 403);
+  assert.equal(await put({ ...proof, save }), 200);
+});
+
+test("the game transaction checks the observed timestamp even on delete and recreation at revision one", async () => {
+  const firebase = require("firebase/compat/app");
+  require("firebase/compat/firestore");
+  const app = firebase.initializeApp({ projectId: PROJECT_ID }, "step2");
+  const db = app.firestore();
+  const [host, port] = EMULATOR_HOST.split(":");
+  db.useEmulator(host, Number(port), { mockUserToken: { sub: "u1", firebase: { sign_in_provider: "google.com" } } });
+  try {
+    const js = fs.readFileSync(path.join(ROOT, "js/screens.js"), "utf8");
+    const code = js.slice(js.indexOf("function clVersion("), js.indexOf("function clAdapter("));
+    const { clVersion, clTransaction } = new Function("window", code + "\nreturn { clVersion, clTransaction };")({ firebase });
+    const ref = db.doc("saves/u1");
+    const data = validPayload(1, { save: JSON.stringify({ cr: 120000, owned: ["golf"], outfit: "stripe", char2: { v: 7 } }) });
+    delete data.rev;
+    const put = (version, current = true) => clTransaction(db, ref, data, version, true, () => current);
+    assert.equal((await put(clVersion(null))).ok, true);
+    const first = (await ref.get()).data();
+    assert.equal(first.char2WriterRev, 1);
+    assert.equal((await put(clVersion(null))).ok, false);
+    await ref.delete();
+    assert.equal((await put(clVersion(first))).doc, null);
+    await put(clVersion(null));
+    const conflict = await put(clVersion(first));
+    assert.equal(conflict.ok, false);
+    assert.equal(conflict.doc.rev, 1);
+    assert.equal((await put(clVersion(conflict.doc), false)).ok, false);
+    assert.equal((await put(clVersion(conflict.doc))).rev, 2);
+    assert.equal((await ref.get()).data().char2WriterRev, 2);
+  } finally {
+    await db.terminate();
+    await app.delete();
+  }
 });

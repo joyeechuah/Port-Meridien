@@ -423,7 +423,10 @@ test.describe("Model Detail critical save-safety & ghost preservation", () => {
     await remoteCool(25);
     await game.eval(() => {
       window.__mockCloud.gatePut = new Promise((res) => { window.__releasePut = res; });
-      window.__inFlightPromise = __T.clUpload(1);
+      // Send against the last observed version. The newer account revision must collide inside put.
+      const before = window.__mockCloud.puts;
+      window.__inFlightPromise = __T.clUpload(__T.CL.observed.rev);
+      if (window.__mockCloud.puts !== before + 1) throw Error("Expected a backup in flight");
     });
     await page.click("#pModels");
     await page.click('#mdOpts .mdOpt[data-mode="vehicles"]');

@@ -9,7 +9,7 @@ test("cloud metadata scrubs cached profiles before any network access", () => {
   const ctx = vm.createContext({ CLOUD_KEY: "cloud", localStorage: {
     getItem: () => stored, setItem: (_, value) => { stored = value; }
   } });
-  vm.runInContext(block("function clLoadMeta()", "CL={meta:") + "clLoadMeta()", ctx);
+  vm.runInContext(block("function clLoadMeta(", "CL={meta:") + "clLoadMeta()", ctx);
   expect(JSON.parse(stored)).toMatchObject({ uid: "old", owner: "old", rev: 3, name: "", email: "", ownerName: "" });
 });
 
