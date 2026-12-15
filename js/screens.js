@@ -1730,7 +1730,9 @@ function clReconcile(doc,choice={}){
   const L=clProg(save),C=clProg(cloud),rev=doc.rev||0;
   // A server read can also acknowledge a write whose response was lost. Do not acknowledge later edits.
   if(CL.sent&&CL.sent.uid===CL.user.uid&&CL.sent.rev===rev&&CL.sent.save===doc.save){
-    CL.meta.rev=rev;CL.meta.prog=C;CL.sent=null;
+    // The read confirms this revision's server time too. Keeping the previous version would
+    // turn local edits made during the upload into a false conflict with our own write.
+    CL.meta.rev=rev;CL.meta.version=clVersion(doc);CL.meta.prog=C;CL.sent=null;
   }
   // A reused revision is a remote change too. Immediately after acknowledgement the server
   // timestamp may not be available yet, so check the gameplay we just sent in that case.

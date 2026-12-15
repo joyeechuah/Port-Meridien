@@ -97,6 +97,32 @@ test("a lost acknowledgement is recovered by a matching server read without a se
   expect(JSON.parse(s.values.get(key)).cloudBase).toMatchObject({ rev: 1, protected: true, char2: local });
 });
 
+test("a matching read after an in-flight edit backs up the later progress against the acknowledged version", async () => {
+  const s = session();
+  s.values.delete(key);
+  s.run("delete save.char2;saveWriteFull()");
+  const first = s.run("clReconcile(null)");
+  s.finish({ ok: true, rev: 1, doc: { ...s.calls[0].data, rev: 1, at: 100 } });
+  await first;
+  const second = s.run("save.cr+=100;saveWriteFull();clUpload(1)");
+  const sent = { ...s.calls[1].data, rev: 2, at: 200 };
+  s.run("save.cr+=5000;saveWriteFull()");
+  s.finish({ ok: true, rev: 2, doc: sent });
+  await second;
+  expect(s.run("CL.mustRead")).toBe(true);
+  expect(s.run("CL.meta.rev")).toBe(1);
+  s.ctx.ad.get = async () => sent;
+  s.ctx.ad.put = async (uid, data, rev, expected) => {
+    s.calls.push({ uid, data, rev, expected });
+    return { ok: true, rev: 3, doc: { ...data, rev: 3, at: 300 } };
+  };
+  await s.run("clReadAccount()");
+  expect(s.calls).toHaveLength(3);
+  expect(s.calls[2]).toMatchObject({ uid: "u1", rev: 2, expected: "2@200" });
+  expect(JSON.parse(s.calls[2].data.save).cr).toBe(JSON.parse(sent.save).cr + 5000);
+  expect(s.ctx.status).toBe("synced");
+});
+
 test("a second restart after an unchanged startup checkpoint still restores newer account progress", () => {
   const s = session(true);
   s.run('CL.meta.diskGen=SAVE.gen;CL.meta.rev=5;CL.meta.prog="other";SAVE.bootGen=SAVE.gen;SAVE.bootProg=clProg(save);CL.st="connecting";clSaveMeta()');
