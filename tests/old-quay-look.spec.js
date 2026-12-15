@@ -64,7 +64,8 @@ test("planters, walls and street furniture clear lanes, zebras, walking lines an
   expect(report.hits).toEqual([]);
 });
 
-// Same driver height and field of view as the measured Classic Dash run.
+// Use the driving camera's focus for shadows and let the six-frame scenery
+// cull run at each stop. Otherwise a parked car can leave the garage visible.
 test("Old Quay street batches stay below the Classic draw ceiling @webgl", async ({ game, page }) => {
   await page.setViewportSize({ width: 960, height: 540 });
   await game.open({ path: "/index.html?scale=1" });
@@ -72,15 +73,24 @@ test("Old Quay street batches stay below the Classic draw ceiling @webgl", async
   await game.park(620, 38);
   const calls = await game.eval(() => {
     const { renderer: r, camera, scene } = __T;
-    pc.G.visible = false;
-    for (const t of TRAFFIC) t.c.G.visible = false;
     const route = EVENTS.find(e => e.id === "oldtown").route;
+    save.todMode = 2;
+    save.tod = 13;
+    skyClock = 5;
+    applyDayNight();
     camera.fov = 68;
     camera.updateProjectionMatrix();
+    pc.G.visible = false;
+    for (const t of TRAFFIC) t.c.G.visible = false;
+    for (const ped of PEDS) ped.m.G.visible = false;
     return [0, .23, .49, .66, .87].map(k => {
       const { x, z, dx, dz } = edgePos(route, route.len*k);
-      camera.position.set(x, surfH(x,z)+1.55, z);
-      camera.lookAt(x+dx*20, camera.position.y, z+dz*20);
+      const y = surfH(x, z);
+      Object.assign(P, { x, y, z });
+      pc.G.position.set(x, y, z);
+      camera.position.set(x, y+1.55, z);
+      camera.lookAt(x+dx*20, y+1.55, z+dz*20);
+      for (let i = 0; i < 6; i++) updateVegetation(0);
       syncRenderView();
       r.info.autoReset = false;
       r.info.reset();
@@ -90,5 +100,6 @@ test("Old Quay street batches stay below the Classic draw ceiling @webgl", async
     });
   });
   expect(Math.min(...calls)).toBeGreaterThan(0);
-  expect(Math.max(...calls)).toBeLessThanOrEqual(419);
+  // 13357b1 peaked at 347 calls at these stops. Keep the 10% limit.
+  expect(Math.max(...calls)).toBeLessThanOrEqual(381);
 });

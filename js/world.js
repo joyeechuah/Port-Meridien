@@ -1032,7 +1032,8 @@ function dressQuay(box){
     }
     solid(x,26.4,1.12,.5);
   }
-  kiosk(735,meshH(735,26.6),26.6,"FIORI");
+  // The north verge pinches against the warehouse. Use the wide southern verge outside the forecourt.
+  kiosk(741,meshH(741,46),46,"FIORI");
   // Gallery cornice, twin tiled ranges and stone piers over the existing display mullions.
   const gy=meshH(DEALER.x,DEALER.z);
   box(722,gy+10.97,84,40.36,.38,40.36,stone);
