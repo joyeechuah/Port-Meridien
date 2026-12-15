@@ -848,7 +848,7 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 // what was built, for the map, the tests and anything that later needs to know where the town's places are
 // (benches: where you can sit, round the fountain; kitchen: the market stall that serves a meal, and the spot in the
 // aisle in front of it where you ask for one. Both are for js/life.js's needs)
-const QUAY={floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
+const QUAY={kit:[],pools:[],floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
   gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null};
 // The square keeps the same six walkable slabs. World-space UVs line the joints up
 // through the differently coloured borders. The 8 m repeat is local to this square.
@@ -892,6 +892,172 @@ async function harbourSquareModel(fallback){
   scene.add(root);scene.remove(fallback);
   for(const mesh of fallback.children)mesh.geometry.dispose();  // materials belong to the town
   MODELS.files.get(url).state="ready";
+}
+
+// One atlas and one draw for all painted boards. Each row has a gold keyline.
+function quayBoards(boards){
+  const canvas=document.createElement("canvas"),labels=[...new Set(boards.map(b=>b.label))];
+  canvas.width=512;canvas.height=128*labels.length;
+  const ctx=canvas.getContext("2d");
+  labels.forEach((label,i)=>{
+    const y=i*128;
+    ctx.fillStyle=i%3===1?"#93432f":"#12494b";ctx.fillRect(0,y,512,128);
+    ctx.strokeStyle="#f5c578";ctx.lineWidth=5;ctx.strokeRect(9,y+9,494,110);
+    ctx.fillStyle="#fff2cd";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="bold "+(label.length>16?42:60)+"px Georgia,serif";ctx.fillText(label,256,y+66,464);
+  });
+  const faces=boards.map(({label,x,y,z,w,a})=>{
+    const g=new THREE.PlaneGeometry(w,w/4),uv=g.attributes.uv;
+    for(let i=0;i<4;i++)uv.setY(i,1-(labels.indexOf(label)+1-uv.getY(i))/labels.length);
+    return {g,m:mat(x,y,z,a),c:0xffffff};
+  });
+  const map=new THREE.CanvasTexture(canvas);map.encoding=THREE.sRGBEncoding;map.anisotropy=4;
+  const signs=new THREE.Mesh(merge(faces),new THREE.MeshBasicMaterial({map}));
+  signs.name="QuayBoards";scene.add(signs);
+  for(const f of faces)f.g.dispose();
+}
+
+// Street furniture uses its own fixed plots. Never consume the terrace or planting RNG.
+function dressQuay(box){
+  const boards=[],stone=0xe3cfa9,teal=0x205658,iron=0x283838,wood=0x915737,tile=0xb55938;
+  const board=(label,x,y,z,w,a=0)=>boards.push({label,x,y,z,w,a});
+  const solid=(x,z,hx,hz)=>QUAY.kit.push(addBox(x,z,hx,hz,0));
+  const glow=(x,y,z,w,h,d)=>tileOf(x,z).win.push({g:GEO.box,m:mat(x,y,z,0,w,h,d),c:0x36565b});
+  const tree=(x,y,z,s,orchard=false)=>{
+    const r=orchard ? .2 : .41*s;
+    if(!orchard){
+      box(x,y+.24,z,2*r,.5,2*r,tile);
+      box(x,y+.51,z,2*r+.08,.11,2*r+.08,stone);
+      box(x,y+.58,z,2*r-.1,.06,2*r-.1,0x525e32);
+    }
+    box(x,y+1.6,z,.22*s,3.2,.22*s,wood);
+    for(let i=0;i<3;i++){
+      const a=i*TAU/3+x;
+      box(x+.55*s*Math.sin(a),y+3.6+i*.38,z+.55*s*Math.cos(a),1.35*s,1.23*s,1.35*s,
+        [0x416339,0x607c3a,0x82964a][i],a,VGEO.crownFar);
+    }
+    solid(x,z,r+.04,r+.04);
+  };
+  const bench=(x,y,z,side)=>{
+    for(const k of [-1,1])box(x+.78*k,y+.22,z,.13,.44,.5,iron);
+    box(x,y+.46,z,2,.11,.56,wood);
+    for(const h of [.69,.86])box(x,y+h,z+side*.24,2,.14,.08,wood);
+    for(const k of [-1,1])box(x+.78*k,y+.68,z+side*.24,.07,.5,.07,iron);
+    solid(x,z,1,.29);
+  };
+  const kiosk=(x,y,z,label)=>{
+    box(x,y+.6,z,3,1.2,2,teal);box(x,y+1.19,z,3.3,.13,2.26,stone);
+    glow(x,y+1.99,z,2.88,1.49,1.9);
+    for(const dx of [-1.45,0,1.45])for(const dz of [-.96,.96])box(x+dx,y+2,z+dz,.12,1.6,.12,teal);
+    box(x,y+2.97,z,3.5,.64,2.42,teal);box(x,y+3.3,z,2.75,.8,3.8,tile,Math.PI/2,ROOF_GEO);
+    // (the roof shape is open underneath: from below, a soffit closes it)
+    box(x,y+3.31,z,3.8,.03,2.75,0x6e3a28);
+    for(const f of [-1,1]){
+      board(label,x,y+2.96,z+f*1.22,2.45,f<0?Math.PI:0);
+      for(let k=-2;k<=2;k++)box(x+k*.5,y+1.36,z+f*1.08,.36,.19,.18,k%2?0xda7143:0xf2ba51);
+    }
+    solid(x,z,1.65,1.14);
+    QUAY.pools.push({x,z,r:5});
+  };
+  // Interrupted orchard walls leave every approach and the highway run-out open.
+  for(const side of [-1,1]){
+    const wall=(x,z,alongX)=>{
+      const y=meshH(x,z),w=alongX?18:.66,d=alongX?.66:18;
+      box(x,y+.36,z,w,1.14,d,0xc4ad87);box(x,y+.95,z,w+.1,.16,d+.1,stone);
+      solid(x,z,w/2+.05,d/2+.05);
+      for(const k of [-6,1,6]){
+        const tx=x+(alongX?k:side*3),tz=z+(alongX?side*3:k);
+        tree(tx,meshH(tx,tz),tz,1.16+rnd(tx,tz)*.52,true);
+      }
+    };
+    for(const x of [579,600,643,666,711,736])wall(x,side<0?-132:202,true);
+    for(const z of [-99,-78,-50,-29,0,72,94,121,144,168])wall(side<0?548:772,z,false);
+    const x=side<0?535:782,mid=side<0?40:33;
+    for(const f of [-1,1]){
+      const z=mid+f*13,y=meshH(x,z);
+      box(x,y+1.86,z,1.35,4,1.35,stone);box(x,y+.48,z,1.64,1,1.64,0xb09173);
+      box(x,y+3.9,z,1.64,.28,1.64,tile);glow(x,y+4.43,z,.52,.8,.52);
+      box(x,y+4.87,z,.75,.13,.75,iron);solid(x,z,.82,.82);
+      palm(x+side*2,z+f*8.6,meshH(x+side*2,z+f*8.6),1.15);
+      QUAY.kit.push({x:x+side*2,z:z+f*8.6,hx:.52,hz:.52});
+      // (the board and its plinth end 8 cm short of the pier's base, so the pier never cuts off a letter)
+      const bz=z+f*4.35;
+      box(x,y+2.26,bz,.38,1.76,6.8,teal);box(x,y+.68,bz,.78,1.48,6.8,stone);
+      board("Port Meridien · Old Quay",x+side*.2,y+2.26,bz,6.65,side*Math.PI/2);
+      board("Port Meridien · Old Quay",x-side*.2,y+2.26,bz,6.65,-side*Math.PI/2);
+      solid(x,bz,.39,3.4);
+    }
+  }
+  // The walk line is 6.3 m from the centre. Use the back of the 2.8 m footway.
+  for(const e of EDGES){
+    if(e.type!=="town"||e.a.x<560||e.b.x>761||e.a.z<33||e.a.z>41||e.b.z<33||e.b.z>41)continue;
+    for(const f of [-1,1])for(const s of [19,25,40,46]){
+      if(s>e.len-16)continue;
+      const p=edgePos(e,s),x=p.x,z=p.z+f*7.59,y=surfH(x,z);
+      if(galleryWayIn(x,z)||Math.abs(x-655)<4)continue;
+      if(s===25)bench(x,y,z,f);
+      else if(s===46){
+        box(x,y+.46,z,.52,.92,.52,teal);box(x,y+.96,z,.6,.1,.6,iron);solid(x,z,.3,.3);
+      }else tree(x,y,z,.88);
+    }
+  }
+  for(const x of [620,690])for(const z of [-120,190])for(const f of [-1,1]){
+    const bx=x+f*13,bz=z+(z<0?7.6:-7.6),y=surfH(bx,bz);
+    box(bx,y+.44,bz,.23,.88,.23,iron);box(bx,y+.74,bz,.26,.1,.26,stone);solid(bx,bz,.13,.13);
+  }
+  // Port workshops and the harbour turn.
+  for(let i=0;i<4;i++)board(["SAIL LOFT","TIDE WORKS","BLUE KEEL","DOCK NINE"][i],728,meshH(725,-97+i*36)+3,-83+i*36+.24,5);
+  // (centred in the bay between the pilasters at x=739 and 746, so none cuts through the lettering)
+  board("HARBOUR →",742.5,meshH(725,11)+3,25.24,5.6);
+  // The square's centre and its east-west walking line at z=115.5 stay clear.
+  const py=meshH(655,135.5)+.08;
+  for(const f of [-1,1]){
+    const x=655+f*14;
+    for(const z of [100,112,124,146,155,171])tree(x,py,z,1.58);
+    for(const z of [105,151])bench(x,py,z,f);
+    for(const z of [129,141]){
+      const lx=655+f*6;
+      box(lx,py+.35,z,.54,.7,.54,teal);box(lx,py+2,z,.17,3.6,.17,iron);
+      box(lx,py+3.82,z,.62,.14,.62,teal);glow(lx,py+4.27,z,.47,.8,.47);
+      box(lx,py+4.72,z,.72,.14,.72,teal);box(lx,py+4.97,z,.7,.38,.7,teal,0,PARASOL_GEO);
+      solid(lx,z,.27,.27);QUAY.pools.push({x:lx,z,r:7});
+    }
+  }
+  kiosk(635,py,120,"GAZETTE");
+  kiosk(675,py,151,"CITRUS");
+  // Frame the avenue lawn without touching the Hall.
+  kiosk(646,meshH(646,50),50,"SEA SALT");
+  for(const x of [637,655,672])tree(x,meshH(x,51),51,1.5);
+  // Tables along the sail loft wall, outside the walking line.
+  for(const x of [706,712,718]){
+    const y=meshH(x,26.4);
+    box(x,y+.76,26.4,1,.09,1,stone,0,DRUM_GEO);box(x,y+.36,26.4,.15,.72,.15,iron);
+    for(const dx of [-.88,.88]){
+      box(x+dx,y+.45,26.4,.46,.1,.46,wood);box(x+dx,y+.21,26.4,.15,.42,.15,iron);
+    }
+    solid(x,26.4,1.12,.5);
+  }
+  // The north verge pinches against the warehouse. Use the wide southern verge outside the forecourt.
+  kiosk(741,meshH(741,46),46,"FIORI");
+  // Gallery cornice, twin tiled ranges and stone piers over the existing display mullions.
+  const gy=meshH(DEALER.x,DEALER.z);
+  box(722,gy+10.97,84,40.36,.38,40.36,stone);
+  for(const x of [712,732]){
+    box(x,gy+11.16,84,20,3.4,40,tile,0,ROOF_GEO);
+    box(x,gy+14.56,84,.32,.24,40,0x873e2b);
+  }
+  for(const dx of [-15,-10,-5,5,10,15]){
+    // (the shaft stands 4 cm proud of the old display mullions, and shaft and cap stop under the sign's foot)
+    box(722+dx,gy+3.63,63.78,.58,6.94,.4,stone);
+    box(722+dx,gy+7.28,63.72,1.16,.52,.54,stone);
+  }
+  for(const f of [-1,1]){
+    const x=722+f*19;
+    box(x,gy+5.6,63.94,1.35,10.7,.26,stone);
+    palm(722+f*24,53,meshH(722+f*24,53),.85);
+    QUAY.kit.push({x:722+f*24,z:53,hx:.39,hz:.39});
+  }
+  quayBoards(boards);
 }
 
 function buildOldQuay(){
@@ -975,7 +1141,15 @@ function buildOldQuay(){
   // a house: walls with windows and a shopfront (the town's facade picture, tinted) and a varied harbour roofline
   // roof 0 is recessed behind a stepped parapet; 1 has its ridge along x, 2 along z.
   const house=(cx,cz,w,d,fl,col,roof,street,inner,ends=[])=>{
+    // A pair of raised corner loggias overlooking the west gate.
+    const corner=cx<580&&ends.includes("w")&&cz>20&&cz<60;
+    if(corner)fl=4;
     const h=fl*3.2+.5,y=meshH(cx,cz),top=y+h-.5;
+    if(corner){
+      for(const dx of [-2,2])for(const dz of [-2,2])box(cx+dx,top+1.8,cz+dz,.42,4.2,.42,TRIM);
+      box(cx,top+3.9,cz,5.25,.32,5.25,STONE);
+      box(cx,top+4.06,cz,5.6,1.26,5.6,0xb35d37,0,ROOF_GEO);box(cx,top+4.07,cz,5.6,.03,5.6,0x6e3a28);
+    }
     tileOf(cx,cz).town.push({g:townBlockGeo(w,h,d),m:mat(cx,y+h/2-.5,cz),c:col});
     if(!roof){
       // stepped Mediterranean parapet wall around a recessed terracotta/stone terrace deck
@@ -986,7 +1160,7 @@ function buildOldQuay(){
       box(cx-w/2+.16,top+.7,cz,.4,.1,d-.4,STONE);box(cx+w/2-.16,top+.7,cz,.4,.1,d-.4,STONE);
     }else{
       const ax=roof===1,span=ax?d:w,len=ax?w:d,rc=TILE_C[Math.floor(R(5)*TILE_C.length)];
-      const pitch=.23+((Math.floor(cx+cz)&3)*.024),rh=span*pitch;
+      const pitch=.18+((Math.floor(cx+cz)&3)*.055),rh=span*pitch;
       // projecting stone eaves cornice & dark timber soffit band under the pitched terracotta roof
       box(cx,top+.06,cz,w+.54,.14,d+.54,WOOD);box(cx,top+.16,cz,w+.66,.12,d+.66,TRIM);
       box(cx,top+.22,cz,span+.76,rh,len+.76,rc,ax?Math.PI/2:0,ROOF_GEO);
@@ -1295,10 +1469,15 @@ function buildOldQuay(){
       for(let i=0;i<n;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,hz=Math.hypot(dx,dz),L=Math.hypot(hz,dy),mx2=(a.x+b.x)/2,mz2=(a.z+b.z)/2;
         tileOf(mx2,mz2).solid.push({g:GEO.box,m:mat(mx2,(a.y+b.y)/2,mz2,Math.atan2(dx,dz),.035,.035,L,-Math.atan2(dy,hz)),c:0x2a2a2a});
         if(i)tileOf(a.x,a.z).glow.push({g:GEO.box,m:mat(a.x,a.y-.1,a.z,0,.15,.19,.15),c:0xffffff})}
+      // Sailcloth pennants on the market cross street.
+      if(nx&&s<0&&p0.x<620)for(let i=2;i<n-1;i+=2){
+        const p=pts[i];box(p.x,p.y-.38,p.z,.64,-.68,.06,[0xbd4931,0x236865,0xf4c05b][i%3],0,PARASOL_GEO);
+      }
       for(const p of[p0,p1])tileOf(p.x,p.z).solid.push({g:GEO.box,m:mat(p.x,p.y,p.z,0,.09,.09,.09),c:IRON});
       // (for the tests: where each string runs, and its lowest bulb's height over the road beneath it)
       const m=pts[n>>1];QUAY.lights.push({x0:p0.x,z0:p0.z,x1:p1.x,z1:p1.z,low:m.y-.2-meshH(m.x,m.z)});
     }}}
+  dressQuay(box);
   return civic;
 }
 // The Market Kitchen, dressed onto an ordinary market stall: its counter, posts, awning and collider are the stall's
@@ -1342,7 +1521,10 @@ function buildScenery(){
       if(e.type==="town"){
         // (none in the Auto Gallery's way in: one stood in line with its entrance, and a car turning in from the road
         // stopped dead on it)
-        const o=e.half+2.0;const lx=p.x+rx*o*sgn,lz=p.z+rz*o*sgn;if(!galleryWayIn(lx,lz))lamp(lx,lz,ry+YO+.14,-rx*sgn,-rz*sgn,8.5);
+        const o=e.half+2.0;const lx=p.x+rx*o*sgn,lz=p.z+rz*o*sgn;if(!galleryWayIn(lx,lz)){
+          lamp(lx,lz,ry+YO+.14,-rx*sgn,-rz*sgn,8.5);
+          QUAY.pools.push({x:lx,z:lz,r:4.4});
+        }
         const qx=p.x-rx*o*sgn,qz=p.z-rz*o*sgn;if(k%2===0)palm(qx,qz,ry+YO+.14,.9);
       }else if(e.type==="highway"){
         for(const sg of [-1,1]){const o=e.half+1.4,lx=p.x+rx*o*sg,lz=p.z+rz*o*sg;lamp(lx,lz,ry,-rx*sg,-rz*sg)}
@@ -1409,11 +1591,15 @@ function buildLampPools(){
   poolMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),color:0xffc68a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-40,visible:false});
   const N=6,tiles=new Map();
-  for(const L of LAMPS){
+  // Decals only. The standards never enter the real-time lamp selection.
+  const pools=[...LAMPS,...QUAY.pools,{x:655,z:135,r:4.05,water:true}];
+  for(const L of pools){
     const key=Math.floor(L.x/640)+","+Math.floor(L.z/640);let b=tiles.get(key);if(!b){b={P:[],U:[],I:[]};tiles.set(key,b)}
     const v0=b.P.length/3;
     for(let j=0;j<N;j++)for(let i=0;i<N;i++){const px=L.x+(i/(N-1)*2-1)*L.r,pz=L.z+(j/(N-1)*2-1)*L.r;
-      b.P.push(px,Math.max(surfH(px,pz),meshH(px,pz))+.05,pz);b.U.push(i/(N-1),j/(N-1))}
+      const plaza=px>=629&&px<=681&&pz>=90&&pz<=181;
+      const y=plaza?meshH(655,135.5)+("water" in L ? .88 : .12):Math.max(surfH(px,pz),meshH(px,pz))+.05;
+      b.P.push(px,y,pz);b.U.push(i/(N-1),j/(N-1))}
     for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=v0+j*N+i;b.I.push(a,a+N,a+1,a+1,a+N,a+N+1)}
   }
   for(const b of tiles.values()){
@@ -1576,7 +1762,7 @@ function buildDealer(){
   // Bake recessed display bays into one facade map for the three street-facing blank walls.
   const facade=document.createElement("canvas");facade.width=512;facade.height=128;
   const ctx=facade.getContext("2d");
-  ctx.fillStyle="#e4dfd4";ctx.fillRect(0,0,512,128);
+  ctx.fillStyle="#edc69a";ctx.fillRect(0,0,512,128);
   ctx.fillStyle="#b5afa4";ctx.fillRect(0,14,512,2);ctx.fillRect(0,110,512,18);
   const glazing=ctx.createLinearGradient(0,34,0,89);
   glazing.addColorStop(0,"#819698");glazing.addColorStop(.56,"#566d70");glazing.addColorStop(1,"#384f53");
@@ -1618,9 +1804,10 @@ function buildDealer(){
   add(new THREE.BoxGeometry(46,.16,16),new THREE.MeshLambertMaterial({color:0x9c988f}),DEALER.x,y+.2,DEALER.z-28);
   const bayM=new THREE.MeshLambertMaterial({color:0xe9e6df});
   for(const dx of[-21,-16,-11,-6,6,11,16,21])add(new THREE.BoxGeometry(.14,.02,6),bayM,DEALER.x+dx,y+.29,DEALER.z-23.4);
-  const c=document.createElement("canvas");c.width=512;c.height=96;const x=c.getContext("2d");
-  x.fillStyle="#14191e";x.fillRect(0,0,512,96);x.fillStyle="#d8a852";x.fillRect(24,82,464,4);x.fillStyle="#f6f4ef";x.font="700 50px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("AUTO GALLERY",256,46);
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(18,3.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
+  // (the board is 15 m by 3.4 m: the picture keeps that shape, so the lettering isn't squeezed sideways)
+  const c=document.createElement("canvas");c.width=424;c.height=96;const x=c.getContext("2d");
+  x.fillStyle="#144644";x.fillRect(0,0,424,96);x.fillStyle="#d8a852";x.fillRect(20,82,384,4);x.fillStyle="#f6f4ef";x.font="700 50px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("AUTO GALLERY",212,46,384);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(15,3.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
   sign.position.set(DEALER.x,y+9.3,DEALER.z-20.35);sign.rotation.y=Math.PI;scene.add(sign);
   addBox(DEALER.x,DEALER.z,20.2,20.2,0);
   // circular automotive gallery showroom: ribbed acoustic walls, honed basalt floor, studio oculus ring & tiered turntable
