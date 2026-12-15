@@ -950,6 +950,8 @@ function dressQuay(box){
     glow(x,y+1.99,z,2.88,1.49,1.9);
     for(const dx of [-1.45,0,1.45])for(const dz of [-.96,.96])box(x+dx,y+2,z+dz,.12,1.6,.12,teal);
     box(x,y+2.97,z,3.5,.64,2.42,teal);box(x,y+3.3,z,2.75,.8,3.8,tile,Math.PI/2,ROOF_GEO);
+    // (the roof shape is open underneath: from below, a soffit closes it)
+    box(x,y+3.31,z,3.8,.03,2.75,0x6e3a28);
     for(const f of [-1,1]){
       board(label,x,y+2.96,z+f*1.22,2.45,f<0?Math.PI:0);
       for(let k=-2;k<=2;k++)box(x+k*.5,y+1.36,z+f*1.08,.36,.19,.18,k%2?0xda7143:0xf2ba51);
@@ -978,9 +980,11 @@ function dressQuay(box){
       box(x,y+4.87,z,.75,.13,.75,iron);solid(x,z,.82,.82);
       palm(x+side*2,z+f*8.6,meshH(x+side*2,z+f*8.6),1.15);
       QUAY.kit.push({x:x+side*2,z:z+f*8.6,hx:.52,hz:.52});
-      const bz=z+f*4;
+      // (the board and its plinth end 8 cm short of the pier's base, so the pier never cuts off a letter)
+      const bz=z+f*4.35;
       box(x,y+2.26,bz,.38,1.76,6.8,teal);box(x,y+.68,bz,.78,1.48,6.8,stone);
       board("Port Meridien · Old Quay",x+side*.2,y+2.26,bz,6.65,side*Math.PI/2);
+      board("Port Meridien · Old Quay",x-side*.2,y+2.26,bz,6.65,-side*Math.PI/2);
       solid(x,bz,.39,3.4);
     }
   }
@@ -1003,7 +1007,8 @@ function dressQuay(box){
   }
   // Port workshops and the harbour turn.
   for(let i=0;i<4;i++)board(["SAIL LOFT","TIDE WORKS","BLUE KEEL","DOCK NINE"][i],728,meshH(725,-97+i*36)+3,-83+i*36+.24,5);
-  board("HARBOUR →",740,meshH(725,11)+3,25.24,5.6);
+  // (centred in the bay between the pilasters at x=739 and 746, so none cuts through the lettering)
+  board("HARBOUR →",742.5,meshH(725,11)+3,25.24,5.6);
   // The square's centre and its east-west walking line at z=115.5 stay clear.
   const py=meshH(655,135.5)+.08;
   for(const f of [-1,1]){
@@ -1042,8 +1047,9 @@ function dressQuay(box){
     box(x,gy+14.56,84,.32,.24,40,0x873e2b);
   }
   for(const dx of [-15,-10,-5,5,10,15]){
-    box(722+dx,gy+3.93,63.83,.58,7.54,.34,stone);
-    box(722+dx,gy+7.4,63.72,1.16,.52,.54,stone);
+    // (the shaft stands 4 cm proud of the old display mullions, and shaft and cap stop under the sign's foot)
+    box(722+dx,gy+3.63,63.78,.58,6.94,.4,stone);
+    box(722+dx,gy+7.28,63.72,1.16,.52,.54,stone);
   }
   for(const f of [-1,1]){
     const x=722+f*19;
@@ -1123,12 +1129,6 @@ function buildOldQuay(){
       const lo=u-3.48,hi=fit?u+3.48:along-.4,c=(lo+hi)/2,a=hi-lo,n=Math.max(3,Math.round(a/1.16)),sw=a/n;
       for(let q=0;q<n;q++)onFace(cx,cz,w,d,f,c-a/2+sw*(q+.5),y+2.12,.62,sw,.06,1.25,aw[q%2],.32);
       onFace(cx,cz,w,d,f,c,y+1.84,1.22,a,.26,.04,aw[0]);onFace(cx,cz,w,d,f,c,y+1.65,.03,a,.5,.02,shade);
-      if(fit&&cz>15&&cz<60){
-        const [nx,nz]=FN[f],offset=u-along/2;
-        const x=cx+nx*(w/2+.06)+nz*offset,z=cz+nz*(d/2+.06)-nx*offset;
-        tileOf(x,z).win.push({g:GEO.box,m:mat(x,y+1.04,z,Math.atan2(nx,nz),3.1,1.06,.04),c:0x2c434b});
-        onFace(cx,cz,w,d,f,u,y+1.04,.1,.08,1.1,.05,IRON);
-      }
       // recessed timber entrance transom hood over shop door when full bay fits
       if(fit)onFace(cx,cz,w,d,f,u+2.4,y+2.46,.1,1.5,.16,.2,WOOD);
       // on about half the shops, a hanging sign over the awning's end: an iron arm, a board across the pavement in the
@@ -1148,7 +1148,7 @@ function buildOldQuay(){
     if(corner){
       for(const dx of [-2,2])for(const dz of [-2,2])box(cx+dx,top+1.8,cz+dz,.42,4.2,.42,TRIM);
       box(cx,top+3.9,cz,5.25,.32,5.25,STONE);
-      box(cx,top+4.06,cz,5.6,1.26,5.6,0xb35d37,0,ROOF_GEO);
+      box(cx,top+4.06,cz,5.6,1.26,5.6,0xb35d37,0,ROOF_GEO);box(cx,top+4.07,cz,5.6,.03,5.6,0x6e3a28);
     }
     tileOf(cx,cz).town.push({g:townBlockGeo(w,h,d),m:mat(cx,y+h/2-.5,cz),c:col});
     if(!roof){
