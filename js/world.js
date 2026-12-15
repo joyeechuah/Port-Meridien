@@ -1521,9 +1521,9 @@ function buildScenery(){
       if(e.type==="town"){
         // (none in the Auto Gallery's way in: one stood in line with its entrance, and a car turning in from the road
         // stopped dead on it)
+        // lamp() already adds a LAMPS pool; a second QUAY.pools entry here doubled the additive wash on pale stone (#229)
         const o=e.half+2.0;const lx=p.x+rx*o*sgn,lz=p.z+rz*o*sgn;if(!galleryWayIn(lx,lz)){
           lamp(lx,lz,ry+YO+.14,-rx*sgn,-rz*sgn,8.5);
-          QUAY.pools.push({x:lx,z:lz,r:4.4});
         }
         const qx=p.x-rx*o*sgn,qz=p.z-rz*o*sgn;if(k%2===0)palm(qx,qz,ry+YO+.14,.9);
       }else if(e.type==="highway"){
@@ -1582,35 +1582,29 @@ function buildScenery(){
   }
 }
 // a pool of warm light on the ground under every lamp: a soft additive patch that follows the surface,
-// faded in at dusk (applyDayNight sets its opacity). Quay pools use a dimmer vertex colour so additive
-// light on pale Old Quay stone reads warm, not blown-out white (highway lamps and the fountain stay bright).
+// faded in at dusk (applyDayNight sets its opacity)
 function buildLampPools(){
   const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
   const gr=x.createRadialGradient(64,64,0,64,64,64);
   gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.3,"rgba(255,255,255,.62)");gr.addColorStop(.65,"rgba(255,255,255,.18)");gr.addColorStop(1,"rgba(255,255,255,0)");
   x.fillStyle=gr;x.fillRect(0,0,128,128);
-  poolMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),color:0xffc68a,vertexColors:true,transparent:true,opacity:0,blending:THREE.AdditiveBlending,
+  poolMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),color:0xffc68a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-40,visible:false});
   const N=6,tiles=new Map();
   // Decals only. The standards never enter the real-time lamp selection.
-  // tone: 1 = full warm pool; Quay street/kiosk/gallery pools sit lower so pale paving stays stone-coloured
-  const pools=[
-    ...LAMPS.map(L=>({x:L.x,z:L.z,r:L.r,tone:1})),
-    ...QUAY.pools.map(L=>({x:L.x,z:L.z,r:L.r,tone:.38})),
-    {x:655,z:135,r:4.05,water:true,tone:1},
-  ];
+  // QUAY.pools are kiosk/fountain-lantern only (town street lamps already push to LAMPS via lamp())
+  const pools=[...LAMPS,...QUAY.pools,{x:655,z:135,r:4.05,water:true}];
   for(const L of pools){
-    const key=Math.floor(L.x/640)+","+Math.floor(L.z/640);let b=tiles.get(key);if(!b){b={P:[],U:[],C:[],I:[]};tiles.set(key,b)}
-    const v0=b.P.length/3,t=L.tone;
+    const key=Math.floor(L.x/640)+","+Math.floor(L.z/640);let b=tiles.get(key);if(!b){b={P:[],U:[],I:[]};tiles.set(key,b)}
+    const v0=b.P.length/3;
     for(let j=0;j<N;j++)for(let i=0;i<N;i++){const px=L.x+(i/(N-1)*2-1)*L.r,pz=L.z+(j/(N-1)*2-1)*L.r;
       const plaza=px>=629&&px<=681&&pz>=90&&pz<=181;
       const y=plaza?meshH(655,135.5)+("water" in L ? .88 : .12):Math.max(surfH(px,pz),meshH(px,pz))+.05;
-      b.P.push(px,y,pz);b.U.push(i/(N-1),j/(N-1));b.C.push(t,t,t)}
+      b.P.push(px,y,pz);b.U.push(i/(N-1),j/(N-1))}
     for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=v0+j*N+i;b.I.push(a,a+N,a+1,a+1,a+N,a+N+1)}
   }
   for(const b of tiles.values()){
-    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(b.P,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(b.U,2));
-    g.setAttribute("color",new THREE.Float32BufferAttribute(b.C,3));g.setIndex(b.I);
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(b.P,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(b.U,2));g.setIndex(b.I);
     const m=new THREE.Mesh(g,poolMat);m.renderOrder=2;scene.add(m);
   }
 }
