@@ -124,7 +124,18 @@ test.describe("cockpit view and accelerating/braking", () => {
         P.vx = q.dx * speedMs; P.vz = q.dz * speedMs;
         P.r = P.steer = P.steerS = P.thr = P.brkT = 0;
         P.brkHold = false; P.aBrk = false; P.asSat = false; P.laneT = null;
+        P.air = false;
         for (const k in T.keys) T.keys[k] = false;
+        // Keep traffic off this stretch: a random highway car during the 250 km/h
+        // coast sample can cut speed by ~100 km/h while the matching brake sample
+        // stays clear, so brake looks slower than coast (flake on #229 CI).
+        for (const t of T.TRAFFIC) {
+          t.e = null;
+          t.lost = false; // else spawnTraffic brings it back mid-sample
+          t.wx = 1e6;
+          t.wz = 1e6;
+          if (t.c && t.c.G) t.c.G.visible = false;
+        }
       };
       T.save.assist = false;
       T.save.auto = false;
