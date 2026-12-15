@@ -275,7 +275,7 @@ test("a retained appearance uses the existing ownership prompt before upload to 
   const legacyDevice = game();
   expect(legacyDevice.run("CL = { other: true }; clReconcile(null)")).toBe("uploaded");
   const withAppearance = game(JSON.stringify({ v: 3, char2: future }));
-  expect(withAppearance.run("CL = { other: true }; clReconcile(null); CL.pick")).toEqual({ doc: null, cloud: null });
+  expect(withAppearance.run("CL = { other: true, user: {uid: 'u2'}, meta: {owner: 'u1'} }; clReconcile(null); CL.pick")).toMatchObject({ doc: null, cloud: null, stage: "transfer" });
   expect(withAppearance.run("CL = { other: false }; clReconcile(null)")).toBe("uploaded");
 });
 

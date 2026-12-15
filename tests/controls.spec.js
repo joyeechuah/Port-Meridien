@@ -343,3 +343,70 @@ test.describe("controller in menus", () => {
     expect(await game.eval(() => __T.save.mods[__T.save.owned[__T.gSel]].plate)).toBe("PAD 77");
   });
 });
+
+test.describe("On-foot phone joystick", () => {
+  test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+
+  test("real touch follows the screen direction from the first step, including after a look drag", async ({ page, game }) => {
+    await game.open();
+    await game.driveOut();
+    await game.park();
+    await page.locator("#chFoot").tap();
+    // Step the game ourselves so even a slow test phone samples the turn, not only the settled gait.
+    await page.evaluate(() => new Promise(resolve => {
+      requestAnimationFrame(resolve);
+      window.requestAnimationFrame = () => 0;
+    }));
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, ...touchPoints) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const step = frames => page.evaluate(frames => {
+      for (let i = 0; i < frames; i++) footUpdate(1 / 60);
+      const { x, z, v, cl, cp } = __T.FOOT;
+      return { x, z, v, yaw: Math.atan2(cl.x - cp.x, cl.z - cp.z) };
+    }, frames);
+
+    for (const [width, height] of [[844, 390], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      const box = await page.locator("#footStick").boundingBox();
+      const point = (right, up) => ({ x: box.x + (1 + right) * box.width / 2, y: box.y + (1 - up) * box.height / 2, id: 1 });
+      for (const turns of [0, 1, 2]) {
+        for (const [right, up] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+          await page.evaluate(() => {
+            const { FOOT: f, HOUSE } = __T;
+            footTouchReset();
+            f.x = HOUSE.x - 22;
+            f.z = HOUSE.z;
+            f.y = footGround(f.x, f.z);
+            f.h = f.cy = Math.PI / 2;
+            f.v = 0;
+            footCam(0, true);
+          });
+          const look = { x: width * .69, y: height * .42, id: 2 };
+          for (let i = 0; i < turns; i++) {
+            await touch("touchStart", look);
+            await touch("touchMove", { ...look, x: look.x - Math.PI / 2 / .007 });
+            await touch("touchEnd");
+            await step(90);
+          }
+          const start = await step(0);
+          const label = width + "px, " + turns * 90 + " degrees, right=" + right + ", up=" + up;
+          expect(Math.cos(start.yaw - (turns + 1) * Math.PI / 2), label).toBeGreaterThan(.999);
+          await touch("touchStart", point(0, 0));
+          await touch("touchMove", point(right, up));
+          const first = await step(6), end = await step(54);
+          await touch("touchEnd");
+          expect((await step(30)).v, label).toBe(0);
+          // Project onto the actual camera axes at press time, before the follow camera rotates.
+          for (const at of [first, end]) {
+            const dx = at.x - start.x, dz = at.z - start.z;
+            const x = dz * Math.sin(start.yaw) - dx * Math.cos(start.yaw);
+            const y = dx * Math.sin(start.yaw) + dz * Math.cos(start.yaw);
+            expect(x * right + y * up, label).toBeGreaterThan(at === first ? .065 : 4);
+            expect(Math.abs(x * up - y * right), label).toBeLessThan(at === first ? .005 : .25);
+          }
+        }
+      }
+    }
+    await session.detach();
+  });
+});

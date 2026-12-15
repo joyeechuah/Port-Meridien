@@ -113,3 +113,11 @@ Proposed acceptance targets: at least 30 fps during the central route on a named
 - Lint, full Chromium suite, relevant WebGL checks and GitHub CI pass; manual playtesting includes the target mobile device.
 
 Approval covers the footprint, street grid, destination placement and three-mode loop. Event placement and save/record migration remain explicit implementation gates. No city, police, weapon or pedestrian code is included in this proposal.
+
+## Old Quay look pass 1 (draft)
+
+The two approaches use stone gateposts, painted name boards and palms. Short orchard walls soften the edge while leaving gaps for the connecting roads. The avenue has terracotta planters, seats and bins on the building side of the walker line. The market street has pennants, and the workshops have painted nautical boards and tables, with a flower stall across the avenue. The Gallery keeps its original forecourt and entrance under a tiled roof.
+
+In the square, paired rows of trees frame the approach to Harbour Hall. Four lanterns surround the fountain. The paving and water receive dusk decals using the existing lamp material. The street kit shares the town batches and the painted signs use one atlas. The new clearance test compares the walking lines and route data with main at 13357b1. The existing Old Quay access tests exercise the Gallery prompt and both Dash driving sides.
+
+[Matched views, route checks and frame measurements](OLD_QUAY_LOOK_1.md) cover Classic and Enhanced World at three screen sizes.

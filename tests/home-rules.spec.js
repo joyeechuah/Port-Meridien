@@ -172,6 +172,9 @@ test("different local and account finishes trigger a whole-save choice",()=>{
   const {run,ctx}=game({cr:120000,owned:["starter"]});
   expect(run('homeFinish("unknown","tile")')).toBe(false);
   expect(run('homeFinish("sage","tile")')).toBe(true);
+  ctx.CL.user={uid:"home-owner"};
+  ctx.CL.meta.owner=ctx.CL.user.uid;
+  Object.assign(ctx,{SAVE_KEY:"main",CLOUD_KEY:"meta",localStorage:{getItem:()=>null}});
   ctx.clSet=st=>{ctx.CL.st=st;};ctx.clPickShow=()=>{};
   ctx.doc=run('({rev:7,save:JSON.stringify({...save,home:{...save.home,wall:"sand"}})})');
   vm.runInContext(section(read("screens"),"function clReconcile(","function clWork("),ctx);
@@ -179,6 +182,9 @@ test("different local and account finishes trigger a whole-save choice",()=>{
   expect(ctx.CL.st).toBe("conflict");
   expect(ctx.CL.pick.cloud.home.wall).toBe("sand");
   expect(ctx.save.home.wall).toBe("sage");
+  expect(ctx.CL.pick.current()).toBe(true);
+  ctx.CL.user={uid:"other-owner"};
+  expect(ctx.CL.pick.current()).toBe(false);
 });
 test("the cooldown clock advances during visible play and stops while paused or hidden",()=>{
   const {run,ctx}=game();

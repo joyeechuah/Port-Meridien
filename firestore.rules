@@ -11,10 +11,21 @@ service cloud.firestore {
           && request.auth.uid == uid
           && request.auth.token.firebase.sign_in_provider != 'anonymous';
       }
+      // Only a writer that advances the proof can replace a protected save.
+      // This distinguishes older clients. The save string remains opaque to rules.
+      function validWriter() {
+        let data = request.resource.data;
+        return (!data.keys().hasAny(['char2Guard', 'char2WriterRev'])
+            && (resource == null || !resource.data.keys().hasAny(['char2Guard', 'char2WriterRev'])))
+          || (data.keys().hasAll(['char2Guard', 'char2WriterRev'])
+            && data.char2Guard is int && data.char2Guard == 1
+            && data.char2WriterRev is int && data.char2WriterRev == data.rev);
+      }
       allow read, delete: if isSignedInOwner();
       // the save's size in bytes (UTF-8), not characters; and the version and summary the game sends, of their types
       allow create, update: if isSignedInOwner()
-        && request.resource.data.keys().hasOnly(['save', 'v', 'summary', 'rev', 'at'])
+        && request.resource.data.keys().hasOnly(['save', 'v', 'summary', 'rev', 'at', 'char2Guard', 'char2WriterRev'])
+        && validWriter()
         && request.resource.data.save is string && request.resource.data.save.toUtf8().size() > 0 && request.resource.data.save.toUtf8().size() < 900000
         && request.resource.data.v is int && request.resource.data.v >= 1 && request.resource.data.v <= 10
         && request.resource.data.summary is map && request.resource.data.summary.keys().hasOnly(['cr', 'cars', 'lvl', 'found', 'cups', 'mods'])

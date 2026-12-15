@@ -39,11 +39,11 @@ ARCH_PAD = 0.056
 
 
 def _body_bounds(z):
-    """Return (bot, top, hw) along z for a poised 3-box executive luxury sedan."""
+    """Return (bot, top, hw) along z for a four-door fastback."""
     if z > 1.88:
         t = smoothstep(1.88, Z_FRONT, z)
         bot = 0.24 + 0.11 * (t ** 1.8)
-        top = 0.83 - 0.16 * (t ** 1.65)
+        top = 0.83 - 0.11 * (t ** 1.65)
         hw = 0.885 - 0.16 * (t ** 1.9)
     elif z > 0.62:
         t = (z - 0.62) / (1.88 - 0.62)
@@ -53,13 +53,13 @@ def _body_bounds(z):
     elif z > -1.55:
         t = smoothstep(0.62, -1.55, z)
         bot = 0.23
-        top = 0.94 + 0.035 * t
+        top = 0.94 + 0.074 * t
         hw = 0.905
     else:
         t = smoothstep(-1.55, Z_REAR, z)
         bot = 0.23 + 0.14 * (t ** 1.6)
-        top = 0.975 - 0.050 * (t ** 1.3)
-        hw = 0.905 - 0.13 * (t ** 1.85)
+        top = 1.014 - 0.067 * (t ** 1.3)
+        hw = 0.905 - 0.15 * (t ** 1.85)
 
     hw += fender_flare_amount(z, WB, WR, flare_front=0.016, flare_rear=0.020, arch_pad=ARCH_PAD)
     hw = min(0.935, hw)
@@ -73,7 +73,9 @@ def _sedan_body_section(z):
     sill_y = max(bot, min(top_s - 0.080, arch)) if arch > 0.0 else bot
 
     mid_flank = (1.0 - smoothstep(WB - WR - 0.12, WB - WR + 0.10, z)) * smoothstep(-WB + WR - 0.10, -WB + WR + 0.12, z)
-    rock_in = 0.018 * mid_flank if arch <= 0.0 else 0.0
+    # Let the lower crease climb towards the rear axle and disappear into the flares.
+    sweep = smoothstep(0.92, -0.96, z)
+    rock_in = (0.012 + 0.035 * sweep) * mid_flank
     dome = 0.016 * smoothstep(0.75, 1.35, z) * (1.0 - smoothstep(1.85, 2.25, z))
 
     h = max(0.08, top_s - sill_y)
@@ -81,9 +83,11 @@ def _sedan_body_section(z):
         (0.0, bot),
         (hw * 0.74, bot + 0.008),
         (hw * 0.92 - rock_in, sill_y + 0.018),
-        (hw * 0.98 - rock_in * 0.7, sill_y + h * 0.16),
-        (hw * 1.00, sill_y + h * 0.48),
-        (hw * 0.985, sill_y + h * 0.80),
+        (hw * 0.988 - rock_in * 0.4, sill_y + h * (0.13 + 0.12 * sweep)),
+        (hw * 0.99 - rock_in, sill_y + h * (0.19 + 0.12 * sweep)),
+        (hw * 0.995 - rock_in * 0.45, sill_y + h * 0.48),
+        (hw * 1.002, sill_y + h * (0.65 + 0.10 * sweep)),
+        (hw * 0.985, sill_y + h * 0.84),
         (hw * 0.92, top_s - 0.016),
         (hw * 0.81, top_s + 0.004),
         (hw * 0.44, (top_s + top) * 0.5 + 0.016 + dome * 0.7),
@@ -110,57 +114,60 @@ def build():
     trim = MeshBuilder("Trim")
     glass = MeshBuilder("Glass")
 
-    # 1. Sculpted 3-box lower body
+    # 1. Tapered lower body with a raised rear shoulder
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-1.24, -0.36, 0.50, 0.84))
-    body.add_symmetric_loft(body_zs, _sedan_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_sedan_body_ao)
+    body.add_symmetric_loft(body_zs, _sedan_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_sedan_body_ao,
+                            round_ends=True, bonnet=(0.75, 2.17))
 
-    # 2. Mathematically watertight 3-box executive greenhouse
+    # 2. Arched roof with a long backlight and a short boot
     def belt_y(z):
         _, top, _ = _body_bounds(z)
         return top - 0.012
 
     def belt_hw(z):
         _, _, hw = _body_bounds(z)
-        return hw * 0.83
+        return hw * 0.855
 
     def roof_y(z):
-        t = smoothstep(-1.18, 0.04, z)
-        return 1.385 + 0.018 * math.sin(t * math.pi)
+        # A shallow crown blends into the steeper windscreen and rear glass.
+        t = (z + 0.55) / 0.82
+        return 1.403 - 0.100 * t**2 - 0.018 * t**4
 
     def roof_hw(z):
-        t = smoothstep(-1.18, 0.04, z)
-        return 0.585 + 0.020 * math.sin(t * math.pi)
+        t = (z + 0.55) / 0.82
+        return 0.641 - 0.030 * t**2
 
     build_watertight_greenhouse(
         body, trim, glass,
-        z_rear_base=-1.76, z_roof_rear=-1.18, z_roof_front=0.04, z_front_base=0.70,
+        z_rear_base=-2.075, z_roof_rear=-1.37, z_roof_front=0.27, z_front_base=0.98,
         belt_y_fn=belt_y, belt_hw_fn=belt_hw, roof_y_fn=roof_y, roof_hw_fn=roof_hw,
-        b_pillar_z=-0.36, c_pillar_w_top=0.14, c_pillar_w_bot=0.20, a_pillar_w=0.050,
+        b_pillar_z=-0.36, c_pillar_w_top=0.12, c_pillar_w_bot=0.27, a_pillar_w=0.056,
         painted_a_pillar=True, painted_c_pillar=True, chrome_dlo=True,
     )
 
     # 3. Side mirrors, chrome rocker moldings & 4 flush executive door handles
     for s in (-1.0, 1.0):
-        trim.add_mirror_pod(s, x_root=0.79, y_root=0.95, z_root=0.46, reach=0.135, cap_w=0.13, cap_h=0.074, cap_l=0.165, body_builder=body)
-        for hz in (-0.04, -0.96):
-            trim.add_side_panel(s, [hz - 0.07, hz, hz + 0.07], lambda z: 0.80, lambda z: 0.828, _sedan_body_section, 0.014, 0.015, SLOT_CHROME, 0xD4DCE4, ao=0.94)
-        trim.add_side_panel(s, [-0.94, -0.45, 0.0, 0.45, 0.94], lambda z: 0.255, lambda z: 0.285, _sedan_body_section, 0.012, 0.022, SLOT_CHROME, 0xCFD6DE, ao=0.92)
+        trim.add_mirror_pod(s, x_root=0.79, y_root=1.005, z_root=0.54, reach=0.167, cap_w=0.156, cap_h=0.090, cap_l=0.165, body_builder=body)
+        for hz in (-0.20, -0.83):
+            trim.add_side_panel(s, [hz - 0.07, hz, hz + 0.07], lambda z: 0.793 - z * 0.044, lambda z: 0.826 - z * 0.044, _sedan_body_section, 0.014, 0.015, SLOT_CHROME, 0xD4DCE4, ao=0.94)
+        trim.add_side_panel(s, [-0.94, -0.45, 0.0, 0.45, 0.94], lambda z: 0.266 + 0.026 * (1 - z), lambda z: 0.289 + 0.026 * (1 - z), _sedan_body_section, 0.012, 0.022, SLOT_CHROME, 0xCFD6DE, ao=0.92)
 
     # 4. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.85, inner_x=0.48, arch_pad=ARCH_PAD, segs=10)
+    trim.add_coachwork(_sedan_body_section, WB, WR, (-0.99, -0.36, 0.58), 0.30, 0.90)
+    trim.add_rear_apron(Z_REAR, 0.75, 0.30, 0.45, bright=True)
 
-    # 5. Contoured executive front fascia: chrome-framed slatted grille + lower intake + chrome bumper strip
+    # 5. Contoured executive front fascia: tapered upper intake and lower air dam
     z_nose = lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.012)
-    g_xs = [lerp(-0.42, 0.42, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_xs, lambda x: 0.41, lambda x: 0.67, z_nose, 0.06, SLOT_CHROME, 0xD8DFE8, forward_sign=1.0, ao=0.96)
-    g_in = [lerp(-0.38, 0.38, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_in, lambda x: 0.435, lambda x: 0.645, lambda x: z_nose(x) + 0.008, 0.05, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
-    for gy in (0.47, 0.51, 0.55, 0.59, 0.625):
-        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.006, lambda x, y=gy: y + 0.006, lambda x: z_nose(x) + 0.014, 0.02, SLOT_CHROME, 0xC6CED8, forward_sign=1.0, ao=0.94)
+    g_xs = [lerp(-0.43, 0.43, i / 8.0) for i in range(9)]
+    trim.add_fascia_band(g_xs, lambda x: 0.414 + 0.49 * x*x, lambda x: 0.630 + 0.12 * x*x, z_nose, 0.06, SLOT_CHROME, 0xD8DFE8, forward_sign=1.0, ao=0.96)
+    g_in = [lerp(-0.41, 0.41, i / 8.0) for i in range(9)]
+    trim.add_fascia_band(g_in, lambda x: 0.429 + 0.49 * x*x, lambda x: 0.614 + 0.12 * x*x, lambda x: z_nose(x) + 0.008, 0.05, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
+    for gy in (0.485, 0.555):
+        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.009 + 0.29 * x*x, lambda x, y=gy: y + 0.009 + 0.29 * x*x, lambda x: z_nose(x) + 0.014, 0.02, SLOT_CHROME, 0xC6CED8, forward_sign=1.0, ao=0.94)
     lo_xs = [lerp(-0.62, 0.62, i / 10.0) for i in range(11)]
-    trim.add_fascia_band(lo_xs, lambda x: 0.335, lambda x: 0.400, lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.008), 0.055, SLOT_GRILLE, 0x121519, forward_sign=1.0, ao=0.78)
-    trim.add_fascia_band(lo_xs, lambda x: 0.328, lambda x: 0.346, lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.013), 0.03, SLOT_CHROME, 0xD4DCE4, forward_sign=1.0, ao=0.94)
-    trim.add_box(0.0, 0.705, 2.310, 0.070, 0.020, 0.020, SLOT_CHROME, 0xE6ECF2, rot_x=0.32, ao=0.98)
+    trim.add_fascia_band(lo_xs, lambda x: 0.335, lambda x: 0.389 + 0.194 * x*x, lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.006), 0.055, SLOT_GRILLE, 0x121519, forward_sign=1.0, ao=0.78)
+    trim.add_fascia_band(lo_xs, lambda x: 0.328, lambda x: 0.346, lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.010), 0.03, SLOT_CHROME, 0xD4DCE4, forward_sign=1.0, ao=0.94)
 
     # 6. Flush executive swept LED headlamps with L-shaped DRL signatures (wrapping cleanly around front fenders!)
     for s in (-1.0, 1.0):
@@ -180,20 +187,17 @@ def build():
     # 7. Flush executive rear deck: chrome garnish + split wrap-around ruby LED taillights + curved rear valance
     z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -1.85, Z_REAR, out_pad=0.014)
     ch_xs = [lerp(-0.62, 0.62, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(ch_xs, lambda x: 0.840, lambda x: 0.862, z_tail, 0.03, SLOT_CHROME, 0xD8DFE6, forward_sign=-1.0, ao=0.96)
+    trim.add_fascia_band(ch_xs, lambda x: 0.856 + 0.046 * x*x, lambda x: 0.874 + 0.046 * x*x, z_tail, 0.03, SLOT_CHROME, 0xD8DFE6, forward_sign=-1.0, ao=0.96)
     for s in (-1.0, 1.0):
         t_xs = sorted([s * lerp(0.38, 0.82, i / 6.0) for i in range(7)])
-        trim.add_fascia_band(t_xs, lambda x: 0.730, lambda x: 0.848, z_tail, 0.10, SLOT_LAMP_DARK, 0x14161B, forward_sign=-1.0, ao=0.85)
-        trim.add_fascia_band(t_xs, lambda x: 0.802, lambda x: 0.836, lambda x: z_tail(x) - 0.008, 0.028, SLOT_TAIL, 0xDF1C14, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(t_xs, lambda x: 0.715 + 0.051 * x*x, lambda x: 0.846 + 0.045 * x*x, z_tail, 0.10, SLOT_LAMP_DARK, 0x14161B, forward_sign=-1.0, ao=0.85)
+        trim.add_fascia_band(t_xs, lambda x: 0.800 + 0.045 * x*x, lambda x: 0.833 + 0.045 * x*x, lambda x: z_tail(x) - 0.008, 0.028, SLOT_TAIL, 0xDF1C14, forward_sign=-1.0, ao=1.0)
         lo_t = sorted([s * lerp(0.52, 0.80, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(lo_t, lambda x: 0.746, lambda x: 0.774, lambda x: z_tail(x) - 0.008, 0.025, SLOT_TAIL, 0xC8140E, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(lo_t, lambda x: 0.739 + 0.051 * x*x, lambda x: 0.767 + 0.051 * x*x, lambda x: z_tail(x) - 0.008, 0.025, SLOT_TAIL, 0xC8140E, forward_sign=-1.0, ao=1.0)
         rv_t = sorted([s * 0.40, s * 0.50])
         trim.add_fascia_band(rv_t, lambda x: 0.748, lambda x: 0.772, lambda x: z_tail(x) - 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
     trim.add_curved_splitter(_body_bounds, -2.33, -2.00, 0.235, 0.345, 0.85, SLOT_CARBON, 0x16191E, ao=0.80)
     trim.add_fascia_band(ch_xs, lambda x: 0.345, lambda x: 0.365, lambda x: z_tail(x) - 0.004, 0.03, SLOT_CHROME, 0xCFD6DE, forward_sign=-1.0, ao=0.92)
-
-    # 8. Full 4-seat executive cabin interior
-    trim.add_interior(cabin_w=1.26, floor_y=0.38, dash_z=0.50, seat_z=-0.12, rear_seat_z=-1.02, seat_hex=0x382F29, seat_h=0.54)
 
     objs = [
         body.to_object(mat_body),

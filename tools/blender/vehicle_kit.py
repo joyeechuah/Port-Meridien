@@ -1,7 +1,7 @@
 """Reusable deterministic Blender 5.3 vehicle generation kit for Port Meridien.
 
 Design constraints:
-  - Plain glTF 2.0 binary (.glb), no Draco/meshopt/WASM (strict CSP & three.js r128).
+  - glTF 2.0 binary (.glb) with KHR_mesh_quantization, no Draco/meshopt/WASM (strict CSP & three.js r128).
   - Budget per vehicle: <= 5,000 triangles, <= 200 KB, exactly 3 meshes:
       1. Body   (dynamic paint tintable via material.color, baked vertex-color AO)
       2. Trim   (shared 16x1 metallicRoughness + 16x1 emissive palettes, vertex colors)
@@ -23,9 +23,10 @@ import zlib
 import bpy
 import bmesh
 from mathutils import Vector, Euler
+from glb_quantize import quantize
 
 # Standardized 16-slot material palette shared across all Port Meridien vehicles
-SLOT_PAINT = 0       # Gloss body paint (r=0.20, m=0.52)
+SLOT_PAINT = 0       # Gloss body paint (r=0.25, m=0.36)
 SLOT_TRIM_BLK = 1    # Satin black window surrounds, pillars, wheel-well liners
 SLOT_CARBON = 2      # Dark aero carbon / splitter / side skirts / diffuser
 SLOT_CHROME = 3      # Bright chrome / brushed metal grille frame & accents
@@ -125,10 +126,10 @@ def build_shared_materials(prefix="Vehicle"):
     def set_mr(slot, rough, metal):
         mr[slot] = (255, int(round(rough * 255)), int(round(metal * 255)), 255)
 
-    set_mr(SLOT_PAINT, 0.20, 0.52)
+    set_mr(SLOT_PAINT, 0.25, 0.36)
     set_mr(SLOT_TRIM_BLK, 0.46, 0.06)
     set_mr(SLOT_CARBON, 0.34, 0.14)
-    set_mr(SLOT_CHROME, 0.12, 0.96)
+    set_mr(SLOT_CHROME, 0.24, 0.65)
     set_mr(SLOT_GRILLE, 0.38, 0.68)
     set_mr(SLOT_LAMP_DARK, 0.10, 0.35)
     set_mr(SLOT_DRL, 0.10, 0.15)
@@ -238,7 +239,7 @@ def surface_z_for_fascia(bounds_fn, x, z_shoulder, z_tip, out_pad=0.014):
     if ax <= hw_tip * 0.96:
         # Subtle outward crown across the flat center fascia
         f = ax / max(0.05, hw_tip * 0.96)
-        return z_tip + sgn * (out_pad + 0.010 * (1.0 - f * f))
+        return z_tip + sgn * (out_pad + 0.003 * (1.0 - f * f))
     # Binary search along [z_shoulder, z_tip] for exact z where hw(z) == ax
     lo, hi = z_shoulder, z_tip
     for _ in range(14):
@@ -258,7 +259,7 @@ class MeshBuilder:
         self.name = name
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
-        self.col = self.bm.loops.layers.color.new("Col")
+        self.col = self.bm.loops.layers.float_color.new("Col")
 
     def _paint_face(self, face, u_slot, rgba, smooth=True):
         face.smooth = smooth
@@ -276,11 +277,32 @@ class MeshBuilder:
         cap_ends=True,
         ao_fn=None,
         smooth=True,
+        bonnet=None,
+        round_ends=False,
     ):
         """Build a closed symmetric loft around X=0 from half-sections [(x>=0, y), ...]."""
         rings = []
-        for z in zs:
+        # Roll the outer edges into the bumper without moving the centre
+        # of the fascia, where the plate and lamps are anchored.
+        stations = [(z, 0.0) for z in zs]
+        if round_ends:
+            bevel = [(0.0, 1.0), (0.009, 0.38), (0.032, 0.0)]
+            stations[:1] = [(zs[0] + inset, roll) for inset, roll in bevel]
+            stations[-1:] = [(zs[-1] - inset, roll) for inset, roll in reversed(bevel)]
+        for z, roll in stations:
             half = section_fn(z)
+            if roll:
+                centre = (half[0][1] + half[-1][1]) / 2
+                half = [(x * (1 - 0.048 * roll), lerp(y, centre, 0.15 * roll)) for x, y in half]
+            if bonnet:
+                # Press a shoulder into the actual skin, fading out at both ends.
+                # Keep the same ring size through the deck and under the cabin.
+                start, end = bonnet
+                t = clamp((z - start) / (end - start), 0.0, 1.0)
+                (x1, y1), (x0, y0) = half[-3:-1]
+                shoulder = lerp(0.38, 0.72, t)
+                crown = 0.034 * math.sin(math.pi * t)
+                half.insert(-2, (lerp(x0, x1, shoulder), lerp(y0, y1, shoulder) + crown))
             full = list(half)
             for x, y in reversed(half[1:-1]):
                 full.append((-x, y))
@@ -423,8 +445,8 @@ class MeshBuilder:
             return
         fwd = d.normalized()
         up_ref = Vector((0.0, 1.0, 0.0)) if abs(fwd.y) < 0.92 else Vector((0.0, 0.0, 1.0))
-        right = fwd.cross(up_ref).normalized()
-        up = right.cross(fwd).normalized()
+        right = up_ref.cross(fwd).normalized()
+        up = fwd.cross(right).normalized()
 
         def ring(p, hw, hh):
             pv = Vector(p)
@@ -439,16 +461,14 @@ class MeshBuilder:
 
     def add_curved_ribbon(self, pts_xyz, thickness_y, thickness_z, u_slot, color_hex, ao=1.0, smooth=True):
         """Sweep a rectangular bar along a 3D curve (DRLs, taillights, chrome moldings)."""
+        # A rail running along Z needs its section in XY, not parallel to its path.
+        dx, dz = pts_xyz[-1][0] - pts_xyz[0][0], pts_xyz[-1][2] - pts_xyz[0][2]
+        length = math.hypot(dx, dz)
         rings = []
-        hy = thickness_y * 0.5
-        hz = thickness_z * 0.5
         for x, y, z in pts_xyz:
-            rings.append([
-                (x, y - hy, z - hz),
-                (x, y - hy, z + hz),
-                (x, y + hy, z + hz),
-                (x, y + hy, z - hz),
-            ])
+            rings.append([(x + a * dz / length, y + b, z - a * dx / length)
+                          for a, b in [(-thickness_z/2, -thickness_y/2), (thickness_z/2, -thickness_y/2),
+                                       (thickness_z/2, thickness_y/2), (-thickness_z/2, thickness_y/2)]])
         self.add_tube_loft(rings, u_slot, color_hex, ao=ao, smooth=smooth)
 
     def add_fascia_band(self, xs, y_lo_fn, y_hi_fn, z_fn, depth_in, u_slot, color_hex, forward_sign=1.0, ao=1.0, smooth=True):
@@ -464,8 +484,14 @@ class MeshBuilder:
             if forward_sign > 0:
                 rings.append([(x, yl, zb), (x, yl, zf), (x, yh, zf), (x, yh, zb)])
             else:
-                rings.append([(x, yl, zf), (x, yl, zb), (x, yh, zb), (x, yh, zf)])
-        self.add_tube_loft(rings, u_slot, color_hex, ao=ao, smooth=smooth)
+                rings.append([(x, yh, zb), (x, yh, zf), (x, yl, zf), (x, yl, zb)])
+        # The rings run clockwise seen from +X. Sweep towards -X so that
+        # front and rear lenses both face out under the game's back-face culling.
+        # Leave out the buried rear face. Keep the ends on the outside corners.
+        self.add_open_loft(rings[::-1], u_slot, color_hex, ao, smooth)
+        for end in (rings[0], rings[-1][::-1]):
+            verts = [self.bm.verts.new(to_bl(*p)) for p in end]
+            self._paint_face(self.bm.faces.new(verts), u_slot, hex_rgba_linear(color_hex, ao), False)
 
     def add_side_panel(self, side, zs, y_lo_fn, y_hi_fn, section_fn, out_pad, depth_in, u_slot, color_hex, ao=1.0, smooth=True):
         """Build a sleek flush side trim panel (vent, rocker molding, stripe) hugging section_fn(z)."""
@@ -491,14 +517,17 @@ class MeshBuilder:
         zs = [lerp(z0, z1, i / 6.0) for i in range(7)]
 
         def sec(z):
-            _, _, hw = bounds_fn(z)
+            floor, _, hw = bounds_fn(z)
+            # The raised floor near the tail can clear a constant-height diffuser.
+            # Tuck its upper edge into the body and keep the exposed side upright.
+            top = max(y_top, floor + 0.020) if z1 < 0 else y_top
             w = hw * x_scale
             return [
                 (0.0, y_bot),
                 (w * 0.92, y_bot),
                 (w, lerp(y_bot, y_top, 0.45)),
-                (w * 0.94, y_top),
-                (0.0, y_top),
+                (w if z1 < 0 else w * 0.94, top),
+                (0.0, top),
             ]
 
         self.add_symmetric_loft(zs, sec, u_slot=u_slot, base_hex=color_hex, cap_ends=True, ao_fn=lambda x, y, z: ao, smooth=False)
@@ -508,12 +537,12 @@ class MeshBuilder:
         """Build an aerodynamic teardrop mirror cap (on body_builder) + black stalk (on self)."""
         s = 1.0 if side > 0 else -1.0
         self.add_tapered_box(
-            (s * (x_root - 0.03), y_root - 0.015, z_root + 0.005),
-            (s * (x_root + reach * 0.72), y_root + 0.025, z_root - 0.015),
+            (s * (x_root - 0.12), y_root - 0.046, z_root + 0.005),
+            (s * (x_root + reach * 0.82), y_root + 0.056, z_root - 0.015),
             0.036, 0.038, 0.028, 0.032, SLOT_TRIM_BLK, 0x16191E, ao=0.90,
         )
         cx = s * (x_root + reach)
-        cy = y_root + 0.040
+        cy = y_root + 0.066
         cz = z_root - 0.020
         target = body_builder if body_builder is not None else self
         rings = []
@@ -529,7 +558,7 @@ class MeshBuilder:
                 rx = cx + lx - s * fz * 0.016
                 r_pts.append((rx, cy + ly, cz + lz))
             rings.append(r_pts)
-        target.add_tube_loft(rings, u_slot, color_hex, ao=0.96, smooth=True)
+        target.add_tube_loft(rings[::-1], u_slot, color_hex, ao=0.96, smooth=True)
         self.add_box(cx, cy, cz - cap_l * 0.45, cap_w * 0.74, cap_h * 0.66, 0.012, SLOT_CHROME, 0xB8C6D4, ao=0.95)
 
     def add_wheel_wells(self, wb, wr, track_x, inner_x=0.52, arch_pad=0.056, segs=10):
@@ -551,34 +580,70 @@ class MeshBuilder:
                     self.add_open_loft([inner_ring, outer_ring], SLOT_TRIM_BLK, 0x0C0E10, ao=0.70, smooth=True, double_sided=True)
                 self.add_box(s * inner_x, wr + ra * 0.34, wz, 0.03, ra * 0.90, ra * 1.55, SLOT_TRIM_BLK, 0x0A0C0E, ao=0.65)
 
-    def add_interior(self, cabin_w, floor_y, dash_z, seat_z, rear_seat_z=None, seat_hex=0x2B2522, seat_h=0.54):
-        """Add detailed cabin interior (dash, binnacle, steering wheel, console, sculpted seats)."""
-        cw = cabin_w
-        self.add_box(0.0, floor_y + 0.44, dash_z, cw * 0.90, 0.20, 0.38, SLOT_INT_DARK, 0x181B20, ao=0.82)
-        self.add_box(cw * 0.24, floor_y + 0.56, dash_z - 0.05, 0.34, 0.09, 0.20, SLOT_INT_DARK, 0x1E2228, ao=0.88)
-        self.add_box(0.0, floor_y + 0.26, (dash_z + seat_z) * 0.5, 0.24, 0.22, abs(dash_z - seat_z) + 0.40, SLOT_INT_DARK, 0x15181D, ao=0.80)
-        sx = cw * 0.24
-        sy = floor_y + 0.52
-        sz = dash_z - 0.26
-        sw_r = 0.155
-        sw_pts = [(sx + math.cos((k / 10) * math.tau) * sw_r, sy + math.sin((k / 10) * math.tau) * sw_r, sz + math.sin((k / 10) * math.tau) * 0.035) for k in range(11)]
-        self.add_curved_ribbon(sw_pts, 0.024, 0.024, SLOT_INT_DARK, 0x14161A, ao=0.90)
-        for s in (-1.0, 1.0):
-            px = s * (cw * 0.25)
-            self.add_box(px, floor_y + 0.16, seat_z + 0.14, 0.42, 0.11, 0.42, SLOT_INT_SEAT, seat_hex, ao=0.84)
-            self.add_box(px, floor_y + 0.42, seat_z - 0.06, 0.40, seat_h, 0.12, SLOT_INT_SEAT, seat_hex, rot_x=-0.22, ao=0.88)
-            for bs in (-1.0, 1.0):
-                self.add_box(px + bs * 0.19, floor_y + 0.40, seat_z - 0.02, 0.065, seat_h * 0.70, 0.14, SLOT_INT_SEAT, seat_hex, rot_x=-0.22, ao=0.82)
-            self.add_box(px, floor_y + 0.42 + seat_h * 0.55, seat_z - 0.13, 0.21, 0.16, 0.09, SLOT_INT_SEAT, seat_hex, ao=0.92)
-        if rear_seat_z is not None:
-            self.add_box(0.0, floor_y + 0.20, rear_seat_z + 0.14, cw * 0.84, 0.13, 0.44, SLOT_INT_SEAT, seat_hex, ao=0.80)
-            self.add_box(0.0, floor_y + 0.44, rear_seat_z - 0.08, cw * 0.84, seat_h * 0.90, 0.14, SLOT_INT_SEAT, seat_hex, rot_x=-0.18, ao=0.84)
-            for hx in (-cw * 0.27, cw * 0.27):
-                self.add_box(hx, floor_y + 0.44 + seat_h * 0.48, rear_seat_z - 0.13, 0.21, 0.14, 0.085, SLOT_INT_SEAT, seat_hex, ao=0.88)
+    def add_cabin_lining(self, stations, section):
+        """Inset a dark reveal under the transparent shell, masking the painted deck."""
+        def lining(z):
+            return [(x * 0.979, y - 0.017) for x, y in section(z)]
+
+        self.add_symmetric_loft(stations, lining, SLOT_INT_DARK, 0x293D50,
+                                ao_fn=lambda x, y, z: clamp((y - 0.7) * 1.6, 0.38, 1.0))
+
+    def add_coachwork(self, section, wb, wr, cuts, sill, belt, *, cladding=False):
+        """Trace the door returns and rolled edges of the four wheel openings."""
+        for side in (-1, 1):
+            def strip(points, slot, colour):
+                rings = []
+                for z, low, high in points:
+                    rings.append([(side * (sample_section_xy(section, z, y) + 0.012), y, z)
+                                  for y in (low, high)])
+                # Vertical first, then along +Z gives an outward normal on the left.
+                self.add_open_loft(rings if side > 0 else rings[::-1], slot, colour)
+
+            span = wb - wr - 0.09
+            zs = [-span, -span * 0.72, 0, span * 0.72, span]
+            strip([(z, sill, sill + 0.022) for z in zs], SLOT_TRIM_BLK, 0x303942)
+            for cut in cuts:
+                rings = []
+                for t in (0, 0.08, 0.19, 0.32, 0.47, 0.63, 0.76, 0.84, 0.92, 1):
+                    y = lerp(sill, belt, t)
+                    z = cut + 0.045 * (t - 0.5) ** 2 + 0.05 * max(0, 1 - t * 9)
+                    x = sample_section_xy(section, z, y)
+                    rings.append([(side * (x + 0.012), y, z + d) for d in (-0.006, 0.006)])
+                self.add_open_loft(rings[::-1] if side > 0 else rings, SLOT_TRIM_BLK, 0x30363B)
+
+            for axle in (-wb, wb):
+                radius = wr + 0.052
+                rings = []
+                for i in range(15):
+                    angle = math.pi * i / 14
+                    pair = []
+                    for outer in (False, True):
+                        r = radius + (0.055 if cladding else 0.025) * outer
+                        z = axle + r * math.cos(angle)
+                        y = wr + r * math.sin(angle)
+                        edge = max(x for x, _ in section(z))
+                        pair.append((side * (edge + (0.003 if outer else 0.016)), y, z))
+                    rings.append(pair)
+                self.add_open_loft(rings[::-1] if side > 0 else rings, SLOT_RUBBER,
+                                   0x29333F if cladding else 0x161C23)
+
+    def add_rear_apron(self, rear, width, low, high, *, bright=False):
+        """A dark bumper return and inset reflectors below the registration plate."""
+        self.add_box(0, (low + high) / 2, rear + 0.025, width * 2, high-low, 0.072,
+                     SLOT_RUBBER, 0x272E38)
+        self.add_box(0, low + 0.031, rear - 0.015, width * 1.78, 0.024, 0.014,
+                     SLOT_CHROME if bright else SLOT_CARBON, 0xBBC8D3 if bright else 0x475462)
+        for side in (-1, 1):
+            self.add_box(side * width * 0.78, high - 0.039, rear - 0.013,
+                         0.19, 0.029, 0.016, SLOT_TAIL, 0xB51512)
 
     def to_object(self, material):
         bmesh.ops.triangulate(self.bm, faces=self.bm.faces[:])
         mesh = bpy.data.meshes.new(self.name)
+        if self.name == "Glass":
+            # Glass has a separate tinted shader. No vertex tint or palette lookup.
+            self.bm.loops.layers.float_color.remove(self.col)
+            self.bm.loops.layers.uv.remove(self.uv)
         self.bm.to_mesh(mesh)
         self.bm.free()
         obj = bpy.data.objects.new(self.name, mesh)
@@ -620,11 +685,11 @@ def build_watertight_greenhouse(
         yb = belt_y_fn(z) - 0.02
         hwb = belt_hw_fn(z) - 0.012
         if z > z_roof_front:
-            t = smoothstep(z_roof_front, z_front_base, z)
+            t = (z - z_roof_front) / (z_front_base - z_roof_front)
             yt = lerp(roof_y_fn(z_roof_front), yb + 0.03, t)
             hwt = lerp(roof_hw_fn(z_roof_front), hwb * 0.90, t)
         elif z < z_roof_rear:
-            t = smoothstep(z_roof_rear, z_rear_base, z)
+            t = (z - z_roof_rear) / (z_rear_base - z_roof_rear)
             yt = lerp(roof_y_fn(z_roof_rear), yb + 0.03, t)
             hwt = lerp(roof_hw_fn(z_roof_rear), hwb * 0.88, t)
         else:
@@ -654,6 +719,7 @@ def build_watertight_greenhouse(
         lerp(z_roof_front, z_front_base, 0.72),
         z_front_base,
     ]
+    trim.add_cabin_lining(glass_zs, glass_sec)
     glass.add_symmetric_loft(glass_zs, glass_sec, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True)
 
     # 2. Flush sculpted roof panel strictly spanning [z_roof_rear, z_roof_front]
@@ -689,12 +755,12 @@ def build_watertight_greenhouse(
             t = i / n_steps
             z = lerp(z_top, z_bot, t)
             # Sample exact greenhouse surface contour
-            if z >= z_roof_front:
-                u = smoothstep(z_roof_front, z_front_base, z)
+            if z_top < z_bot:
+                u = clamp((z - z_roof_front) / (z_front_base - z_roof_front), 0.0, 1.0)
                 y_s = lerp(roof_y_fn(z_roof_front) - 0.008, belt_y_fn(z) + 0.01, u)
                 x_s = lerp(roof_hw_fn(z_roof_front) + 0.004, belt_hw_fn(z) - 0.004, u)
             else:
-                u = smoothstep(z_roof_rear, z_rear_base, z)
+                u = clamp((z - z_roof_rear) / (z_rear_base - z_roof_rear), 0.0, 1.0)
                 y_s = lerp(roof_y_fn(z_roof_rear) - 0.008, belt_y_fn(z) + 0.01, u)
                 x_s = lerp(roof_hw_fn(z_roof_rear) + 0.004, belt_hw_fn(z) - 0.004, u)
             w = lerp(w_top, w_bot, t)
@@ -729,6 +795,15 @@ def build_watertight_greenhouse(
     for s in (-1.0, 1.0):
         build_pillar(a_target, s, z_roof_front - 0.01, z_front_base - 0.02, a_pillar_w, a_pillar_w * 1.15, a_slot, a_hex, ao=0.95)
         build_pillar(c_target, s, z_roof_rear + 0.02, z_rear_base + 0.03, c_pillar_w_top, c_pillar_w_bot, c_slot, c_hex, ao=0.96)
+        # Solid sail panel closes the rear quarter. Taper towards the roof rail.
+        corner = []
+        for t in (0.0, 0.25, 0.5, 0.75, 1.0):
+            z = lerp(z_roof_rear, z_rear_base, t)
+            xt, yt = glass_sec(z)[3]
+            lead = z_roof_rear + c_pillar_w_top - t * (z_roof_rear - z_rear_base - c_pillar_w_bot)
+            corner.append([(s * (xt + 0.019), yt + 0.004, z),
+                           (s * (xt + 0.028), yt + 0.004, lead)])
+        c_target.add_open_loft(corner if s > 0 else corner[::-1], c_slot, c_hex)
         # B-pillar tucked flush behind side glass edge
         if b_pillar_z is not None:
             yb = belt_y_fn(b_pillar_z)
@@ -744,8 +819,8 @@ def build_watertight_greenhouse(
         dlo_slot = SLOT_CHROME if chrome_dlo else SLOT_TRIM_BLK
         dlo_hex = 0xD6DDE5 if chrome_dlo else 0x16191E
         dlo_zs = [lerp(z_front_base - 0.06, z_rear_base + 0.14, i / 5.0) for i in range(6)]
-        dlo_pts = [(s * (belt_hw_fn(z) + 0.004), belt_y_fn(z) + 0.006, z) for z in dlo_zs]
-        trim.add_curved_ribbon(dlo_pts, 0.016, 0.014, dlo_slot, dlo_hex, ao=0.94)
+        dlo_pts = [(s * (belt_hw_fn(z) + 0.012), belt_y_fn(z) + 0.057, z) for z in dlo_zs]
+        trim.add_curved_ribbon(dlo_pts, 0.022, 0.021, dlo_slot, dlo_hex, ao=0.94)
         # Upper roof drip rail molding
         rail_zs = [lerp(z_roof_front, z_roof_rear, i / 4.0) for i in range(5)]
         rail_pts = [(s * (roof_hw_fn(z) + 0.008), roof_y_fn(z) - 0.010, z) for z in rail_zs]
@@ -813,7 +888,7 @@ def fender_flare_amount(z, wb, wr, flare_front=0.028, flare_rear=0.040, arch_pad
 
 
 def export_vehicle_glb(objs, out_path, stats_path, meta=None):
-    """Export the 3 vehicle objects to plain glTF 2.0 GLB and write deterministic stats JSON."""
+    """Export the three objects, pack the GLB and record the actual runtime bytes."""
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(stats_path)), exist_ok=True)
 
@@ -837,7 +912,9 @@ def export_vehicle_glb(objs, out_path, stats_path, meta=None):
     total_tris = sum(per_mesh.values())
     total_verts = sum(len(o.data.vertices) for o in objs)
     with open(out_path, "rb") as f:
-        raw = f.read()
+        raw = quantize(f.read())
+    with open(out_path, "wb") as f:
+        f.write(raw)
     sha256 = hashlib.sha256(raw).hexdigest()
 
     mn = [1e9, 1e9, 1e9]

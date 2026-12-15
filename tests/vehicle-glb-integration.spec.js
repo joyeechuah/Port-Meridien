@@ -17,6 +17,29 @@ async function openGlb(game, page) {
 }
 
 test.describe("GLB car models keep the hero car's parts", () => {
+  test("the bumpers leave the front and rear plates visible", async ({ game, page }) => {
+    await openGlb(game, page);
+    await page.waitForFunction(() => __T.CAR_GLB.models.van !== undefined);
+    const hidden = await game.eval(() => {
+      const missed = [];
+      for (const key of ["gt", "sedan", "suv", "super", "van"]) {
+        const { bodyGeo, trimGeo, spec } = __T.CAR_GLB.models[key];
+        const parts = [bodyGeo, trimGeo].map(g => new THREE.Mesh(g));
+        // Sample the centre and four corners just inside each 46 x 10 cm plate.
+        for (const [x, y, z] of spec.plates) {
+          const sign = Math.sign(z);
+          for (const [dx, dy] of [[0, 0], [-.21, -.04], [.21, -.04], [-.21, .04], [.21, .04]]) {
+            const from = new THREE.Vector3(x + dx, y + dy, z + sign);
+            const ray = new THREE.Raycaster(from, new THREE.Vector3(0, 0, -sign), 0, 1);
+            if (ray.intersectObjects(parts).length) missed.push([key, z, dx, dy]);
+          }
+        }
+      }
+      return missed;
+    });
+    expect(hidden).toEqual([]);
+  });
+
   test("lights, plates, tips and wing stay on the car and the old glasshouse goes", async ({ game, page }) => {
     await openGlb(game, page);
     const r = await game.eval(() => {
@@ -177,6 +200,112 @@ test.describe("GLB car models keep the hero car's parts", () => {
       return ok;
     });
     expect(after).toBe(true);
+  });
+
+  test("the rear valance meets the body behind the wheel openings", async ({ game, page }) => {
+    await openGlb(game, page);
+    await page.waitForFunction(() => !!__T.CAR_GLB.models.police);
+    const gaps = await game.eval(() => {
+      const missed = [];
+      for (const key of ["gt", "sedan", "police", "super"]) {
+        const { bodyGeo, trimGeo } = __T.CAR_GLB.models[key];
+        const parts = [bodyGeo, trimGeo].map(g => new THREE.Mesh(g));
+        // A side view used to show daylight between the flat diffuser and the rising boot floor.
+        for (const z of [-2.22, -2.27, -2.29]) {
+          for (const y of [0.343, 0.351, 0.359, 0.367]) {
+            const ray = new THREE.Raycaster(new THREE.Vector3(2, y, z), new THREE.Vector3(-1, 0, 0), 0, 2);
+            if (!ray.intersectObjects(parts).length) missed.push([key, z, y]);
+          }
+        }
+      }
+      return missed;
+    });
+    expect(gaps).toEqual([]);
+  });
+
+  test("the patrol livery has continuous navy and teal sweeps on both sides", async ({ game, page }) => {
+    await openGlb(game, page);
+    await page.waitForFunction(() => !!__T.CAR_GLB.models.police);
+    const runs = await game.eval(() => {
+      const geo = __T.CAR_GLB.models.police.trimGeo;
+      const { position, uv, color } = geo.attributes;
+      const index = geo.index.array;
+      const spans = { left: { navy: [], teal: [] }, right: { navy: [], teal: [] } };
+      // Trim slot 0 carries the side graphics. The exported colours are linear RGB bytes.
+      for (let i = 0; i < index.length; i += 3) {
+        const a = index[i];
+        if (Math.floor(16 * uv.getX(a)) !== 0) continue;
+        const side = position.getX(a) > 0 ? spans.left : spans.right;
+        // The loader exposes three channels with a padded four-byte stride.
+        const rgb = [color.getX(a), color.getY(a), color.getZ(a)].join(",");
+        if (rgb !== "2,8,26" && rgb !== "6,86,90") throw Error("Unexpected patrol colour " + rgb);
+        const z = [a, index[i + 1], index[i + 2]].map(j => position.getZ(j));
+        side[rgb === "2,8,26" ? "navy" : "teal"].push([Math.min(...z), Math.max(...z)]);
+      }
+      return spans;
+    });
+    for (const side of Object.values(runs)) {
+      for (const spans of Object.values(side)) {
+        // A checker pattern leaves gaps in each colour's run along the car.
+        let end = -1.85;
+        for (const [lo, hi] of spans.sort((a, b) => a[0] - b[0])) {
+          expect(lo).toBeLessThanOrEqual(end + 0.001);
+          end = Math.max(end, hi);
+        }
+        expect(end).toBeGreaterThan(0.94);
+      }
+    }
+  });
+
+  test("the front doors contain the patrol lettering and the supercar bonnet clears the screen", async ({ game, page }) => {
+    await openGlb(game, page);
+    await page.waitForFunction(() => !!__T.CAR_GLB.models.police);
+    const result = await game.eval(() => {
+      const { police, super: sport } = __T.CAR_GLB.models;
+      // Slot 12 on the flanks is lettering. Exclude the central boot trim.
+      const { position, uv } = police.trimGeo.attributes;
+      const lettering = [[], []];
+      for (let i = 0; i < position.count; i++) {
+        if (Math.abs(position.getX(i)) > 0.7 && Math.floor(16 * uv.getX(i)) === 12) {
+          lettering[position.getX(i) < 0 ? 0 : 1].push(position.getZ(i));
+        }
+      }
+      // Look down either side of the bonnet/glass join. A ridge used to cut into the glass.
+      const bonnet = new THREE.Mesh(sport.bodyGeo), screen = new THREE.Mesh(sport.glassGeo);
+      const visible = z => [-0.54, -0.36, 0, 0.36, 0.54].map(x => {
+        const ray = new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+        const hit = ray.intersectObjects([bonnet, screen])[0];
+        return hit && hit.object === screen;
+      });
+      return { lettering: lettering.map(a => [a.length, Math.min(...a), Math.max(...a)]),
+        glass: visible(1.17), paint: visible(1.23) };
+    });
+    // Keep both sets of letters inside the front seams at -0.36 and 0.58 m.
+    for (const [count, rear, front] of result.lettering) {
+      expect(count).toBeGreaterThan(0);
+      expect(rear).toBeGreaterThan(-0.36);
+      expect(front).toBeLessThan(0.58);
+    }
+    expect(result.glass).toEqual(Array(5).fill(true));
+    expect(result.paint).toEqual(Array(5).fill(false));
+  });
+
+  test("hero mirrors fit each side of the collision footprint", async ({ game, page }) => {
+    await openGlb(game, page);
+    const sides = await game.eval(() => ["gt", "sedan", "suv", "super"].map(shape => {
+      const { bodyGeo, trimGeo } = __T.CAR_GLB.models[shape];
+      // A painted cap belongs to Body while its stalk belongs to Trim.
+      bodyGeo.computeBoundingBox();
+      trimGeo.computeBoundingBox();
+      const a = bodyGeo.boundingBox, b = trimGeo.boundingBox;
+      const half = __T.PROF[shape].w / 2;
+      return { shape, left: -Math.min(a.min.x, b.min.x) - half, right: Math.max(a.max.x, b.max.x) - half };
+    }));
+    // Split the existing 0.25 m total width tolerance equally across the two sides.
+    for (const { shape, left, right } of sides) {
+      expect(left, shape + " left overhang").toBeLessThan(0.125);
+      expect(right, shape + " right overhang").toBeLessThan(0.125);
+    }
   });
 
   test("sports-coupe and luxury-sedan wheel arches align over the game's wheels", async ({ game, page }) => {

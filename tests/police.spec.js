@@ -749,19 +749,43 @@ test.describe("police", () => {
     expect(r).toEqual({ locked: true, shot: { down: true, pool: true }, run: { down: true, out: true } });
   });
 
-  test("back on the road while wanted: a chaser beside you drops back, it doesn't vanish", async ({ game }) => {
+  test("back on the road while wanted: a chaser beside you drops back, it doesn't vanish", async ({ game, page }) => {
+    // Optional proof under load: FADE_CPU=4 → Emulation.setCPUThrottlingRate (default runs unthrottled).
+    if (process.env.FADE_CPU) {
+      const client = await page.context().newCDPSession(page);
+      await client.send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.FADE_CPU) || 4 });
+    }
     await setup(game);
     await placeCop(game, 0, 6);
     await game.eval(() => __T.crime("crash", __T.P.x, __T.P.z));
+    // resetToRoad fades for ~420 ms. waitState("FADE") polls every 100 ms from the runner and can miss the
+    // whole window when keyboard.press returns after the fade has already ended (slow runners). Sample
+    // state inside the page so FADE is recorded even if the runner never observes it live.
+    await game.eval(() => {
+      window.__stateLog = [state];
+      if (window.__stateIv) clearInterval(window.__stateIv);
+      window.__stateIv = setInterval(() => {
+        const s = state,
+          log = window.__stateLog;
+        if (log[log.length - 1] !== s) log.push(s);
+      }, 10);
+    });
     await game.key("r");
-    await game.waitState("FADE");
-    await game.waitState("DRIVE");
+    await page.waitForFunction(() => {
+      const log = window.__stateLog || [];
+      return log.includes("FADE") && window.__T && __T.state === "DRIVE";
+    }, null, { timeout: 60000 });
+    await game.eval(() => {
+      if (window.__stateIv) clearInterval(window.__stateIv);
+      window.__stateIv = null;
+    });
     const r = await game.eval(() => {
       const T = __T,
         P = T.P,
         cop = T.TRAFFIC.find((t) => t.cop && t.chase);
-      return { lvl: T.WANTED.lvl, chasing: !!cop, d: cop ? Math.hypot(cop.wx - P.x, cop.wz - P.z) : null, kph: Math.hypot(P.vx, P.vz) * 3.6 };
+      return { lvl: T.WANTED.lvl, chasing: !!cop, d: cop ? Math.hypot(cop.wx - P.x, cop.wz - P.z) : null, kph: Math.hypot(P.vx, P.vz) * 3.6, states: window.__stateLog };
     });
+    expect(r.states).toContain("FADE");
     expect(r.lvl).toBe(1);
     expect(r.chasing).toBe(true);
     expect(r.d).toBeGreaterThan(10);

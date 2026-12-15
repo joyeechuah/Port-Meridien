@@ -113,15 +113,28 @@ test.describe("no zooming on phones and tablets", () => {
     // on the road: the second tap of a double tap is held back from the browser, so it can't zoom
     await game.driveOut();
     await game.park();
-    await game.eval(() => {
+    // CDP touch round trips plus the 30 ms wait can land more than 300 ms apart by the page's own
+    // performance.now() when the game thread is busy after park(), so the double-tap handler correctly
+    // skips preventDefault. Fire both taps in one page-side sequence so the gap is measured on the same
+    // clock as lastTapEnd and stays a genuine quick double tap (< 300 ms).
+    const roadEnds = await game.eval(async () => {
       window.__ends = [];
       window.addEventListener("touchend", (e) => window.__ends.push(e.defaultPrevented));
+      const target = document.elementFromPoint(512, 300) || document.getElementById("c") || document.body;
+      const tapOnce = () => {
+        const touch = new Touch({ identifier: 1, target, clientX: 512, clientY: 300 });
+        const opts = { bubbles: true, cancelable: true, touches: [touch], targetTouches: [touch], changedTouches: [touch] };
+        target.dispatchEvent(new TouchEvent("touchstart", opts));
+        target.dispatchEvent(
+          new TouchEvent("touchend", { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [touch] }),
+        );
+      };
+      tapOnce();
+      await new Promise((r) => setTimeout(r, 30));
+      tapOnce();
+      return window.__ends;
     });
-    await tap(512, 300);
-    // a quick double tap, well inside Safari's 0.3 s (a longer pause here sometimes ran past it on a busy machine)
-    await page.waitForTimeout(30);
-    await tap(512, 300);
-    expect(await game.eval(() => window.__ends)).toEqual([false, true]);
+    expect(roadEnds).toEqual([false, true]);
     expect(await game.eval(() => window.visualViewport.scale)).toBe(1);
     // a two-finger move is held back too (an iPad zoomed in on one), and so are Safari's own pinch events
     const held = () =>
@@ -152,17 +165,25 @@ test.describe("no zooming on phones and tablets", () => {
         return !document.getElementById("zoomed").classList.contains("hide");
       }, s);
     const meta0 = set.meta;
-    expect(await zoom(2)).toBe(true);
-    expect(await held()).toEqual({ gesturestart: false, gesturechange: false, two: false, one: false });
-    const z = await game.eval(() => ({
-      canvas: getComputedStyle(document.getElementById("c")).touchAction,
-      body: getComputedStyle(document.body).touchAction,
-      pad: getComputedStyle(document.querySelector(".pb")).touchAction,
-      meta: document.querySelector('meta[name="viewport"]').content,
-    }));
+    // zoomReset() writes minimum-scale=1 then restores the old tag after 300 ms. Read meta in the same
+    // evaluate as entering zoomed mode so a slow held() round-trip can't race that restore (2/5 flakes).
+    const z = await game.eval((s) => {
+      Object.defineProperty(visualViewport, "scale", { configurable: true, get: () => s });
+      visualViewport.dispatchEvent(new Event("resize"));
+      const on = !document.getElementById("zoomed").classList.contains("hide");
+      return {
+        on,
+        canvas: getComputedStyle(document.getElementById("c")).touchAction,
+        body: getComputedStyle(document.body).touchAction,
+        pad: getComputedStyle(document.querySelector(".pb")).touchAction,
+        meta: document.querySelector('meta[name="viewport"]').content,
+      };
+    }, 2);
+    expect(z.on).toBe(true);
     expect([z.canvas, z.body, z.pad].every((t) => t === "manipulation"), JSON.stringify(z)).toBe(true);
     // and the game asks the browser to go back to its normal size by itself (the viewport tag, fixed at 1, then restored)
     expect(z.meta).toContain("minimum-scale=1");
+    expect(await held()).toEqual({ gesturestart: false, gesturechange: false, two: false, one: false });
     await expect.poll(() => game.eval(() => document.querySelector('meta[name="viewport"]').content)).toBe(meta0);
     // the button asks again
     await game.eval(() => document.getElementById("zoomed").click());

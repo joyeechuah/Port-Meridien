@@ -16,7 +16,7 @@ function game(stored={}){
   const g=vm.createContext({window:{},document:{hidden:false,querySelector:()=>null,createElement:()=>({dataset:{}})},
     localStorage:{getItem:()=>null,setItem(){}},setTimeout:fn=>tasks.push(fn),clearTimeout(){},
     save:{cr:120000,owned:["starter"],rel:{0:{n:1,f:75},1:{n:1,f:75},2:{n:1,f:75}},...stored},
-    state:"GARAGE",SAVE_KEY:"review",isTouch:false,WANTED:{lvl:0},CL:{meta:{},user:{uid:"review"}},tabIdle:false,$,
+    state:"GARAGE",SAVE_KEY:"review",CLOUD_KEY:"cloud",isTouch:false,WANTED:{lvl:0},CL:{meta:{},user:{uid:"review"}},tabIdle:false,$,
     SAVE:{ok:true,gen:1,bootProg:""},STARTERS:["starter"],WORK:{cool:0,panel:false},
     show(id,visible){$(id).visible=visible},updateMoney(){},toast(...args){toasts.push(args)},
     lvlOf:()=>1,foundCount:()=>0,clSet(st){g.CL.st=st},clAt:()=>0,clOwn(){},clSaveMeta(){},clChanged(){},clRender(){},

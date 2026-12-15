@@ -43,6 +43,7 @@ function boot(storage, uid = null, owner = uid) {
       if (storage.writes >= storage.crashAfter) throw new Error("crashed");
       if (storage.fail(key, value)) throw new Error("QuotaExceededError");
       const next = new Map(storage.keys).set(key, value);
+      storage.observe?.(next);
       if (used(next) > storage.quota) throw new Error("QuotaExceededError");
       storage.keys = next;
       storage.writes++;
@@ -67,11 +68,13 @@ function boot(storage, uid = null, owner = uid) {
     window: { __cloudNoReload: true },
     clearTimeout() {},
     // a save is normally followed by a backup; there's no cloud here
-    clChanged() {},
+    clChanged() { storage.changed = true; },
+    toast(title) { storage.warning = title; },
+    clRecoveryShow() { storage.recovery = true; },
     clSaveMeta() {},
     clOwn() {},
     clAt: () => 0,
-    clSet() {},
+    clSet(state) { storage.state = state; },
     // js/home.js, which the progress check asks about the home
     homeClean: () => ({}),
     homeProgress: () => null,
@@ -80,6 +83,7 @@ function boot(storage, uid = null, owner = uid) {
   const run = (source) => vm.runInContext(source, context);
   run(bootSource);
   run(cloudSource);
+  run(screens.slice(screens.indexOf("function clStorageError("), screens.indexOf("function clHasMirror(")));
   run(restoreSource);
   run(`CL = { meta: { uid: ${JSON.stringify(uid)}, owner: ${JSON.stringify(owner)} }, user: null, other: false, applying: false, timer: 0 }`);
   return run;
@@ -299,6 +303,55 @@ test("at the cap of four signed-in mirrors plus the guest, a fifth account waits
   expect(boot(busy, "u5")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("full");
 });
 
+const confirmedBase = (char2, mirrorRev = 2) => ({ rev: 9, mirrorRev, protected: true, char2, outfit: "stripe" });
+const keptMirror = (owner, cloudBase) => JSON.stringify({
+  v: 1, owner, rev: 2, char2: A, pending: null, lastCommittedAtMs: 50, cloudBase,
+});
+
+test("a fifth mirror evicts the first tied key with a confirmed protected copy after promotion", () => {
+  const reversed = Object.fromEntries(Object.entries(A).reverse());
+  const storage = makeStorage({
+    [MAIN]: JSON.stringify(oldSave),
+    [M("guest")]: keptMirror("guest", confirmedBase(A)),
+    [M("u4")]: keptMirror("u4", confirmedBase(A)),
+    [M("u3")]: keptMirror("u3", confirmedBase(reversed)),
+    [M("u2")]: keptMirror("u2", confirmedBase(A, 1)),
+    [M("u1")]: keptMirror("u1"),
+  });
+  expect(boot(storage, "u5")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("saved");
+  expect(storage.log.slice(-4)).toEqual([M("u5"), MAIN, M("u5"), "-" + M("u3")]);
+  expect([...storage.keys.keys()].filter(k => k.startsWith("port-meridien-char2:")).sort())
+    .toEqual(["guest", "u1", "u2", "u4", "u5"].map(M));
+});
+
+test("incomplete, unprotected, stale or unrelated cloud metadata cannot evict an appearance", () => {
+  const storage = makeStorage({
+    [MAIN]: JSON.stringify(oldSave),
+    [M("u1")]: keptMirror("u1", { ...confirmedBase(A), protected: false }),
+    [M("u2")]: keptMirror("u2", confirmedBase(A, 1)),
+    [M("u3")]: keptMirror("u3", confirmedBase(B)),
+    [M("u4")]: keptMirror("u4", { protected: true }),
+  });
+  const before = new Map(storage.keys);
+  expect(boot(storage, "u5")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("full");
+  expect(storage.keys).toEqual(before);
+});
+
+test("a local appearance edit retains the confirmed baseline for reconciliation but cannot evict that newer revision", () => {
+  const base = confirmedBase(A), storage = makeStorage({
+    [MAIN]: JSON.stringify(oldSave),
+    [M("u1")]: keptMirror("u1", base),
+    [M("u2")]: keptMirror("u2"),
+    [M("u3")]: keptMirror("u3"),
+    [M("u4")]: keptMirror("u4"),
+  });
+  expect(boot(storage, "u1")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("saved");
+  expect(mirror(storage, "u1")).toMatchObject({ rev: 3, char2: B, cloudBase: base });
+  const before = new Map(storage.keys);
+  expect(boot(storage, "u5")(`commitChar2Appearance(${JSON.stringify(C)})`)).toBe("full");
+  expect(storage.keys).toEqual(before);
+});
+
 test("whole-origin quota: the commit needs room for the mirror and the save together, and fails cleanly one byte short", () => {
   // White Isle Drive shares the origin's storage: a stand-in for its save and cloud note, untouched throughout
   const wid = { "white-isle-drive-v1": "w".repeat(40000), "white-isle-drive-cloud": JSON.stringify({ uid: null, rev: 0 }) };
@@ -321,6 +374,46 @@ test("whole-origin quota: the commit needs room for the mirror and the save toge
   expect(boot(exact)(`commitChar2Appearance(${JSON.stringify(A)})`)).toBe("saved");
   for (const [k, v] of Object.entries(wid)) expect(exact.keys.get(k)).toBe(v);
   expect(main(exact)).toMatchObject({ char2: A, ghost });
+});
+
+test("whole-origin quota accounts for the confirmed baseline beside the staged mirror", () => {
+  const widKey = "white-isle-drive-v1", widValue = "w".repeat(40000);
+  const base = confirmedBase(A);
+  const entries = { [widKey]: widValue, [MAIN]: JSON.stringify(oldSave), [M("u1")]: keptMirror("u1", base) };
+  const commit = (storage) => boot(storage, "u1")(`commitChar2Appearance(${JSON.stringify(B)})`);
+  const probe = makeStorage(entries);
+  expect(commit(probe)).toBe("saved");
+  const staged = JSON.stringify({
+    ...JSON.parse(entries[M("u1")]), pending: { id: "id-1", base: 2, rev: 3, char2: B },
+  });
+  const peak = used(new Map(probe.keys).set(M("u1"), staged));
+  expect(peak).toBeGreaterThan(used(probe.keys));
+
+  const short = makeStorage(entries);
+  short.quota = peak - 1;
+  expect(commit(short)).toBe("storage");
+  expect(short.keys).toEqual(new Map(Object.entries(entries)));
+
+  const exact = makeStorage(entries);
+  exact.quota = peak;
+  expect(commit(exact)).toBe("saved");
+  expect(mirror(exact, "u1").cloudBase).toEqual(base);
+  expect(exact.keys.get(widKey)).toBe(widValue);
+});
+
+test("an interrupted cap cleanup never admits a sixth signed-in mirror", () => {
+  const storage = makeStorage({
+    [MAIN]: JSON.stringify(oldSave),
+    [M("u1")]: keptMirror("u1", confirmedBase(A)),
+    [M("u2")]: keptMirror("u2"),
+    [M("u3")]: keptMirror("u3"),
+    [M("u4")]: keptMirror("u4"),
+    [M("u5")]: keptMirror("u5"),
+  });
+  storage.crashAfter = 0;
+  const before = new Map(storage.keys);
+  expect(boot(storage, "u6")(`commitChar2Appearance(${JSON.stringify(B)})`)).toBe("full");
+  expect(storage.keys).toEqual(before);
 });
 
 test("after sign-out, account-owned progress waits instead of recovering or committing as guest", () => {
@@ -452,6 +545,121 @@ for (const [step, after] of [["staging", 1], ["the whole main write", 2], ["prom
   });
 }
 
+const TRANSFER = "port-meridien-char2-transfer", CLOUD = "port-meridien-cloud";
+function transferFixture() {
+  return makeStorage({
+    [MAIN]: JSON.stringify({ ...oldSave, char2: A }),
+    [CLOUD]: JSON.stringify({ uid: "uidB", owner: "uidA", rev: 1 }),
+    [M("uidA")]: JSON.stringify({ ...JSON.parse(keptMirror("uidA")), outfit: "stripe" }),
+    [M("uidB")]: JSON.stringify({ v: 1, owner: "uidB", rev: 1, char2: C, pending: null, outfit: "palms",
+      cloudBase: { rev: 2, mirrorRev: 1, char2: C, outfit: "palms", protected: false } }),
+  });
+}
+const nextOwnerMeta = { uid: "uidB", owner: "uidB", rev: 5, rehash: true };
+const transferCommand = `char2TransferRestore(${JSON.stringify({ ...oldSave, char2: B, outfit: "stripe", cr: 333000 })}, ${JSON.stringify(nextOwnerMeta)})`;
+
+for (const writes of [0, 1, 2, 3, 4, 5, 6, 7]) {
+  test(`ownership transfer recovery at write boundary ${writes} keeps main, mirror and owner in agreement`, () => {
+    const disk = transferFixture(), previous = new Map(disk.keys);
+    const session = boot(disk, "uidB", "uidA");
+    disk.crashAfter = writes;
+    session(transferCommand);
+    if (writes === 4) {
+      expect(JSON.parse(disk.keys.get(CLOUD)).owner).toBe("uidA");
+      expect(mirror(disk, "uidB").cloudBase.rev).toBe(2);
+    }
+
+    const restarted = snapshot(disk), run = boot(restarted, "uidB");
+    expect(run("char2TransferBlocked")).toBe(false);
+    expect(restarted.keys.has(TRANSFER)).toBe(false);
+    expect(restarted.keys.get(M("uidA"))).toBe(previous.get(M("uidA")));
+    if (writes < 4) {
+      expect(restarted.keys).toEqual(previous);
+    } else {
+      expect(JSON.parse(restarted.keys.get(CLOUD))).toEqual(nextOwnerMeta);
+      expect(main(restarted)).toMatchObject({ gen: 5, char2: B, cr: 333000, outfit: "stripe", ghost });
+      expect(mirror(restarted, "uidB")).toMatchObject({ rev: 2, char2: B, outfit: "stripe", transferId: "id-1", pending: null,
+        cloudBase: { rev: 5, mirrorRev: 2, char2: B, outfit: "stripe", protected: false } });
+      expect(run("save.cr")).toBe(333000);
+    }
+  });
+}
+
+test("transfer reservation uses the whole-origin quota before changing the save or either mirror", () => {
+  const probe = transferFixture(), start = boot(probe, "uidB", "uidA");
+  probe.crashAfter = 1;
+  start(transferCommand);
+  expect(probe.keys.has(TRANSFER)).toBe(true);
+  const peakForReservation = used(probe.keys);
+  const disk = transferFixture(), previous = new Map(disk.keys);
+  disk.quota = peakForReservation - 1;
+  expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("storage");
+  expect(disk.keys).toEqual(previous);
+});
+
+test("ownership transfer retains a destination mirror with a different unconfirmed appearance", () => {
+  const disk = transferFixture();
+  disk.keys.set(M("uidB"), JSON.stringify({ ...mirror(disk, "uidB"), cloudBase: undefined }));
+  const previous = new Map(disk.keys);
+  expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("blocked");
+  expect(disk.keys).toEqual(previous);
+});
+
+test("ownership transfer preserves an appearance that has no separate source mirror", () => {
+  const disk = transferFixture();
+  disk.keys.delete(M("uidA"));
+  const previous = new Map(disk.keys);
+  expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("blocked");
+  expect(disk.keys).toEqual(previous);
+});
+
+test("an account restore uses the full transfer path and keeps this device's ghosts", () => {
+  const disk = transferFixture(), run = boot(disk, "uidB", "uidA");
+  const account = { v: 3, outfit: "stripe", cr: 370000, owned: ["golf"], char2: B };
+  run(`CL.user={uid:"uidB"};CL.other=true;clApply({rev:5},${JSON.stringify(account)})`);
+  expect(main(disk)).toMatchObject({ cr: 370000, gen: 5, char2: B, outfit: "stripe", ghost });
+  expect(mirror(disk, "uidB")).toMatchObject({ char2: B, outfit: "stripe", pending: null });
+  expect(JSON.parse(disk.keys.get(CLOUD))).toMatchObject({ owner: "uidB", rev: 5, rehash: true });
+  expect(disk.keys.has(TRANSFER)).toBe(false);
+});
+
+test("an adopted mirror does not revert a later normal outfit selection on reload", () => {
+  const disk = transferFixture();
+  expect(boot(disk, "uidB", "uidA")(transferCommand)).toBe("saved");
+  const adopted = snapshot(disk), run = boot(adopted, "uidB");
+  expect(run('save.outfit = "club"; persist()')).toBe(2);
+  expect(main(adopted).outfit).toBe("club");
+  const restarted = boot(snapshot(adopted), "uidB");
+  restarted("char2MirrorRecover()");
+  expect(restarted("save.outfit")).toBe("club");
+});
+
+test("a transfer does not replace a save written while its mirror is being staged", () => {
+  const disk = transferFixture(), run = boot(disk, "uidB", "uidA");
+  const intervening = JSON.stringify({ ...main(disk), cr: 555000, gen: 5 });
+  disk.fail = (key, value) => {
+    if (key === M("uidB") && JSON.parse(value).pending) disk.keys.set(MAIN, intervening);
+    return false;
+  };
+  expect(run(transferCommand)).toBe("pending");
+  expect(disk.keys.get(MAIN)).toBe(intervening);
+  expect(JSON.parse(disk.keys.get(CLOUD)).owner).toBe("uidA");
+});
+
+test("transfer recovery holds writes when a different save replaces the interrupted candidate", () => {
+  const disk = transferFixture(), session = boot(disk, "uidB", "uidA");
+  disk.crashAfter = 3;
+  session(transferCommand);
+  const restarted = snapshot(disk);
+  const intervening = JSON.stringify({ ...main(restarted), cr: 555000 });
+  restarted.keys.set(MAIN, intervening);
+  const run = boot(restarted, "uidB", "uidA");
+  expect(run("char2TransferBlocked")).toBe(true);
+  expect(restarted.keys.has(TRANSFER)).toBe(true);
+  expect(restarted.keys.get(MAIN)).toBe(intervening);
+  expect(JSON.parse(restarted.keys.get(CLOUD)).owner).toBe("uidA");
+});
+
 test("a legacy cloud restore that drops char2 recovers the owner's committed appearance on reload", () => {
   const opaqueA = look("coral", { extension: { tag: "keep-me" } });
   const storage = makeStorage({ [MAIN]: JSON.stringify(oldSave) });
@@ -467,4 +675,288 @@ test("a legacy cloud restore that drops char2 recovers the owner's committed app
   expect(reload("save.char2")).toEqual(opaqueA);
   expect(reload("[save.cr, save.outfit, JSON.stringify(save.ghost)]")).toEqual([500000, "club", JSON.stringify(ghost)]);
   expect(reload("Object.prototype.hasOwnProperty.call(save, 'char2Receipt')")).toBe(false);
+});
+
+test("a same-owner protected restore promotes both outfit and record, never just the receipt", () => {
+  const disk = transferFixture(), run = boot(disk, "uidA", "uidA");
+  run('CL.user={uid:"uidA"}');
+  const cloud = { ...oldSave, cr: 510000, outfit: "club", char2: B };
+  run('clApply({rev:9,char2Guard:1,char2WriterRev:9},' + JSON.stringify(cloud) + ')');
+  expect(main(disk)).toMatchObject({ cr: 510000, ghost, outfit: "club", char2: B });
+  expect(mirror(disk, "uidA")).toMatchObject({ outfit: "club", char2: B, pending: null,
+    cloudBase: { rev: 9, protected: true, outfit: "club", char2: B } });
+  expect(boot(snapshot(disk), "uidA", "uidA")('char2MirrorRecover(); save.char2')).toEqual(B);
+});
+
+const ARCHIVE = TRANSFER + "-archive";
+function stuckTransfer() {
+  const disk = transferFixture(), session = boot(disk, "uidB", "uidA");
+  disk.crashAfter = 3;
+  session(transferCommand);
+  const held = snapshot(disk);
+  held.keys.set(MAIN, JSON.stringify({ ...main(held), cr: 555000 }));
+  const run = boot(held, "uidB", "uidA");
+  run("CL.transferBlocked=char2TransferBlocked; const shown=char2TransferChoice()");
+  return { disk: held, run, journal: JSON.parse(held.keys.get(TRANSFER)), device: held.keys.get(MAIN) };
+}
+
+for (const before of [false, true]) {
+  test("stuck transfer keeps exact bytes and resumes saving for " + (before ? "the previous save" : "this device"), () => {
+    const { disk, run, journal, device } = stuckTransfer();
+    const raw = disk.keys.get(TRANSFER);
+    expect(run("persist()")).toBe(0);
+    expect(run("persistFull()")).toBe(0);
+    expect(run("char2TransferChoose(shown," + before + ")")).toBe("saved");
+    expect(disk.keys.has(TRANSFER)).toBe(false);
+    expect(disk.keys.get(MAIN)).toBe(before ? journal.previousMain : device);
+    if (before) {
+      expect(disk.keys.get(M("uidB"))).toBe(journal.previousMirror);
+      expect(disk.keys.get(CLOUD)).toBe(journal.previousMeta);
+      expect(JSON.parse(disk.keys.get(ARCHIVE))).toMatchObject({ main: device, journal: raw });
+    } else {
+      expect(mirror(disk, "uidB")).toMatchObject({ char2: B, pending: null });
+      expect(JSON.parse(disk.keys.get(CLOUD))).toMatchObject({ owner: "uidB" });
+      expect(disk.keys.get(ARCHIVE)).toBe(raw);
+    }
+    const again = boot(disk, "uidB", before ? "uidA" : "uidB");
+    expect(again("char2TransferBlocked")).toBe(false);
+    expect(again("char2MirrorRecover();save.cr++;persist()")).toBe(2);
+    expect(main(disk).cr).toBe((before ? oldSave.cr : 555000) + 1);
+    expect(main(disk).char2).toEqual(before ? A : B);
+  });
+}
+
+test("stuck transfer with unreadable journal keeps only the device option and archives the raw bytes", () => {
+  const disk = transferFixture();
+  disk.keys.set(TRANSFER, "{broken");
+  disk.keys.set(ARCHIVE, "older");
+  const run = boot(disk);
+  expect(run("const shown=char2TransferChoice();shown.j")).toBeNull();
+  expect(run("char2TransferChoose(shown,true)")).not.toBe("saved");
+  expect(disk.keys.get(TRANSFER)).toBe("{broken");
+  expect(run("char2TransferChoose(shown,false)")).toBe("saved");
+  expect(disk.keys.get(ARCHIVE)).toBe("{broken");
+  expect(boot(disk)("char2TransferBlocked")).toBe(false);
+});
+
+test("stuck transfer at capacity requires explicit consent to continue without an archive", () => {
+  const { disk, run, device } = stuckTransfer();
+  disk.quota = used(disk.keys);
+  const original = new Map(disk.keys);
+  expect(run("char2TransferChoose(shown,false)")).toBe("full");
+  expect(disk.keys).toEqual(original);
+  expect(run("char2TransferChoose(shown,false,true)")).toBe("saved");
+  expect(disk.keys.has(ARCHIVE)).toBe(false);
+  expect(disk.keys.has(TRANSFER)).toBe(false);
+  expect(disk.keys.get(MAIN)).toBe(device);
+  expect(boot(disk, "uidB")("char2TransferBlocked")).toBe(false);
+});
+
+for (const backup of [true, false]) {
+  test("stuck transfer makes room for first owner metadata at capacity, backup " + backup, () => {
+    const { disk, device, journal } = stuckTransfer();
+    const raw = JSON.stringify({ ...journal, previousMeta: null });
+    disk.keys.delete(CLOUD);
+    disk.keys.set(TRANSFER, raw);
+    disk.quota = used(backup ? new Map(disk.keys).set(ARCHIVE, raw) : disk.keys);
+    const run = boot(disk, "uidB", null);
+    expect(run("const choice=char2TransferChoice();char2TransferChoose(choice,false)")).toBe(backup ? "saved" : "full");
+    if (!backup) expect(run("char2TransferChoose(choice,false,true)")).toBe("saved");
+    expect(disk.keys.get(MAIN)).toBe(device);
+    expect(disk.keys.get(ARCHIVE)).toBe(backup ? raw : undefined);
+    expect(disk.keys.has(TRANSFER)).toBe(false);
+    expect(JSON.parse(disk.keys.get(CLOUD))).toMatchObject({ owner: "uidB", rev: 0 });
+    expect(mirror(disk, "uidB")).toMatchObject({ pending: null, char2: B });
+  });
+}
+
+test("stuck transfer interrupted while freeing space remains pinned and retryable", () => {
+  const { disk, device, journal } = stuckTransfer();
+  disk.keys.delete(CLOUD);
+  disk.keys.set(TRANSFER, JSON.stringify({ ...journal, previousMeta: null }));
+  disk.quota = used(disk.keys);
+  const run = boot(disk, "uidB", null);
+  expect(run("const choice=char2TransferChoice();char2TransferChoose(choice,false)")).toBe("full");
+  disk.crashAfter = disk.writes + 1;
+  expect(run("char2TransferChoose(choice,false,true)")).toBe("storage");
+  expect(disk.keys.get(MAIN)).toBe(device);
+  const restarted = snapshot(disk), retry = boot(restarted, "uidB", null);
+  expect(retry("char2TransferBlocked")).toBe(true);
+  expect(retry("const choice=char2TransferChoice();choice.j.previousMain")).toBe(journal.previousMain);
+  expect(retry("char2TransferChoose(choice,false)")).toBe("saved");
+  expect(restarted.keys.get(MAIN)).toBe(device);
+  expect(restarted.keys.has(TRANSFER)).toBe(false);
+});
+
+for (const key of [MAIN, CLOUD, M("uidB"), TRANSFER, "idle tab"]) {
+  test("stuck transfer ignores a stale choice after a change to " + key, () => {
+    const { disk, run } = stuckTransfer();
+    if (key === "idle tab") run("tabIdle=true");
+    else disk.keys.set(key, "changed");
+    const original = new Map(disk.keys);
+    expect(run("char2TransferChoose(shown,true)")).toBe("changed");
+    expect(disk.keys).toEqual(original);
+  });
+}
+
+test("stuck transfer rechecks the journal after archiving before replacing any save", () => {
+  const { disk, run, device } = stuckTransfer();
+  disk.fail = key => { if (key === ARCHIVE) disk.keys.set(TRANSFER, "newer"); return false; };
+  expect(run("char2TransferChoose(shown,true)")).toBe("changed");
+  expect(disk.keys.get(MAIN)).toBe(device);
+  expect(disk.keys.get(TRANSFER)).toBe("newer");
+});
+
+// Generated with white-isle-drive c3bbfac's saveWrite, gen 17, six cars and
+// two sampled laps. The tab entry is the storage fallback, not the channel.
+const island = require("./fixtures/white-isle-quota.json");
+const capacity = 5 * 1024 ** 2;
+function atLimit(bytes) {
+  const record = look("dark", { extension: { note: "" } });
+  const room = bytes - Buffer.byteLength(JSON.stringify(record));
+  record.extension.note = "海".repeat(Math.floor(room / 3)) + "x".repeat(room % 3);
+  return record;
+}
+
+function quotaSession(mode) {
+  const meta = { uid: "u1", owner: "u1", rev: 9, pendingPair: { owner: "u1", gen: 4, id: "prior" } };
+  const disk = makeStorage({
+    ...island,
+    [CLOUD]: JSON.stringify(meta),
+    [M("guest")]: keptMirror("guest"),
+    [M("u1")]: keptMirror("u1", confirmedBase(A)),
+    [MAIN]: JSON.stringify({ ...oldSave, char2: A, ghost: mode === "autosave" ? {} : ghost }),
+  });
+  const run = boot(disk, "u1");
+  run('CL.user={uid:"u1"}; CL.meta=JSON.parse(localStorage.getItem("port-meridien-cloud")); char2MirrorRecover()');
+  const laps = { south: { ...ghost.south, d: Array.from({ length: 480 }, (_, i) => i % 40) } };
+  run("save.cr=550000;save.ghost=" + JSON.stringify(laps));
+  const full = JSON.parse(run("JSON.stringify(save)"));
+  const candidate = mode === "autosave" ? A : atLimit(2048);
+  const restore = { ...full, char2: candidate, outfit: "club" };
+  const execute = () => {
+    if (mode === "autosave") return run("persist()");
+    if (mode === "apply") return run("commitChar2Appearance(" + JSON.stringify(candidate) + ")");
+    run("clApply({rev:10,char2Guard:1,char2WriterRev:10}," + JSON.stringify(restore) + ")");
+    return disk.state;
+  };
+  const cost = (obj) => used(new Map(disk.keys).set(MAIN, JSON.stringify({ ...obj, gen: full.gen + 1 })));
+  const legacy = cost({ ...full, char2: undefined, char2Receipt: undefined });
+  const lite = cost({ ...full, ghost: {} });
+  return { disk, run, execute, legacy, lite, laps, candidate };
+}
+
+function fill(disk, bytes) {
+  // An odd shortfall cannot be represented by another UTF-16 code unit.
+  const units = Math.floor((capacity - bytes) / 2);
+  disk.keys.set("pad", ".".repeat(units - 3));
+  disk.quota = units * 2 + bytes;
+  expect(used(disk.keys)).toBeLessThanOrEqual(disk.quota);
+}
+
+test("Apply accepts 2048 UTF-8 bytes and refuses 2049 before staging", () => {
+  const { disk, run } = quotaSession("apply");
+  const before = disk.writes;
+  expect(run("commitChar2Appearance(" + JSON.stringify(atLimit(2049)) + ")")).toBe("invalid");
+  expect(disk.writes).toBe(before);
+  expect(run("commitChar2Appearance(" + JSON.stringify(atLimit(2048)) + ")")).toBe("saved");
+  expect(Buffer.byteLength(JSON.stringify(main(disk).char2))).toBe(2048);
+});
+
+for (const mode of ["apply", "restore", "autosave"]) {
+  test("shared origin exact boundaries for " + mode, () => {
+    expect(Buffer.byteLength(island["white-isle-drive-v1"], "utf16le")).toBe(37422);
+    const probe = quotaSession(mode);
+    let peak = 0, staged = false, journal = false;
+    probe.disk.observe = (next) => {
+      peak = Math.max(peak, used(next));
+      staged ||= !!JSON.parse(next.get(M("u1"))).pending;
+      journal ||= next.has(TRANSFER);
+    };
+    const success = { apply: "saved", restore: "synced", autosave: 2 }[mode];
+    expect(probe.execute()).toBe(success);
+    expect(staged).toBe(mode !== "autosave");
+    expect(journal).toBe(mode === "restore");
+    expect(peak).toBeGreaterThan(probe.legacy);
+    const limits = { legacy: probe.legacy, short: peak - 1, full: peak };
+    if (mode === "autosave") Object.assign(limits, { tooSmall: probe.lite - 1, lite: probe.lite });
+    for (const [label, bytes] of Object.entries(limits)) {
+      const { disk, run, execute, laps, candidate } = quotaSession(mode);
+      fill(disk, bytes);
+      const before = new Map(disk.keys);
+      let attempted = 0;
+      disk.observe = (next) => { attempted = Math.max(attempted, used(next)); };
+      const state = () => run("JSON.stringify([save.gen,SAVE.gen,SAVE.liteUntil,save.char2,save.ghost,CL.meta])");
+      if (mode !== "autosave") run("SAVE.liteUntil=Date.now()+300000");
+      const prev = state();
+      const result = execute();
+      const full = label === "full", auto = mode === "autosave";
+      if (full || label === "short") expect(attempted - disk.quota).toBe(full ? 0 : 1);
+      if (!full && (!auto || label === "tooSmall")) {
+        expect(result, label).toBe(auto ? 0 : mode === "apply" ? "storage" : "error");
+        expect([...disk.keys].every(([k, v]) => before.get(k) === v) && disk.keys.size === before.size).toBe(true);
+        if (auto) {
+          expect(disk.warning).toBe("PROGRESS NOT SAVED");
+          expect(run("SAVE.ok")).toBe(false);
+        } else {
+          expect(state()).toBe(prev);
+          expect(disk.changed).toBeFalsy();
+          expect(disk.warning).toBeUndefined();
+          if (mode === "restore") expect(run("CL.mustRead && !CL.applying")).toBe(true);
+        }
+        disk.keys.delete("pad");
+        run("SAVE.liteUntil=0");
+        expect(execute()).toBe(success);
+      } else {
+        expect(result, label).toBe(full ? success : 1);
+        if (!full) {
+          expect(disk.warning).toBe("GHOST LAPS NOT SAVED");
+          expect(run("SAVE.liteUntil>Date.now()")).toBe(true);
+        } else expect(disk.warning).toBeUndefined();
+      }
+      const expectedGhost = auto && (label === "lite" || label === "legacy" || label === "short") ? {} : laps;
+      expect(main(disk)).toMatchObject({ cr: 550000, gen: 5, char2: candidate });
+      expect(main(disk).ghost).toEqual(expectedGhost);
+      if (mode === "restore") {
+        expect(mirror(disk, "u1").cloudBase).toMatchObject({ rev: 10, protected: true, char2: candidate });
+        expect(JSON.parse(disk.keys.get(CLOUD)).pendingPair).toBeUndefined();
+      } else expect(mirror(disk, "u1").cloudBase).toEqual(confirmedBase(A));
+      expect(mirror(disk, "u1")).toMatchObject({ pending: null, char2: candidate });
+      expect(disk.keys.has(TRANSFER)).toBe(false);
+      const restart = boot(disk, "u1");
+      expect(restart("char2MirrorRecover();save.char2")).toEqual(candidate);
+      expect(restart("save.ghost")).toEqual(expectedGhost);
+      for (const [key, value] of Object.entries(island)) expect(disk.keys.get(key)).toBe(value);
+    }
+  });
+}
+
+test("a guest with no mirror keeps the default or surviving legacy outfit on denied Apply", () => {
+  for (const entries of [{}, { [MAIN]: JSON.stringify(oldSave) }]) {
+    const disk = makeStorage(entries), run = boot(disk);
+    const outfit = run("save.outfit");
+    expect(outfit).toBe(entries[MAIN] ? "stripe" : run("OUTFITS[0].id"));
+    disk.quota = 0;
+    expect(run("commitChar2Appearance(" + JSON.stringify(A) + ")")).toBe("storage");
+    expect(run("save.outfit")).toBe(outfit);
+    expect(run("save.char2")).toBeUndefined();
+    expect(Object.fromEntries(disk.keys)).toEqual(entries);
+    disk.quota = capacity;
+    expect(run("commitChar2Appearance(" + JSON.stringify(A) + ")")).toBe("saved");
+    expect(mirror(disk, "guest").char2).toEqual(A);
+  }
+});
+
+test("a crash before promotion recovers the old bytes on either side of releasing the reservation", () => {
+  for (const writes of [3, 4]) {
+    const { disk, execute } = quotaSession("restore");
+    const before = new Map(disk.keys);
+    disk.crashAfter = disk.writes + writes;
+    execute();
+    expect(disk.keys.has(TRANSFER)).toBe(true);
+    disk.crashAfter = Infinity;
+    const reload = boot(disk, "u1");
+    expect(reload("char2TransferRecover()")).toBe(true);
+    expect(disk.keys).toEqual(before);
+  }
 });
