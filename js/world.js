@@ -1804,8 +1804,9 @@ function buildDealer(){
   add(new THREE.BoxGeometry(46,.16,16),new THREE.MeshLambertMaterial({color:0x9c988f}),DEALER.x,y+.2,DEALER.z-28);
   const bayM=new THREE.MeshLambertMaterial({color:0xe9e6df});
   for(const dx of[-21,-16,-11,-6,6,11,16,21])add(new THREE.BoxGeometry(.14,.02,6),bayM,DEALER.x+dx,y+.29,DEALER.z-23.4);
-  const c=document.createElement("canvas");c.width=512;c.height=96;const x=c.getContext("2d");
-  x.fillStyle="#144644";x.fillRect(0,0,512,96);x.fillStyle="#d8a852";x.fillRect(24,82,464,4);x.fillStyle="#f6f4ef";x.font="700 50px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("AUTO GALLERY",256,46);
+  // (the board is 15 m by 3.4 m: the picture keeps that shape, so the lettering isn't squeezed sideways)
+  const c=document.createElement("canvas");c.width=424;c.height=96;const x=c.getContext("2d");
+  x.fillStyle="#144644";x.fillRect(0,0,424,96);x.fillStyle="#d8a852";x.fillRect(20,82,384,4);x.fillStyle="#f6f4ef";x.font="700 50px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("AUTO GALLERY",212,46,384);
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(15,3.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
   sign.position.set(DEALER.x,y+9.3,DEALER.z-20.35);sign.rotation.y=Math.PI;scene.add(sign);
   addBox(DEALER.x,DEALER.z,20.2,20.2,0);
