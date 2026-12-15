@@ -1521,9 +1521,9 @@ function buildScenery(){
       if(e.type==="town"){
         // (none in the Auto Gallery's way in: one stood in line with its entrance, and a car turning in from the road
         // stopped dead on it)
+        // lamp() already adds a LAMPS pool; a second QUAY.pools entry here doubled the additive wash on pale stone (#229)
         const o=e.half+2.0;const lx=p.x+rx*o*sgn,lz=p.z+rz*o*sgn;if(!galleryWayIn(lx,lz)){
           lamp(lx,lz,ry+YO+.14,-rx*sgn,-rz*sgn,8.5);
-          QUAY.pools.push({x:lx,z:lz,r:4.4});
         }
         const qx=p.x-rx*o*sgn,qz=p.z-rz*o*sgn;if(k%2===0)palm(qx,qz,ry+YO+.14,.9);
       }else if(e.type==="highway"){
@@ -1592,6 +1592,7 @@ function buildLampPools(){
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-40,visible:false});
   const N=6,tiles=new Map();
   // Decals only. The standards never enter the real-time lamp selection.
+  // QUAY.pools are kiosk/fountain-lantern only (town street lamps already push to LAMPS via lamp())
   const pools=[...LAMPS,...QUAY.pools,{x:655,z:135,r:4.05,water:true}];
   for(const L of pools){
     const key=Math.floor(L.x/640)+","+Math.floor(L.z/640);let b=tiles.get(key);if(!b){b={P:[],U:[],I:[]};tiles.set(key,b)}
