@@ -23,45 +23,111 @@ test("Old Quay scenery preserves the road, checkpoint, landmark, job and walker 
   }
 });
 
-test("planters, walls and street furniture clear lanes, zebras, walking lines and the Gallery", async ({ game }) => {
+test("planters, walls, outskirts and harbour props clear lanes, zebras, walking lines, verges and the Gallery", async ({ game }) => {
   await game.open();
   await game.driveOut();
   const report = await game.eval(() => {
-    const hits = [];
-    for (const { x, z, hx, hz } of QUAY.kit) {
-      // Distance to the actual footprint, including the long, narrow orchard walls.
-      const distance = (px, pz) => Math.hypot(Math.max(0, Math.abs(px-x)-hx), Math.max(0, Math.abs(pz-z)-hz));
-      if (Math.abs(x-722) < 23+hx && Math.abs(z-56) < 8+hz) hits.push(["forecourt", x, z]);
-      if (Math.abs(x-722) < 10+hx && Math.abs(z-43) < 5+hz) hits.push(["turn", x, z]);
-      for (const e of EDGES) {
-        if (e.type !== "town" && e.type !== "highway") continue;
-        for (let i = 1; i < e.pts.length; i++) {
-          const a = e.pts[i-1], b = e.pts[i], r = e.half;
-          if (Math.min(a.x,b.x)-r > x+hx || Math.max(a.x,b.x)+r < x-hx ||
-              Math.min(a.z,b.z)-r > z+hz || Math.max(a.z,b.z)+r < z-hz) continue;
-          const steps = Math.ceil((e.cum[i]-e.cum[i-1])*10);
-          for (let j = 0; j <= steps; j++) {
-            if (distance(a.x+(b.x-a.x)*j/steps, a.z+(b.z-a.z)*j/steps) < r+.05) {
-              hits.push(["road", e.id, x, z]);
+    const checkItems = (items) => {
+      const hits = [];
+      for (const { x, z, hx, hz, kind } of items) {
+        // Distance to the actual footprint, including the long, narrow orchard and garden walls.
+        const distance = (px, pz) => Math.hypot(Math.max(0, Math.abs(px-x)-hx), Math.max(0, Math.abs(pz-z)-hz));
+        if (Math.abs(x-722) < 23+hx && Math.abs(z-56) < 8+hz) hits.push(["forecourt", kind || "kit", x, z]);
+        if (Math.abs(x-722) < 10+hx && Math.abs(z-43) < 5+hz) hits.push(["turn", kind || "kit", x, z]);
+        for (const e of EDGES) {
+          const isCountry = e.type === "country";
+          const pad = isCountry ? e.half + 5.5 : e.half + .05;
+          for (let i = 1; i < e.pts.length; i++) {
+            const a = e.pts[i-1], b = e.pts[i];
+            if (Math.min(a.x,b.x)-pad > x+hx || Math.max(a.x,b.x)+pad < x-hx ||
+                Math.min(a.z,b.z)-pad > z+hz || Math.max(a.z,b.z)+pad < z-hz) continue;
+            const steps = Math.ceil((e.cum[i]-e.cum[i-1])*10);
+            for (let j = 0; j <= steps; j++) {
+              const d = distance(a.x+(b.x-a.x)*j/steps, a.z+(b.z-a.z)*j/steps);
+              if (d < e.half+.05) {
+                hits.push(["road", e.type, e.id, kind || "kit", x, z]);
+                break;
+              }
+              if (isCountry && d < e.half+5.5) {
+                hits.push(["country-verge", e.id, kind || "kit", x, z]);
+                break;
+              }
+            }
+          }
+        }
+        for (const { a, b, len, cross } of PED_EDGES) {
+          const steps = Math.ceil(len*5);
+          for (let i = 0; i <= steps; i++) {
+            if (distance(a.x+(b.x-a.x)*i/steps, a.z+(b.z-a.z)*i/steps) < (cross ? 1.5 : FOOT_V.r)+.1) {
+              hits.push([cross ? "crossing" : "walker", kind || "kit", x, z]);
+              break;
+            }
+          }
+        }
+        for (const v of vergeSites) {
+          const steps = Math.ceil(v.len*2);
+          for (let i = 0; i <= steps; i++) {
+            const px = v.a.x+(v.b.x-v.a.x)*i/steps, pz = v.a.z+(v.b.z-v.a.z)*i/steps;
+            if (distance(px, pz) < FOOT_V.r+.15) {
+              hits.push(["verge-site", kind || "kit", x, z]);
               break;
             }
           }
         }
       }
-      for (const { a, b, len, cross } of PED_EDGES) {
-        const steps = Math.ceil(len*5);
-        for (let i = 0; i <= steps; i++) {
-          if (distance(a.x+(b.x-a.x)*i/steps, a.z+(b.z-a.z)*i/steps) < (cross ? 1.5 : FOOT_V.r)+.1) {
-            hits.push([cross ? "crossing" : "walker", x, z]);
-            break;
-          }
-        }
-      }
-    }
-    return { count: QUAY.kit.length, hits };
+      return hits;
+    };
+
+    const kinds = {};
+    for (const k of QUAY.kit) kinds[k.kind || "kit"] = (kinds[k.kind || "kit"] || 0) + 1;
+    const kitHits = checkItems(QUAY.kit);
+    const outskirtHits = checkItems(QUAY.outskirts || []);
+
+    // Verify the checker itself catches an object placed on a town lane, country lane, zebra, walker path or verge.
+    const townEdge = EDGES.find(e => e.type === "town");
+    const countryEdge = EDGES.find(e => e.type === "country");
+    const zebraEdge = PED_EDGES.find(e => e.cross);
+    const walkEdge = PED_EDGES.find(e => !e.cross);
+    const vergeSite = vergeSites[0];
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+    const tp = edgePos(townEdge, townEdge.len / 2);
+    const cp = edgePos(countryEdge, countryEdge.len / 2);
+    const zp = mid(zebraEdge.a, zebraEdge.b);
+    const wp = mid(walkEdge.a, walkEdge.b);
+    const vp = mid(vergeSite.a, vergeSite.b);
+    const probes = {
+      townLane: checkItems([{ x: tp.x, z: tp.z, hx: .5, hz: .5, kind: "probe" }]),
+      countryLane: checkItems([{ x: cp.x, z: cp.z, hx: .5, hz: .5, kind: "probe" }]),
+      crossing: checkItems([{ x: zp.x, z: zp.z, hx: .5, hz: .5, kind: "probe" }]),
+      walker: checkItems([{ x: wp.x, z: wp.z, hx: .5, hz: .5, kind: "probe" }]),
+      verge: checkItems([{ x: vp.x, z: vp.z, hx: .5, hz: .5, kind: "probe" }]),
+    };
+
+    return {
+      count: QUAY.kit.length,
+      outskirts: (QUAY.outskirts || []).length,
+      vergeSites: vergeSites.length,
+      kinds,
+      hits: [...kitHits, ...outskirtHits],
+      probes,
+    };
   });
   expect(report.count).toBeGreaterThan(100);
+  expect(report.outskirts).toBeGreaterThanOrEqual(8);
+  expect(report.vergeSites).toBeGreaterThan(0);
+  expect(report.kinds.villa).toBeGreaterThanOrEqual(4);
+  expect(report.kinds.gardenWall).toBeGreaterThanOrEqual(16);
+  expect(report.kinds.gardenShed).toBeGreaterThanOrEqual(4);
+  expect(report.kinds.gardenTrough).toBeGreaterThanOrEqual(4);
+  expect(report.kinds.trailerBoat).toBeGreaterThanOrEqual(2);
+  expect(report.kinds.bollard).toBeGreaterThanOrEqual(15);
+  expect(report.kinds.anchor).toBeGreaterThanOrEqual(2);
   expect(report.hits).toEqual([]);
+  expect(report.probes.townLane.some(h => h[0] === "road")).toBe(true);
+  expect(report.probes.countryLane.some(h => h[0] === "road")).toBe(true);
+  expect(report.probes.crossing.some(h => h[0] === "crossing")).toBe(true);
+  expect(report.probes.walker.some(h => h[0] === "walker")).toBe(true);
+  expect(report.probes.verge.some(h => h[0] === "verge-site" || h[0] === "country-verge")).toBe(true);
 });
 
 // Use the driving camera's focus for shadows and let the six-frame scenery

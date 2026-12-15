@@ -857,7 +857,7 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 // what was built, for the map, the tests and anything that later needs to know where the town's places are
 // (benches: where you can sit, round the fountain; kitchen: the market stall that serves a meal, and the spot in the
 // aisle in front of it where you ask for one. Both are for js/life.js's needs)
-const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number}[]} */ ([]),pools:[],floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
+const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
   gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null};
 // The square keeps the same six walkable slabs. World-space UVs line the joints up
 // through the differently coloured borders. The 8 m repeat is local to this square.
@@ -947,7 +947,7 @@ function quayBoards(boards){
 function dressQuay(box,extraBoards=[]){
   const boards=[...extraBoards],stone=0xe3cfa9,teal=0x205658,iron=0x283838,wood=0x915737,tile=0xb55938;
   const board=(label,x,y,z,w,a=0)=>boards.push({label,x,y,z,w,a});
-  const solid=(x,z,hx,hz)=>QUAY.kit.push(addBox(x,z,hx,hz,0));
+  const solid=(x,z,hx,hz,kind="kit")=>{const b=addBox(x,z,hx,hz,0);b.kind=kind;QUAY.kit.push(b);return b};
   const glow=(x,y,z,w,h,d)=>tileOf(x,z).win.push({g:GEO.box,m:mat(x,y,z,0,w,h,d),c:0x36565b});
   const outskirtClear=(x,z,r)=>{
     const nr=nearestRoad(x,z,r+16);if(nr&&nr.d<nr.e.half+r+3.5)return false;
@@ -967,7 +967,7 @@ function dressQuay(box,extraBoards=[]){
       box(x+.55*s*Math.sin(a),y+3.6+i*.38,z+.55*s*Math.cos(a),1.35*s,1.23*s,1.35*s,
         [0x416339,0x607c3a,0x82964a][i],a,VGEO.crownFar);
     }
-    solid(x,z,r+.04,r+.04);
+    solid(x,z,r+.04,r+.04,orchard?"orchardTree":"tree");
   };
   const bench=(x,y,z,side)=>{
     for(const k of [-1,1])box(x+.78*k,y+.22,z,.13,.44,.5,iron);
@@ -1030,9 +1030,9 @@ function dressQuay(box,extraBoards=[]){
       part(sx*4.76,2.04,0,.16,.1,1.4,stone);
     }
     const[tx,tz]=rot(5.8,3.6);tree(tx,meshH(tx,tz),tz,1.05,true);
-    const hx=Math.abs(cs)>.5?7.2:6.4,hz=Math.abs(cs)>.5?6.4:7.2;
-    QUAY.outskirts.push({x:vx,z:vz,hx,hz});
-    solid(vx,vz,hx-.6,hz-.6);
+    const hx=Math.abs(cs)>.5?6.9:6.3,hz=Math.abs(cs)>.5?6.3:6.9;
+    QUAY.outskirts.push({x:vx,z:vz,hx,hz,kind:"villa"});
+    solid(vx,vz,hx,hz,"villa");
   };
   const gardenPlot=(gx,gz,w,d,gateDir)=>{
     if(!outskirtClear(gx,gz,Math.max(w,d)/2+1))return;
@@ -1040,7 +1040,7 @@ function dressQuay(box,extraBoards=[]){
     const seg=(x,z,sw,sd)=>{
       const sy=meshH(x,z);
       box(x,sy+.32,z,sw,1.05,sd,0xc4ad87);box(x,sy+.88,z,sw+.08,.14,sd+.08,stone);
-      solid(x,z,sw/2+.04,sd/2+.04);
+      solid(x,z,sw/2+.04,sd/2+.04,"gardenWall");
     };
     const gapW=3.0;
     for(const sz of [-1,1]){
@@ -1072,11 +1072,12 @@ function dressQuay(box,extraBoards=[]){
     // Small stone water trough + terracotta-roofed timber potting shed in one corner.
     const tx=gx+w/2-2.0,tz=gz-d/2+2.0,ty=meshH(tx,tz);
     box(tx,ty+.42,tz,1.9,.84,1.1,0xbfb29a);box(tx,ty+.82,tz,1.5,.06,.74,0x3c8ba0);
+    solid(tx,tz,.98,.58,"gardenTrough");
     const sx=gx+w/2-2.1,sz=gz+d/2-2.1,sy=meshH(sx,sz);
     box(sx,sy+1.05,sz,2.3,2.1,1.9,wood);
     box(sx,sy+2.12,sz,2.2,.68,2.6,tile,Math.PI/2,ROOF_GEO);box(sx,sy+2.13,sz,2.6,.03,2.2,0x6e3a28);
-    solid(sx,sz,1.2,1.0);
-    QUAY.outskirts.push({x:gx,z:gz,hx:w/2+1,hz:d/2+1});
+    solid(sx,sz,1.2,1.0,"gardenShed");
+    QUAY.outskirts.push({x:gx,z:gz,hx:w/2+1,hz:d/2+1,kind:"gardenPlot"});
   };
   villa(522,-62,Math.PI/2,0xf2e8d4);
   villa(522,126,Math.PI/2,0xecd8b8);
@@ -1092,7 +1093,7 @@ function dressQuay(box,extraBoards=[]){
     const wall=(x,z,alongX)=>{
       const y=meshH(x,z),w=alongX?18:.66,d=alongX?.66:18;
       box(x,y+.36,z,w,1.14,d,0xc4ad87);box(x,y+.95,z,w+.1,.16,d+.1,stone);
-      solid(x,z,w/2+.05,d/2+.05);
+      solid(x,z,w/2+.05,d/2+.05,"orchardWall");
       const count=2+Math.floor(rnd(x*1.17+side*3.1,z*1.31-side*2.7)*3);
       for(let i=0;i<count;i++){
         const h1=rnd(x*1.37+i*7.3,z*1.73-i*5.1);
@@ -1156,7 +1157,7 @@ function dressQuay(box,extraBoards=[]){
       box(bx,by+.42,bz,.24,.56,.24,iron,0,DRUM_GEO);
       box(bx,by+.73,bz,.34,.11,.34,iron,0,DRUM_GEO);
       box(bx,by+.61,bz,.30,.07,.30,rope,0,DRUM_GEO);
-      solid(bx,bz,.22,.22);
+      solid(bx,bz,.22,.22,"bollard");
       kept.push([bx,by+.61,bz]);
     }
     for(let i=0;i<kept.length-1;i++){
@@ -1187,7 +1188,7 @@ function dressQuay(box,extraBoards=[]){
       p(s*.44,.44,-.06,.48,.14,.14,iron,0,s*.58);
       p(s*.62,.62,-.04,.24,.26,.14,0x495458,0,s*.35,PARASOL_GEO);
     }
-    solid(ax,az,.48,.48);
+    solid(ax,az,.58,.58,"anchor");
   };
   const trailerBoat=(tx,tz,yaw)=>{
     const cs=Math.cos(yaw),sn=Math.sin(yaw),y=meshH(tx,tz);
@@ -1215,8 +1216,8 @@ function dressQuay(box,extraBoards=[]){
     p(0,1.18,-1.84,1.54,.12,.12,trim);
     for(const bz of [-1.25,-.15,.85])p(0,1.02,bz,1.36,.08,.34,wood);
     p(0,1.15,-2.05,.36,.52,.38,0x333a40);p(0,.76,-2.08,.12,.42,.18,steel);
-    const hx=Math.abs(cs)>.5?1.0:2.45,hz=Math.abs(cs)>.5?2.45:1.0;
-    solid(tx,tz,hx,hz);
+    const hx=Math.abs(cs)>.5?1.0:2.65,hz=Math.abs(cs)>.5?2.65:1.0;
+    solid(tx,tz,hx,hz,"trailerBoat");
   };
   ropeBollards([[737.2,26.25],[739.4,26.25],[741.6,26.25]]);
   ropeBollards([[699.4,-107],[699.4,-104],[699.4,-101]]);
