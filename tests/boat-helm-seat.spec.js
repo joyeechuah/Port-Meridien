@@ -1,7 +1,6 @@
-// Helm seat placement: Classic keeps the procedural centre-line bench; with the Blender boat the character
-// sits in the starboard helm bucket (tools/blender/harbour_boat.py seat(-0.45)). Asserts hip/pelvis against the
-// cushion top (not the figure root) and that knees/shins clear the wheel — the root-vs-cushion-centre check on
-// a5d3540 let both Enhanced modes float ~25 cm and stab the console.
+// Helm seat placement: Classic procedural bench and Blender helm bucket. Asserts hip/pelvis against the seat
+// top (not the figure root). The Classic root at y .22 / z −.82 left hips ~18 cm above the navy pad and
+// forward of its centre; Enhanced Vehicles/World use the Blender cushion (harbour_boat.py).
 const { test, expect } = require("./support/game");
 
 // harbour_boat.py: SOLE=0.16; cushion centre y=SOLE+0.41=0.57, half-height 0.065 → top 0.635; centre z −0.18,
@@ -9,9 +8,13 @@ const { test, expect } = require("./support/game");
 const CUSHION = { x: -0.45, yTop: 0.635, z: -0.18, halfZ: 0.26, halfX: 0.27 };
 const WHEEL = { x: -0.45, y: 0.86, z: 0.17, r: 0.17 };
 const SOLE = 0.16;
+// Procedural Classic bench (js/people.js buildHarbour): navy pad centre (0, .91, −.9), half-height .05 → top .96;
+// depth .56 → spans z [−1.18, −.62].
+const PROC_BENCH = { x: 0, yTop: 0.96, z: -0.9, halfZ: 0.28, halfX: 0.73 };
 // Sitting hips sit a little above the cushion; trousers seat within ~3 cm of the top ⇒ hip ~5–12 cm above.
 const HIP_ABOVE = { min: 0.04, max: 0.14 };
-const HELM_PROC = { x: 0, y: 0.22, z: -0.82 };
+// Expected Classic root after the hips-on-bench fix (bench top − 0.84).
+const HELM_PROC = { x: 0, y: PROC_BENCH.yTop - 0.84, z: -0.95 };
 
 async function boardAtPier(game, page, { path, waitSkin, waitChar }) {
   await game.open({ path });
@@ -97,14 +100,14 @@ function helmBody(game) {
   });
 }
 
-function expectOnCushion(hip, label) {
-  const above = hip.y - CUSHION.yTop;
-  expect(above, `${label} hip ${above.toFixed(3)} m above cushion top`).toBeGreaterThanOrEqual(HIP_ABOVE.min);
-  expect(above, `${label} hip ${above.toFixed(3)} m above cushion top`).toBeLessThanOrEqual(HIP_ABOVE.max);
-  expect(Math.abs(hip.x - CUSHION.x), `${label} hip x`).toBeLessThan(CUSHION.halfX);
-  // Over the cushion pad, not its forward lip toward the console (front edge z = +0.08).
-  expect(hip.z, `${label} hip z ${hip.z}`).toBeGreaterThanOrEqual(CUSHION.z - CUSHION.halfZ - 0.02);
-  expect(hip.z, `${label} hip z ${hip.z} (front edge)`).toBeLessThan(CUSHION.z + 0.05);
+function expectOnSeat(hip, seat, label) {
+  const above = hip.y - seat.yTop;
+  expect(above, `${label} hip ${above.toFixed(3)} m above seat top`).toBeGreaterThanOrEqual(HIP_ABOVE.min);
+  expect(above, `${label} hip ${above.toFixed(3)} m above seat top`).toBeLessThanOrEqual(HIP_ABOVE.max);
+  expect(Math.abs(hip.x - seat.x), `${label} hip x`).toBeLessThan(seat.halfX);
+  // Over the pad, not past its forward lip toward the console.
+  expect(hip.z, `${label} hip z ${hip.z}`).toBeGreaterThanOrEqual(seat.z - seat.halfZ - 0.02);
+  expect(hip.z, `${label} hip z ${hip.z} (front edge)`).toBeLessThan(seat.z + 0.05);
 }
 
 function expectClearOfWheel(shins, label) {
@@ -124,7 +127,7 @@ function expectFeetOnDeck(feet, label) {
 }
 
 test.describe("boat helm seat", () => {
-  test("Classic keeps the procedural centre-line helm", async ({ game, page }) => {
+  test("Classic: procedural hips rest on the centre-line bench", async ({ game, page }) => {
     await boardAtPier(game, page, { path: "/index.html" });
     const r = await helmBody(game);
     expect(r.on).toBe(true);
@@ -132,6 +135,8 @@ test.describe("boat helm seat", () => {
     expect(r.root.x).toBeCloseTo(HELM_PROC.x, 3);
     expect(r.root.y).toBeCloseTo(HELM_PROC.y, 3);
     expect(r.root.z).toBeCloseTo(HELM_PROC.z, 3);
+    expectOnSeat(r.hip, PROC_BENCH, "Classic");
+    expect(Math.abs(r.hip.x), "Classic stays on the centre line").toBeLessThan(0.2);
   });
 
   test("Enhanced Vehicles: procedural hips rest on the Blender cushion, knees clear the wheel", async ({ game, page }) => {
@@ -140,7 +145,7 @@ test.describe("boat helm seat", () => {
     expect(r.on).toBe(true);
     expect(r.skin).toBe(true);
     expect(r.glb).toBe(false);
-    expectOnCushion(r.hip, "Vehicles");
+    expectOnSeat(r.hip, CUSHION, "Vehicles");
     expectClearOfWheel(r.shins, "Vehicles");
     expectFeetOnDeck(r.feet, "Vehicles");
     expect(Math.abs(r.hip.x), "still on the centre line").toBeGreaterThan(0.25);
@@ -153,7 +158,7 @@ test.describe("boat helm seat", () => {
     expect(r.skin).toBe(true);
     expect(r.glb).toBe(true);
     expect(r.hip, "Hips bone").toBeTruthy();
-    expectOnCushion(r.hip, "World");
+    expectOnSeat(r.hip, CUSHION, "World");
     expectClearOfWheel(r.shins, "World");
     expectFeetOnDeck(r.feet, "World");
     expect(Math.abs(r.hip.x), "still on the centre line").toBeGreaterThan(0.25);
