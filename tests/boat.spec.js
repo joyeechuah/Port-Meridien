@@ -266,9 +266,10 @@ test.describe("harbour and boat", () => {
     expect(c.bv).toBeGreaterThan(15);
     expect(c.bv).toBeLessThanOrEqual(17.01);
     expect(c.bx - b.bx).toBeGreaterThan(70);
-    await expect(page.locator("#zone")).toHaveText(/^AT SEA · \d+ KN$/);
     // the wake is part of the boat and shows behind it at speed (it was once built and never attached: a comment
-    // had swallowed the line that adds it, and every other check still passed)
+    // had swallowed the line that adds it, and every other check still passed). Sample it before waiting on the
+    // zone label: game.steps() has already released throttle, and a Playwright wait lets the real RAF coast the
+    // boat so opacity (min(0.22, |v|*0.016)) falls below 0.22 while attached/visible/behind still pass.
     const wake = await game.eval(() => {
       const T = __T,
         w = T.BOAT.wake;
@@ -276,6 +277,7 @@ test.describe("harbour and boat", () => {
       return { attached: w.parent === T.BOAT.m, inScene: (() => { let o = w; while (o.parent) o = o.parent; return o === T.scene; })(), seen: w.visible, opacity: w.material.opacity, behind: w.geometry.boundingBox.max.z < 0 };
     });
     expect(wake).toEqual({ attached: true, inScene: true, seen: true, opacity: 0.22, behind: true });
+    await expect(page.locator("#zone")).toHaveText(/^AT SEA · \d+ KN$/);
     // and it lies on the water all the way back, though the bow is up (it tilted with the hull: its far end was 2 m under)
     const tail = await game.eval(() => {
       const w = __T.BOAT.wake;
