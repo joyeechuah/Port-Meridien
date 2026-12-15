@@ -121,3 +121,7 @@ The two approaches use stone gateposts, painted name boards and palms. Short orc
 In the square, paired rows of trees frame the approach to Harbour Hall. Four lanterns surround the fountain. The paving and water receive dusk decals using the existing lamp material. The street kit shares the town batches and the painted signs use one atlas. The new clearance test compares the walking lines and route data with main at 13357b1. The existing Old Quay access tests exercise the Gallery prompt and both Dash driving sides.
 
 [Matched views, route checks and frame measurements](OLD_QUAY_LOOK_1.md) cover Classic and Enhanced World at three screen sizes.
+
+## Old Quay look pass 2 (draft)
+
+Pass 2 finishes what pass 1 deferred outside the road footprint: four low stone-plinthed coastal villas and four walled garden plots soften the transition beyond the orchard walls (excluded from random countryside vegetation and hillside villas); fixed-seed jittered orchard groves replace the regular `[-6, 1, 6]` tree rows; cast-iron rope-linked mooring bollards, weathered iron anchors and two small coastal skiffs on road trailers dress the warehouse verges by SAIL LOFT, TIDE WORKS, BLUE KEEL and DOCK NINE; terrace rows break up single-height stretches across 2–4 storeys with wider roof-pitch and parapet-height variation without shifting plot or collider RNG; and hanging avenue shop signs carry fictional Port Meridien names packed into the existing single `QuayBoards` texture atlas (zero added draw calls).
