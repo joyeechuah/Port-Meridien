@@ -112,7 +112,7 @@ test("existing char2 stays opaque through boot, both full writers, and the cloud
     expect(run("SAVE.liteUntil")).toBe(0);
     expect(JSON.stringify(JSON.parse(storage.disk).char2)).toBe(JSON.stringify(char2));
     expect(JSON.parse(storage.disk).ghost).toEqual(oldSave.ghost);
-    expect(JSON.parse(storage.disk).unknownField).toBeUndefined();
+    expect(JSON.parse(storage.disk).unknownField).toEqual(unknownField);
     const payload = JSON.parse(run("JSON.stringify(clPayload(save))"));
     expect(JSON.stringify(payload.char2)).toBe(JSON.stringify(char2));
     expect(payload.ghost).toBeUndefined();
