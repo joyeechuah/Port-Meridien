@@ -493,10 +493,7 @@ for (const [orientation, viewport] of Object.entries({
 test.describe("on-foot camera touch gestures", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
-  // Playtest 3: the view used to hold still while the stick was held, so running back showed only your face and running
-  // sideways took you off the screen. Now the stick's directions are the view's as you push it (latched), you turn to
-  // face that way at up to 630 degrees a second, and the view comes round behind you at no more than 120 a second
-  test("holding up, right, back or left runs that way on screen, and the view comes round behind without a jump", async ({ game, page }) => {
+  test("holding up, right, back or left keeps the view steady and follow resumes smoothly on release", async ({ game, page }) => {
     await parked(game);
     await page.locator("#chFoot").tap();
     const result = await game.eval(() => {
@@ -518,13 +515,10 @@ test.describe("on-foot camera touch gestures", () => {
       };
       const delta = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
       const forward = new THREE.Vector3();
-      // error: the step's bearing against the stick's direction in the view as it was when pushed (pressYaw), or the
-      // view now (null, while dragging to look)
-      let pressYaw = null;
       const measure = (angle) => {
         const { x, z, h, cy } = F;
         camera.getWorldDirection(forward);
-        const view = pressYaw ?? Math.atan2(forward.x, forward.z);
+        const view = Math.atan2(forward.x, forward.z);
         driveUpdate(1 / 60);
         return {
           distance: Math.hypot(F.x - x, F.z - z),
@@ -533,21 +527,16 @@ test.describe("on-foot camera touch gestures", () => {
           viewTurn: delta(F.cy, cy),
         };
       };
-      const press = (angle) => {
-        camera.getWorldDirection(forward);
-        pressYaw = Math.atan2(forward.x, forward.z);
-        send("pointerdown", angle);
-      };
+      const press = angle => send("pointerdown", angle);
       const holds = [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
         reset();
         press(angle);
         const samples = Array.from({ length: 180 }, () => measure(angle));
         send("pointerup", angle);
-        // once turned to face the stick (a half turn takes under 0.3 s), every step goes its way
-        const settled = samples.slice(21);
+        const released = Array.from({ length: 180 }, () => measure(angle));
         return {
-          angle, distance: samples.reduce((total, p) => total + p.distance, 0), error: Math.max(...settled.map(p => p.error)),
-          bodyTurn: Math.max(...samples.map(p => p.bodyTurn)), viewTurn: Math.max(...samples.map(p => p.viewTurn)),
+          angle, distance: samples.reduce((total, p) => total + p.distance, 0), error: Math.max(...samples.map(p => p.error)),
+          bodyTurn: Math.max(...samples.map(p => p.bodyTurn)), viewTurn: Math.max(...samples.concat(released).map(p => p.viewTurn)),
           behind: delta(F.cy, F.h),
         };
       });
@@ -563,7 +552,6 @@ test.describe("on-foot camera touch gestures", () => {
       send("pointerup", 0);
 
       reset();
-      pressYaw = null;
       const right = Math.PI / 2, canvas = document.getElementById("c");
       const look = (type, x) => canvas.dispatchEvent(new PointerEvent(type, {
         pointerType: "touch", pointerId: 63, clientX: x, clientY: 165, bubbles: true, cancelable: true,
@@ -580,12 +568,12 @@ test.describe("on-foot camera touch gestures", () => {
     });
     for (const { angle, distance, error, bodyTurn, viewTurn, behind } of result.holds) {
       expect(distance, `distance at angle ${angle}`).toBeGreaterThan(12);
-      expect(error, `screen-relative error at angle ${angle}`).toBeLessThan(Math.PI / 9);
+      expect(error, `screen-relative error at angle ${angle}`).toBeLessThanOrEqual(Math.PI / 36);
       // turning: quick but never a snap (630 degrees a second); the view: never faster than 120 degrees a second
       expect(bodyTurn, `turn in one frame at angle ${angle}`).toBeLessThanOrEqual(11 / 60 + 1e-6);
       expect(viewTurn, `view turn in one frame at angle ${angle}`).toBeLessThanOrEqual(2.1 / 60 + 1e-6);
-      // after 3 s the view is behind you
-      expect(behind, `view behind you after 3 s at angle ${angle}`).toBeLessThan(0.1);
+      // After three seconds with the stick released the view is behind you.
+      expect(behind, `view behind you 3 s after release at angle ${angle}`).toBeLessThan(0.1);
     }
     expect(Math.max(...result.circle.map(point => point.error))).toBeLessThan(Math.PI / 9);
     expect(Math.max(...result.circle.map(point => point.bodyTurn))).toBeLessThan(Math.PI / 6);

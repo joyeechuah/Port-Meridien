@@ -347,7 +347,7 @@ test.describe("controller in menus", () => {
 test.describe("On-foot phone joystick", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
 
-  test("real touch follows the screen direction from the first step, including after a look drag", async ({ page, game }) => {
+  async function openStick(page, game) {
     await game.open();
     await game.driveOut();
     await game.park();
@@ -359,6 +359,22 @@ test.describe("On-foot phone joystick", () => {
     }));
     const session = await page.context().newCDPSession(page);
     const touch = (type, ...touchPoints) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+    return { session, touch };
+  }
+
+  const resetStick = (page, yaw) => page.evaluate(yaw => {
+    const { FOOT: f, HOUSE } = __T;
+    footTouchReset();
+    f.x = HOUSE.x - 22;
+    f.z = HOUSE.z;
+    f.y = footGround(f.x, f.z);
+    f.h = f.cy = yaw;
+    f.v = 0;
+    footCam(0, true);
+  }, yaw);
+
+  test("real touch follows the screen direction from the first step, including after a look drag", async ({ page, game }) => {
+    const { session, touch } = await openStick(page, game);
     const step = frames => page.evaluate(frames => {
       for (let i = 0; i < frames; i++) footUpdate(1 / 60);
       const { x, z, v, cl, cp } = __T.FOOT;
@@ -371,16 +387,7 @@ test.describe("On-foot phone joystick", () => {
       const point = (right, up) => ({ x: box.x + (1 + right) * box.width / 2, y: box.y + (1 - up) * box.height / 2, id: 1 });
       for (const turns of [0, 1, 2]) {
         for (const [right, up] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
-          await page.evaluate(() => {
-            const { FOOT: f, HOUSE } = __T;
-            footTouchReset();
-            f.x = HOUSE.x - 22;
-            f.z = HOUSE.z;
-            f.y = footGround(f.x, f.z);
-            f.h = f.cy = Math.PI / 2;
-            f.v = 0;
-            footCam(0, true);
-          });
+          await resetStick(page, Math.PI / 2);
           const look = { x: width * .69, y: height * .42, id: 2 };
           for (let i = 0; i < turns; i++) {
             await touch("touchStart", look);
@@ -405,6 +412,53 @@ test.describe("On-foot phone joystick", () => {
             expect(Math.abs(x * up - y * right), label).toBeLessThan(at === first ? .005 : .25);
           }
         }
+      }
+    }
+    await session.detach();
+  });
+
+  test("held oblique stick stays within five degrees of the current camera", async ({ page, game }) => {
+    const { session, touch } = await openStick(page, game);
+    const angles = [0, 3.9, 60, 135, 180, 225, 305, 356.1];
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      const box = await page.locator("#footStick").boundingBox();
+      const center = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
+      for (const yaw of [0, 37]) for (const power of [1, .5]) for (const angle of angles) {
+        await resetStick(page, yaw * Math.PI / 180);
+        const a = angle * Math.PI / 180;
+        await touch("touchStart", center);
+        await touch("touchMove", {
+          id: 1, x: center.x + power * box.width / 2 * Math.sin(a), y: center.y - power * box.height / 2 * Math.cos(a),
+        });
+        // Compare each step to the rendered view. A press-time basis hides auto-rotation.
+        const result = await page.evaluate(a => {
+          const { FOOT: f, camera } = __T;
+          const forward = new THREE.Vector3();
+          let max = 0, turn = 0;
+          const delta = r => Math.abs(Math.atan2(Math.sin(r), Math.cos(r)));
+          const start = f.cy;
+          for (let frame = 0; frame < 180; frame++) {
+            const { x, z, cy } = f;
+            footUpdate(1 / 60);
+            if (x === f.x && z === f.z) throw Error("Walker stopped during a held push");
+            camera.getWorldDirection(forward);
+            const bearing = Math.atan2(forward.x, forward.z) - Math.atan2(f.x - x, f.z - z);
+            const error = bearing - a;
+            max = Math.max(max, delta(error));
+            turn = Math.max(turn, delta(f.cy - cy));
+          }
+          return { error: max * 180 / Math.PI, behind: delta(f.h - f.cy), yaw: delta(f.cy - start), turn, limit: FOOT_CAM.maxRate / 60 };
+        }, a);
+        await touch("touchEnd");
+        const label = [width, yaw, power, angle].join("/");
+        expect(result.error, label).toBeLessThanOrEqual(5);
+        expect(result.turn, label).toBeLessThanOrEqual(result.limit + 1e-6);
+        if (angle <= 4 || angle >= 356) {
+          expect(result.behind, label).toBeLessThan(.1);
+          if (angle !== 0) expect(result.yaw, label).toBeGreaterThan(.06);
+        }
+        if (angle === 180) expect(result.yaw, label).toBeLessThan(.01);
       }
     }
     await session.detach();

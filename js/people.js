@@ -990,16 +990,20 @@ function footCamClear(px,pz,fx,fz,D){
 }
 // behind and above the walker, coming in closer when a wall, tree or lamp post is in the way, and over a car standing
 // there
+const FOOT_FORWARD_CONE=4*Math.PI/180;
 function footCam(dt,snap){
   const follow=snap?1:1-Math.exp(-dt*5),manual=FOOT_TOUCH.yaw!==null;
-  // It follows you round: easing in behind where you face, settling in about a second and a half, never faster than
-  // FOOT_CAM.maxRate and never in a jump. The stick is latched to the view as you push it (footUpdate), so the view
-  // coming round doesn't change where you run. It used to hold still while the stick was held and swing round in a
-  // fifth of a second when you let go: running back you saw only your face, sideways you ran off the screen, and the
-  // view (and the map's N) lurched about with each push (playtest 3). A drag to look sets the view itself
   if(snap)FOOT.cy+=wrapA((FOOT_TOUCH.yaw??FOOT.h)-FOOT.cy);
   else if(manual)FOOT.cy+=wrapA(/** @type {number} */(FOOT_TOUCH.yaw)-FOOT.cy)*follow;
-  else{const r=FOOT_CAM.maxRate*dt;FOOT.cy+=clamp(wrapA(FOOT.h-FOOT.cy)*(1-Math.exp(-dt/FOOT_CAM.settle)),-r,r)}
+  else{
+    // Ease onto the fixed course only near straight ahead. Following the moving
+    // body heading while steering sideways would make a held push circle.
+    const {latch,stick}=FOOT_TOUCH;
+    const target=latch===null||!stick?FOOT.h:
+      Math.abs(stick.angle)<=FOOT_FORWARD_CONE?latch-stick.angle:latch;
+    const r=FOOT_CAM.maxRate*dt;
+    FOOT.cy+=clamp(wrapA(target-FOOT.cy)*(1-Math.exp(-dt/FOOT_CAM.settle)),-r,r);
+  }
   if(!manual)FOOT_TOUCH.pitch*=1-follow;
   const fx=Math.sin(FOOT.cy),fz=Math.cos(FOOT.cy),p={x:FOOT.x,y:FOOT.y,z:FOOT.z};
   const l=houseLocal(p.x,p.z),edge=Math.max(Math.abs(l.x)-23.6,-l.z,l.z-30,0);
@@ -1044,12 +1048,14 @@ function footUpdate(dt){
   if(SIT.on&&!panel&&(go||Math.abs(steerIn())>.3))sitEnd();
   if(SIT.on&&!document.hidden)sitTick(dt);   // movement and danger interrupt the final fraction of a rest interval too
   const still=TALK.p||SIT.on||panel,want=still?0:go>0?(run?FOOT_V.run:FOOT_V.walk):go<0?-FOOT_V.back:0;
-  // The stick's directions are the view's as it was when you pushed it: latched until you let go or come back to the
-  // middle, so the view easing round behind you doesn't turn you as you run (without the latch each push sent the view
-  // and you round together). A drag to look moves both
-  if(!stick)FOOT_TOUCH.latch=null;
-  else if(FOOT_TOUCH.latch===null||FOOT_TOUCH.yaw!==null)FOOT_TOUCH.latch=footViewYaw();
-  const stickHeading=stick&&!still?wrapA((FOOT_TOUCH.latch??footViewYaw())-stick.angle):null;
+  // After looking around, steer against the visible view during its bounded
+  // return. Keep the camera target independent of that changing reference.
+  if(!stick){
+    FOOT_TOUCH.latch=null;
+    if(FOOT_TOUCH.yaw===null)FOOT_TOUCH.walkTime=0;
+  }else if(FOOT_TOUCH.latch===null||FOOT_TOUCH.yaw!==null)FOOT_TOUCH.latch=footViewYaw();
+  const reference=FOOT_TOUCH.walkTime>=FOOT_LOOK_DELAY?footViewYaw():FOOT_TOUCH.latch;
+  const stickHeading=stick&&!still?wrapA((reference??footViewYaw())-stick.angle):null;
   if(stickHeading!==null)FOOT.v=Math.max(0,FOOT.v);
   FOOT.v+=clamp(want-FOOT.v,-18*dt,12*dt);
   if(stickHeading!==null)FOOT.h=footTurn(FOOT.h,stickHeading,FOOT_TURN*dt);
@@ -1096,7 +1102,13 @@ function footUpdate(dt){
   // the GPS follows you on foot too (it stood still while you walked: the drive's update never ran)
   if(FOOT_TOUCH.yaw!==null){
     FOOT_TOUCH.walkTime=strideSpeed>.05?FOOT_TOUCH.walkTime+dt:0;
-    if(FOOT_TOUCH.walkTime>=FOOT_LOOK_DELAY)FOOT_TOUCH.yaw=null;
+    if(FOOT_TOUCH.walkTime>=FOOT_LOOK_DELAY){
+      FOOT_TOUCH.yaw=null;
+      // Aim once at the course at the end of the drag hold. Never chase a moving heading.
+      // Leave reverse alone and let the forward cone handle small corrections.
+      if(stick&&Math.abs(stick.angle)>FOOT_FORWARD_CONE&&Math.abs(stick.angle)<=Math.PI/2)
+        FOOT_TOUCH.latch=wrapA(FOOT.cy-stick.angle);
+    }
   }
   placeCarMesh(dt);showDamageSmoke(pc,P.damage||0,dt);footCam(dt,false);if(typeof updateGPS==="function")updateGPS(dt);drawMini();
   footDebug(dt);
