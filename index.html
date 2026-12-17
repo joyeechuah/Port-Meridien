@@ -91,6 +91,10 @@ body.touch #lhint{display:none}
 #wardDraftControls select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:4px;background:#213d41;color:#fff6ec;border:1px solid #6e8c86;border-radius:6px;font:inherit}
 #wardDraftControls select:disabled{opacity:.55}
 #wardDraftStatus{font-size:12px;color:#acd9d0;margin:0 0 8px}
+#wardApplyRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+#wardApplyRow .btn{min-height:44px;width:100%}
+#wardGuestNote,#wardApplyResult{font-size:12px;color:#e5f5f1;margin:8px 0 0}
+#wardApplyResult:empty{display:none}
 #wardrobe.ward-preview #wardCtrls,#wardrobe.ward-preview #wardHint{visibility:hidden}
 /* Avoid compositing a live canvas blur behind the nearly opaque panel in portrait. */
 @media(max-aspect-ratio:4/5){#wardPanel{backdrop-filter:none}}
@@ -883,6 +887,9 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     <div id="wardDraft" class="hide">
       <p id="wardDraftStatus" role="status"></p>
       <div id="wardDraftControls"></div>
+      <p id="wardGuestNote" class="hide">Guest looks are saved on this device only. Sign in to back your look up to your account.</p>
+      <div id="wardApplyRow" class="hide"></div>
+      <p id="wardApplyResult" aria-live="polite"></p>
       <button class="btn ghost" id="wardDraftClose" type="button">Back to outfits</button>
     </div>
   </div>
