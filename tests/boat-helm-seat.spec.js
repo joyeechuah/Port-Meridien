@@ -15,9 +15,17 @@ const PROC_BENCH = { x: 0, yTop: 0.96, z: -0.9, halfZ: 0.28, halfX: 0.73 };
 const HIP_ABOVE = { min: 0.04, max: 0.14 };
 // Expected Classic root after the hips-on-bench fix (bench top − 0.84).
 const HELM_PROC = { x: 0, y: PROC_BENCH.yTop - 0.84, z: -0.95 };
+// Fixture look for #228 Enhanced World (save.char2 only; Apply stays off).
+const SAVED_LOOK = {
+  v: 1,
+  body: "masc",
+  shirt: "dark",
+  outfit: { hair: "crop", top: "polo", outer: "none", bottom: "chinos", shoes: "loafers" },
+  colors: { hair: "default", top: "teal", outer: "default", bottom: "sand", shoes: "espresso" },
+};
 
-async function boardAtPier(game, page, { path, waitSkin, waitChar }) {
-  await game.open({ path });
+async function boardAtPier(game, page, { path, waitSkin, waitChar, waitLook, save }) {
+  await game.open({ path, save });
   await game.waitState("GARAGE");
   await game.driveOut();
   await game.park();
@@ -46,6 +54,15 @@ async function boardAtPier(game, page, { path, waitSkin, waitChar }) {
   });
   if (waitSkin) await page.waitForFunction(() => !!__T.BOAT.skin, null, { timeout: 30000 });
   if (waitChar) await page.waitForFunction(() => __T.CHAR_GLB.ready, null, { timeout: 30000 });
+  if (waitLook)
+    await page.waitForFunction(
+      () => {
+        const C = __T.CHAR_GLB;
+        return !!(C.actor && C.rig && C.rig.actor === C.actor && __T.CHAR_LOOK.key && C.ready);
+      },
+      null,
+      { timeout: 30000 }
+    );
   await game.key("e");
   await game.eval(() => {
     for (let i = 0; i < 20; i++) __T.driveUpdate(1 / 60);
@@ -161,6 +178,29 @@ test.describe("boat helm seat", () => {
     expectOnSeat(r.hip, CUSHION, "World");
     expectClearOfWheel(r.shins, "World");
     expectFeetOnDeck(r.feet, "World");
+    expect(Math.abs(r.hip.x), "still on the centre line").toBeGreaterThan(0.25);
+  });
+
+  test("Enhanced World with a saved Wardrobe look: Hips rest on the Blender cushion", async ({ game, page }) => {
+    await boardAtPier(game, page, {
+      path: "/index.html?models=glb&char=glb",
+      waitSkin: true,
+      waitLook: true,
+      save: { char2: SAVED_LOOK },
+    });
+    const meta = await game.eval(() => {
+      const C = __T.CHAR_GLB;
+      return { body: C.actor && C.actor.body, look: !!__T.CHAR_LOOK.key, own: C.actor === C.rig.actor };
+    });
+    expect(meta).toEqual({ body: "masc", look: true, own: true });
+    const r = await helmBody(game);
+    expect(r.on).toBe(true);
+    expect(r.skin).toBe(true);
+    expect(r.glb).toBe(true);
+    expect(r.hip, "saved-look Hips").toBeTruthy();
+    expectOnSeat(r.hip, CUSHION, "saved look");
+    expectClearOfWheel(r.shins, "saved look");
+    expectFeetOnDeck(r.feet, "saved look");
     expect(Math.abs(r.hip.x), "still on the centre line").toBeGreaterThan(0.25);
   });
 });

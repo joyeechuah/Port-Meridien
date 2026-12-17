@@ -346,17 +346,25 @@ function footModel(){
     arms.push(sh);elbows.push(el);
   }
   G.visible=false;scene.add(G);
-  const dressAll=o=>{dress(o);charGlbDress(o)};
+  // (with a rigged character worn, only it stays shown: dress() shows the collars and belt for the outfit, and the
+  // fitting room's outfit list dressed the procedural figure's collars and belt back on round the prototype or a look)
+  const dressAll=o=>{dress(o);charGlbDress(o);if(CHAR_GLB.ready)for(const ch of G.children)ch.visible=ch===CHAR_GLB.root};
   dressAll(OUTFITS.find(o=>o.id===save.outfit));
   const out=FOOT.m={G,legs,arms,knees,elbows,dress:dressAll,face:{m:faceM,tex:faceT,t:2+Math.random()*3,shut:false}};
-  if(CHAR_GLB.on)charGlbInit();
+  // Enhanced World: a saved Wardrobe 2.0 look if there is one (charLookTick), otherwise the prototype as before
+  if(CHAR_GLB.on&&!charLookTick())charGlbInit();
   return out;
 }
 /* ---------- experimental rigged humanoid GLB prototype (?models=glb&char=glb, off by default) ---------- */
 const CHAR_MODEL="assets/models/characters/humanoid-proto-1.glb";
+// The rigged character in use (rig): the prototype, or a saved Wardrobe 2.0 look built by the fitting room's appearance
+// builder (charLookTick, its actor). The fields below it are the rig's, copied by charGlbUse for the code that reads them.
 const CHAR_GLB={on:MODEL_STATE.mode==="world",ready:false,root:null,mixer:null,
   actions:/** @type {Record<string, any>} */({}),active:"",topM:null,botM:null,clips:/** @type {string[]} */([]),
-  handSocket:null,bones:/** @type {Record<string, any>} */({}),restQ:/** @type {Record<string, any>} */({})};
+  handSocket:null,bones:/** @type {Record<string, any>} */({}),restQ:/** @type {Record<string, any>} */({}),
+  rig:/** @type {any} */(null),actor:/** @type {any} */(null)};
+// the prototype once loaded, kept (it belongs to the model cache) for when there's no saved look, or it can't be built
+const CHAR_PROTO={rig:/** @type {any} */(null),loading:/** @type {Promise<void>|null} */(null)};
 const CHAR_AIM_UPPER_Q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.48,0,0));
 const CHAR_AIM_FORE_Q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.08,0,0));
 const CHAR_AIM_YAW_Q=new THREE.Quaternion(),CHAR_AIM_PARENT_Q=new THREE.Quaternion(),CHAR_AIM_UP=new V3();
@@ -385,7 +393,9 @@ function charGlbUpdate(dt,speed){
   }
   const want=(SIT.on||BOAT.on)?"Sit":speed>=3.4?"Run":speed>=.35?"Walk":"Idle";
   charGlbPlay(want,.18);
-  CHAR_GLB.mixer.update(Math.min(.05,Math.max(0,dt)));
+  const step=Math.min(.05,Math.max(0,dt));
+  // a Wardrobe look's actor steps its own mixer and blinks
+  if(CHAR_GLB.actor)CHAR_GLB.actor.update(step);else CHAR_GLB.mixer.update(step);
 }
 function gunActiveHand(){return CHAR_GLB.ready&&CHAR_GLB.handSocket?CHAR_GLB.handSocket:GUN.hand}
 function gunSyncTransform(){
@@ -393,54 +403,165 @@ function gunSyncTransform(){
   FOOT.m.G.updateMatrixWorld(true);
   h.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale);
 }
+// A rig from a loaded character: its root, mixer and clips, the right arm's bones the pistol aims with, and the hand
+// socket the pistol is held by. The prototype's garments take the legacy outfit's colours; a Wardrobe look keeps its own.
+function charGlbRig(root,mixer,clipList,actor){
+  /** @type {Record<string, any>} */ const bones={};
+  /** @type {Record<string, any>} */ const restQ={};
+  /** @type {Record<string, any>} */ const actions={};
+  let topM=null,botM=null;const names=new Set(),clips=[];
+  root.traverse(o=>{
+    if(o.isBone||o.type==="Bone"){
+      if(/^Hand\.?R$/.test(o.name))bones.handR=o;
+      else if(/^Forearm\.?R$/.test(o.name)){bones.forearmR=o;restQ.forearmR=o.quaternion.clone()}
+      else if(/^UpperArm\.?R$/.test(o.name)){bones.upperArmR=o;restQ.upperArmR=o.quaternion.clone()}
+    }
+    if(!o.isMesh)return;
+    o.castShadow=o.receiveShadow=true;
+    o.frustumCulled=false;
+    names.add(o.name);
+    if(!actor&&o.name==="TopGarment")topM=o.material;
+    else if(!actor&&o.name==="BottomGarment")botM=o.material;
+  });
+  for(const clip of clipList){actions[clip.name]=mixer.clipAction(clip);clips.push(clip.name)}
+  for(const req of ["Idle","Walk","Run","Sit"])if(!actions[req])throw new Error("missing animation clip: "+req);
+  let handSocket=null;
+  if(bones.handR){
+    handSocket=new THREE.Object3D();
+    handSocket.position.set(0,.06,.02);
+    handSocket.rotation.set(-Math.PI/2,0,0);
+    bones.handR.add(handSocket);
+  }
+  return {root,mixer,actions,clips,bones,restQ,handSocket,topM,botM,actor,names};
+}
+// Puts a rig on the player in place of the one shown (or the procedural figure), in the pose and with the pistol the
+// player has now. The rig it replaces is taken down: a Wardrobe look's actor is disposed, the prototype kept.
+function charGlbUse(rig){
+  const m=FOOT.m||footModel(),cur=CHAR_GLB.rig;
+  if(cur&&cur!==rig){
+    cur.mixer.stopAllAction();cur.root.parent?.remove(cur.root);
+    if(cur.actor)cur.actor.dispose();
+  }
+  for(const ch of m.G.children)ch.visible=false;
+  m.G.add(rig.root);rig.root.visible=true;
+  Object.assign(CHAR_GLB,{rig,root:rig.root,mixer:rig.mixer,actions:rig.actions,clips:rig.clips,bones:rig.bones,
+    restQ:rig.restQ,handSocket:rig.handSocket,topM:rig.topM,botM:rig.botM,actor:rig.actor,active:"",ready:true});
+  CHAR_AIM_ANIM.overridden=false;
+  charGlbDress(OUTFITS.find(o=>o.id===save.outfit));
+  charGlbPlay((SIT.on||BOAT.on)?"Sit":"Idle",0);
+  rig.mixer.update(0);
+  if(SIT.on)sitPose(0);
+  else if(BOAT.on)boatSeatPose(0);
+  if(FOOT.on&&save.armed&&GUN.m)gunSyncTransform();
+}
+// Back to the procedural figure: no rig could be shown.
+function charGlbNone(){
+  const cur=CHAR_GLB.rig,m=FOOT.m;
+  if(cur){cur.mixer.stopAllAction();cur.root.parent?.remove(cur.root);if(cur.actor)cur.actor.dispose()}
+  Object.assign(CHAR_GLB,{rig:null,root:null,mixer:null,actions:{},clips:[],bones:{},restQ:{},handSocket:null,
+    topM:null,botM:null,actor:null,active:"",ready:false});
+  CHAR_AIM_ANIM.overridden=false;
+  if(m)for(const ch of m.G.children)ch.visible=true;
+}
 function charGlbInit(){
-  if(!CHAR_GLB.on||CHAR_GLB.ready)return;
-  return loadModel(CHAR_MODEL).then(g=>modelsReady().then(()=>{
+  if(!CHAR_GLB.on||CHAR_PROTO.rig||CHAR_GLB.ready&&!CHAR_GLB.actor)return CHAR_PROTO.loading;
+  // (once: a second call while it loads, from a saved look that failed meanwhile, waits for the same one)
+  if(CHAR_PROTO.loading)return CHAR_PROTO.loading;
+  return CHAR_PROTO.loading=loadModel(CHAR_MODEL).then(g=>modelsReady().then(()=>{
     const f=MODELS.files.get(CHAR_MODEL);
     if(!g||!g.scene||!f||f.state!=="loaded")return;
     try{
-      const names=new Set();
-      /** @type {Record<string, any>} */ const bones={};
-      /** @type {Record<string, any>} */ const restQ={};
-      g.scene.traverse(o=>{
-        if(o.isBone||o.type==="Bone"){
-          if(/^Hand\.?R$/.test(o.name))bones.handR=o;
-          else if(/^Forearm\.?R$/.test(o.name)){bones.forearmR=o;restQ.forearmR=o.quaternion.clone()}
-          else if(/^UpperArm\.?R$/.test(o.name)){bones.upperArmR=o;restQ.upperArmR=o.quaternion.clone()}
-        }
-        if(!o.isMesh)return;
-        o.castShadow=o.receiveShadow=true;
-        o.frustumCulled=false;
-        names.add(o.name);
-        if(o.name==="TopGarment")CHAR_GLB.topM=o.material;
-        else if(o.name==="BottomGarment")CHAR_GLB.botM=o.material;
-      });
-      if(!names.has("SkinBody")||!names.has("TopGarment"))throw new Error("expected SkinBody and TopGarment skinned meshes");
-      const mixer=new THREE.AnimationMixer(g.scene);
-      const actions={};const clips=[];
-      for(const clip of (g.animations||[])){actions[clip.name]=mixer.clipAction(clip);clips.push(clip.name)}
-      for(const req of ["Idle","Walk","Run","Sit"])if(!actions[req])throw new Error("missing animation clip: "+req);
-      let handSocket=null;
-      if(bones.handR){
-        handSocket=new THREE.Object3D();
-        handSocket.position.set(0,.06,.02);
-        handSocket.rotation.set(-Math.PI/2,0,0);
-        bones.handR.add(handSocket);
-      }
-      const m=FOOT.m||footModel();
-      for(const ch of m.G.children)ch.visible=false;
-      m.G.add(g.scene);
-      CHAR_GLB.root=g.scene;CHAR_GLB.mixer=mixer;CHAR_GLB.actions=actions;CHAR_GLB.clips=clips;
-      CHAR_GLB.bones=bones;CHAR_GLB.restQ=restQ;CHAR_GLB.handSocket=handSocket;CHAR_GLB.ready=true;
-      charGlbDress(OUTFITS.find(o=>o.id===save.outfit));
-      charGlbPlay((SIT.on||BOAT.on)?"Sit":"Idle",0);
-      mixer.update(0);
-      if(SIT.on)sitPose(0);
-      else if(BOAT.on)boatSeatPose(0);
-      if(FOOT.on&&save.armed&&GUN.m)gunSyncTransform();
+      const rig=charGlbRig(g.scene,new THREE.AnimationMixer(g.scene),g.animations||[],null);
+      if(!rig.names.has("SkinBody")||!rig.names.has("TopGarment"))throw new Error("expected SkinBody and TopGarment skinned meshes");
+      CHAR_PROTO.rig=rig;
+      // (a saved look that arrived first stays)
+      if(!CHAR_GLB.actor)charGlbUse(rig);
       f.state="ready";
     }catch(err){modelFree(g.scene);modelFailed(CHAR_MODEL,err)}
-  }));
+  })).finally(()=>{CHAR_PROTO.loading=null});
+}
+/* ---------- the saved Wardrobe 2.0 look in the world (Enhanced World only) ----------
+   The player wears the look saved in save.char2, built by the fitting room's own appearance builder
+   (tools/character-preview/appearance.js) and resolved by the same rules (char2ResolveForRender, with the fitting room's
+   fallback for what this build can't show). It is read, never written: nothing here changes save.char2 or saves.
+   Classic and Enhanced Vehicles never load a character model and keep the procedural figure. Without a saved look, or
+   when its models can't load, Enhanced World shows the prototype as before, and the procedural figure if that fails too.
+   The look is checked whenever the figure is placed (charLookTick, from footModel, footPlace and boatSeatPose): a new
+   save.char2 (a reload, the fitting room, a restore) builds a fresh character, swapped in once it's ready if it's still
+   the look wanted, and the old one disposed. A look that failed is tried again, after CHAR_LOOK_RETRY and then twice as
+   long each time, up to CHAR_LOOK_TRIES times; a new saved look starts the count again. */
+const CHAR_LOOK={seen:/** @type {unknown} */(undefined),want:/** @type {string|null} */(null),key:"",req:0,
+  lib:/** @type {Promise<any>|null} */(null),failed:"",failedAt:0,tries:0,retrying:false,complete:false,body:""};
+const CHAR_LOOK_RETRY=30000,CHAR_LOOK_TRIES=5;
+// what identifies the saved look: its cleaned v1 record ("" when there's none, or one this build can't read)
+function charLookKey(){const r=char2Clean(save.char2);return r&&r.v===1?JSON.stringify(r):""}
+// the fitting room's fallback for what can't be shown: the legacy outfit's shirt, foundation styles, default colours
+function charLookFallback(){
+  return {v:1,body:"masc",shirt:({palms:"light",stripe:"coral",club:"dark"})[save.outfit]||"default",
+    outfit:Object.fromEntries(CHAR2_SLOTS.map(slot=>[slot,slot==="outer"?"none":"default"])),
+    colors:Object.fromEntries(CHAR2_SLOTS.map(slot=>[slot,"default"]))};
+}
+// the appearance builder and its catalogue (the fitting room's own copy, js/wardrobe.js wardStudio), and one cache of
+// the character models for the player, kept for the session
+function charLookLib(){
+  if(!CHAR_LOOK.lib)CHAR_LOOK.lib=(async()=>{
+    // (js/wardrobe.js loads after this script, so it's called, not read, here)
+    const [[{createAppearanceCache},{CATALOGUE,COASTAL_COLORS}],Loader]=await Promise.all([wardStudio(),modelLoader()]);
+    const loader=modelReader(Loader);
+    return {cache:createAppearanceCache(url=>loader.loadAsync(new URL(url.slice(1),document.baseURI).href)),
+      styles:Object.fromEntries(CHAR2_SLOTS.map(slot=>[slot,new Set(Object.keys(CATALOGUE[slot]||{}))])),
+      colors:new Set(Object.keys(COASTAL_COLORS))};
+  })().catch(e=>{CHAR_LOOK.lib=null;throw e});
+  return CHAR_LOOK.lib;
+}
+// Is a saved look wanted (being built or shown)? Starts building one when save.char2 has changed.
+function charLookTick(){
+  if(!CHAR_GLB.on)return false;
+  if(CHAR_LOOK.failed&&CHAR_LOOK.tries<CHAR_LOOK_TRIES&&performance.now()-CHAR_LOOK.failedAt>CHAR_LOOK_RETRY*2**(CHAR_LOOK.tries-1)){
+    CHAR_LOOK.failed="";CHAR_LOOK.want=null;CHAR_LOOK.retrying=true}
+  else if(save.char2===CHAR_LOOK.seen&&CHAR_LOOK.want!==null)return CHAR_LOOK.want!=="";
+  CHAR_LOOK.seen=save.char2;
+  const want=charLookKey();
+  if(want===CHAR_LOOK.want)return want!=="";
+  if(!CHAR_LOOK.retrying)CHAR_LOOK.tries=0;
+  CHAR_LOOK.want=want;CHAR_LOOK.failed="";CHAR_LOOK.retrying=false;
+  if(!want){
+    CHAR_LOOK.req++;CHAR_LOOK.key="";CHAR_LOOK.complete=false;CHAR_LOOK.body="";
+    if(CHAR_GLB.actor){if(CHAR_PROTO.rig)charGlbUse(CHAR_PROTO.rig);else{charGlbNone();charGlbInit()}}
+    return false;
+  }
+  void charLookBuild(want);
+  return true;
+}
+async function charLookBuild(key){
+  const req=++CHAR_LOOK.req;
+  let actor=null;
+  try{
+    const lib=await charLookLib();
+    if(req!==CHAR_LOOK.req)return;
+    const look=char2ResolveForRender(save.char2,{styles:lib.styles,colors:lib.colors,fallback:charLookFallback()});
+    if(!look)throw new Error("no saved look to show");
+    actor=await lib.cache.create({body:look.body,shirt:look.shirt});
+    if(!actor)throw new Error("character models unavailable");
+    if(req!==CHAR_LOOK.req){actor.dispose();return}
+    actor.setShirtPalette(look.shirt);
+    const dressed=await actor.setOutfit(look.outfit,look.colors);
+    if(req!==CHAR_LOOK.req){actor.dispose();return}
+    if(!FOOT.m){actor.dispose();CHAR_LOOK.want=null;return}
+    const rig=charGlbRig(actor.root,actor.mixer,actor.clips,actor);
+    actor=null;
+    charGlbUse(rig);
+    CHAR_LOOK.key=key;CHAR_LOOK.body=rig.actor.body;
+    // shown, but not all of it (the style pack, or the foundation body, didn't load): tried again later
+    CHAR_LOOK.complete=dressed&&rig.actor.body!=="prototype";
+    if(!CHAR_LOOK.complete){CHAR_LOOK.failed=key;CHAR_LOOK.failedAt=performance.now();CHAR_LOOK.tries++}
+  }catch(_){
+    actor?.dispose();
+    if(req!==CHAR_LOOK.req)return;
+    CHAR_LOOK.failed=key;CHAR_LOOK.failedAt=performance.now();CHAR_LOOK.tries++;
+    // what's shown stays; with no rig yet, Enhanced World's prototype
+    if(!CHAR_GLB.ready)charGlbInit();
+  }
 }
 /* ---------- the house on foot: in through the garage door, round your cars, up the stairs to the room ----------
    In the garage's own frame (js/world.js buildHouse: x across, z from the door into the room, y up from its floor).
@@ -820,6 +941,7 @@ function footPlace(dt,speed=Math.abs(FOOT.v)){
   // each leg swings out by footStride (at most 0.55 rad at a run) and the arms the other way. The swing used to grow
   // with speed up to 0.95 rad each way: seen from the side, a run was a leap into the splits with both feet in the
   // air and the hips held high (playtest 3)
+  charLookTick();
   const m=FOOT.m,move=clamp(speed/.55,0,1),sw=Math.sin(FOOT.ph)*footStride(speed);
   footIdleT+=dt;
   const breath=Math.sin(footIdleT*2.1)*(1-move);
@@ -2003,6 +2125,7 @@ const BOAT_CUSHION_TOP=.635,BOAT_PROC_BENCH_TOP=.96;
 const BOAT_HELM_PROC={x:0,z:-.95},BOAT_HELM_SKIN={x:-.45,z:-.36};
 function boatSeatPose(dt=0){
   const m=FOOT.m;if(!m||!BOAT.m)return;
+  charLookTick();
   if(!BOAT.on){if(!FOOT.on)m.G.visible=false;return}
   // seat the player avatar at the helm bench in world space (without adding to BOAT.m.children)
   BOAT.m.updateMatrixWorld();

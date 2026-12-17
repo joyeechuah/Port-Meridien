@@ -18,6 +18,18 @@ const WARD_ANGLES={front:0,"three-quarter":-.68,side:-Math.PI/2,rear:Math.PI};
 /** @type {WardDraftSession|null} */
 let wardDraft=null;
 
+// The appearance builder and its catalogue (tools/character-preview), imported once and shared by the fitting room's
+// preview and the player in the world (js/people.js charLookLib): one copy of each module, from the one pair of URLs the
+// Pages build stamps (tests/support/stage-site.js).
+/** @type {Promise<any[]>|null} */
+let wardStudioLoad=null;
+function wardStudio(){
+  // Keep the Studio modules lazy and use project-relative asset URLs on GitHub Pages.
+  if(!wardStudioLoad){const studio="../tools/character-preview/",appearance=studio+"appearance.js",wardrobe=studio+"wardrobe.js";
+    wardStudioLoad=Promise.all([import(appearance),import(wardrobe)]).catch(e=>{wardStudioLoad=null;throw e})}
+  return wardStudioLoad;
+}
+
 /** @param {string} name @param {string[][]} options @param {string} value */
 function wardMenu(name,options,value){
   const label=document.createElement("label"),menu=document.createElement("select"),caption=document.createElement("span");
@@ -76,10 +88,8 @@ async function wardDraftOpen(){
   $("wardPanel").scrollTop=0;
   $("wardDraftClose").focus({preventScroll:true});
   try{
-    // Keep the Studio modules lazy and use project-relative asset URLs on GitHub Pages.
-    const studio="../tools/character-preview/",appearance=studio+"appearance.js",wardrobe=studio+"wardrobe.js";
-    const [{createAppearanceCache,BODY_ASSETS,SHIRT_PALETTES},{CATALOGUE,COASTAL_COLORS},Loader]=
-      await Promise.all([import(appearance),import(wardrobe),modelLoader()]);
+    const [[{createAppearanceCache,BODY_ASSETS,SHIRT_PALETTES},{CATALOGUE,COASTAL_COLORS}],Loader]=
+      await Promise.all([wardStudio(),modelLoader()]);
     if(wardDraft!==s)return;
     const loader=modelReader(Loader);
     s.cache=createAppearanceCache(url=>loader.loadAsync(new URL(url.slice(1),document.baseURI).href));
