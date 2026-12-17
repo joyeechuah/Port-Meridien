@@ -1,6 +1,6 @@
 # Milestone 6: Life 2 plan
 
-**Status: proposed, for the owner's approval.** On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps. Nothing here is built yet.
+**Status: proposed, for the owner's approval. Save changes agreed with Codex (with changes, below).** On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps. Nothing here is built yet.
 
 ## Decisions already made (owner, 17 Dec 2026)
 
@@ -25,7 +25,7 @@
 
 ## Release 1
 
-Ordered so each step is playable on its own and ships behind no switch (they add to the game; none changes a saved look or the cloud protocol).
+Ordered so each step is playable on its own. Step 0 (save preservation, above) comes first; nothing writes Life 2 data until it is live.
 
 | Step | What | Who | Notes |
 | --- | --- | --- | --- |
@@ -45,20 +45,26 @@ Ordered so each step is playable on its own and ships behind no switch (they add
 
 Release 2: Courtyard Townhouse and Orchard Villa; the remaining pieces of the draft (about 30); per-room finishes and room labels; Café Soleil; the Gazette career; park events; new aspirations. Later: owning several homes, roommates and sleepovers, an Auto Gallery mechanic job, beach club.
 
-## Save changes (need agreement before code)
+## Save changes (agreed with Codex, 17 Dec 2026)
 
-Under the owner's rule, save changes need the agents' agreement before implementation. Release 1 adds:
+Codex reviewed these on #248 ([comment](https://github.com/joyeechuah/Port-Meridien/pull/248#issuecomment-7805053573)) and agreed with changes. The changes are below.
 
-| Field | Shape | For an existing save |
-| --- | --- | --- |
-| `needs.hygiene` | 0–100 | 80 |
-| `home.walls` | list of `{x, z, dir, len, kind}` in cells, `kind` wall, door or arch | empty |
-| `home.homeId` | `"mezzanine"` or `"loft"` | `"mezzanine"` |
-| `home.stored` | pieces in storage | empty |
-| `skills.creativity` | as the other skills | 0 |
-| `work` (today the Market Kitchen's record) | a record per job (`rank`, `shifts`, `lastDay`) and the active job | the current record becomes the Market Kitchen's, active |
+**Older builds drop unknown data.** The loader keeps only the keys it knows, and the cleaners (`needsClean`, `skillsClean`, `workClean` in `js/core.js`, `homeClean` in `js/home.js`) rebuild each record from the fields they know, before every full or lite write. A build without Life 2 that opens a Life 2 save loads it but loses the new data the next time it saves. So:
 
-Each is added with a default when missing and keeps unknown fields, so an older build can still load the save. Codex reviews these before step 1 is merged.
+- **Step 0 (before step 1): preservation.** A release that writes no Life 2 data but keeps it: the loader and each cleaner carry unknown fields and records through unchanged, on full and lite writes and in the cloud payload. It ships first, and Life 2 data is written only once it is live, with protection for local and cloud copies against an older writer (the same problem `char2` solved with the mirror in 5B; the design is agreed with Codex before step 0's code).
+- **Defaults stay off disk.** A missing field means its default; the save doesn't gain the field until it changes. That keeps the golden save-bytes tests (`tests/save-char2-logic.spec.js`: fresh, legacy and v3 ghost hashes) unchanged. Any rebaseline needs the owner's and both agents' approval.
+
+| Field | Decision |
+| --- | --- |
+| `needs.hygiene` | 0–100, default 80. Update `needsClean`, `needsCommit`, `NEED_ORDER`, and migrate the old `needsKey` used by cloud sync |
+| `home.walls` | A bounded list (a limit on segments and on total cells). Integer cell coordinates, direction, length and kind (wall, door, arch) validated, and every segment inside the home's footprint |
+| `home.homeId` | `"mezzanine"` (default) or `"loft"`. The home's floor plan is chosen **before** pieces are validated or refunded |
+| `home.stored` | Pieces in storage share the 60-piece cap with placed pieces. A trade-in can't refund the same piece twice |
+| `skills.creativity` | Default 0; registered in `SKILL_RATE` and `skillsClean` |
+| `work` | **Unchanged** (the Market Kitchen's v1 record: `completed`, `cool`; its rank still comes from shifts and cooking) |
+| `careers` (new) | A separate versioned record: the active job, and per new job its shifts, cooldown and last day worked |
+
+**Cloud.** `clPayload` already carries whole records. Before step 1: check the worst case (a full home, all walls, every career) stays under the 900,000-byte limit; make absent defaults and unordered lists compare equal under `clCanon`; update `homeProgress`, `clProg`, `clFresh` and per-job cooldown and day reconciliation.
 
 ## Budgets
 
