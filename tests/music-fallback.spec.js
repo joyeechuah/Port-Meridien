@@ -60,21 +60,70 @@ test("a song that fails to load is tried again, and plays once it loads", async 
   expect(asked).toBe(2);
 });
 
-test("a song that keeps failing is tried three more times, then left", async ({ game, page }) => {
+test("a song that keeps failing is tried 3, 10 and 30 s later, then once a minute, never left for good", async ({ game, page }) => {
   await blockSongs(game, page);
   await game.open();
   await page.mouse.click(640, 200);
   await expect.poll(() => game.eval(() => __T.SONGS.lounge.st), { timeout: 15_000 }).toBe("failed");
-  // skip the waits: each retry is due at once
-  for (let i = 0; i < 5; i++) {
+  // skip the waits: each retry is due at once, until the quick ones (3, 10 and 30 s) are long spent
+  for (let i = 0; i < 6; i++) {
     await game.eval(() => {
       const S = __T.SONGS.lounge;
       if (S.retryAt != null) S.retryAt = 0;
     });
     await page.waitForTimeout(700);
   }
-  const S = await game.eval(() => ({ st: __T.SONGS.lounge.st, tries: __T.SONGS.lounge.tries, retryAt: __T.SONGS.lounge.retryAt }));
-  expect(S).toEqual({ st: "failed", tries: 4, retryAt: null });
+  // (it was left for good after the fourth failure: on a laptop where none of the songs came through, they stayed
+  // silent for the rest of the visit, 17 Dec 2026)
+  const S = await game.eval(() => {
+    const S = __T.SONGS.lounge;
+    return { st: S.st, tries: S.tries, next: S.retryAt == null ? null : Math.round((S.retryAt - performance.now()) / 1000) };
+  });
+  expect(S.st).toBe("failed");
+  expect(S.tries).toBeGreaterThanOrEqual(6);
+  expect(S.next, "seconds to the next try").toBeGreaterThanOrEqual(55);
+  expect(S.next, "seconds to the next try").toBeLessThanOrEqual(60);
+});
+
+// A laptop where none of the five songs came through (17 Dec 2026): every retry faded the backup music out for 4 s, as if
+// the song were loading for the first time, so a race kept dropping into silence; and nothing told the player why
+test("while the race song can't load, the backup music plays on through each retry, and the player is told", async ({ game, page }) => {
+  test.setTimeout(150_000);
+  // every song's download hangs until the 12 s stall limit gives it up
+  await page.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    window.__raceAsks = 0;
+    window.fetch = (input, options) => {
+      if (!/audio\/[a-z]+\.mp3/.test(String(input))) return realFetch(input, options);
+      if (String(input).includes("highway.mp3")) window.__raceAsks++;
+      return new Promise((_, reject) => {
+        options.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      });
+    };
+  });
+  await game.open();
+  await page.mouse.click(640, 200);
+  await expect.poll(() => game.eval(() => __T.AC && __T.AC.state), { timeout: 30_000 }).toBe("running");
+  await game.driveOut();
+  await game.watchToasts();
+  await game.eval(() => __T.startEvent(__T.EVENTS.find((e) => e.type === "race")));
+  await expect.poll(() => game.eval(() => __T.SONGS.race.st), { timeout: 30_000 }).toBe("failed");
+  // from the first failure, through the next try (due 3 s later) and well into its download, ten times a second
+  const silent = await game.eval(async () => {
+    const quiet = [], t0 = performance.now();
+    while (performance.now() - t0 < 9000) {
+      await new Promise((r) => setTimeout(r, 100));
+      if (!__T.MUSIC.playing().length) quiet.push(((performance.now() - t0) / 1000).toFixed(1) + " s, race song " + __T.SONGS.race.st);
+    }
+    return quiet;
+  });
+  expect(await game.eval(() => !!__T.ev)).toBe(true);
+  expect(await page.evaluate(() => window.__raceAsks), "the race song was tried again").toBeGreaterThanOrEqual(2);
+  expect(silent, "moments with no music during the race").toEqual([]);
+  // after the second failure, one message says so
+  await expect.poll(() => game.toastLog(), { timeout: 30_000 }).toContain("SOUNDTRACK DIDN'T LOAD | Playing the built-in music meanwhile · it keeps trying");
+  await page.waitForTimeout(20_000);
+  expect((await game.toastLog()).filter((t) => t.startsWith("SOUNDTRACK"))).toHaveLength(1);
 });
 
 test("the ?perf panel says why a song failed", async ({ game, page }) => {
