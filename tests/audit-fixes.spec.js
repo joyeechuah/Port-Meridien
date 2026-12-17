@@ -108,7 +108,7 @@ function reconcile(other) {
     homeProgress: () => null, persist() {}, clPickShow() {}, clSet() {}, updateMoney() {}, toast() {} });
   const run = (s) => vm.runInContext(s, ctx);
   run([cut("core", "const fmtCr=", "\n"), cut("core", "function photoDayClean(", "function skillPhoto("), cut("core", "const WANT_CATALOG=", "const save="),
-    cut("screens", "const CL_PREFS=", "function clSummary("), line("screens", "const clOwn="), cut("screens", "function clReconcile(", "// With the same completed")].join("\n"));
+    cut("screens", "const CL_PREFS=", "function clSummary("), cut("screens", "const clOwn=", "// the appearance this owner"), cut("screens", "function clReconcile(", "// With the same completed")].join("\n"));
   return { ctx, run, save, base, uploaded: () => uploaded };
 }
 test("on equal progress, another account's save keeps its own photo count; the same account keeps the higher", () => {
