@@ -1,0 +1,77 @@
+# Milestone 6: Life 2 plan
+
+**Status: proposed, for the owner's approval. Save changes agreed with Codex (with changes, below).** On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps. Nothing here is built yet.
+
+## Decisions already made (owner, 17 Dec 2026)
+
+| Question | Decision |
+| --- | --- |
+| Storeys | One-storey homes only; no stairs |
+| Homes | One home at a time; buying another trades the old one in |
+| Gym "body" effect | Gameplay only (stamina, sprinting); no change to the character's shape |
+| Third place to go | Café Soleil, after the gym and the park |
+| Jobs | Boatyard and Lifeguard first; the Gazette in release 2 |
+| Work hours | A daily window; no shift outside it; never fired |
+| Aspirations | Unchanged until release 2 adds new ones |
+| Day length | About 12 real minutes (an in-game hour is 30 s, `NEED_HOUR` in `js/life.js`) |
+
+## What exists now (checked in the code, `main` at 1721b9a)
+
+- **Home** (`js/home.js`, `js/homeview.js`): one mezzanine above the garage, a grid of 42 × 21 cells of 0.5 m (`HOME_COLS`, `HOME_ROWS`, `HOME_CELL`), up to 60 pieces (`HOME_CAP`), one wall finish and one floor for the whole flat (`HOME_WALLS`, `HOME_FLOORS`), 24 pieces (`HOME_ITEMS`) of which only beds (`rest`), fridges (`snack`) and TV/computer (`play`) do something; the rest add comfort. DESIGN HOME is an overhead editor.
+- **Needs** (`js/life.js`): energy, hunger, fun, social (`NEED_ORDER`).
+- **Skills** (`SKILL_RATE`, `js/core.js`): driving, cooking, charisma, fitness (walking and running), photography, handiness (car repairs). Gemini's draft treated fitness and handiness as new; only **creativity** is new.
+- **Careers** (`js/work.js`, `docs/CAREERS.md`): the Market Kitchen, five ranks, 300–660 CR a shift, plus driving contracts (`js/progress.js`).
+- **Town:** Old Quay (look passes 1 and 2), with villas and garden plots now outside the walls (#243). No gym, park or usable café.
+
+## Release 1
+
+Ordered so each step is playable on its own. Step 0 (save preservation, above) comes first; nothing writes Life 2 data until it is live.
+
+| Step | What | Who | Notes |
+| --- | --- | --- | --- |
+| 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80 |
+| 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook |
+| 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone |
+| 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint) |
+| 5 | **Olive Terrace Park** | Antigravity, Claude Code | A jogging loop, benches, picnics, residents passing through. It must not overlap #243's villas and gardens or the country walkers' verges; the clearance test in `tests/old-quay-look.spec.js` covers it |
+| 6 | **Boatyard career** | Claude Code, Codex (tests) | Five ranks; the "Dock Check" mini-game; a daily window (07:00–16:00) |
+| 7 | **Lifeguard career** | Claude Code, Codex (tests) | Four ranks; "Bay Watch"; 08:00–18:00 |
+| 8 | **Quay Loft**, the first home to buy | Claude Code, Antigravity | One storey; trade-in of the mezzanine; furniture kept in storage when it doesn't fit |
+| 9 | **Creativity** skill and its first pieces | Claude Code | Easel and guitar |
+
+**Pay:** the new jobs top out at 650–790 CR in Gemini's draft, above the Market Kitchen's 660. Step 6 sets all careers' pay together so no job is simply better; car and home prices are checked at the same time.
+
+## Release 2 and later
+
+Release 2: Courtyard Townhouse and Orchard Villa; the remaining pieces of the draft (about 30); per-room finishes and room labels; Café Soleil; the Gazette career; park events; new aspirations. Later: owning several homes, roommates and sleepovers, an Auto Gallery mechanic job, beach club.
+
+## Save changes (agreed with Codex, 17 Dec 2026)
+
+Codex reviewed these on #248 ([comment](https://github.com/joyeechuah/Port-Meridien/pull/248#issuecomment-7805053573)) and agreed with changes. The changes are below.
+
+**Older builds drop unknown data.** The loader keeps only the keys it knows, and the cleaners (`needsClean`, `skillsClean`, `workClean` in `js/core.js`, `homeClean` in `js/home.js`) rebuild each record from the fields they know, before every full or lite write. A build without Life 2 that opens a Life 2 save loads it but loses the new data the next time it saves. So:
+
+- **Step 0 (before step 1): preservation.** A release that writes no Life 2 data but keeps it: the loader and each cleaner carry unknown fields and records through unchanged, on full and lite writes and in the cloud payload. It ships first, and Life 2 data is written only once it is live, with protection for local and cloud copies against an older writer (the same problem `char2` solved with the mirror in 5B; the design is agreed with Codex before step 0's code).
+- **Defaults stay off disk.** A missing field means its default; the save doesn't gain the field until it changes. That keeps the golden save-bytes tests (`tests/save-char2-logic.spec.js`: fresh, legacy and v3 ghost hashes) unchanged. Any rebaseline needs the owner's and both agents' approval.
+
+| Field | Decision |
+| --- | --- |
+| `needs.hygiene` | 0–100, default 80. Update `needsClean`, `needsCommit`, `NEED_ORDER`, and migrate the old `needsKey` used by cloud sync |
+| `home.walls` | A bounded list (a limit on segments and on total cells). Integer cell coordinates, direction, length and kind (wall, door, arch) validated, and every segment inside the home's footprint |
+| `home.homeId` | `"mezzanine"` (default) or `"loft"`. The home's floor plan is chosen **before** pieces are validated or refunded |
+| `home.stored` | Pieces in storage share the 60-piece cap with placed pieces. A trade-in can't refund the same piece twice |
+| `skills.creativity` | Default 0; registered in `SKILL_RATE` and `skillsClean` |
+| `work` | **Unchanged** (the Market Kitchen's v1 record: `completed`, `cool`; its rank still comes from shifts and cooking) |
+| `careers` (new) | A separate versioned record: the active job, and per new job its shifts, cooldown and last day worked |
+
+**Cloud.** `clPayload` already carries whole records. Before step 1: check the worst case (a full home, all walls, every career) stays under the 900,000-byte limit; make absent defaults and unordered lists compare equal under `clCanon`; update `homeProgress`, `clProg`, `clFresh` and per-job cooldown and day reconciliation.
+
+## Budgets
+
+- Any home layout: at most **+2 draw calls** for walls and doors; furniture keeps its merged mesh per piece.
+- New places (gym, park): within the existing Old Quay draw-call test (≤ +10% and the Classic ceiling of 381), checked by Antigravity with the 5-round benchmark used for #243.
+- New models: within the scenery budget (under 400 KB and 12,000 triangles each).
+
+## Tests
+
+Each step adds tests that fail before it: needs pacing over a simulated day; wall placement on touch at 390 × 844; save round trips with and without the new fields; shift windows and promotions; clearance and draw calls for new places.
