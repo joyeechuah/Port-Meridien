@@ -98,7 +98,7 @@ The lock inventory is metadata, not a full notice bundle. Before shipping any pa
 
 ## Modular Character Studio packs
 
-Original deterministic procedural assets generated with Blender 5.3.0 from
+Original deterministic procedural assets generated with Blender 5.3.1 from
 `tools/blender/wardrobe_kit.py`. The four supplied Gemini concept sheets
 inform silhouettes and color direction. The packs contain original mesh
 geometry and vertex colors and use the same terms as the project-authored
@@ -106,5 +106,5 @@ Character Foundation assets. They are served by the local Character Studio.
 
 | Pack | Bytes | SHA-256 |
 | --- | ---: | --- |
-| wardrobe-masc-1.glb | 179108 | 50e1c3fd087f395979b548ebde78a6df991c792288a16d468774d666a5f0805e |
-| wardrobe-fem-1.glb | 179140 | 2dc7db5fe24ee56e7efcd40faffdcf831dd4b3a2c5339f5aaa4fd2378eb75982 |
+| wardrobe-masc-1.glb | 179108 | cdd6bb16d8da05ea90e486f19d684a974a184fcaa0f3af75d3425bd75a3f159f |
+| wardrobe-fem-1.glb | 179140 | 3e11c4e8d38205227fe38fe5e42206683a89ff6d9c6cc6d53f816abeba767bc4 |

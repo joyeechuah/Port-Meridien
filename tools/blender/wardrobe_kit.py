@@ -654,8 +654,20 @@ def skirt(profile):
             if y == .80:
                 # Less at the sides, where the hands hang beside the hips, but not round the back, which sits on the seat.
                 share *= 1 - SKIRT_SIDE_EASE * math.cos(a) ** 2 * smoothstep(-.7, -.3, math.sin(a))
-            weights = {k: w for k, w in (("Hips", 1 - share), ("Thigh.L", share * left), ("Thigh.R", share * (1 - left)))
-                       if w > 1e-4}
+            # Front of the hem and lip only: part of the thigh weight onto the shin, as the trousers' knee
+            # band does, so the hem folds over the kneecap in Sit. The .62 ring and everything above stay on
+            # the hips and thighs — shin weight there crosses the masc thigh in Sit. The back stays on the
+            # hips and thighs so a seated skirt does not drop through the bench. At rest the thigh and shin
+            # are colinear, so the standing bind pose is unchanged.
+            ahead = max(0.0, math.sin(a))
+            shin_frac = ahead * .55 if y <= hem + .012 + 1e-9 else 0.0
+            thigh_w = share * (1 - shin_frac)
+            shin_w = share * shin_frac
+            weights = {k: w for k, w in (
+                ("Hips", 1 - share),
+                ("Thigh.L", thigh_w * left), ("Thigh.R", thigh_w * (1 - left)),
+                ("Shin.L", shin_w * left), ("Shin.R", shin_w * (1 - left)),
+            ) if w > 1e-4}
             ring_.append(builder._add_vert(x, yy, z, weights))
             if y == hem:
                 # The lip's own copy of the hem, so the inside of the lip does not pull the hem's outer normals in.

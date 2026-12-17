@@ -1,5 +1,5 @@
 {
- "blender": "5.3.0",
+ "blender": "5.3.1",
  "quick": false,
  "rules_sha256": "c43989aad401108a4e8eb4b504291e001a3b9688d21fa50ad3d2e135e72faa6f",
  "fixtures": {
@@ -28,7 +28,7 @@
     ],
     "pack": [
      "tools/character-preview/packs/wardrobe-masc-1.glb",
-     "50e1c3fd087f395979b548ebde78a6df991c792288a16d468774d666a5f0805e"
+     "cdd6bb16d8da05ea90e486f19d684a974a184fcaa0f3af75d3425bd75a3f159f"
     ]
    },
    "catalogue": {
@@ -2132,9 +2132,9 @@
       "Thigh.L",
       "Thigh.R"
      ],
-     "max_protrusion_m": -0.01048,
+     "max_protrusion_m": -0.00984,
      "min_protrusion_m": -0.01049,
-     "pose_invariant": true,
+     "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
      "checks": {},
@@ -5827,7 +5827,7 @@
     ],
     "pack": [
      "tools/character-preview/packs/wardrobe-fem-1.glb",
-     "2dc7db5fe24ee56e7efcd40faffdcf831dd4b3a2c5339f5aaa4fd2378eb75982"
+     "3e11c4e8d38205227fe38fe5e42206683a89ff6d9c6cc6d53f816abeba767bc4"
     ]
    },
    "catalogue": {
@@ -7899,9 +7899,9 @@
       "Thigh.L",
       "Thigh.R"
      ],
-     "max_protrusion_m": -0.01291,
+     "max_protrusion_m": -0.01186,
      "min_protrusion_m": -0.01291,
-     "pose_invariant": true,
+     "pose_invariant": false,
      "failing_poses": 0,
      "worst": {},
      "checks": {},
