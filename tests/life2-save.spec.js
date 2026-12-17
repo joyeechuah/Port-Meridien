@@ -124,3 +124,56 @@ test("extension defaults are neutral and only comparison copies sort unordered l
   expect(b.run("const before=clProg(next);next.home.stored.reverse();clProg(next)===before")).toBe(true);
   expect(b.run("next.skills.creativity++;clProg(next)!==before")).toBe(true);
 });
+
+const mirror = owner => "port-meridien-life2:" + owner;
+const sample = { v: 3, gen: 1, cr: 140000, owned: ["golf"], skills: { v: 1, creativity: 90 } };
+test("older writer loses the extension but a compatible same-owner disk recovers it", () => {
+  const b = boot(sample);
+  expect(b.run("persist()")).toBe(2);
+  expect(b.disk.has(mirror("guest"))).toBe(true);
+  const stale = b.read();
+  delete stale.skills.creativity;
+  stale.gen++;
+  const old = boot(stale, b.disk);
+  expect(old.run("persistFull()")).toBe(2);
+  expect(old.read().skills.creativity).toBe(90);
+  expect(old.run("clPayload(save).lifeReceipt")).toBeUndefined();
+  const other = new Map(b.disk);
+  other.set(META, JSON.stringify({ uid: "u2", owner: "u2" }));
+  expect(boot({ v: 3, cr: 120000 }, other, "u2").run("clPayload(save).skills.creativity")).toBeUndefined();
+});
+test("a changed baseline or untrusted mirror blocks replacement", () => {
+  const b = boot(sample);
+  b.run("persistFull()");
+  const stale = b.read();
+  delete stale.skills.creativity;
+  stale.cr++;
+  const changed = boot(stale, b.disk);
+  const prior = b.disk.get(MAIN);
+  expect(changed.run("persist()")).toBe(0);
+  expect(b.disk.get(MAIN)).toBe(prior);
+  b.disk.set(mirror("guest"), '{"v":9}');
+  expect(boot(null, b.disk).run("persistFull()")).toBe(0);
+});
+test("quota failure before main preserves its bytes, a crash after main promotes by receipt", () => {
+  const b = boot(sample);
+  const old = b.disk.get(MAIN);
+  b.ctx.deny = k => k === MAIN;
+  expect(b.run("persistFull()")).toBe(0);
+  expect(b.disk.get(MAIN)).toBe(old);
+  b.ctx.deny = (k, v) => k === mirror("guest") && !JSON.parse(v).pending;
+  expect(b.run("persistFull()")).toBe(2);
+  expect(JSON.parse(b.disk.get(mirror("guest"))).pending).toBeTruthy();
+  const next = boot(null, b.disk);
+  expect(next.run("clPayload(save).skills.creativity")).toBe(90);
+  expect(JSON.parse(b.disk.get(mirror("guest"))).pending).toBeNull();
+});
+test("restored account extensions are kept separate from guest data", () => {
+  const b = boot(null, new Map(), "u1");
+  b.ctx.remote = sample;
+  b.run("clApply({rev:2},remote)");
+  expect(b.disk.has(mirror("u1"))).toBe(true);
+  expect(b.disk.has(mirror("guest"))).toBe(false);
+  const next = boot(null, b.disk, "u1");
+  expect(next.run("clPayload(save).skills.creativity")).toBe(90);
+});

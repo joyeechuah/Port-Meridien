@@ -705,7 +705,7 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
       nextMeta.uid !== nextMeta.owner || !OUTFITS.some(o => o.id === candidate.outfit) ||
       ('char2' in candidate && char2StorageJSON(candidate.char2) === null)) return "blocked";
   const owner = nextMeta.owner, key = CHAR2_MIRROR_PREFIX + owner;
-  let journal = null;
+  let journal = null, lifePending = null;
   try {
     if (localStorage.getItem(CHAR2_TRANSFER_KEY) !== null) return "pending";
     const previousMain = localStorage.getItem(SAVE_KEY), previousMeta = localStorage.getItem(CHAR2_CLOUD_META_KEY);
@@ -758,7 +758,10 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     const receipt = { owner, rev: prior.rev + 1, id: char2MirrorUuid() };
     if (!char2ReceiptOk(receipt)) return "blocked";
     const gen = Math.min(Number.MAX_SAFE_INTEGER, (SAVE.gen || 0) + 1);
-    const main = JSON.stringify({ ...candidate, gen, char2Receipt: receipt });
+    const next = { ...candidate, gen, char2Receipt: receipt };
+    if (lifeBlocked) return "blocked";
+    lifePending = lifeStage(next, owner, lifeRead(next));
+    const main = JSON.stringify(next);
     const stagedMirror = JSON.stringify({ ...prior, pending: { id: receipt.id, base: prior.rev, rev: receipt.rev,
       char2: candidate.char2 ?? null, beforeOutfit: switching ? ('outfit' in prior ? prior.outfit : undefined) : save.outfit, outfit: candidate.outfit } });
     const promoted = { ...prior, rev: receipt.rev, char2: candidate.char2 ?? null, outfit: candidate.outfit,
@@ -811,6 +814,14 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     } catch {
       return "pending";
     }
+  } finally {
+    // The existing appearance journal decides whether this main receipt wins.
+    if (lifePending) try {
+      if (!localStorage.getItem(CHAR2_TRANSFER_KEY)) {
+        const disk = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        lifeFinish(owner,lifePending,disk?.lifeReceipt?.id === lifePending.pending.id);
+      }
+    } catch {}
   }
 }
 
@@ -922,11 +933,12 @@ const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gi
 // existing allowlist and cleaners. Capturing before cleaning also covers records
 // rebuilt from scratch (for example needsCommit and work cooldown updates).
 const LIFE_LIMIT = 32768, LIFE_DEPTH = 8;
-const lifeKnown = new Set([...Object.keys(save), "char2", "char2Receipt"]);
+const lifeKnown = new Set([...Object.keys(save), "char2", "char2Receipt", "lifeReceipt"]);
 const lifeFields = {
   needs: Object.keys(save.needs), skills: Object.keys(save.skills),
   work: Object.keys(save.work), home: Object.keys(save.home),
 };
+let lifeDiskOwner = /** @type {string|null} */ (null);
 let lifeExtra = /** @type {any} */ (null), lifeBlocked = false;
 function lifeRequire(ok) {
   if (!ok) throw new Error("Unsupported save extension");
@@ -1039,6 +1051,132 @@ function lifeComparison(sv) {
   if (c && c.active === "kitchen" && !Object.keys(c.jobs).length && Object.keys(c).length === 3) delete copy.careers;
   return Object.keys(copy).length ? copy : null;
 }
+// Each owner has a separate last committed copy. Its pending successor is
+// authoritative only when the main save names that exact attempt.
+const LIFE_PREFIX = "port-meridien-life2:";
+function lifeOwner() {
+  const m = JSON.parse(localStorage.getItem(CHAR2_CLOUD_META_KEY) || "null");
+  const owner = m && "owner" in m ? m.owner : m?.uid;
+  lifeRequire(owner == null || (owner !== "guest" && char2OwnerOk(owner)));
+  return owner || "guest";
+}
+// Compare the actual dependent records, not an untrusted generation alone.
+// Never guess whether a changed balance or a different layout is compatible.
+function lifeBase(s) {
+  const base = [s.cr,s.xp,s.owned];
+  for (const [name, keys] of Object.entries(lifeFields)) {
+    base.push(keys.map(k => s[name]?.[k]));
+  }
+  return JSON.stringify(base);
+}
+function lifeMirror(owner) {
+  const raw = localStorage.getItem(LIFE_PREFIX + owner);
+  if (raw === null) return null;
+  const m = JSON.parse(raw);
+  lifeRequire(m.v === 1 && m.owner === owner);
+  for (const entry of [m.committed,m.pending]) {
+    if (entry === null) continue;
+    lifeRequire(char2Object(entry) && typeof entry.id === "string" && entry.id &&
+      typeof entry.base === "string" && Number.isSafeInteger(entry.gen));
+    if (entry.extra !== null) {
+      lifeRequire(char2Object(entry.extra));
+      // Mirror keys may never overwrite known fields (including char2).
+      lifeRequire(JSON.stringify(lifeRead(entry.extra)) === JSON.stringify(entry.extra));
+    }
+  }
+  return m;
+}
+function lifeFinish(owner, m, accept) {
+  const committed = accept ? m.pending : m.committed;
+  if (committed) localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify({v:1,owner,committed,pending:null}));
+  else localStorage.removeItem(LIFE_PREFIX + owner);
+}
+function lifeRecover(raw, extra) {
+  const owner = lifeOwner(), receipt = raw?.lifeReceipt;
+  lifeDiskOwner = owner;
+  if (receipt) lifeRequire(receipt.owner === owner);
+  const m = lifeMirror(owner);
+  if (!m) {
+    lifeRequire(!receipt);
+    if (extra) {
+      // Protect an imported save before the first autosave. No new main fields.
+      const committed = {id:char2MirrorUuid(), gen:Number.isSafeInteger(raw.gen)?raw.gen:0, base:lifeBase(raw), extra};
+      localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify({v:1,owner,committed,pending:null}));
+    }
+    return extra;
+  }
+  let entry = m.committed;
+  if (m.pending) {
+    const accepted = receipt?.id === m.pending.id && raw.gen === m.pending.gen;
+    if (accepted) entry = m.pending;
+    lifeFinish(owner,m,accepted);
+  }
+  if (!entry) return extra;
+  if (entry.extra === null) {
+    lifeRequire(!extra && !receipt);
+    return null;
+  }
+  lifeRequire(raw && (raw.gen || 0) >= entry.gen && (!receipt || receipt.id === entry.id));
+  lifeRequire(entry.base === lifeBase(raw));
+  if (extra) lifeRequire(JSON.stringify(extra) === JSON.stringify(entry.extra));
+  return entry.extra;
+}
+function lifeStage(stored, owner, extra) {
+  const old = lifeMirror(owner);
+  if (!extra && !old) return null;
+  lifeRequire(!old?.pending);
+  const id = char2MirrorUuid();
+  lifeRequire(id);
+  if (extra) stored.lifeReceipt = { owner, id };
+  else delete stored.lifeReceipt;
+  const pending = { id, gen: stored.gen, base: lifeBase(stored), extra };
+  const m = { v:1, owner, committed:old?.committed ?? null, pending };
+  localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify(m));
+  return m;
+}
+function lifeStore(stored, restoring) {
+  const owner = restoring && CL?.user ? CL.user.uid : lifeOwner();
+  const extra = restoring ? lifeRead(stored) : lifeExtra;
+  if (!extra && !lifeExtra && !localStorage.getItem(LIFE_PREFIX + owner)) {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(stored));
+    return;
+  }
+  lifeRequire(char2OwnerOk(owner));
+  const previous = localStorage.getItem(SAVE_KEY);
+  const prior = JSON.parse(previous || "null");
+  if (!restoring) {
+    lifeRequire(!lifeDiskOwner || lifeDiskOwner === owner);
+    lifeRequire(!prior?.lifeReceipt || prior.lifeReceipt.owner === owner);
+    lifeRequire(!prior?.gen || prior.gen <= SAVE.gen);
+    lifeRequire(!lifeMirror(owner)?.committed?.extra || extra);
+  }
+  const m = lifeStage(stored, owner, extra);
+  try {
+    lifeRequire(previous === localStorage.getItem(SAVE_KEY));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(stored));
+  } catch (e) {
+    if (m) lifeFinish(owner,m,false);
+    throw e;
+  }
+  // The main receipt is durable. Promotion can safely finish at next boot.
+  if (m) try { lifeFinish(owner,m,true); } catch {}
+  lifeDiskOwner = owner;
+}
+// A confirmed ownership change binds the durable snapshot to its new owner.
+function lifeAdopt(uid) {
+  if (!lifeExtra || lifeDiskOwner === uid || CL.applying) return;
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+  lifeRequire(raw && raw.gen === SAVE.gen && lifeDiskOwner === lifeOwner());
+  lifeStore(lifePack(raw),true);
+}
+function lifeReset(owner) {
+  if (!lifeMirror(owner)) { localStorage.removeItem(SAVE_KEY); return; }
+  const empty = { id:char2MirrorUuid(), gen:0, base:"", extra:null };
+  const key = LIFE_PREFIX + owner, previous = localStorage.getItem(key);
+  localStorage.setItem(key,JSON.stringify({v:1,owner,committed:empty,pending:null}));
+  try { localStorage.removeItem(SAVE_KEY); }
+  catch (e) { char2TransferWrite(key,previous); throw e; }
+}
 function lifeRefuse() {
   lifeBlocked = true;
   return false;
@@ -1063,7 +1201,7 @@ try{
   saveRaw=localStorage.getItem(SAVE_KEY);
   const s=JSON.parse(saveRaw||"null");
   if(s&&typeof s==="object"&&!Array.isArray(s)){
-    try { lifeExtra=lifeRead(s); } catch { lifeRefuse(); }
+    try { lifeExtra=lifeRecover(s,lifeRead(s)); } catch { lifeRefuse(); }
     // Only known fields enter gameplay. Opaque extensions remain separate.
     const old=!s.v;loadedV=+s.v||0;for(const k of Object.keys(save))if(Object.prototype.hasOwnProperty.call(s,k))save[k]=s[k];
     if(Object.prototype.hasOwnProperty.call(s,"char2")&&char2StorageJSON(s.char2)!==null)Object.assign(save,{char2:s.char2});
@@ -1178,7 +1316,7 @@ function persist(){if(tabIdle)return 0;if(typeof lifeBlocked!=="undefined"&&life
 // one that has come back to an earlier state, whatever loading has tidied in it since
 // (whole numbers as far as a number can count exactly: "|0" made 2,147,483,648 negative on the next save, and a negative
 // number reads as no number; Codex's review. At the very top the number stays there rather than wrapping round)
-const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:save.gen,bootGen:save.gen,bootProg:""};
+const SAVE={ok:Boolean(typeof lifeBlocked==="undefined"||!lifeBlocked),liteUntil:0,liteWarned:false,gen:save.gen,bootGen:save.gen,bootProg:""};
 // (an account's progress being restored, js/screens.js clApply, is tried whole first whatever the five minutes say,
 // and doesn't start them: it isn't the save the game goes on writing)
 function saveWrite(snapshot=save, restoring=false){
@@ -1189,7 +1327,7 @@ function saveWrite(snapshot=save, restoring=false){
     const stored=Object.assign({},o,{gen});
     if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
-    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;
+    if(typeof lifeStore==='function')lifeStore(stored,restoring);else localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;
   };
   if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
@@ -1209,7 +1347,7 @@ function saveWriteFull(snapshot=save, fixedGen=null){
     const stored=/** @type {typeof save & {char2?: unknown, char2Receipt?: unknown}} */ (Object.assign({},snapshot,{gen}));
     if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
-    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;if(fixedGen===null)SAVE.liteUntil=0;return 2;
+    if(typeof lifeStore==='function')lifeStore(stored,!!CL?.applying);else localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;if(fixedGen===null)SAVE.liteUntil=0;return 2;
   }
   catch{return 0}
 }

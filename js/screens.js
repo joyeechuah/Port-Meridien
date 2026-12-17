@@ -1499,7 +1499,7 @@ function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charC
 function clClaims(sv){return clCanon([typeof giftClean==="function"?giftClean(sv.gift):sv.gift??null,typeof photoDayClean==="function"?photoDayClean(sv.photoDay):sv.photoDay??null])}
 // (the save's number, gen, is this device's own: neither progress nor sent to the account)
 // (the receipt of an appearance commit is this browser's own note, not progress: js/core.js commitChar2Appearance)
-const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="work"&&k!=="gen"&&k!=="char2Receipt"&&!CL_PREFS.includes(k))o[k]=sv[k];
+const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="work"&&k!=="gen"&&k!=="char2Receipt"&&k!=="lifeReceipt"&&!CL_PREFS.includes(k))o[k]=sv[k];
   delete o.postcards;if(sv.postcards?.length){const cards=postcardsClean(sv.postcards);if(cards.length)o.postcards=cards}
   delete o.traits;if(sv.traits){const t=traitsClean(sv.traits);if(t.ids.length||t.day>=0)o.traits=t}
   delete o.wants;const counts=sv.wants&&wantsClean(sv.wants).completed;if(counts&&Object.keys(counts).length)o.wants=counts;
@@ -1521,7 +1521,7 @@ const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="
   if(o.rel&&typeof o.rel==="object"&&!Object.keys(o.rel).length)delete o.rel;
   // (nobody given a gift yet, the same: js/life.js)
   if(Array.isArray(o.gifted)&&!o.gifted.length)delete o.gifted;return clHash(clCanon(o))};
-const clPayload=sv=>{const o=Object.assign({},typeof lifePack==="function"&&sv===save?lifePack(sv):sv);delete o.ghost;delete o.gen;delete o.char2Receipt;return o};
+const clPayload=sv=>{const o=Object.assign({},typeof lifePack==="function"&&sv===save?lifePack(sv):sv);delete o.ghost;delete o.gen;delete o.char2Receipt;delete o.lifeReceipt;return o};
 // a save with nothing earned yet (the starting credits and cars, no records, landmarks, contracts, cups or customisation)
 function clFresh(sv){if(!sv)return true;if(typeof lifeComparison==="function"&&lifeComparison(sv))return false;const e=o=>!o||!Object.keys(o).length;
   // Even an otherwise fresh save can carry another account's appearance.
@@ -1614,7 +1614,9 @@ function clLoadMeta(holdWrites=false){let m=null;try{m=JSON.parse(localStorage.g
   return o}
 function clSaveMeta(){if(tabIdle||CL.transferBlocked)return false;try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta));return true}catch(e){return false}}
 CL={meta:clLoadMeta(char2TransferBlocked),ad:null,user:null,transferBlocked:char2TransferBlocked,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,holdGhosts:false,deferredDoc:null,nonDestructive:false,retryFull:false,reqSeq:0,inFlight:0,protectSeq:0};
-const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
+const clOwn=()=>{
+  if(typeof lifeAdopt==="function")try{lifeAdopt(CL.user.uid)}catch{lifeRefuse();CL.mustRead=true;throw Error("Could not preserve this device’s save")}
+  CL.meta.owner=CL.user.uid;CL.other=false};
 // the appearance this owner last committed in this browser comes back now, before anything shows it (js/core.js)
 char2MirrorRecover();
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
@@ -1949,7 +1951,7 @@ function clApply(doc,cloud,selection=null){
   }
   const lost=[],sv=localGame?{...save}:Object.assign({},cloud,{home:carry?.home||homeClean(cloud.home,lost),ghost:save.ghost||{}});
   if(carry)Object.assign(sv,lifePack(sv,carry));
-  delete sv.char2Receipt;
+  delete sv.char2Receipt;delete sv.lifeReceipt;
   if(selection){
     sv.outfit=selection.pair.outfit;
     if(selection.pair.char2===null)delete sv.char2;
@@ -2001,7 +2003,7 @@ function clApply(doc,cloud,selection=null){
     }
     CL.meta=nextMeta;CL.other=false;CL.retryFull=false;
   }else{
-    const preserveGhosts=CL.nonDestructive||CL.retryFull;
+    const preserveGhosts=!!carry||CL.nonDestructive||CL.retryFull;
     const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;CL.pick={doc,cloud};CL.mustRead=true;clSet("error","This browser won't store the restored progress.");return}
     if(written===1)sv.ghost={};
     CL.meta.rev=doc.rev||0;CL.meta.version=null;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
@@ -2219,7 +2221,7 @@ function clPickShow(){if(!CL.pick)return;
   try{$("cpkKeepDev").focus({preventScroll:true})}catch(e){}}
 // a new game in this account: this device's save goes (its progress stays in the other account, up to its last backup)
 function clStartNew(doc){CL.applying=true;clearTimeout(CL.timer);CL.timer=0;
-  try{localStorage.removeItem(SAVE_KEY)}catch(e){CL.applying=false;CL.pick=null;CL.mustRead=true;clSet("error","This browser won't let the game start new progress.");return}
+  try{if(typeof lifeReset==="function")lifeReset(CL.user.uid);else localStorage.removeItem(SAVE_KEY)}catch(e){CL.applying=false;CL.pick=null;CL.mustRead=true;clSet("error","This browser won't let the game start new progress.");return}
   CL.meta.rev=doc&&doc.rev||0;CL.meta.rehash=true;clOwn();CL.meta.at=0;clSaveMeta();
   clSet("synced","Starting new progress…");if(window.__cloudNoReload){window.__cloudApplied="new";return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
 function clKeep(which){
