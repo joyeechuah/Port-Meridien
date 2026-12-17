@@ -185,4 +185,102 @@ test.describe("time trial ghost", () => {
     await game.driveOut();
     expect(await game.state()).toBe("DRIVE");
   });
+
+  // Old Quay Dash: an A7 car's lap is about 3.5 s quicker than an A1's, so one ghost for every car was out of reach in
+  // the slower one (and the A4 Cup's Old Quay round, in an A4 car, raced it). Each class has its own best and ghost
+  test("each car class races its own best on a time trial, not a faster class's ghost", async ({ game, page }) => {
+    test.setTimeout(400_000);
+    await ready(game);
+    const lap = async (car) => {
+      await game.eval((car) => {
+        const T = __T;
+        if (!T.save.owned.includes(car)) T.save.owned.push(car);
+        T.attachCar(car);
+        T.P.damage = 0;
+        T.startEvent(T.EVENTS.find((E) => E.id === "oldtown"));
+      }, car);
+      const ghost = await game.eval(() => (__T.ev.ghost ? { c: __T.ev.ghost.c, t: __T.ev.ghost.t } : null));
+      expect(await game.eval(RUN, 999)).toBe("RESULT");
+      const rows = await game.eval(() => [...document.querySelectorAll("#rRows .row")].map((r) => r.textContent));
+      await page.locator("#rOk").click();
+      await game.waitState("DRIVE");
+      return { ghost, rows };
+    };
+    // a record in an A7 car
+    const fast = await lap("ccx");
+    const t7 = await game.eval(() => __T.save.rec.oldtown);
+    expect(fast.ghost).toBeNull();
+    // in the A1 Golf there's no A1 run yet: no ghost (it used to be the A7's), and the slower lap is the A1 best
+    const first = await lap("golf");
+    expect(first.ghost, "the ghost raced in the Golf before it had an A1 run").toBeNull();
+    const s = await game.eval(() => ({ all: __T.save.rec.oldtown, a1: __T.save.rec["oldtown@A1"], g: __T.save.ghost["oldtown@A1"] && __T.save.ghost["oldtown@A1"].t }));
+    expect(s.all, "the best in any car stays the A7's").toBe(t7);
+    expect(s.a1).toBeGreaterThan(t7);
+    expect(s.g, "the A1 lap is kept as the A1 ghost").toBe(s.a1);
+    expect(first.rows.some((r) => r.startsWith("Best in A1") && r.includes("new record"))).toBe(true);
+    expect(first.rows.some((r) => r.startsWith("Best, any car"))).toBe(true);
+    // the Golf now races its own lap, and the A7 still races the A7's
+    const again = await lap("golf");
+    expect(again.ghost).toEqual({ c: "golf", t: s.a1 });
+    const back = await lap("ccx");
+    expect(back.ghost).toEqual({ c: "ccx", t: t7 });
+    // all of it on disk (the second Golf lap may have been quicker: then it's the A1 best and ghost)
+    const disk = await game.readSave();
+    expect(disk.rec["oldtown@A1"]).toBeLessThanOrEqual(s.a1);
+    expect(disk.rec["oldtown@A1"]).toBeGreaterThan(t7);
+    expect(disk.ghost["oldtown@A1"]).toMatchObject({ c: "golf", t: disk.rec["oldtown@A1"] });
+    expect(disk.ghost.oldtown).toMatchObject({ c: "ccx", t: t7 });
+    expect(disk.rec.oldtown).toBe(t7);
+  });
+
+  test("a ghost saved before classes still races in its own class; a faster car's record keeps it there", async ({ game, page }) => {
+    test.setTimeout(400_000);
+    await ready(game);
+    // an Old Quay ghost in the Golf from before classes: the overall record and its ghost under the event's own id
+    const seeded = await game.eval(() => {
+      const T = __T,
+        E = T.EVENTS.find((x) => x.id === "oldtown"),
+        R = E.route,
+        d = [];
+      for (let k = 0; k * 0.1 * 20 < R.len; k++) {
+        const p = T.edgePos(R, k * 0.1 * 20);
+        d.push(p.x, p.z, 0, k * 0.1 * 20);
+      }
+      const p = T.edgePos(R, R.len);
+      d.push(p.x, p.z, 0, R.len);
+      const t = R.len / 20;
+      T.save.ghost.oldtown = { c: "golf", t, d };
+      T.save.rec.oldtown = t;
+      T.attachCar("golf");
+      T.startEvent(E);
+      const g = T.ev.ghost && T.ev.ghost.t;
+      T.endEvent();
+      return { t, g };
+    });
+    expect(seeded.g, "the old ghost races in its own class").toBe(seeded.t);
+    // an A7 car's record (much quicker than 20 m/s) takes over the overall ghost; the Golf's goes under A1
+    await game.eval(() => {
+      const T = __T;
+      if (!T.save.owned.includes("ccx")) T.save.owned.push("ccx");
+      T.attachCar("ccx");
+      T.P.damage = 0;
+      T.startEvent(T.EVENTS.find((E) => E.id === "oldtown"));
+    });
+    expect(await game.eval(() => __T.ev.ghost), "an A1 ghost doesn't race in an A7 car").toBeNull();
+    expect(await game.eval(RUN, 999)).toBe("RESULT");
+    await page.locator("#rOk").click();
+    await game.waitState("DRIVE");
+    const r = await game.eval(() => {
+      const T = __T;
+      T.attachCar("golf");
+      T.startEvent(T.EVENTS.find((E) => E.id === "oldtown"));
+      const g = T.ev.ghost && { c: T.ev.ghost.c, t: T.ev.ghost.t };
+      T.endEvent();
+      return { g, all: T.save.rec.oldtown, overall: T.save.ghost.oldtown.c, a1: T.save.rec["oldtown@A1"] };
+    });
+    expect(r.overall).toBe("ccx");
+    expect(r.all).toBeLessThan(seeded.t);
+    expect(r.a1).toBe(seeded.t);
+    expect(r.g, "the Golf still races its old ghost").toEqual({ c: "golf", t: seeded.t });
+  });
 });

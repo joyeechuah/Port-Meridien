@@ -523,9 +523,11 @@ function aspireRender(){
 // for a time trial in this version. So a save can't grow without end with entries nothing reads
 function saveTrim(){
   const keep=(o,ids)=>{let n=0;for(const k of Object.keys(o))if(!ids.has(k)&&(k.length>64||++n>64))delete o[k]};
-  keep(save.rec,new Set(EVENTS.map(E=>E.id)));keep(save.radar,new Set(RADARS.map(r=>r.id)));
+  // (a time trial's best and ghost in each car class are kept under "<id>@<class>", js/play.js ttKey)
+  const classes=[...new Set([...CARS,...STREET_EXTRA.values()].map(c=>c.cls))],tts=EVENTS.filter(E=>E.type==="tt");
+  const trials=new Set(tts.flatMap(E=>[E.id,...classes.map(c=>ttKey(E,c))]));
+  keep(save.rec,new Set([...EVENTS.map(E=>E.id),...trials]));keep(save.radar,new Set(RADARS.map(r=>r.id)));
   keep(save.found,new Set(LANDMARKS.map(l=>l.id)));keep(save.paint,new Set(CARS.map(c=>c.id)));
   keep(save.jobs.runs,new Set(JOBS.map(J=>J.id)));
-  const trials=new Set(EVENTS.filter(E=>E.type==="tt").map(E=>E.id));
   for(const k of Object.keys(save.ghost))if(!trials.has(k))delete save.ghost[k];
 }
