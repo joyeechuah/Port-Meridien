@@ -857,7 +857,7 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 // what was built, for the map, the tests and anything that later needs to know where the town's places are
 // (benches: where you can sit, round the fountain; kitchen: the market stall that serves a meal, and the spot in the
 // aisle in front of it where you ask for one. Both are for js/life.js's needs)
-const QUAY={kit:[],pools:[],floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
+const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
   gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null};
 // The square keeps the same six walkable slabs. World-space UVs line the joints up
 // through the differently coloured borders. The 8 m repeat is local to this square.
@@ -903,21 +903,38 @@ async function harbourSquareModel(fallback){
   MODELS.files.get(url).state="ready";
 }
 
-// One atlas and one draw for all painted boards. Each row has a gold keyline.
+// One atlas and one draw for all painted boards and hanging shop signs. Wide boards use full 512x128 rows;
+// cream hanging shop signs pack two 256x128 panels per row below them so the whole district stays one draw call.
 function quayBoards(boards){
-  const canvas=document.createElement("canvas"),labels=[...new Set(boards.map(b=>b.label))];
-  canvas.width=512;canvas.height=128*labels.length;
+  const wideLabels=[...new Set(boards.filter(b=>!b.blade).map(b=>b.label))];
+  const bladeLabels=[...new Set(boards.filter(b=>b.blade).map(b=>b.label))];
+  const bladeRows=Math.ceil(bladeLabels.length/2),totalRows=wideLabels.length+bladeRows;
+  const canvas=document.createElement("canvas");
+  canvas.width=512;canvas.height=128*totalRows;
   const ctx=canvas.getContext("2d");
-  labels.forEach((label,i)=>{
+  wideLabels.forEach((label,i)=>{
     const y=i*128;
     ctx.fillStyle=i%3===1?"#93432f":"#12494b";ctx.fillRect(0,y,512,128);
     ctx.strokeStyle="#f5c578";ctx.lineWidth=5;ctx.strokeRect(9,y+9,494,110);
     ctx.fillStyle="#fff2cd";ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.font="bold "+(label.length>16?42:60)+"px Georgia,serif";ctx.fillText(label,256,y+66,464);
   });
-  const faces=boards.map(({label,x,y,z,w,a})=>{
-    const g=new THREE.PlaneGeometry(w,w/4),uv=g.attributes.uv;
-    for(let i=0;i<4;i++)uv.setY(i,1-(labels.indexOf(label)+1-uv.getY(i))/labels.length);
+  bladeLabels.forEach((label,i)=>{
+    const x=(i&1)*256,y=(wideLabels.length+(i>>1))*128;
+    ctx.fillStyle="#e8e0cf";ctx.fillRect(x,y,256,128);
+    ctx.strokeStyle="#435252";ctx.lineWidth=6;ctx.strokeRect(x+8,y+8,240,112);
+    ctx.fillStyle="#18262a";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="bold "+(label.length>8?38:46)+"px Georgia,serif";ctx.fillText(label,x+128,y+66,220);
+  });
+  const faces=boards.map(({label,x,y,z,w,a,blade})=>{
+    const h=blade?w/2:w/4,g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;
+    if(blade){
+      const idx=bladeLabels.indexOf(label),row=wideLabels.length+(idx>>1),u0=(idx&1)*.5;
+      for(let i=0;i<4;i++){uv.setX(i,u0+uv.getX(i)*.5);uv.setY(i,1-(row+1-uv.getY(i))/totalRows)}
+    }else{
+      const row=wideLabels.indexOf(label);
+      for(let i=0;i<4;i++)uv.setY(i,1-(row+1-uv.getY(i))/totalRows);
+    }
     return {g,m:mat(x,y,z,a),c:0xffffff};
   });
   const map=new THREE.CanvasTexture(canvas);map.encoding=THREE.sRGBEncoding;map.anisotropy=4;
@@ -926,12 +943,17 @@ function quayBoards(boards){
   for(const f of faces)f.g.dispose();
 }
 
-// Street furniture uses its own fixed plots. Never consume the terrace or planting RNG.
-function dressQuay(box){
-  const boards=[],stone=0xe3cfa9,teal=0x205658,iron=0x283838,wood=0x915737,tile=0xb55938;
+// Street furniture, outskirts and harbour props use fixed seeds and plots. Never consume the terrace or planting RNG.
+function dressQuay(box,extraBoards=[]){
+  const boards=[...extraBoards],stone=0xe3cfa9,teal=0x205658,iron=0x283838,wood=0x915737,tile=0xb55938;
   const board=(label,x,y,z,w,a=0)=>boards.push({label,x,y,z,w,a});
-  const solid=(x,z,hx,hz)=>QUAY.kit.push(addBox(x,z,hx,hz,0));
+  const solid=(x,z,hx,hz,kind="kit")=>{const b=addBox(x,z,hx,hz,0);b.kind=kind;QUAY.kit.push(b);return b};
   const glow=(x,y,z,w,h,d)=>tileOf(x,z).win.push({g:GEO.box,m:mat(x,y,z,0,w,h,d),c:0x36565b});
+  const outskirtClear=(x,z,r)=>{
+    const nr=nearestRoad(x,z,r+16);if(nr&&nr.d<nr.e.half+r+3.5)return false;
+    return !QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+r+1&&Math.abs(z-p.z)<p.hz+r+1);
+  };
+  const kitNear=(x,z,r)=>QUAY.kit.some(k=>Math.abs(x-k.x)<k.hx+r&&Math.abs(z-k.z)<k.hz+r);
   const tree=(x,y,z,s,orchard=false)=>{
     const r=orchard ? .2 : .41*s;
     if(!orchard){
@@ -945,7 +967,7 @@ function dressQuay(box){
       box(x+.55*s*Math.sin(a),y+3.6+i*.38,z+.55*s*Math.cos(a),1.35*s,1.23*s,1.35*s,
         [0x416339,0x607c3a,0x82964a][i],a,VGEO.crownFar);
     }
-    solid(x,z,r+.04,r+.04);
+    solid(x,z,r+.04,r+.04,orchard?"orchardTree":"tree");
   };
   const bench=(x,y,z,side)=>{
     for(const k of [-1,1])box(x+.78*k,y+.22,z,.13,.44,.5,iron);
@@ -968,15 +990,123 @@ function dressQuay(box){
     solid(x,z,1.65,1.14);
     QUAY.pools.push({x,z,r:5});
   };
-  // Interrupted orchard walls leave every approach and the highway run-out open.
+  // Low coastal villas and walled garden plots outside the orchard walls, fading Old Quay into the countryside.
+  const villa=(vx,vz,yaw,tint)=>{
+    if(!outskirtClear(vx,vz,7.5))return;
+    const cs=Math.cos(yaw),sn=Math.sin(yaw),y=meshH(vx,vz);
+    const rot=(lx,lz)=>[vx+lx*cs+lz*sn,vz-lx*sn+lz*cs];
+    const part=(lx,ly,lz,w,h,d,c,ry=0,g=GEO.box)=>{
+      const[px,pz]=rot(lx,lz);box(px,y+ly,pz,w,h,d,c,yaw+ry,g);
+    };
+    const winP=(lx,ly,lz,w,h,d)=>{
+      const[px,pz]=rot(lx,lz);tileOf(px,pz).win.push({g:GEO.box,m:mat(px,y+ly,pz,yaw,w,h,d),c:0x22323a});
+    };
+    // Deep stone plinth skirts the slope under the main volume, side wing and terrace so nothing floats.
+    part(0,.15,0,10.2,2.7,7.6,0xc5b79c);
+    part(-5.2,.05,-.5,3.4,2.5,4.8,0xc5b79c);
+    part(0,-.05,4.8,9.2,2.3,2.9,0xc5b79c);
+    part(0,2.75,0,9.4,3.7,6.8,tint);
+    part(0,4.66,0,9.9,.18,7.3,stone);
+    part(0,4.76,0,7.4,1.9,10.0,tile,Math.PI/2,ROOF_GEO);
+    part(0,4.77,0,10.0,.04,7.4,0x6e3a28);
+    part(0,6.68,0,10.0,.16,.24,0x7d3d29);
+    part(2.6,6.1,-1.4,.7,1.9,.7,0x8f5f48);part(2.6,7.1,-1.4,.92,.14,.92,0x645044);
+    // Low side wing + grounded terrace deck & timber pergola with bougainvillea blooms.
+    part(-5.2,2.35,-.5,3.2,2.6,4.6,0xece0c8);
+    part(-5.2,3.74,-.5,3.5,.24,4.9,stone);
+    part(0,1.12,4.8,9.3,.16,3.0,0xd7c7aa);
+    for(const px of [-3.8,-1.2,1.4,3.8])part(px,2.32,5.9,.18,2.3,.18,wood);
+    for(const pz of [3.9,4.9,5.9])part(0,3.48,pz,8.0,.14,.14,wood);
+    for(const bx of [-2.8,.4,3.0])part(bx,3.64,5.6,1.1,.28,.65,0xc2386e);
+    // Front door and shuttered windows (dusk-glowing glass via tileOf.win).
+    part(0,1.95,3.44,1.25,2.25,.12,wood);part(0,3.15,3.48,1.5,.16,.2,stone);
+    for(const wx of [-2.8,2.8]){
+      winP(wx,2.7,3.42,1.15,1.25,.08);
+      for(const s of [-1,1])part(wx+s*.78,2.7,3.45,.38,1.3,.07,0x2f5f49);
+      part(wx,2.04,3.48,1.35,.1,.16,stone);
+    }
+    for(const sx of [-1,1]){
+      winP(sx*4.72,2.7,0,.08,1.25,1.2);
+      part(sx*4.76,2.04,0,.16,.1,1.4,stone);
+    }
+    const[tx,tz]=rot(5.8,3.6);tree(tx,meshH(tx,tz),tz,1.05,true);
+    const hx=Math.abs(cs)>.5?6.9:6.3,hz=Math.abs(cs)>.5?6.3:6.9;
+    QUAY.outskirts.push({x:vx,z:vz,hx,hz,kind:"villa"});
+    solid(vx,vz,hx,hz,"villa");
+  };
+  const gardenPlot=(gx,gz,w,d,gateDir)=>{
+    if(!outskirtClear(gx,gz,Math.max(w,d)/2+1))return;
+    // Low stone border walls with an open town-facing gap.
+    const seg=(x,z,sw,sd)=>{
+      const sy=meshH(x,z);
+      box(x,sy+.32,z,sw,1.05,sd,0xc4ad87);box(x,sy+.88,z,sw+.08,.14,sd+.08,stone);
+      solid(x,z,sw/2+.04,sd/2+.04,"gardenWall");
+    };
+    const gapW=3.0;
+    for(const sz of [-1,1]){
+      const wz=gz+sz*d/2;
+      if((gateDir===1&&sz>0)||(gateDir===-1&&sz<0)){
+        const sideW=(w-gapW)/2;
+        seg(gx-(gapW+sideW)/2,wz,sideW,.55);seg(gx+(gapW+sideW)/2,wz,sideW,.55);
+      }else seg(gx,wz,w,.55);
+    }
+    for(const sx of [-1,1]){
+      const wx=gx+sx*w/2;
+      if((gateDir===2&&sx>0)||(gateDir===-2&&sx<0)){
+        const sideD=(d-gapW)/2;
+        seg(wx,gz-(gapW+sideD)/2,.55,sideD);seg(wx,gz+(gapW+sideD)/2,.55,sideD);
+      }else seg(wx,gz,.55,d);
+    }
+    // Raised timber-edged tilled garden beds with leafy herb rows and stakes.
+    const rows=3,bedW=w-4.2,bedD=1.75;
+    for(let r=0;r<rows;r++){
+      const bz=gz+(r-1)*(d-3.4)/2.2,by=meshH(gx-.6,bz);
+      box(gx-.6,by+.14,bz,bedW,.34,bedD,wood);
+      box(gx-.6,by+.28,bz,bedW-.24,.14,bedD-.24,0x664b34);
+      for(let c=-3;c<=3;c++){
+        const cx=gx-.6+c*(bedW-1.2)/6;
+        box(cx,by+.46,bz+(r%2?.24:-.24),.62,.34,.58,c%2?0x4b7438:0x668a40,c*.7,VGEO.crownFar);
+        if(c%2===0)box(cx,by+.62,bz,.06,.75,.06,wood);
+      }
+    }
+    // Small stone water trough + terracotta-roofed timber potting shed in one corner.
+    const tx=gx+w/2-2.0,tz=gz-d/2+2.0,ty=meshH(tx,tz);
+    box(tx,ty+.42,tz,1.9,.84,1.1,0xbfb29a);box(tx,ty+.82,tz,1.5,.06,.74,0x3c8ba0);
+    solid(tx,tz,.98,.58,"gardenTrough");
+    const sx=gx+w/2-2.1,sz=gz+d/2-2.1,sy=meshH(sx,sz);
+    box(sx,sy+1.05,sz,2.3,2.1,1.9,wood);
+    box(sx,sy+2.12,sz,2.2,.68,2.6,tile,Math.PI/2,ROOF_GEO);box(sx,sy+2.13,sz,2.6,.03,2.2,0x6e3a28);
+    solid(sx,sz,1.2,1.0,"gardenShed");
+    QUAY.outskirts.push({x:gx,z:gz,hx:w/2+1,hz:d/2+1,kind:"gardenPlot"});
+  };
+  villa(522,-62,Math.PI/2,0xf2e8d4);
+  villa(522,126,Math.PI/2,0xecd8b8);
+  villa(628,-154,0,0xe8cfb8);
+  villa(798,128,-Math.PI/2,0xeee2c8);
+  gardenPlot(578,-148,14,10,1);
+  gardenPlot(526,82,12,11,2);
+  gardenPlot(616,218,15,10,-1);
+  gardenPlot(722,218,14,10,-1);
+  // Interrupted orchard walls with fixed-seed scattered groves outside them.
+  const orchardPts=[];
   for(const side of [-1,1]){
     const wall=(x,z,alongX)=>{
       const y=meshH(x,z),w=alongX?18:.66,d=alongX?.66:18;
       box(x,y+.36,z,w,1.14,d,0xc4ad87);box(x,y+.95,z,w+.1,.16,d+.1,stone);
-      solid(x,z,w/2+.05,d/2+.05);
-      for(const k of [-6,1,6]){
-        const tx=x+(alongX?k:side*3),tz=z+(alongX?side*3:k);
-        tree(tx,meshH(tx,tz),tz,1.16+rnd(tx,tz)*.52,true);
+      solid(x,z,w/2+.05,d/2+.05,"orchardWall");
+      const count=2+Math.floor(rnd(x*1.17+side*3.1,z*1.31-side*2.7)*3);
+      for(let i=0;i<count;i++){
+        const h1=rnd(x*1.37+i*7.3,z*1.73-i*5.1);
+        const h2=rnd(x*2.11-i*4.7,z*1.59+i*9.2);
+        const h3=rnd(x*1.83+i*11.1,z*2.29-i*3.7);
+        const along=((i+.5)/count-.5)*16+(h1-.5)*3.8;
+        const out=side*(2.3+h2*6.5);
+        const tx=x+(alongX?along:out),tz=z+(alongX?out:along);
+        if(!outskirtClear(tx,tz,1.4))continue;
+        if(!alongX&&Math.abs(tz-(side<0?40:33))<24)continue;
+        if(orchardPts.some(([ox,oz])=>Math.hypot(tx-ox,tz-oz)<2.8))continue;
+        orchardPts.push([tx,tz]);
+        tree(tx,meshH(tx,tz),tz,.96+h3*.72,true);
       }
     };
     for(const x of [579,600,643,666,711,736])wall(x,side<0?-132:202,true);
@@ -1014,10 +1144,90 @@ function dressQuay(box){
     const bx=x+f*13,bz=z+(z<0?7.6:-7.6),y=surfH(bx,bz);
     box(bx,y+.44,bz,.23,.88,.23,iron);box(bx,y+.74,bz,.26,.1,.26,stone);solid(bx,bz,.13,.13);
   }
-  // Port workshops and the harbour turn.
+  // Port workshops, harbour props (rope bollards, anchors, boats on trailers) and the harbour turn.
   for(let i=0;i<4;i++)board(["SAIL LOFT","TIDE WORKS","BLUE KEEL","DOCK NINE"][i],728,meshH(725,-97+i*36)+3,-83+i*36+.24,5);
   // (centred in the bay between the pilasters at x=739 and 746, so none cuts through the lettering)
   board("HARBOUR →",742.5,meshH(725,11)+3,25.24,5.6);
+  const ropeBollards=pts=>{
+    const rope=0xc4a46c,kept=[];
+    for(const [bx,bz] of pts){
+      if(kitNear(bx,bz,.55))continue;
+      const by=meshH(bx,bz);
+      box(bx,by+.12,bz,.42,.24,.42,0x3a4246,0,DRUM_GEO);
+      box(bx,by+.42,bz,.24,.56,.24,iron,0,DRUM_GEO);
+      box(bx,by+.73,bz,.34,.11,.34,iron,0,DRUM_GEO);
+      box(bx,by+.61,bz,.30,.07,.30,rope,0,DRUM_GEO);
+      solid(bx,bz,.22,.22,"bollard");
+      kept.push([bx,by+.61,bz]);
+    }
+    for(let i=0;i<kept.length-1;i++){
+      const[x0,y0,z0]=kept[i],[x1,y1,z1]=kept[i+1],segs=6;
+      for(let k=0;k<segs;k++){
+        const t0=k/segs,t1=(k+1)/segs;
+        const ax=lerp(x0,x1,t0),az=lerp(z0,z1,t0),ay=lerp(y0,y1,t0)-.28*4*t0*(1-t0);
+        const bx=lerp(x0,x1,t1),bz=lerp(z0,z1,t1),by=lerp(y0,y1,t1)-.28*4*t1*(1-t1);
+        const dx=bx-ax,dy=by-ay,dz=bz-az,hz=Math.hypot(dx,dz),L=Math.hypot(hz,dy);
+        tileOf((ax+bx)/2,(az+bz)/2).solid.push({g:GEO.box,m:mat((ax+bx)/2,(ay+by)/2,(az+bz)/2,Math.atan2(dx,dz),.06,.06,L,-Math.atan2(dy,hz)),c:rope});
+      }
+    }
+  };
+  const anchorProp=(ax,az,yaw)=>{
+    if(kitNear(ax,az,.65))return;
+    const cs=Math.cos(yaw),sn=Math.sin(yaw),y=meshH(ax,az);
+    const p=(lx,ly,lz,w,h,d,c,rx=0,rz=0,g=GEO.box)=>{
+      const wx=ax+lx*cs+lz*sn,wz=az-lx*sn+lz*cs;
+      tileOf(wx,wz).solid.push({g,m:mat(wx,y+ly,wz,yaw,w,h,d,rx,rz),c});
+    };
+    // Timber sleepers under a heavy cast-iron harbour anchor resting upright against the workshop verge.
+    p(0,.09,-.22,1.15,.18,.22,wood);p(0,.09,.22,1.15,.18,.22,wood);
+    p(0,.88,0,.16,1.38,.16,iron,.18,0);
+    p(0,1.42,.1,.88,.14,.16,0x6e4e33,.18,0);
+    p(0,1.62,.14,.28,.28,.08,0x495458,0,0,DRUM_GEO);
+    p(0,.28,-.09,.62,.16,.16,iron);
+    for(const s of [-1,1]){
+      p(s*.44,.44,-.06,.48,.14,.14,iron,0,s*.58);
+      p(s*.62,.62,-.04,.24,.26,.14,0x495458,0,s*.35,PARASOL_GEO);
+    }
+    solid(ax,az,.58,.58,"anchor");
+  };
+  const trailerBoat=(tx,tz,yaw)=>{
+    const cs=Math.cos(yaw),sn=Math.sin(yaw),y=meshH(tx,tz);
+    const p=(lx,ly,lz,w,h,d,c,rx=0,rz=0,g=GEO.box)=>{
+      const wx=tx+lx*cs+lz*sn,wz=tz-lx*sn+lz*cs;
+      tileOf(wx,wz).solid.push({g,m:mat(wx,y+ly,wz,yaw,w,h,d,rx,rz),c});
+    };
+    const steel=0x6f777d,hull=0xf2efe8,navy=0x1b465c,trim=0xb55938;
+    // Galvanised road trailer: main frame, A-frame hitch tongue, jockey wheel, twin rubber wheels & bunk rails.
+    p(0,.44,-.25,1.26,.1,3.15,steel);
+    for(const s of [-1,1]){
+      p(s*.28,.44,1.88,.08,.09,1.25,steel,0,0);
+      p(s*.76,.35,-.35,.68,.22,.68,0x25282b,0,Math.PI/2,DRUM_GEO);
+      p(s*.80,.35,-.35,.34,.24,.34,0xbcc2c6,0,Math.PI/2,DRUM_GEO);
+      p(s*.76,.74,-.35,.28,.07,.86,steel);
+      p(s*.46,.58,-.25,.12,.16,2.8,0x44494e);
+    }
+    p(0,.44,2.45,.18,.12,.36,steel);p(0,.22,2.15,.08,.42,.08,steel);
+    // Small coastal skiff resting on the bunks: tapered bow, navy waterline, teak benches & tucked outboard.
+    p(0,.88,-.45,1.52,.56,2.85,hull);
+    p(0,.70,-.45,1.56,.16,2.88,navy);
+    p(0,.88,1.35,1.08,.52,1.15,hull);p(0,.70,1.35,1.12,.15,1.18,navy);
+    p(0,.90,2.08,.56,.46,.55,hull);p(0,.74,2.08,.60,.14,.58,navy);
+    for(const s of [-1,1])p(s*.74,1.18,-.22,.1,.1,3.35,trim);
+    p(0,1.18,-1.84,1.54,.12,.12,trim);
+    for(const bz of [-1.25,-.15,.85])p(0,1.02,bz,1.36,.08,.34,wood);
+    p(0,1.15,-2.05,.36,.52,.38,0x333a40);p(0,.76,-2.08,.12,.42,.18,steel);
+    const hx=Math.abs(cs)>.5?1.0:2.65,hz=Math.abs(cs)>.5?2.65:1.0;
+    solid(tx,tz,hx,hz,"trailerBoat");
+  };
+  ropeBollards([[737.2,26.25],[739.4,26.25],[741.6,26.25]]);
+  ropeBollards([[699.4,-107],[699.4,-104],[699.4,-101]]);
+  ropeBollards([[699.4,-55],[699.4,-52],[699.4,-49]]);
+  ropeBollards([[750.6,-35],[750.6,-32],[750.6,-29]]);
+  ropeBollards([[750.6,17],[750.6,20],[750.6,23]]);
+  anchorProp(744.3,26.25,.12);
+  anchorProp(699.5,-69.5,1.45);
+  trailerBoat(747.4,-5.4,Math.PI/2);
+  trailerBoat(703.2,-41.2,-Math.PI/2);
   // The square's centre and its east-west walking line at z=115.5 stay clear.
   const py=meshH(655,135.5)+.08;
   for(const f of [-1,1]){
@@ -1086,7 +1296,8 @@ function buildOldQuay(){
   let sdd=7001;const RD=k=>rnd(sdd++,k);
   // a second sequence for the window boxes, shop signs and string lights, so the balconies and awnings keep theirs; and
   // the street fronts, for the lights strung across to the front facing them
-  let sd2=9101;const RD2=k=>rnd(sd2++,k);const FRONTS=[];
+  let sd2=9101;const RD2=k=>rnd(sd2++,k);const FRONTS=[],shopBoards=[];
+  const SHOP_NAMES=["CAFÉ SOL","BAKERY","OLIVE OIL","GELATO","BOOKSHOP","LINEN","CERAMICS","FLORIST","SPICES","PASTRIES","TAILOR","ROASTERY","WINE & FIG","POSTCARDS","WATCHES","SOAPWORKS"];
   // a box on a house's face f (n, s, w or e): u metres along it from its left edge seen from outside, its middle at
   // height hgt, standing p metres out; a, b, c its size along the face, up and out; tilt leans the outer edge down
   const FN={n:[0,-1],s:[0,1],w:[-1,0],e:[1,0]};
@@ -1140,11 +1351,18 @@ function buildOldQuay(){
       onFace(cx,cz,w,d,f,c,y+1.84,1.22,a,.26,.04,aw[0]);onFace(cx,cz,w,d,f,c,y+1.65,.03,a,.5,.02,shade);
       // recessed timber entrance transom hood over shop door when full bay fits
       if(fit)onFace(cx,cz,w,d,f,u+2.4,y+2.46,.1,1.5,.16,.2,WOOD);
-      // on about half the shops, a hanging sign over the awning's end: an iron arm, a board across the pavement in the
-      // awning's colour, and a cream panel on both its faces
-      if(RD2(4)<.5){const us=c-a/2+.35;
-        onFace(cx,cz,w,d,f,us,y+3.34,.42,.04,.04,.84,IRON);onFace(cx,cz,w,d,f,us,y+3.08,.47,.05,.42,.62,aw[0]);
-        onFace(cx,cz,w,d,f,us,y+3.08,.47,.07,.3,.48,0xf2efe8)}
+      // on about half the shops (more along the avenue), a hanging sign over the awning's end: an iron arm, a board
+      // across the pavement in the awning's colour, and lettered cream panels on both faces (shared in QuayBoards)
+      const rSign=RD2(4);
+      if(rSign<.5||(cz>14&&cz<62&&(f==="n"||f==="s")&&rSign<.82)){const us=c-a/2+.35;
+        onFace(cx,cz,w,d,f,us,y+3.36,.46,.04,.04,.92,IRON);onFace(cx,cz,w,d,f,us,y+3.08,.50,.05,.44,.72,aw[0]);
+        onFace(cx,cz,w,d,f,us,y+3.08,.50,.06,.32,.60,0xe8e0cf);
+        const[nx,nz]=FN[f],ux=nz,uz=-nx;
+        const sx=cx+nx*(w/2+.50)+ux*(us-along/2),sz=cz+nz*(d/2+.50)+uz*(us-along/2);
+        const label=SHOP_NAMES[Math.abs(Math.round(sx*7)*13+Math.round(sz*11)*5)%SHOP_NAMES.length];
+        shopBoards.push({label,x:sx+ux*.036,y:y+3.08,z:sz+uz*.036,w:.58,a:Math.atan2(ux,uz),blade:true});
+        shopBoards.push({label,x:sx-ux*.036,y:y+3.08,z:sz-uz*.036,w:.58,a:Math.atan2(-ux,-uz),blade:true});
+      }
     }
   };
   // a house: walls with windows and a shopfront (the town's facade picture, tinted) and a varied harbour roofline
@@ -1161,15 +1379,16 @@ function buildOldQuay(){
     }
     tileOf(cx,cz).town.push({g:townBlockGeo(w,h,d),m:mat(cx,y+h/2-.5,cz),c:col});
     if(!roof){
-      // stepped Mediterranean parapet wall around a recessed terracotta/stone terrace deck
+      // stepped Mediterranean parapet wall around a recessed terracotta/stone terrace deck (varied parapet heights)
+      const ph=[.44,.76,1.08][Math.abs(Math.round(cx*5+cz*3))%3];
       box(cx,top+.12,cz,w+.36,.24,d+.36,TRIM);
-      box(cx,top+.44,cz-d/2+.16,w+.1,.46,.32,col);box(cx,top+.44,cz+d/2-.16,w+.1,.46,.32,col);
-      box(cx-w/2+.16,top+.44,cz,.32,.46,d-.5,col);box(cx+w/2-.16,top+.44,cz,.32,.46,d-.5,col);
-      box(cx,top+.7,cz-d/2+.16,w+.24,.1,.4,STONE);box(cx,top+.7,cz+d/2-.16,w+.24,.1,.4,STONE);
-      box(cx-w/2+.16,top+.7,cz,.4,.1,d-.4,STONE);box(cx+w/2-.16,top+.7,cz,.4,.1,d-.4,STONE);
+      box(cx,top+.22+ph/2,cz-d/2+.16,w+.1,ph,.32,col);box(cx,top+.22+ph/2,cz+d/2-.16,w+.1,ph,.32,col);
+      box(cx-w/2+.16,top+.22+ph/2,cz,.32,ph,d-.5,col);box(cx+w/2-.16,top+.22+ph/2,cz,.32,ph,d-.5,col);
+      box(cx,top+.26+ph,cz-d/2+.16,w+.24,.1,.4,STONE);box(cx,top+.26+ph,cz+d/2-.16,w+.24,.1,.4,STONE);
+      box(cx-w/2+.16,top+.26+ph,cz,.4,.1,d-.4,STONE);box(cx+w/2-.16,top+.26+ph,cz,.4,.1,d-.4,STONE);
     }else{
       const ax=roof===1,span=ax?d:w,len=ax?w:d,rc=TILE_C[Math.floor(R(5)*TILE_C.length)];
-      const pitch=.18+((Math.floor(cx+cz)&3)*.055),rh=span*pitch;
+      const pitch=[.16,.24,.32,.40][Math.abs(Math.round(cx*3)*7+Math.round(cz*5)*13)&3],rh=span*pitch;
       // projecting stone eaves cornice & dark timber soffit band under the pitched terracotta roof
       box(cx,top+.06,cz,w+.54,.14,d+.54,WOOD);box(cx,top+.16,cz,w+.66,.12,d+.66,TRIM);
       box(cx,top+.22,cz,span+.76,rh,len+.76,rc,ax?Math.PI/2:0,ROOF_GEO);
@@ -1195,12 +1414,23 @@ function buildOldQuay(){
     const gap=(side,a,b)=>(o.gaps||[]).some(g=>g[0]===side&&a<g[2]&&b>g[1]),
       fl=()=>o.fl[0]+Math.floor(R(1)*(o.fl[1]-o.fl[0]+1)),col=()=>o.pal[Math.floor(R(2)*o.pal.length)],
       plot=left=>{let w=o.w[0]+R(3)*(o.w[1]-o.w[0]);if(left-w<o.w[0]*.7)w=left;return w};
+    // Break up flat runs without touching R()'s sequence: never allow >2 consecutive houses at the same storey height,
+    // and let long 2-3 storey rows occasionally rise to a 4-storey accent so no row reads as a flat wall.
+    const stepFl=(f0,prev,run,hx,hz)=>{
+      if(f0!==prev)return [f0,1];
+      const h=Math.abs(Math.round(hx*3+hz*7));
+      if(run>=2||(h%3===0)){
+        const pool=[2,3,4].filter(v=>v!==prev);
+        return [pool[h%pool.length],1];
+      }
+      return [f0,run+1];
+    };
     // one collider for each unbroken run of houses, not one a house: where two colliders met inside a wall, a car
     // pushed into the wall there was shoved along it and stopped dead, where anywhere else it slides
-    for(const[side,zz]of[["n",z0+o.dep/2],["s",z1-o.dep/2]]){let x=x0,a=null;const end=b=>{if(a!==null)addBox((a+b)/2,zz,(b-a)/2,o.dep/2,0);a=null};
-      while(x1-x>.5){const w=plot(x1-x);if(gap(side,x,x+w))end(x);else{if(a===null)a=x;house(x+w/2,zz,w,o.dep,fl(),col(),R(4)<o.pitch?1:0,side,side==="n"?"s":"n",[x<=x0+.01?"w":null,x+w>=x1-.01?"e":null])}x+=w}end(x)}
-    for(const[side,xx]of[["w",x0+o.dep/2],["e",x1-o.dep/2]]){let z=z0+o.dep,a=null;const end=b=>{if(a!==null)addBox(xx,(a+b)/2,o.dep/2,(b-a)/2,0);a=null};
-      while(z1-o.dep-z>.5){const w=plot(z1-o.dep-z);if(gap(side,z,z+w))end(z);else{if(a===null)a=z;house(xx,z+w/2,o.dep,w,fl(),col(),R(4)<o.pitch?2:0,side,side==="w"?"e":"w")}z+=w}end(z)}
+    for(const[side,zz]of[["n",z0+o.dep/2],["s",z1-o.dep/2]]){let x=x0,a=null,pf=0,run=0;const end=b=>{if(a!==null)addBox((a+b)/2,zz,(b-a)/2,o.dep/2,0);a=null;pf=0;run=0};
+      while(x1-x>.5){const w=plot(x1-x);if(gap(side,x,x+w))end(x);else{if(a===null)a=x;const[f1,r1]=stepFl(fl(),pf,run,x+w/2,zz);pf=f1;run=r1;house(x+w/2,zz,w,o.dep,f1,col(),R(4)<o.pitch?1:0,side,side==="n"?"s":"n",[x<=x0+.01?"w":null,x+w>=x1-.01?"e":null])}x+=w}end(x)}
+    for(const[side,xx]of[["w",x0+o.dep/2],["e",x1-o.dep/2]]){let z=z0+o.dep,a=null,pf=0,run=0;const end=b=>{if(a!==null)addBox(xx,(a+b)/2,o.dep/2,(b-a)/2,0);a=null;pf=0;run=0};
+      while(z1-o.dep-z>.5){const w=plot(z1-o.dep-z);if(gap(side,z,z+w))end(z);else{if(a===null)a=z;const[f1,r1]=stepFl(fl(),pf,run,xx,z+w/2);pf=f1;run=r1;house(xx,z+w/2,o.dep,w,f1,col(),R(4)<o.pitch?2:0,side,side==="w"?"e":"w")}z+=w}end(z)}
   };
   const gy=(x,z)=>meshH(x,z);
   // 1. terraces with shops, north-west: narrow plots, two to four floors, a line of olive trees behind
@@ -1486,7 +1716,7 @@ function buildOldQuay(){
       // (for the tests: where each string runs, and its lowest bulb's height over the road beneath it)
       const m=pts[n>>1];QUAY.lights.push({x0:p0.x,z0:p0.z,x1:p1.x,z1:p1.z,low:m.y-.2-meshH(m.x,m.z)});
     }}}
-  dressQuay(box);
+  dressQuay(box,shopBoards);
   return civic;
 }
 // The Market Kitchen, dressed onto an ordinary market stall: its counter, posts, awning and collider are the stall's
@@ -1545,7 +1775,7 @@ function buildScenery(){
   for(let gx=-1350;gx<1350;gx+=step)for(let gz=-1350;gz<1350;gz+=step){
     const x=gx+(rnd(gx,gz)-.5)*step*.8,z=gz+(rnd(gz,gx)-.5)*step*.8;
     const h=meshH(x,z);if(h<1.3)continue;
-    if(inTown(x,z))continue;
+    if(inTown(x,z)||QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+3&&Math.abs(z-p.z)<p.hz+3))continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<42||Math.hypot(x-DEALER.x,z-DEALER.z)<40)continue;
     const nr=nearestRoad(x,z,16);if(nr&&nr.d<nr.e.half+3.5)continue;
     const r=rnd(x*.37,z*.53);
@@ -1564,7 +1794,7 @@ function buildScenery(){
   for(let gx=-1200;gx<1200&&villas<100;gx+=62)for(let gz=-1200;gz<1200&&villas<100;gz+=62){
     const x=gx+(rnd(gx,7)-.5)*40,z=gz+(rnd(gz,9)-.5)*40;
     if(rnd(x,z)>.58)continue;
-    const h=meshH(x,z);if(h<8||coastR(x,z)-Math.hypot(x,z)<140||inTown(x,z)||Math.hypot(x-HOUSE.x,z-HOUSE.z)<110||Math.hypot(x-DEALER.x,z-DEALER.z)<90)continue;
+    const h=meshH(x,z);if(h<8||coastR(x,z)-Math.hypot(x,z)<140||inTown(x,z)||QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+16&&Math.abs(z-p.z)<p.hz+16)||Math.hypot(x-HOUSE.x,z-HOUSE.z)<110||Math.hypot(x-DEALER.x,z-DEALER.z)<90)continue;
     const nr=nearestRoad(x,z,120);if(!nr||nr.d<24)continue;
     if(Math.abs(Hf(x+10,z)-Hf(x-10,z))+Math.abs(Hf(x,z+10)-Hf(x,z-10))>5)continue;
     ibizaHouse(x,z,h,Math.atan2(nr.x-x,nr.z-z));villas++;
