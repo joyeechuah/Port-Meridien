@@ -201,3 +201,18 @@ test("an inconsistent protected cloud document cannot replace or publish progres
     expect(b.read()).toEqual(initial);
   }
 });
+test("SPEED ASSIST is a known setting: it loads, changes and survives a reload, never kept as an extension", () => {
+  const b = boot({ ...initial, speedAssist: false });
+  expect(b.run("save.speedAssist")).toBe(false);
+  expect(b.run("lifeExtra && 'speedAssist' in lifeExtra")).toBeFalsy();
+  b.run("save.speedAssist=true");
+  expect(b.run("persistFull()")).toBe(2);
+  expect(b.read().speedAssist).toBe(true);
+  check(b.read());
+  const next = boot(null, b.disk);
+  expect(next.run("save.speedAssist")).toBe(true);
+  // a save that never changed it still has no such field
+  const fresh = boot({ v: 3, gen: 1, owned: ["golf"], cr: 1 });
+  fresh.run("persistFull()");
+  expect("speedAssist" in fresh.read()).toBe(false);
+});

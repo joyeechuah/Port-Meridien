@@ -933,7 +933,9 @@ const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gi
 // existing allowlist and cleaners. Capturing before cleaning also covers records
 // rebuilt from scratch (for example needsCommit and work cooldown updates).
 const LIFE_LIMIT = 32768, LIFE_DEPTH = 8;
-const lifeKnown = new Set([...Object.keys(save), "char2", "char2Receipt", "lifeReceipt"]);
+// Fields the game writes only once a player changes them are known too, not extensions:
+// speedAssist (js/screens.js pSpeed) has no default so a save that never touched it keeps its bytes.
+const lifeKnown = new Set([...Object.keys(save), "speedAssist", "char2", "char2Receipt", "lifeReceipt"]);
 const lifeFields = {
   needs: Object.keys(save.needs), skills: Object.keys(save.skills),
   work: Object.keys(save.work), home: Object.keys(save.home),
@@ -1204,6 +1206,8 @@ try{
     try { lifeExtra=lifeRecover(s,lifeRead(s)); } catch { lifeRefuse(); }
     // Only known fields enter gameplay. Opaque extensions remain separate.
     const old=!s.v;loadedV=+s.v||0;for(const k of Object.keys(save))if(Object.prototype.hasOwnProperty.call(s,k))save[k]=s[k];
+    // SPEED ASSIST has no default (written only once changed), so it isn't in the copy above; the checks below keep a boolean
+    if(Object.prototype.hasOwnProperty.call(s,"speedAssist"))Object.assign(save,{speedAssist:s.speedAssist});
     if(Object.prototype.hasOwnProperty.call(s,"char2")&&char2StorageJSON(s.char2)!==null)Object.assign(save,{char2:s.char2});
     // and the receipt of the last appearance commit (5B), when it's whole
     if(Object.prototype.hasOwnProperty.call(s,"char2Receipt")&&char2ReceiptOk(s.char2Receipt))Object.assign(save,{char2Receipt:{owner:s.char2Receipt.owner,rev:s.char2Receipt.rev,id:s.char2Receipt.id}});
