@@ -192,10 +192,13 @@ function musicInit(){if(MUSIC||!AC)return;try{
   // There, music is simply silent until a song loads; the engine and effects carry on
   const g=AC.createGain();g.gain.value=.32;g.connect(AC.destination);MUSIC=isTouch?{set(){},tone(){},tick(){}}:makeMusic(AC,g);
   songOut=AC.createGain();songOut.connect(AC.destination)}catch(e){MUSIC=null}}
-// a song that fails to load (or to decode) is tried again 3, 10 and 30 s later; S.err says why it failed
-const SONG_RETRY=[3,10,30];
+// a song that fails to load (or to decode) is tried again 3, 10 and 30 s later, then once a minute while it's wanted;
+// S.err says why it failed. It was left for good after the third retry: on a laptop where none of the songs came
+// through, the rest of the visit had only the backup music (17 Dec 2026)
+const SONG_RETRY=[3,10,30],SONG_RETRY_LATER=60;
+let songWarned=false;   // the player has been told the soundtrack didn't load (once a visit)
 function songFail(S,why){S.st="failed";S.err=why;S.bytes=null;S.tries=(S.tries||0)+1;
-  S.retryAt=S.tries<=SONG_RETRY.length?performance.now()+SONG_RETRY[S.tries-1]*1000:null;
+  S.retryAt=performance.now()+(S.tries<=SONG_RETRY.length?SONG_RETRY[S.tries-1]:SONG_RETRY_LATER)*1000;
   if(S.online){S.online=false;if(why==="network"||why==="timeout"){S.tries=0;S.retryAt=performance.now()}}}
 // back online: a song that failed for want of a connection (or timed out) is tried again at the next ask, its tries
 // started afresh; one whose retries had run out stayed silent for good (Codex's audit). One the server refused, or
@@ -206,7 +209,7 @@ addEventListener("online",()=>{for(const n of Object.keys(SONGS)){const S=SONGS[
   // left failed for good; Codex's audit)
   else if(S.st==="loading")S.online=true}});
 // for the ?perf panel: each song's state, and why it failed
-function musicState(){return Object.keys(SONGS).map(n=>{const S=SONGS[n];return n+" "+(S.st||"-")+(S.st==="failed"&&S.err?":"+S.err+(S.retryAt!=null?" r"+S.tries+"/"+SONG_RETRY.length:""):"")}).join("\n      ")}   // one song a line: three on one line were wider than a phone
+function musicState(){return Object.keys(SONGS).map(n=>{const S=SONGS[n];return n+" "+(S.st||"-")+(S.st==="failed"&&S.err?":"+S.err+(S.retryAt!=null?" r"+S.tries:""):"")}).join("\n      ")}   // one song a line: three on one line were wider than a phone
 function songFetch(n){const S=SONGS[n];
   if(S.st==="failed"&&S.retryAt!=null&&performance.now()>=S.retryAt){S.st=null;S.retryAt=null}   // time to try again
   if(S.st)return;
@@ -291,8 +294,13 @@ function musicTick(){
     else{const W=SONGS[want],cur=Object.keys(SONGS).find(n=>SONGS[n].p&&!SONGS[n].p.end);
       if(W.askT==null)W.askT=now;
       if(cur&&cur!=="reveal"&&cur!=="chase"&&want!=="reveal"&&W.st!=="failed")file=cur;
-      // give a first load up to 4 s of silence rather than starting the composed track only to swap it out
-      else if(W.st==="failed"||now-W.askT>4)comp=want==="reveal"?null:want==="lounge"?"lounge":"coast"}
+      // give a first load up to 4 s of silence rather than starting the composed track only to swap it out. A song
+      // being tried again after failing (W.err) keeps the backup going: each retry went silent for those 4 s, so a
+      // race whose song couldn't load kept dropping into silence (17 Dec 2026)
+      else if(W.st==="failed"||W.err||now-W.askT>4)comp=want==="reveal"?null:want==="lounge"?"lounge":"coast";
+      // after its second failure, say so once: the music heard is the backup (none on a phone), and it keeps trying
+      if(W.st==="failed"&&W.tries>=2&&!songWarned&&(state==="DRIVE"||state==="GARAGE")){songWarned=true;
+        toast("SOUNDTRACK DIDN'T LOAD",(isTouch?"The music starts once it loads":"Playing the built-in music meanwhile")+" · it keeps trying")}}
   }
   for(const n in SONGS){const S=SONGS[n];
     if(n===file){if(!S.p||S.p.end){if(S.p)songTick(n,now+99);songStart(n,now)}
