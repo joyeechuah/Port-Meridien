@@ -13,7 +13,7 @@ function setup(music, fetch) {
     save: { music }, fetch, performance: { now: () => 0 }, location: { protocol: 'https:' },
     matchMedia: () => ({ matches: false }), addEventListener() {}, setInterval() {},
     setTimeout(fn, ms) { timers.set(fn, ms); return fn; }, clearTimeout(fn) { timers.delete(fn); },
-    AbortController, isTouch: true, tabIdle: false, howOpen: false, state: 'LOAD', WANTED: { lvl: 0 }, ev: null,
+    AbortController, isTouch: true, tabIdle: false, howOpen: false, state: 'LOAD', WANTED: { lvl: 0 }, ev: null, toast() {},
     AC: { state: 'running', currentTime: 0, createGain: () => ({ gain: {}, connect() {} }),
       decodeAudioData() { frames.push('decode'); } }, night: 0, lerp: () => 18000
   });
@@ -96,4 +96,21 @@ test('intro skips and changes of wanted or race state select the right recording
   expect(run('state="DRIVE"; WANTED.lvl=0; musicWant()[0]')).toBe('coast');
   expect(run('ev={}; musicWant()[0]')).toBe('race');
   expect(run('ev=null; musicWant()[0]')).toBe('coast');
+});
+
+// A laptop whose connection dropped or changed while the cruise song downloaded (ERR_INTERNET_DISCONNECTED, then
+// ERR_NETWORK_CHANGED, 17 Dec 2026): the song failed, its retries failed too, and a changed network doesn't always fire
+// "online". Driving off wanted it again, but it waited for its timer (and on main, after three retries, for good)
+test('a failed song is tried again as soon as a state wants it anew, not only on its timer', () => {
+  const urls = [];
+  const { run } = setup(true, url => { urls.push(url); return new Promise(() => {}); });
+  run('musicInit(); state="GARAGE"; musicTick()');
+  // the cruise song failed a while ago; its next try is a minute away
+  run('Object.assign(SONGS.coast,{st:"failed",err:"network",tries:4,retryAt:60000})');
+  urls.length = 0;
+  run('state="WARDROBE"; musicTick()');   // still the garage song: no need to try the cruise song yet
+  expect(urls).toEqual([]);
+  run('state="DRIVE"; musicTick()');      // out on the road: the cruise song is wanted again
+  expect(urls).toEqual(['audio/cruise.mp3']);
+  expect(run('SONGS.coast.st')).toBe('loading');
 });

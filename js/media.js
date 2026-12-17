@@ -197,6 +197,8 @@ function musicInit(){if(MUSIC||!AC)return;try{
 // through, the rest of the visit had only the backup music (17 Dec 2026)
 const SONG_RETRY=[3,10,30],SONG_RETRY_LATER=60;
 let songWarned=false;   // the player has been told the soundtrack didn't load (once a visit)
+/** @type {string|null} */
+let songWantWas=null;   // the song wanted at the last tick
 function songFail(S,why){S.st="failed";S.err=why;S.bytes=null;S.tries=(S.tries||0)+1;
   S.retryAt=performance.now()+(S.tries<=SONG_RETRY.length?SONG_RETRY[S.tries-1]:SONG_RETRY_LATER)*1000;
   if(S.online){S.online=false;if(why==="network"||why==="timeout"){S.tries=0;S.retryAt=performance.now()}}}
@@ -280,6 +282,10 @@ function musicWant(){
 function musicTick(){
   if(!MUSIC||!AC||AC.state!=="running")return;
   const now=AC.currentTime,[want,lv]=musicWant();
+  // a song that failed is tried again as soon as it's wanted anew (a race starting, back out on the road), not only
+  // on its timer: a laptop whose connection dropped or changed while the cruise song downloaded kept the backup
+  // music on, and a changed network doesn't always fire "online" (17 Dec 2026)
+  if(want!==songWantWas){songWantWas=want;const W=want?SONGS[want]:null;if(W&&W.st==="failed")W.retryAt=0}
   // the road song comes next after the garage music, and after the opening cue: driving off from the Wardrobe room
   // mid-cue had nothing loaded, so the composed backup filled the wait and the cruise song faded in over it
   const roadNext=want==="lounge"||want==="reveal";
