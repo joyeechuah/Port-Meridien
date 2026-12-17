@@ -1623,6 +1623,7 @@ function buildOldQuay(){
     // A flush apron across the ground between the square and the first step.
     const edge=hz+hd+3.4;
     paving.push({g:GEO.box,m:mat(hx,py-.01,(edge+pz0)/2,0,32,.04,pz0-edge),c:0xac9983});
+    QUAY.floors.push({x:hx,z:(edge+pz0)/2,hx:16,hz:(pz0-edge)/2,top:py+.01});
     slab(pcx,pcz,px1-px0,pz1-pz0,.07,0xab9277);
     slab(pcx,pcz,px1-px0-5,pz1-pz0-6,.075,0x566a68);
     slab(pcx,pcz,px1-px0-7.4,pz1-pz0-8.4,.08,0xb2a58f);
@@ -2039,11 +2040,12 @@ function buildDealer(){
   const mulM=new THREE.MeshLambertMaterial({color:0x22282f});
   for(let dx=-15;dx<=15;dx+=5)add(new THREE.BoxGeometry(.16,7.5,.48),mulM,DEALER.x+dx,y+4,DEALER.z-20.12);
   add(new THREE.BoxGeometry(35,.32,2.8),new THREE.MeshLambertMaterial({color:0x2b3238}),DEALER.x,y+7.85,DEALER.z-21.4);
-  // the forecourt: paving (it was so pale it read as white in the sun), with display bays painted either side of the
-  // way in to the doors
-  add(new THREE.BoxGeometry(46,.16,16),new THREE.MeshLambertMaterial({color:0x9c988f}),DEALER.x,y+.2,DEALER.z-28);
+  // the forecourt: paving grounded into the terrain slope, registered in QUAY.floors for foot contact,
+  // with flush painted display bays either side of the way in to the doors
+  add(new THREE.BoxGeometry(46,.48,16),new THREE.MeshLambertMaterial({color:0x9c988f}),DEALER.x,y+.04,DEALER.z-28);
+  QUAY.floors.push({x:DEALER.x,z:DEALER.z-28,hx:23,hz:8,top:y+.28});
   const bayM=new THREE.MeshLambertMaterial({color:0xe9e6df});
-  for(const dx of[-21,-16,-11,-6,6,11,16,21])add(new THREE.BoxGeometry(.14,.02,6),bayM,DEALER.x+dx,y+.29,DEALER.z-23.4);
+  for(const dx of[-21,-16,-11,-6,6,11,16,21])add(new THREE.BoxGeometry(.14,.006,6),bayM,DEALER.x+dx,y+.283,DEALER.z-23.4);
   // (the board is 15 m by 3.4 m: the picture keeps that shape, so the lettering isn't squeezed sideways)
   const c=document.createElement("canvas");c.width=424;c.height=96;const x=c.getContext("2d");
   x.fillStyle="#144644";x.fillRect(0,0,424,96);x.fillStyle="#d8a852";x.fillRect(20,82,384,4);x.fillStyle="#f6f4ef";x.font="700 50px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("AUTO GALLERY",212,46,384);
