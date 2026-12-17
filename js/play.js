@@ -42,6 +42,11 @@ const EVENTS=[
 // existed), and the reward multiplier
 const DIFFS=[{n:"EASY",pace:.85,pay:.75},{n:"NORMAL",pace:.93,pay:1},{n:"HARD",pace:1,pay:1.3}];
 const raceRewards=(E,d)=>E.rewards.map(r=>Math.round(r*DIFFS[d].pay/100)*100);
+// a rival g metres behind car b (another rival, traffic b.tc, or you) closes on it no faster than lets it come down to
+// b's speed at 8 m/s2 (it can brake at 11) by a gap of 9 m behind traffic, 7 m behind a rival or you; AHEAD_D is how far
+// ahead it has to look to do that, at least the 30 m (traffic) and 16 m (rivals) it always looked
+const AHEAD_V=(b,g)=>b.v+Math.sqrt(16*Math.max(0,g-(b.tc?9:7)));
+const AHEAD_D=(a,b)=>Math.max(b.tc?30:16,(b.tc?9:7)+4+Math.max(0,a.v-b.v)**2/16);
 // ---- time trial ghost: your record run replayed as a see-through car, with the live gap to it
 const GH={m:null,id:null,o:{}};
 function ghostModel(id){
@@ -255,7 +260,8 @@ function updateEvent(dt){
   // each other, and traffic cars on the route (found once a frame, near a rival)
   const obs=ev.obs;obs.length=0;
   if(ev.ai.length){for(const a of ev.ai)obs.push(a);
-    for(const t of TRAFFIC){if(!t.e)continue;let near=null,nd=60;for(const a of ev.ai){const d=Math.hypot(t.wx-a.x,t.wz-a.z);if(d<nd){nd=d;near=a}}
+    // (out to 170 m: as far as a rival at full speed needs to see a slow car ahead, AHEAD_D below)
+    for(const t of TRAFFIC){if(!t.e)continue;let near=null,nd=170;for(const a of ev.ai){const d=Math.hypot(t.wx-a.x,t.wz-a.z);if(d<nd){nd=d;near=a}}
       if(!near)continue;
       // (a rival that has rolled on past the finish is beyond the route's last point: search from the end)
       const tr=trackRoute(R,t.wx,t.wz,clamp(Math.floor(near.s/4),0,R.pts.length-1));if(tr.d>4.5)continue;
@@ -272,11 +278,19 @@ function updateEvent(dt){
       // room for the others: closing on a car in its lane (another rival, or traffic), a rival moves out to pass once
       // the other lane is clear beside it, and holds back behind until then (two of them start in the same lane, and
       // used to drive through each other)
+      // It sees a car ahead as far out as it needs to slow to its speed (AHEAD_D), and slows on a curve it can follow
+      // (AHEAD_V): it used to see traffic only 30 m ahead and another rival 16 m ahead, too late to stop from race speed,
+      // and drove into the back of them
       let ahead=null,ag=1e9;
-      for(const b of obs){const g=b.s-a.s;if(b!==a&&g>0&&g<(b.tc?30:16)&&Math.abs(b.lat-a.lat)<2.2&&g<ag){ag=g;ahead=b}}
+      for(const b of obs){const g=b.s-a.s;if(b!==a&&g>0&&g<AHEAD_D(a,b)&&Math.abs(b.lat-a.lat)<2.2&&g<ag){ag=g;ahead=b}}
       if(ahead){const other=Math.abs(a.lane-ev.lanes[0])<.1?ev.lanes[1]:ev.lanes[0];
-        if(ahead.v<a.v+1&&obs.every(b=>b===a||Math.abs(b.lat-other)>2.2||b.s-a.s<-7||b.s-a.s>(b.tc?25:12)))a.lane=other;
+        if(ahead.v<a.v+1&&obs.every(b=>b===a||Math.abs(b.lat-other)>2.2||b.s-a.s<-7||b.s-a.s>AHEAD_D(a,b)))a.lane=other;
+        vt=Math.min(vt,AHEAD_V(ahead,ag));
         if(ag<(ahead.tc?22:10))vt=Math.min(vt,Math.max(0,ahead.v-(ag<6.5?1.5:0))+(ahead.tc?Math.max(0,ag-8)*.6:0))}
+      // and you, ahead in its lane: it slows behind you while it moves out to pass (it only moved aside, so a rival
+      // with another rival beside it drove into the back of you; js/cars.js does the same for traffic)
+      const pAhead=ev.s-a.s,pv=Math.max(0,P.vx*dir.dx+P.vz*dir.dz);
+      if(ev.d<6&&pAhead>0&&pAhead<AHEAD_D(a,{v:pv,tc:null})&&Math.abs(P.lat-a.lat)<2.2)vt=Math.min(vt,AHEAD_V({v:pv,tc:null},pAhead));
       a.v+=clamp(vt-a.v,-11*dt,a.acc*pace*Math.max(.15,1-(a.v/a.vmax)**2)*dt);
       // its finish time is when it reached the line within this frame (two cars over the line in the same frame are
       // placed by who got there first, not both given the frame's end)
