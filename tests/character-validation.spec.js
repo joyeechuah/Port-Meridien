@@ -260,3 +260,92 @@ test("three.js skinning matches the Blender-evaluated probe positions in clips, 
   expect(worst.count).toBeGreaterThan(50);
   expect(worst.worst).toBeLessThan(.0005);
 });
+
+// Sit: the kneecap (Skin_Legs ring ~y 0.535) must not poke ahead of the coastal skirt's front hem. The hem is
+// skinned only to the thighs and stops above the knee, so without Shin weight on the front the kneecap leads by
+// ~75 mm in Sit while chinos (knee-weighted like the body) stay covered.
+test("in Sit the skirt covers the kneecap; chinos still do", async ({ page }) => {
+  await page.route("**/character-preview/preview.js", r => r.fulfill({ contentType: "text/javascript", body: "" }));
+  await page.goto("/tools/character-preview/");
+  const report = await page.evaluate(async () => {
+    const { createAppearanceCache } = await import("/tools/character-preview/appearance.js");
+    const { dequantize } = await import("/tools/character-preview/wardrobe.js");
+    const loader = new THREE.GLTFLoader();
+    const cache = createAppearanceCache(url => loader.loadAsync(url));
+    const out = [];
+    for (const body of ["fem", "masc"]) {
+      const pack = await loader.loadAsync(`/tools/character-preview/packs/wardrobe-${body}-1.glb`);
+      pack.scene.traverse(o => { if (o.isSkinnedMesh) for (const n of ["normal", "color", "skinWeight"]) dequantize(o.geometry, n); });
+      const patchLegs = pack.scene.getObjectByName("Skin_Legs");
+      const nPatch = patchLegs.geometry.getAttribute("position").count;
+      for (const bottom of ["skirt", "chinos"]) {
+        const actor = await cache.create({ body });
+        await actor.setOutfit({ bottom, shoes: "sneakers" });
+        actor.play("Sit");
+        actor.update(0);
+        actor.root.updateMatrixWorld(true);
+        const cloth = actor.root.getObjectByName(bottom === "skirt" ? "Bottom_Skirt" : "Bottom_Chinos");
+        let bodyMesh = null;
+        actor.root.traverse(o => { if (o.isSkinnedMesh && /^Body_/.test(o.material?.name || "")) bodyMesh = o; });
+        const v = new THREE.Vector3();
+        const posed = (mesh, i) => {
+          v.fromBufferAttribute(mesh.geometry.getAttribute("position"), i);
+          mesh.boneTransform(i, v);
+          return v.clone();
+        };
+        // With the skirt (or shorts), Skin_Legs is appended onto the body skin — last nPatch verts.
+        // Chinos cover the knees themselves; use the trousers' own front knee band as the cloth probe, and
+        // Skin_Legs from the pack bound through the actor for a comparable kneecap when the patch is absent.
+        const pos = bodyMesh.geometry.getAttribute("position");
+        let kneeI = -1, kneeZ = -Infinity, kneeSrc = bodyMesh;
+        if (bottom === "skirt" && pos.count >= nPatch) {
+          const start = pos.count - nPatch;
+          for (let i = start; i < pos.count; i++) {
+            const y = pos.getY(i), z = pos.getZ(i);
+            if (y > 0.52 && y < 0.56 && z > kneeZ) { kneeZ = z; kneeI = i; }
+          }
+        } else {
+          // Bind Skin_Legs onto the actor skeleton for a kneecap sample while wearing chinos.
+          const sample = patchLegs.clone();
+          sample.bind(bodyMesh.skeleton, bodyMesh.bindMatrix);
+          sample.updateMatrixWorld(true);
+          kneeSrc = sample;
+          const pp = sample.geometry.getAttribute("position");
+          for (let i = 0; i < pp.count; i++) {
+            const y = pp.getY(i), z = pp.getZ(i);
+            if (y > 0.52 && y < 0.56 && z > kneeZ) { kneeZ = z; kneeI = i; }
+          }
+        }
+        if (kneeI < 0) { out.push({ body, bottom, error: "no kneecap vert" }); actor.dispose(); continue; }
+        const knee = posed(kneeSrc, kneeI);
+        const gp = cloth.geometry.getAttribute("position");
+        let hemZ = -Infinity;
+        for (let i = 0; i < gp.count; i++) {
+          const p = posed(cloth, i);
+          if (Math.abs(p.x - knee.x) < 0.14 && Math.abs(p.y - knee.y) < 0.10 && p.z > hemZ) hemZ = p.z;
+        }
+        if (!Number.isFinite(hemZ) || hemZ === -Infinity) {
+          for (let i = 0; i < gp.count; i++) {
+            const p = posed(cloth, i);
+            if (p.y < 0.72 && p.z > hemZ) hemZ = p.z;
+          }
+        }
+        out.push({
+          body, bottom, kneeI,
+          lead: +(knee.z - hemZ).toFixed(4),
+          knee: [+knee.x.toFixed(3), +knee.y.toFixed(3), +knee.z.toFixed(3)],
+          hemZ: +hemZ.toFixed(3),
+        });
+        actor.dispose();
+      }
+    }
+    cache.dispose();
+    return out;
+  });
+  test.info().annotations.push({ type: "skirt-sit", description: JSON.stringify(report) });
+  for (const row of report) {
+    expect(row.error, `${row.body} ${row.bottom}`).toBeUndefined();
+    // Kneecap may sit slightly proud of cloth (~a few mm) but not dozens of mm through the front.
+    expect(row.lead, `${row.body} ${row.bottom} kneecap ${row.lead} m ahead of cloth`).toBeLessThanOrEqual(0.008);
+  }
+});

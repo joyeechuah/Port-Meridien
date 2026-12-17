@@ -63,7 +63,7 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Skin / Hair_Ponytail | contain | 163 | -0.66 | 30 | 0 | 0 | known (bind-crossing known) |
 | Skin / Hair_Swept | contain | 159 | -0.77 | 0 | 0 | 0 | pass |
 | Skin_Legs / Bottom_Shorts | contain | 20 | -7.36 | 0 | 0 | 0 | pass |
-| Skin_Legs / Bottom_Skirt | contain | 14 | -10.48 | 0 | 0 | 0 | pass |
+| Skin_Legs / Bottom_Skirt | contain | 14 | -9.84 | 0 | 0 | 0 | pass |
 | Skin_Ankles / BottomGarment | contain | 20 | -6.85 | 0 | 0 | 0 | pass |
 | Skin_Ankles / Bottom_Chinos | contain | 20 | -11.43 | 0 | 0 | 0 | pass |
 | Skin_Thighs / Bottom_Skirt | contain | 28 | -2.19 | 0 | 0 | 0 | pass |
@@ -376,7 +376,7 @@ Bind: intersections present in the authored bind pose. Animated: worst count of 
 | Skin / Hair_Ponytail | contain | 163 | -0.72 | 30 | 0 | 0 | inherited (bind-crossing inherited) |
 | Skin / Hair_Swept | contain | 159 | -0.69 | 0 | 0 | 0 | pass |
 | Skin_Legs / Bottom_Shorts | contain | 20 | -7.0 | 0 | 0 | 0 | pass |
-| Skin_Legs / Bottom_Skirt | contain | 14 | -12.91 | 0 | 0 | 0 | pass |
+| Skin_Legs / Bottom_Skirt | contain | 14 | -11.86 | 0 | 0 | 0 | pass |
 | Skin_Ankles / BottomGarment | contain | 20 | -6.47 | 0 | 0 | 0 | pass |
 | Skin_Ankles / Bottom_Chinos | contain | 20 | -10.85 | 0 | 0 | 0 | pass |
 | Skin_Thighs / Bottom_Skirt | contain | 28 | -4.23 | 0 | 0 | 0 | pass |
