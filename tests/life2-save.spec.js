@@ -120,7 +120,7 @@ test("extension defaults are neutral and only comparison copies sort unordered l
   const b = boot(null);
   b.ctx.defaults = { skills: { creativity: 0 }, needs: { hygiene: 80 }, home: { stored: [], walls: [], homeId: "mezzanine" } };
   expect(b.run("lifeComparison(defaults)")).toBeNull();
-  b.ctx.next = { ...initial, home: { ...initial.home, stored: [{ id: "vase" }, { id: "lamp" }] } };
+  b.ctx.next = { ...initial, skills: { ...initial.skills }, home: { ...initial.home, stored: [{ id: "vase" }, { id: "lamp" }] } };
   expect(b.run("const before=clProg(next);next.home.stored.reverse();clProg(next)===before")).toBe(true);
   expect(b.run("next.skills.creativity++;clProg(next)!==before")).toBe(true);
 });
@@ -176,4 +176,28 @@ test("restored account extensions are kept separate from guest data", () => {
   expect(b.disk.has(mirror("guest"))).toBe(false);
   const next = boot(null, b.disk, "u1");
   expect(next.run("clPayload(save).skills.creativity")).toBe(90);
+});
+
+test("Life 2 upload advances an independent proof and never publishes the local receipt", async () => {
+  const b = boot(initial, new Map([[META, JSON.stringify({ owner: "u1", uid: "u1" })]]), "u1");
+  b.run("persistFull()");
+  await b.run("clUpload(0)");
+  expect(b.sent[0]).toMatchObject({ life2Guard: 1, life2WriterRev: 1 });
+  expect(JSON.parse(b.sent[0].save)).toMatchObject(extra);
+  expect(JSON.parse(b.sent[0].save)).not.toHaveProperty("lifeReceipt");
+});
+
+
+test("an inconsistent protected cloud document cannot replace or publish progress", async () => {
+  for (const doc of [
+    { save: JSON.stringify(sample), rev: 2, life2Guard: 1, life2WriterRev: 1 },
+    { save: JSON.stringify({ owned: ["golf"], cr: 120000 }), rev: 1, life2Guard: 1, life2WriterRev: 1 },
+  ]) {
+    const b = boot(initial, new Map(), "u1");
+    b.ctx.doc = doc;
+    await b.run("clReconcile(doc)");
+    expect(b.run("CL.mustRead")).toBe(true);
+    expect(b.sent).toHaveLength(0);
+    expect(b.read()).toEqual(initial);
+  }
 });

@@ -1551,6 +1551,8 @@ function clTransaction(db,ref,data,expected,protect,current){
     if(clVersion(doc)!==expected)return {ok:false,doc};
     if(!protect&&doc&&("char2Guard" in doc||"char2WriterRev" in doc))return {ok:false,doc};
     const rev=doc?doc.rev+1:1;
+    if(doc&&("life2Guard" in doc||"life2WriterRev" in doc)&&data.life2Guard!==1)return {ok:false,doc};
+    if(("life2Guard" in data||"life2WriterRev" in data)&&(data.life2Guard!==1||data.life2WriterRev!==rev))return {ok:false,stale:true};
     const proof=protect?{char2Guard:1,char2WriterRev:rev}:{};
     t.set(ref,{...data,...proof,rev,at:window.firebase.firestore.FieldValue.serverTimestamp()});
     return {ok:true,rev};
@@ -1703,7 +1705,12 @@ function clReconcile(doc,choice={}){
   CL.mustRead=!!doc&&(!cloud||!Array.isArray(cloud.owned)||!Number.isFinite(cloud.cr));
   if(CL.mustRead){clSet("error","Your account backup could not be read. Your progress is still on this device.");return}
   if(typeof lifeRead==="function"){
-    try{lifeRequire(!lifeBlocked);if(cloud)lifeRead(cloud)}
+    try{
+      lifeRequire(!lifeBlocked);
+      const ext=cloud&&lifeRead(cloud);
+      if(doc&&("life2Guard" in doc||"life2WriterRev" in doc))
+        lifeRequire(ext&&doc.life2Guard===1&&Number.isSafeInteger(doc.rev)&&doc.rev>0&&doc.life2WriterRev===doc.rev);
+    }
     catch{CL.mustRead=true;clSet("error","Unrecognized save data. Both copies have been kept.");return}
   }
   if(CL.pick){CL.pick=null;show("cloudPick",false)}
@@ -1750,7 +1757,9 @@ function clReconcile(doc,choice={}){
   // timestamp may not be available yet, so check the gameplay we just sent in that case.
   const sameVersion=CL.meta.rev===rev&&(CL.meta.version?CL.meta.version===clVersion(doc):
     !CL.meta.full||!CL.meta.prog||CL.meta.prog===C);
-  const equal=L===C||(sameVersion&&CL.meta.prog===L&&!CL.meta.pendingPair);
+  // Never let a cached progress hash suppress a restore of missing extension data.
+  const missing=typeof lifeOf==="function"&&lifeOf(cloud)&&!lifeOf(save);
+  const equal=!missing&&(L===C||(sameVersion&&CL.meta.prog===L&&!CL.meta.pendingPair));
   if(hasLook){
     const decision=clAccountAppearanceDecision(cloud,protectedBackup);
     if(decision==="recovery"){CL.mustRead=true;clSet("error","Both appearances are being kept. Check your saved look.");return}
@@ -2015,11 +2024,24 @@ function clUpload(rev,onlyIfChanged){
   if(!CL.user||tabIdle||CL.busy||CL.applying||CL.signingOut||CL.transferBlocked||CL.pick||CL.holdGhosts||CL.mustRead)return Promise.resolve();
   const user=CL.user,session=CL.session,observed=CL.observed;
   const pay=clPayload(save),full=clHash(clCanon(pay)),prog=clProg(save),diskGen=SAVE.gen,disk=diskGen?"":clDisk();
-  if(onlyIfChanged&&full===CL.meta.full){clSet("synced");return Promise.resolve()}
+  const life=typeof lifeExtra!=="undefined"&&!!lifeExtra;
+  if(onlyIfChanged&&full===CL.meta.full&&(!life||observed?.life2Guard===1)){clSet("synced");return Promise.resolve()}
   const appearance="char2" in pay;
   const protectedDoc=!!observed&&"char2Guard" in observed;
   const protect=appearance&&CL_PROTECTED_PUBLISH;
   const pending=msg=>{CL.mustRead=true;clSet("pending",msg);return Promise.resolve()};
+  if(observed&&("life2Guard" in observed||"life2WriterRev" in observed)&&
+      (!life||observed.life2Guard!==1||observed.life2WriterRev!==rev))
+    return pending("Your account progress is protected. Both saves have been kept.");
+  if(life){
+    try{
+      const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
+      const copy=lifeMirror(lifeDiskOwner)?.committed;
+      if(!SAVE.ok||!copy?.extra||saved?.gen!==diskGen||saved?.lifeReceipt?.id!==copy.id||
+          clCanon(copy.extra)!==clCanon(lifeExtra)||clCanon(clPayload(saved))!==clCanon(pay))
+        return pending("Waiting for a complete local save before backing up.");
+    }catch{return pending("Could not verify this device’s saved progress.")}
+  }
   if(protectedDoc&&!protect)return pending("Your account look is protected. This version keeps changes on this device.");
   const json=JSON.stringify(pay);
   if(appearance){
@@ -2037,7 +2059,7 @@ function clUpload(rev,onlyIfChanged){
   }
   if(json.length>=225000&&new TextEncoder().encode(json).length>=900000)return pending("Your save is too large for cloud backup.");
   const pin=clPin(),expected=clVersion(observed);
-  const current=()=>pin()&&(!appearance||SAVE.ok&&JSON.stringify(clPayload(save))===json)&&!CL.pick&&!CL.applying&&!CL.holdGhosts&&!CL.mustRead&&CL.observed===observed;
+  const current=()=>pin()&&(!(appearance||life)||SAVE.ok&&JSON.stringify(clPayload(save))===json)&&!CL.pick&&!CL.applying&&!CL.holdGhosts&&!CL.mustRead&&CL.observed===observed;
   if(!current()||observed&&observed.rev!==rev)return pending("Checking the latest save before backing up.");
   const seq=(CL.reqSeq=(CL.reqSeq||0)+1);
   CL.inFlight=(CL.inFlight||0)+1;CL.busy=true;CL.lastPut=Date.now();clRender();
@@ -2047,7 +2069,7 @@ function clUpload(rev,onlyIfChanged){
     return fn();
   });
   CL.sent={uid:user.uid,rev:rev+1,save:json};
-  return CL.ad.put(user.uid,{save:json,v:save.v||2,summary:clSummary(save)},rev,expected,protect,current).then(r=>finish(()=>{
+  return CL.ad.put(user.uid,{save:json,v:save.v||2,summary:clSummary(save),...(life?{life2Guard:1,life2WriterRev:rev+1}:{})},rev,expected,protect,current).then(r=>finish(()=>{
     if(!current()||r.stale||seq!==CL.reqSeq){
       CL.mustRead=true;
       if(!CL.pick){clSet("pending");clChanged()}
