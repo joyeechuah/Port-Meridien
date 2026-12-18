@@ -68,7 +68,8 @@ function workTick(dt){
   // the live cool is written into the save each whole second it drops, so a reload keeps the wait already served
   WORK.cool=reduce(WORK.cool);
   const cool=Math.ceil(WORK.cool);
-  if(cool!==save.work.cool){save.work.cool=cool;persist()}
+  // (to disk every 10 s and at the end, not every second: a full save each second was 120 writes a wait)
+  if(cool!==save.work.cool){save.work.cool=cool;if(cool%10===0)persist()}
   if(!WORK.active&&!WORK.panel)return;
   if(!workNear()||WANTED.lvl||WORK.active&&HEALTH.hp<WORK.hp){workCancel();return}
   if(WORK.active)WORK.wait=reduce(WORK.wait);
