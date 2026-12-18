@@ -231,6 +231,9 @@ function startEvent(E,cup){
     }
   }
   evDirs=routeDirs(R);clearOncoming();
+  // a confirmed event start is free of the Auto Gas hold a road reset left on: the countdown locks the car, then GO
+  // uses Auto Gas like a start after the player had already touched the pedals (Codex's bug hunt)
+  autoHold=false;
   streakReset();snapCam();
 }
 function endEvent(){ev=null;evDirs=null;ghostHide();AIM.forEach(m=>m&&(m.G.visible=false));gates.forEach(g=>g.g.visible=false);$("evhud").classList.add("hide");$("wrong").classList.add("hide");$("count").classList.add("hide");locked=false}
@@ -525,8 +528,11 @@ function updateGPS(dt){
   for(let i=0;i<Math.min(n,90);i++){const p=R.pts[i],d=(p.x-me.x)**2+(p.z-me.z)**2;if(d<bd){bd=d;bi=i}}
   if(Math.sqrt(bd)>40&&gps.timer<=0){gps.timer=1.5;recalcGPS();return}
   if(bi>2){gps.route=makePath(R.pts.slice(bi))}
-  gps.remain=gps.route.len;
-  if(!gps.job&&Math.hypot(me.x-gps.t.x,me.z-gps.t.z)<28){toast("ARRIVED",gps.label);clearGPS();return}
+  // the road route ends at the nearest lane to the marker; the last walk (or a short cut) is the straight distance,
+  // so "0 m" never shows with the marker still tens of metres away (Codex's bug hunt)
+  const direct=Math.hypot(me.x-gps.t.x,me.z-gps.t.z);
+  gps.remain=Math.max(gps.route.len,direct);
+  if(!gps.job&&direct<28){toast("ARRIVED",gps.label);clearGPS();return}
   $("gpsTxt").textContent="GPS · "+(gps.remain>=1000?(gps.remain/1000).toFixed(1)+" km":Math.round(gps.remain/10)*10+" m")+" · "+gps.label;
 }
 /* ================================================================ MONEY, LEVEL, TOASTS */
