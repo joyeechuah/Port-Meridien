@@ -78,3 +78,28 @@ test("courier deadline continues and can expire on foot or on the boat without a
   expect(result.creditsDelta).toBe(0);
   expect(result.completedRunsDelta).toBe(0);
 });
+
+test("a courier must arrive before the deadline at every frame rate", async ({ game }) => {
+  await game.open();
+  await game.driveOut();
+  const outcomes = await game.eval(() => {
+    const T = __T, route = T.JOBS.find(j => j.type === "courier");
+    function deliver(fps, framesEarly) {
+      if (!T.jobStart(route)) throw new Error("Could not start courier contract");
+      const credits = T.save.cr, failures = T.save.jobs.failed;
+      const park = stop => Object.assign(T.P, { x: stop.x, z: stop.z, vx: 0, vz: 0 });
+      park(route.stops[0]);
+      T.jobTick(1 / fps); // Pickup starts the clock.
+      for (let i = 1; i < route.limit * fps - framesEarly; i++) T.jobTick(1 / fps);
+      park(route.stops[1]);
+      T.jobTick(1 / fps);
+      return { ended: !T.job, failed: T.save.jobs.failed - failures, paid: T.save.cr > credits };
+    }
+    return [20, 25, 30, 40, 60, 120].map(fps => ({ fps, atLimit: deliver(fps, 0), early: deliver(fps, 1) }));
+  });
+  for (const { fps, atLimit, early } of outcomes) {
+    expect(atLimit, fps + " fps").toEqual({ ended: true, failed: 1, paid: false });
+    expect(early, fps + " fps").toEqual({ ended: true, failed: 0, paid: true });
+  }
+  expect(game.errors).toEqual([]);
+});

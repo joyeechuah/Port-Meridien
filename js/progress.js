@@ -328,7 +328,8 @@ function jobRestart(){if(!job||jobRestartWhy())return false;const J=job.def;jobE
 // once a frame while driving
 function jobTick(dt){
   if(!job)return;
-  if(job.timing){job.left-=dt;if(job.left<=0){jobEnd("failed","Out of time: "+job.def.title);return}}
+  // Subtracting frame times can leave a few trillionths of a second at the deadline.
+  if(job.timing){job.left-=dt;if(job.left<=1e-8){jobEnd("failed","Out of time: "+job.def.title);return}}
   // Walking and sailing must keep a courier's deadline running, but the parked car is not
   // making a delivery by itself. P stays at the car while FOOT/BOAT are elsewhere.
   if(FOOT.on||BOAT.on){job.near=false;jobHUD();return}
