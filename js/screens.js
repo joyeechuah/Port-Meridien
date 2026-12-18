@@ -2298,6 +2298,8 @@ function saveWhy(){if(lifeBlocked)return toast("SAVE KEPT","This save needs reco
     CL&&CL.ad?"This browser isn't storing your progress. SAVE MY PROGRESS in the garage backs it up to your Google account":
     "This browser isn't storing your progress: its storage is full or turned off, as in some private windows","bad")}
 $("saveHud").onclick=saveWhy;$("gSave").onclick=saveWhy;
+// A save rejected at load needs a warning before the first attempted write.
+if(!SAVE.ok)saveMark();
 function clRender(){if(!CL)return;const on=!!CL.user,line=clLine(),bad=CL.st==="offline"||CL.st==="pending"||CL.st==="error"||CL.st==="signedout"||CL.st==="conflict";
   const g=$("gCloud");g.textContent=on||CL.meta.uid?(line||"SAVED").toUpperCase():"SAVE MY PROGRESS";g.classList.toggle("warn",bad&&!!CL.meta.uid);show("gCloud",!!CL.ad);
   $("pCloud").textContent=CL.transferBlocked?"PROGRESS NOT SAVED · CHOOSE SAVE":on?"CLOUD SAVE: "+(bad?"CHECK":"ON"):"SAVE MY PROGRESS";
