@@ -1257,8 +1257,8 @@ try{
   {const m=save.mods&&typeof save.mods==="object"&&!Array.isArray(save.mods)?save.mods:{},o={};
    for(const id of Object.keys(m)){if(!CARS.some(c=>c.id===id)||!m[id]||typeof m[id]!=="object")continue;const v=m[id],c={};
      for(const k in MOD_STOCK){const x=v[k];if(x===undefined)continue;
-       // "WID 2026" was the stock plate this game inherited from White Isle Drive: a save holding it gets today's stock plate
-       if(k==="plate"){if(typeof x==="string"&&/^[A-Z0-9 ]{1,8}$/.test(x)&&x.trim()&&x!=="WID 2026")c[k]=x}
+       // modsCompact never stores stock text. An explicit plate is a customisation, even "WID 2026".
+       if(k==="plate"){if(typeof x==="string"&&/^[A-Z0-9 ]{1,8}$/.test(x)&&x.trim())c[k]=x}
        else if(k==="num"){if(Number.isInteger(x)&&x>=1&&x<=99)c[k]=x}
        else if(Number.isInteger(x)&&x>=0&&x<MOD_OPTS[k].o.length)c[k]=x}
      if(Object.keys(c).length)o[id]=c}
