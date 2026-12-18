@@ -1201,7 +1201,9 @@ function needsClean(n){
 }
 try{
   saveRaw=localStorage.getItem(SAVE_KEY);
-  const s=JSON.parse(saveRaw||"null");
+  // Only a missing key is a fresh start. Keep unreadable data in place and
+  // use the same write protection and warning as an unrecognized save.
+  const s=saveRaw===null?null:JSON.parse(saveRaw);
   if(s&&typeof s==="object"&&!Array.isArray(s)){
     try { lifeExtra=lifeRecover(s,lifeRead(s)); } catch { lifeRefuse(); }
     // Only known fields enter gameplay. Opaque extensions remain separate.
@@ -1212,8 +1214,8 @@ try{
     // and the receipt of the last appearance commit (5B), when it's whole
     if(Object.prototype.hasOwnProperty.call(s,"char2Receipt")&&char2ReceiptOk(s.char2Receipt))Object.assign(save,{char2Receipt:{owner:s.char2Receipt.owner,rev:s.char2Receipt.rev,id:s.char2Receipt.id}});
     if(old&&Array.isArray(save.owned)){save.v=2;STARTERS.forEach(id=>{if(!save.owned.includes(id))save.owned.push(id)});save.cr=Math.max(+save.cr||0,60000)}
-  }
-}catch(e){}
+  }else if(saveRaw!==null)lifeRefuse();
+}catch(e){lifeRefuse()}
 // whatever came out of storage, every field ends up with the right type and a sane value
 {
   const num=(v,d,lo,hi)=>typeof v==="number"&&Number.isFinite(v)?clamp(v,lo,hi):d;
