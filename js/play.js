@@ -548,7 +548,12 @@ function toast(t,sub,kind){
   if(sub){const s=document.createElement("span");s.textContent=sub;d.appendChild(s)}
   box.querySelector(".needHint")?.remove();   // an incoming message takes priority over a needs hint
   box.prepend(d);while(box.children.length>4)box.lastChild.remove();toastFit();
-  setTimeout(()=>d.classList.add("out"),2800);setTimeout(()=>d.remove(),3200);
+  // the pause menu hides the messages (they covered its buttons; bug hunt B24): one that comes up while it's open
+  // starts its time only once play resumes, so it isn't over before it's seen
+  // (likewise one held through an event's countdown on a phone held sideways: its time runs only while it can be seen)
+  let left=2800,last=performance.now();const tick=()=>{if(!d.isConnected)return;const now=performance.now();
+    if($("pause").classList.contains("hide")&&!box.classList.contains("hold"))left-=now-last;last=now;
+    if(left>0){setTimeout(tick,Math.min(200,left));return}d.classList.add("out");setTimeout(()=>d.remove(),400)};setTimeout(tick,200);
 }
 // On a phone held upright the messages sit in the column under the speedometer. They start below the free-ride score,
 // the race panel or the contract panel when one is showing, and only as many as fit above the car (and above the
@@ -557,9 +562,13 @@ function toast(t,sub,kind){
 // goes, when the left column changes height, and on each HUD tick while a message is up
 function toastFit(){
   const box=$("toasts"),r=document.documentElement,kids=[...box.children];
-  for(const c of kids)c.style.display="";
+  for(const c of kids)c.style.display="";box.classList.remove("hold");
   // (the column under the speedometer only while the HUD is up: on the garage screen and the menus they keep their place)
-  if(!kids.length||$("hud").classList.contains("hide")){r.style.setProperty("--tsx","0px");return}
+  if(!kids.length||$("hud").classList.contains("hide")){r.style.setProperty("--tsx","0px");
+    // in the garage, past the first, a message that would reach the car arrows waits (they moved down on an upright
+    // phone to clear the Rest column; bug hunt B23)
+    if(kids.length&&state==="GARAGE"){const a=$("gprev").getBoundingClientRect();if(a.height)kids.forEach((c,i)=>{if(i&&c.getBoundingClientRect().bottom>a.top-6)c.style.display="none"})}
+    return}
   const on=e=>!e.classList.contains("hide")&&!e.classList.contains("off")&&e.getClientRects().length>0;
   if(!matchMedia("(max-width:560px)").matches){
     // on desktop/landscape while walking, keep toasts cleanly below the top-right interaction prompt
@@ -568,6 +577,23 @@ function toastFit(){
       const pb=pr.getBoundingClientRect(),base=box.getBoundingClientRect().top-(parseFloat(r.style.getPropertyValue("--tsx"))||0);
       r.style.setProperty("--tsx",Math.max(0,Math.ceil(pb.bottom+8-base))+"px");
     }else r.style.setProperty("--tsx","0px");
+    // a phone held sideways: the messages sit top centre, where an event's panel and its countdown are; they go just
+    // below whatever starts above them, as in the upright column (bug hunt B24)
+    if(document.body.classList.contains("touch")&&matchMedia("(max-height:520px)").matches){
+      const col=box.getBoundingClientRect(),need=kids[0].getBoundingClientRect().height,tsx=parseFloat(r.style.getPropertyValue("--tsx"))||0;
+      const items=["evhud","count","streak","jobhud","gunHud","chips"].map($).filter(e=>e&&on(e)).map(e=>e.getBoundingClientRect())
+        .filter(b=>b.width&&b.right>col.left&&b.left<col.right).sort((p,q)=>p.top-q.top);
+      const base=col.top-tsx;let below=base;for(const b of items)if(b.top<below+need&&b.bottom>below-1)below=Math.max(below,b.bottom+6);
+      r.style.setProperty("--tsx",Math.ceil(below-base)+"px");
+      // an event's countdown fills the middle of the screen, and the strip under it is too thin for a message: they
+      // wait out the three seconds (their time doesn't run), and come up at GO
+      box.classList.toggle("hold",on($("count")));
+    }
+    // past the first, a message that would cover the countdown or a control (the driving pads on a phone held
+    // sideways, the minimap, the speedometer) waits off screen rather than over it (bug hunt B24)
+    const obs=["count","evhud","mini","speedo","chips","gunHud","bL","bR","bH","bF","bG","bB"].map($).filter(e=>e&&on(e)).map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.height);
+    let full=false;kids.forEach((c,i)=>{if(full){c.style.display="none";return}if(i===0)return;const t=c.getBoundingClientRect();
+      if(obs.some(b=>t.left<b.right&&b.left<t.right&&t.top<b.bottom&&b.top<t.bottom)){full=true;c.style.display="none"}});
     return;
   }
   const base=box.getBoundingClientRect().top-(parseFloat(r.style.getPropertyValue("--tsx"))||0);
@@ -597,8 +623,31 @@ let spD=1,mmD=1;
 // so neither runs into the pedals and steering buttons below them
 // On a phone the minimap sits under the money, level and place. When that block grows (the damage pill, the stars,
 // the pistol) the minimap, and everything below it, moves down by as much: it used to cover the place and the clock
+// The event panel (time, lap, the ghost gap) sits top centre, and on a phone held sideways, or on a laptop once the
+// ghost column widens it, it ran into the left column (the pistol, the damage tag, the district level) or the chips:
+// it now drops just below whatever it would cover (bug hunt B22)
+function evhudFit(){
+  const e=$("evhud");if(!e)return;e.style.top="";if(e.classList.contains("hide"))return;
+  const a=e.getBoundingClientRect();if(!a.width)return;
+  const obs=[...$("tl").querySelectorAll(":scope>*,.lvl"),$("chips"),$("speedo"),$("mini")].filter(o=>o&&!o.classList.contains("hide")).map(o=>o.getBoundingClientRect()).filter(b=>b.width&&b.height);
+  let top=a.top;
+  for(let i=0;i<4;i++){let t=top;for(const b of obs)if(a.left<b.right&&b.left<a.right&&t<b.bottom&&b.top<t+a.height)t=Math.max(t,b.bottom+6);if(t===top)break;top=t}
+  if(top!==a.top)e.style.top=Math.ceil(top)+"px";
+}
+// The garage's Rest / Sleep / Snack column sits top right beside the MY GARAGE title. On a phone held upright the
+// two don't fit side by side, and the buttons covered the title and its hint: then the column starts below the
+// title (bug hunt B23)
+function garageOptsFit(){
+  const o=$("garageOptions"),t=$("gtitle"),root=document.documentElement;if(!o||!t)return;o.style.top="";root.style.setProperty("--gopt-b","0px");
+  const tb=t.getBoundingClientRect();if(!tb.width||!tb.height)return;
+  const hit=[...o.querySelectorAll(".pill")].some(p=>{const b=p.getBoundingClientRect();return b.width&&b.height&&b.left<tb.right&&tb.left<b.right&&b.top<tb.bottom&&tb.top<b.bottom});
+  // and the garage's messages, which sit under the title on a phone, start below the column instead of over its
+  // buttons (toastFit keeps them above the car arrows)
+  if(hit){o.style.top=Math.ceil(tb.bottom+8)+"px";root.style.setProperty("--gopt-b",Math.ceil(o.getBoundingClientRect().bottom+8)+"px");toastFit()}
+}
+if(window.ResizeObserver){const ro=new ResizeObserver(garageOptsFit);ro.observe($("gtitle"));ro.observe($("garageOptions"));for(const e of $("garageOptions").querySelectorAll(".pill,#gBedActions"))ro.observe(e)}addEventListener("resize",garageOptsFit);
 function hudStack(){
-  const r=document.documentElement;r.style.setProperty("--tlx","0px");
+  const r=document.documentElement;r.style.setProperty("--tlx","0px");evhudFit();
   if(!isTouch)return;
   const tl=$("tl").getBoundingClientRect(),mw=$("minWrap").getBoundingClientRect();if(!tl.height||!mw.height)return;
   // The district clock stretches to the width of the damage label in this column.
@@ -610,7 +659,7 @@ function hudStack(){
   r.style.setProperty("--tlx",Math.max(0,Math.ceil(tl.bottom+6-mw.top))+"px");toastFit();
 }
 // (each part too: the ones beside the column don't change the column's size when they come and go)
-if(window.ResizeObserver){const ro=new ResizeObserver(hudStack);ro.observe($("tl"));for(const e of $("tl").children)ro.observe(e)}addEventListener("resize",hudStack);
+if(window.ResizeObserver){const ro=new ResizeObserver(hudStack);ro.observe($("tl"));for(const e of $("tl").children)ro.observe(e);ro.observe($("evhud"));ro.observe($("chips"))}addEventListener("resize",hudStack);
 function layoutHUD(){const small=isTouch||W<700,short=isTouch&&H<=400;SPS=small?(short?104:128):220;MMS=small?(short?100:118):184;spD=fitCanvas(spc,SPS);mmD=fitCanvas(mm,MMS);
   document.documentElement.style.setProperty("--speedo-w",SPS+"px")}
 const RATIOS=[0,.2,.36,.52,.68,.84,1.05];
@@ -753,7 +802,9 @@ function mapToWorld(sx,sy){return{x:(sx-MV.ox)/MV.s+MV.cx,z:(sy-MV.oy)/MV.s+MV.c
 function mapZoomAt(f,sx,sy){const before=mapToWorld(sx,sy);MV.z=clamp(MV.z*f,1,10);const b=mapBase();MV.s=b.s0*MV.z;const after=mapToWorld(sx,sy);MV.cx+=before.x-after.x;MV.cz+=before.z-after.z;clampMap()}
 // as far out as the boat can go, not just the island: ME on a boat in the outer water centred the map over a kilometre
 // short of it, off screen (Codex's audit)
-function clampMap(){const lim=Math.max(MAPX*.95,typeof BOAT_V!=="undefined"?BOAT_V.edge:0);MV.cx=clamp(MV.cx,-lim,lim);MV.cz=clamp(MV.cz,-lim,lim)}
+function clampMap(){const lim=Math.max(MAPX*.95,typeof BOAT_V!=="undefined"?BOAT_V.edge:0);MV.cx=clamp(MV.cx,-lim,lim);MV.cz=clamp(MV.cz,-lim,lim);
+  // a zoom or a recentre moves the popup with its marker at once, not a frame later (bug hunt B21)
+  mapLayout();mapPopFollow()}
 function mapMarkers(){
   const hm=gW(0,-8);
   /** @type {any[]} */
@@ -787,6 +838,7 @@ function drawMap(){
   // scale bar
   const m=MV.z<2?500:MV.z<5?200:100,px=m*s,x0=16;c.fillStyle="rgba(13,26,34,.8)";c.fillRect(x0,b.h-40,px+20,24);
   c.fillStyle="#fff";c.fillRect(x0+10,b.h-24,px,2);c.font="700 11px Barlow,Arial";c.textAlign="center";c.fillText(m+" m",x0+10+px/2,b.h-31);
+  mapPopFollow();
 }
 function openMapPopup(sx,sy){
   const w=mapToWorld(sx,sy),pop=$("mapPop");
@@ -801,10 +853,34 @@ function openMapPopup(sx,sy){
   if(job){const n=document.createElement("span");n.className="note";n.textContent="The GPS is following your contract.";pop.append(n)}
   else{const g=document.createElement("button");g.className="mbtn pri";g.textContent="SET GPS";g.onclick=()=>{setGPS(best.x,best.z,best.name);pop.classList.add("hide")};pop.append(g)}
   if(best.act&&!ev&&!testDrive&&!job&&!WANTED.lvl){const t=document.createElement("button");t.className="mbtn";t.textContent="TRAVEL THERE";t.onclick=()=>{pop.classList.add("hide");fastTravel(best)};pop.append(t)}
-  pop.style.left=Math.max(8,Math.min(innerWidth-236,sx+12))+"px";pop.style.top=Math.max(8,Math.min(innerHeight-170,sy+12))+"px";pop.classList.remove("hide");
+  mapPopShow(sx,sy);
+}
+// The popup stays with the place it's about (bug hunt B21): it moves with its marker when the map zooms, recentres
+// or the window changes size, and goes once the marker is off the screen. And it sits clear of the zoom rail and the
+// map's other controls, which it used to cover (B16): of the four corners round the marker, the first that is clear,
+// else the one that covers least
+let mapPopAt=null,mapPopXY=null;
+function mapPopShow(sx,sy){const w=mapToWorld(sx,sy);mapPopAt={x:w.x,z:w.z};mapPopXY=null;$("mapPop").classList.remove("hide");mapPopPlace(sx,sy)}
+function mapPopPlace(sx,sy){
+  const pop=$("mapPop"),pw=pop.offsetWidth||236,ph=pop.offsetHeight||170,W=innerWidth,H=innerHeight;
+  const rs=["mapZoom","mapClose","mapKey","mapSide"].map(id=>document.getElementById(id)).filter(e=>e&&e.offsetParent&&!e.classList.contains("hide")).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);
+  const fit=(x,y)=>/** @type {[number,number]} */([Math.max(8,Math.min(W-pw-8,x)),Math.max(8,Math.min(H-ph-8,y))]);
+  const cover=([x,y])=>rs.reduce((a,r)=>a+Math.max(0,Math.min(x+pw,r.right)-Math.max(x,r.left))*Math.max(0,Math.min(y+ph,r.bottom)-Math.max(y,r.top)),0);
+  let best=null,bc=Infinity;
+  for(const c of [fit(sx+12,sy+12),fit(sx-12-pw,sy+12),fit(sx+12,sy-12-ph),fit(sx-12-pw,sy-12-ph)]){const v=cover(c);if(v<bc){bc=v;best=c}if(!v)break}
+  // nowhere clear round the marker (a narrow phone): the free strip beside the zoom rail
+  if(bc>0){const z=document.getElementById("mapZoom")?.getBoundingClientRect();if(z&&z.width){const c=fit(z.left-pw-10,sy-ph/2);const v=cover(c);if(v<bc){bc=v;best=c}}}
+  pop.style.left=best[0]+"px";pop.style.top=best[1]+"px";mapPopXY=[sx,sy];
+}
+// called each map frame, after the layout is worked out
+function mapPopFollow(){
+  const pop=$("mapPop");if(!mapPopAt||pop.classList.contains("hide"))return;
+  const sx=MV.ox+(mapPopAt.x-MV.cx)*MV.s,sy=MV.oy+(mapPopAt.z-MV.cz)*MV.s;
+  if(sx<0||sy<0||sx>innerWidth||sy>innerHeight){pop.classList.add("hide");return}
+  if(!mapPopXY||Math.abs(sx-mapPopXY[0])>.5||Math.abs(sy-mapPopXY[1])>.5)mapPopPlace(sx,sy);
 }
 function mapPopNote(sx,sy,text){const pop=$("mapPop");pop.innerHTML="";const n=document.createElement("span");n.className="note";n.textContent=text;pop.append(n);
-  pop.style.left=Math.max(8,Math.min(innerWidth-236,sx+12))+"px";pop.style.top=Math.max(8,Math.min(innerHeight-170,sy+12))+"px";pop.classList.remove("hide")}
+  mapPopShow(sx,sy)}
 const mptr=new Map();let mDrag=null,mPinch=null;
 // a pinch belongs to two particular fingers (the first two down). Its starting spread and zoom are only ever
 // compared with those same two fingers: when one of them lifts and two or more are still down, the pinch starts

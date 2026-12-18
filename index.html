@@ -288,6 +288,8 @@ body.touch #howto dl div.tc{display:grid}
 #count{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-family:var(--f-num);font-size:120px;font-weight:800;text-shadow:0 6px 30px rgba(0,0,0,.6)}
 /* (on the page itself, not in the HUD: hidden with it on the garage screen, the dealership and the menus, the messages
    given there were never seen; Gemini's audit) */
+body:has(#pause:not(.hide)) #toasts{visibility:hidden}
+#toasts.hold{visibility:hidden}   /* a phone on its side, during an event's countdown */   /* over the pause menu they covered its buttons (bug hunt B24) */
 #toasts{position:fixed;z-index:85;pointer-events:none;top:calc(64px + var(--st) + var(--tsx,0px));right:calc(14px + var(--sr));display:flex;flex-direction:column;gap:6px;align-items:flex-end;width:min(300px,70vw)}
 @media (min-width:561px){body.walking:has(#hud>#prompt:not(.hide)) #toasts{top:calc(122px + var(--st) + var(--tsx,0px))}}
 .toast{background:var(--panel2);border-left:3px solid #fff;padding:8px 14px;font-size:12px;transition:opacity .35s,transform .35s;max-width:100%}
@@ -511,13 +513,13 @@ body.touch #speedo{bottom:auto;top:calc(60px + var(--st))}
 body.touch #assistCue{bottom:auto;right:calc(22px + var(--sr) + var(--speedo-w));top:calc(38px + var(--st) + var(--speedo-w));font-size:11px;padding:3px 8px}
 body.touch #toasts{top:calc(196px + var(--st))}
 /* short landscape phones: the touch pads fill the lower right, so toasts sit in the clear band under the top bar */
-@media (max-height:520px){body.touch #toasts{top:calc(130px + var(--st));right:auto;left:50%;transform:translateX(-50%);align-items:center;width:min(300px,40vw)}}
+@media (max-height:520px){body.touch #toasts{top:calc(130px + var(--st) + var(--tsx,0px));right:auto;left:50%;transform:translateX(-50%);align-items:center;width:min(300px,40vw)}}
 /* there's room for one message between the top bar and a prompt: while a prompt shows, only the newest message does
    (new messages go in first; Codex's review of #32 caught that the oldest was kept) */
 @media (max-height:520px) and (min-width:561px){body:has(#hud:not(.hide)>#prompt:not(.hide)) #toasts>.toast:not(:first-child){display:none}}
 /* with the HUD away (the garage, the dealership, the menus), down the left side: the garage's buttons fill the right */
 body:has(#hud.hide) #toasts{top:calc(38% + var(--st));right:auto;left:calc(14px + var(--sl));transform:none;align-items:flex-start;width:min(300px,calc(50% - 24px))}
-@media (max-width:560px){body:has(#hud.hide) #toasts{top:calc(21% + var(--st))}}   /* a phone: under the title, above the arrows */
+@media (max-width:560px){body:has(#hud.hide) #toasts{top:max(calc(21% + var(--st)),var(--gopt-b,0px))}}   /* a phone: under the title, above the arrows */
 @media (max-height:520px) and (min-width:561px){body:has(#hud.hide) #toasts{top:calc(100px + var(--st));left:50%;transform:translateX(-50%);align-items:center;width:min(300px,44vw)}}   /* a phone on its side: over the car, between the arrows */
 /* and on the shortest (360 px tall), the smaller minimap and its GPS line sit higher, clear of the steering buttons */
 @media (max-height:400px){body.touch #minWrap{top:calc(124px + var(--st) + var(--tlx,0px))}}
