@@ -16,7 +16,9 @@ let headLight=null,fillLight=null,curId=save.cur,testDrive=null;
 const LAMP_LIGHTS=[0,1].map(()=>{const l=new THREE.PointLight(0xffc68a,0,26,1.3);scene.add(l);return l});
 const curCar=()=>{const st=STREET.get(curId),id=st?st.base:curId;return STREET_EXTRA.get(id)||CARS.find(c=>c.id===id)||CARS[0]};
 function hideRepair(){repairConfirm=false;const r=document.getElementById("repair");if(r)r.classList.add("hide")}
-function setState(s){if(s!=="PAUSE")hideRepair();if(s!=="GARAGE"&&typeof gMoreSet==="function")gMoreSet(false);if(typeof partyOpen==="function"&&partyOpen()&&s!=="GARAGE"&&s!=="DRIVE"&&typeof partyPanelClose==="function")partyPanelClose();if(typeof partyLeft==="function"&&!(typeof partyHome==="function"&&partyHome(s)))partyLeft();if(s==="GARAGE"){gunSync();hintHome()}if(typeof HV!=="undefined"){if(s!=="GARAGE")hvClose();hvShow(s)}if(typeof guestSync==="function")guestSync(s);if(s!=="DRIVE"){workClose();talkClose();FOOT.stop=0}   // a conversation ends with any other screen, the pause menu and Photo Mode too (js/life.js), and so does stopping to get out
+// under Pause the driving HUD, its chips and pads are inert: Tab reached CAM and Enter changed the camera behind
+// the menu (bug hunt B09)
+function setState(s){for(const id of ["hud","chips","pads"]){const el=document.getElementById(id);if(el)el.inert=s==="PAUSE"}if(s!=="PAUSE")hideRepair();if(s!=="GARAGE"&&typeof gMoreSet==="function")gMoreSet(false);if(typeof partyOpen==="function"&&partyOpen()&&s!=="GARAGE"&&s!=="DRIVE"&&typeof partyPanelClose==="function")partyPanelClose();if(typeof partyLeft==="function"&&!(typeof partyHome==="function"&&partyHome(s)))partyLeft();if(s==="GARAGE"){gunSync();hintHome()}if(typeof HV!=="undefined"){if(s!=="GARAGE")hvClose();hvShow(s)}if(typeof guestSync==="function")guestSync(s);if(s!=="DRIVE"){workClose();talkClose();FOOT.stop=0}   // a conversation ends with any other screen, the pause menu and Photo Mode too (js/life.js), and so does stopping to get out
   if(s==="GARAGE"||s==="DEALER"||s==="LOAD")rideEnd("home");   // indoors, a friend with you goes on their way
   if(s!=="DRIVE"&&s!=="PAUSE"&&camera.near!==.25){camera.near=.25;camera.updateProjectionMatrix()}
   if(BOAT.on&&(s==="GARAGE"||s==="DEALER"||s==="EXIT"||s==="LOAD"))boatEnd();if(FOOT.on&&(s==="GARAGE"||s==="DEALER"||s==="EXIT"||s==="LOAD"))footEnd();state=s;if(typeof sleepSync==="function")sleepSync();carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){if(typeof GUN!=="undefined"&&GUN.ring){GUN.ring.visible=false;GUN.lock=null}promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
@@ -1255,7 +1257,8 @@ rearButton.addEventListener("pointerdown",e=>{
 });
 ["pointerup","pointercancel","lostpointercapture","blur"].forEach(type=>rearButton.addEventListener(type,()=>{pad.rear=false}));
 function rearButtonKey(e){
-  if(e.key!==" "&&e.key!=="Enter")return;
+  // Space goes on to the handbrake, as with any focused button while driving (bug hunt B14)
+  if(e.key!=="Enter")return;
   e.preventDefault();e.stopPropagation();pad.rear=e.type==="keydown";
 }
 rearButton.addEventListener("keydown",rearButtonKey);rearButton.addEventListener("keyup",rearButtonKey);

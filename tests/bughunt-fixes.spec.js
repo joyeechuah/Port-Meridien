@@ -69,3 +69,48 @@ test.describe("touch device with a mouse", () => {
     expect([right,left]).toEqual([false,true]);
   });
 });
+
+test("B07 · on foot in the house, the Garage prompt says it ends your contract", async ({ game }) => {
+  await game.open();await game.driveOut();
+  const t = await game.eval(() => {goGarage(true);goUpstairs();jobStart(JOBS[0]);return footTarget().t});
+  expect(t).toContain("ends your contract");
+});
+
+test("B09 · under Pause the driving HUD can't be reached with Tab", async ({ game, page }) => {
+  await game.open();await game.driveOut();
+  await page.keyboard.press("p");await game.waitState("PAUSE");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
+  const r = await game.eval(() => [document.activeElement?.closest("#hud,#chips,#pads") ? document.activeElement.id : null, $("chips").inert]);
+  expect(r).toEqual([null, true]);
+  await page.keyboard.press("p");
+  expect(await game.eval(() => $("chips").inert)).toBe(false);
+});
+
+test("B14 · Space on a focused Rear button is still the handbrake", async ({ game, page }) => {
+  await game.open();await game.driveOut();
+  await game.eval(() => $("chRear").focus());
+  await page.keyboard.down("Space");
+  const r = await game.eval(() => [keys[" "], !!pad.rear]);await page.keyboard.up("Space");
+  expect(r).toEqual([true, false]);
+});
+
+test("B25 · no FIRE pad while sitting on a bench with the pistol", async ({ game }) => {
+  await game.open();await game.driveOut();
+  const r = await game.eval(() => {goGarage(true);save.armed = true;goUpstairs();const b = QUAY.benches[0];FOOT.y = footGround(b.x,b.z);sitDown(b);
+    GUN.hudT = 0;driveUpdate(.05);return [SIT.on, $("bF").classList.contains("hide")]});
+  expect(r).toEqual([true, true]);
+});
+
+test.describe("phone held upright", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  test("B11 · the passport opened from the map scrolls with the controller stick", async ({ game }) => {
+    await game.open();await game.driveOut();
+    const r = await game.eval(() => {
+      const gamepad = (y) => {const pad = {connected:true,index:0,axes:[0,y,0,0],buttons:Array.from({length:17},() => ({value:0,pressed:false}))};navigator.getGamepads = () => [pad];pollPad()};
+      const f = () => {passportOpen();const l = $("pzList");l.scrollTop = 0;for (let i = 0; i < 10; i++) gamepad(1);const a = [l.scrollHeight > l.clientHeight, l.scrollTop];passportClose();return a};
+      pauseOn();const p = f();pauseOff();openMap();const m = f();closeMap();return [p, m];
+    });
+    expect(r[0][0] && r[1][0]).toBe(true);
+    expect(r[1][1]).toBeGreaterThan(0);
+  });
+});
