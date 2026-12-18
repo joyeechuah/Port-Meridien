@@ -175,9 +175,24 @@ function rivalModel(cd,key){
 // the exact times, matching the Gold shown could earn Silver; Codex's audit)
 const hund=v=>Math.round(v*100);
 const medalOf=(t,G)=>hund(t)<=hund(G.gold)?0:hund(t)<=hund(G.silver)?1:hund(t)<=hund(G.bronze)?2:3;
-// the record's own ghost only: a cloud restore brought a 70 s best and the device kept its 90 s run, which it raced
-// (Codex's audit). The recording stays on the device, unused, until a record of its own time
-function ghostFor(E){const g=save.ghost&&save.ghost[E.id],r=save.rec[E.id];return g&&(!(r>0)||Math.abs(g.t-r)<.005)?g:null}
+// Time trial records and ghosts by car class: one ghost for every car was out of reach in a slower one (on Old Quay Dash
+// an A7's lap is 3.5 s quicker than an A1's), and the A4 Cup's Old Quay round, driven in an A4 car, raced the ghost of
+// a faster car (the owner never beat it). The overall best and its ghost stay at save.rec[id] and save.ghost[id], as
+// before; each class's best and ghost are save.rec["<id>@<class>"] and save.ghost["<id>@<class>"], the ghost only
+// where it isn't the overall one (a run that is the best overall and in its class is kept once)
+const clsOf=id=>carById(id).cls;
+const ttKey=(E,cls)=>E.id+"@"+cls;
+// a class's best time: its own record, or (a save from before classes) the overall record when its ghost is this class's
+function classBest(E,cls){const r=save.rec[ttKey(E,cls)];if(r>0)return r;const g=save.ghost&&save.ghost[E.id];
+  return g&&clsOf(g.c)===cls&&Math.abs(g.t-save.rec[E.id])<.005?save.rec[E.id]:undefined}
+// the ghost to race: the record run of the class you're driving, and only that record's own run (a cloud restore brought
+// a 70 s best and the device kept its 90 s run, which it raced; Codex's audit)
+// (the class's own ghost matches the class's best, and the overall ghost the overall best too)
+function ghostFor(E){
+  const cls=curCar().cls,k=ttKey(E,cls),same=(g,r)=>!(r>0)||Math.abs(g.t-r)<.005;
+  const a=save.ghost&&save.ghost[k],b=save.ghost&&save.ghost[E.id];
+  if(a&&clsOf(a.c)===cls&&same(a,save.rec[k]))return a;
+  return b&&clsOf(b.c)===cls&&same(b,save.rec[E.id])&&same(b,save.rec[k])?b:null}
 function startEvent(E,cup){
   // the grid holds from the first frame of the countdown (one physics step ran with the controls free; Codex's audit)
   locked=true;
@@ -382,13 +397,27 @@ function finishEvent(tx){
   }
   if(E.type==="race"){rew=Math.round(rew*skillFactor("driving"));wantEvent("race");skillAward("driving",30)}
   const cupRows=ev.cup?cupScore(ev.cup,E.type==="race"?pos-1:medal,E.type==="race"?ev.diff:null):null;
+  // a time trial's best in the class you drove, read before the overall best changes (a save from before classes counts
+  // the overall best as its ghost's class's)
+  const cls=E.type==="tt"?curCar().cls:null,cBest=cls?classBest(E,cls):undefined,isCRec=!!cls&&(!cBest||t<cBest);
   const best=save.rec[E.id];const isRec=!best||t<best;if(isRec)save.rec[E.id]=t;
-  // a record time trial run becomes the ghost (the last sample is the line itself)
-  if(isRec&&ev.rec&&ev.rec.length>=8&&ev.rec.length<12000){ev.rec.push(+P.x.toFixed(1),+P.z.toFixed(1),+P.h.toFixed(2),+E.route.len.toFixed(1));save.ghost[E.id]={c:curCar().id,t,d:ev.rec}   /* a taken car's ghost is kept as the model it borrows: its made-up id means nothing after a reload, and the ghost was dropped */}
-  // a record with no recording to keep (the recorder full, a run of five minutes or more) takes the old ghost away: it
-  // raced the slower record's line against the new best time (Codex's audit)
-  else if(isRec&&save.ghost&&save.ghost[E.id])delete save.ghost[E.id];
-  rows.unshift(["Your time",fmtT(t)]);rows.push(["Best",fmtT(save.rec[E.id])+(isRec?"  · new record":"")],["Reward",rew?"+"+fmtCr(rew)+" CR":"none"]);
+  if(isCRec){
+    const k=ttKey(E,cls),old=save.ghost[E.id];save.rec[k]=t;
+    // a new overall best in another class takes over save.ghost[id]: the run there stays its own class's ghost
+    if(isRec&&old&&clsOf(old.c)!==cls){const ko=ttKey(E,clsOf(old.c));if(!(save.rec[ko]<old.t)){save.ghost[ko]=old;save.rec[ko]=old.t}}
+    // the record run becomes the class's ghost, or the overall one (the last sample is the line itself)
+    // (a taken car's ghost is kept as the model it borrows: its made-up id means nothing after a reload, and the ghost was dropped)
+    const run=ev.rec&&ev.rec.length>=8&&ev.rec.length<12000?(ev.rec.push(+P.x.toFixed(1),+P.z.toFixed(1),+P.h.toFixed(2),+E.route.len.toFixed(1)),{c:curCar().id,t,d:ev.rec}):null;
+    // a record with no recording to keep (the recorder full, a run of five minutes or more) takes the old ghost away: it
+    // raced the slower record's line against the new best time (Codex's audit)
+    if(isRec){if(run)save.ghost[E.id]=run;else delete save.ghost[E.id];delete save.ghost[k]}
+    else if(run)save.ghost[k]=run;else delete save.ghost[k];
+  }
+  rows.unshift(["Your time",fmtT(t)]);
+  // a time trial shows the best in the class you drove, and the best in any car when that's another
+  if(cls){rows.push(["Best in "+cls,fmtT(save.rec[ttKey(E,cls)])+(isCRec?"  · new record":"")]);if(save.rec[E.id]<save.rec[ttKey(E,cls)])rows.push(["Best, any car",fmtT(save.rec[E.id])])}
+  else rows.push(["Best",fmtT(save.rec[E.id])+(isRec?"  · new record":"")]);
+  rows.push(["Reward",rew?"+"+fmtCr(rew)+" CR":"none"]);
   if(cupRows)rows.push(...cupRows.rows);
   // finishing is fun, wherever you came (js/life.js); quitting isn't
   needsRace();
@@ -418,7 +447,10 @@ function openIntro(E,cup){
   const rows=[["Distance",(E.route.len/1000).toFixed(1)+" km"]],G=cup&&E.type==="tt"?cupTimes(E,cup.cls):E;
   if(E.type==="tt")rows.push(["Gold / silver / bronze",fmtT(G.gold)+" / "+fmtT(G.silver)+" / "+fmtT(G.bronze)]);else rows.push(["Opponents",cup?"3 rivals in "+cup.cls+" cars":"3 rivals in cars near your class"]);
   if(cup)rows.push(["Cup points",E.type==="race"?"10 / 6 / 4 / 3 for 1st to 4th":"10 / 6 / 4 / 3 for gold to no medal"]);
-  rows.push(["Rewards",(E.type==="race"?raceRewards(E,save.diff):E.rewards).map(fmtCr).join(" / ")+" CR"],["Your best",save.rec[E.id]?fmtT(save.rec[E.id]):"--"]);
+  rows.push(["Rewards",(E.type==="race"?raceRewards(E,save.diff):E.rewards).map(fmtCr).join(" / ")+" CR"]);
+  // a time trial: your best in this car's class, which its ghost is, and in any car when that's another
+  if(E.type==="tt"){const c=curCar().cls,b=classBest(E,c);rows.push(["Your best in "+c,b?fmtT(b):"--"]);if(save.rec[E.id]&&!(b<=save.rec[E.id]))rows.push(["Your best, any car",fmtT(save.rec[E.id])])}
+  else rows.push(["Your best",save.rec[E.id]?fmtT(save.rec[E.id]):"--"]);
   if(damagePct()>0)rows.push(["Your car",damagePct()+"% damaged · less power. Repair it first from the pause menu"]);
   $("iType").textContent=(cup?cup.cls+" CUP · ROUND "+(cup.round+1)+" OF 3 · ":"")+(E.type==="tt"?"TIME TRIAL":"RACE");$("iName").textContent=E.name;
   $("iRows").innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
