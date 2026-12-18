@@ -91,3 +91,39 @@ for (const release of ["pointerup", "pointercancel", "lostpointercapture"]) {
     expect(result).toMatchObject({ pointers: 0, pinch: null, last: null });
   });
 }
+
+test("holding fire in pause requires a release before shooting on resume", async ({ game }) => {
+  await game.open({ save: { v: 3, armed: true } });
+  const result = await game.eval(() => {
+    const T = __T, pad = { index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad] });
+    const poll = (...held) => {
+      pad.buttons.forEach((b, i) => { b.pressed = held.includes(i); b.value = Number(b.pressed); });
+      T.pollPad();
+    };
+    document.getElementById("gUp").click();
+    T.driveUpdate(.05);
+    const before = T.GUN.ammo;
+    poll(9);
+    const paused = T.state;
+    poll(5);
+    poll(5, 9);
+    T.driveUpdate(.05);
+    poll(5);
+    T.driveUpdate(.05);
+    const resumed = T.state, held = T.GUN.ammo;
+    poll();
+    T.driveUpdate(.05);
+    poll(5);
+    T.driveUpdate(.05);
+    const fired = T.GUN.ammo;
+    poll();
+    return { before, paused, resumed, held, fired };
+  });
+  expect(result.paused).toBe("PAUSE");
+  expect(result.resumed).toBe("DRIVE");
+  expect(result.before).toBeGreaterThan(0);
+  expect(result.held).toBe(result.before);
+  expect(result.fired).toBe(result.before - 1);
+  expect(game.errors).toEqual([]);
+});
