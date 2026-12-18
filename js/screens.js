@@ -16,7 +16,9 @@ let headLight=null,fillLight=null,curId=save.cur,testDrive=null;
 const LAMP_LIGHTS=[0,1].map(()=>{const l=new THREE.PointLight(0xffc68a,0,26,1.3);scene.add(l);return l});
 const curCar=()=>{const st=STREET.get(curId),id=st?st.base:curId;return STREET_EXTRA.get(id)||CARS.find(c=>c.id===id)||CARS[0]};
 function hideRepair(){repairConfirm=false;const r=document.getElementById("repair");if(r)r.classList.add("hide")}
-function setState(s){if(s!=="PAUSE")hideRepair();if(s!=="GARAGE"&&typeof gMoreSet==="function")gMoreSet(false);if(typeof partyOpen==="function"&&partyOpen()&&s!=="GARAGE"&&s!=="DRIVE"&&typeof partyPanelClose==="function")partyPanelClose();if(typeof partyLeft==="function"&&!(typeof partyHome==="function"&&partyHome(s)))partyLeft();if(s==="GARAGE"){gunSync();hintHome()}if(typeof HV!=="undefined"){if(s!=="GARAGE")hvClose();hvShow(s)}if(typeof guestSync==="function")guestSync(s);if(s!=="DRIVE"){workClose();talkClose();FOOT.stop=0}   // a conversation ends with any other screen, the pause menu and Photo Mode too (js/life.js), and so does stopping to get out
+// under Pause the driving HUD, its chips and pads are inert: Tab reached CAM and Enter changed the camera behind
+// the menu (bug hunt B09)
+function setState(s){for(const id of ["hud","chips","pads"]){const el=document.getElementById(id);if(el)el.inert=s==="PAUSE"}if(s!=="PAUSE")hideRepair();if(s!=="GARAGE"&&typeof gMoreSet==="function")gMoreSet(false);if(typeof partyOpen==="function"&&partyOpen()&&s!=="GARAGE"&&s!=="DRIVE"&&typeof partyPanelClose==="function")partyPanelClose();if(typeof partyLeft==="function"&&!(typeof partyHome==="function"&&partyHome(s)))partyLeft();if(s==="GARAGE"){gunSync();hintHome()}if(typeof HV!=="undefined"){if(s!=="GARAGE")hvClose();hvShow(s)}if(typeof guestSync==="function")guestSync(s);if(s!=="DRIVE"){workClose();talkClose();FOOT.stop=0}   // a conversation ends with any other screen, the pause menu and Photo Mode too (js/life.js), and so does stopping to get out
   if(s==="GARAGE"||s==="DEALER"||s==="LOAD")rideEnd("home");   // indoors, a friend with you goes on their way
   if(s!=="DRIVE"&&s!=="PAUSE"&&camera.near!==.25){camera.near=.25;camera.updateProjectionMatrix()}
   if(BOAT.on&&(s==="GARAGE"||s==="DEALER"||s==="EXIT"||s==="LOAD"))boatEnd();if(FOOT.on&&(s==="GARAGE"||s==="DEALER"||s==="EXIT"||s==="LOAD"))footEnd();state=s;if(typeof sleepSync==="function")sleepSync();carIndoors(s==="GARAGE"||s==="DEALER"||s==="LOAD");$("c").style.cursor="default";if(s!=="DRIVE"){if(typeof GUN!=="undefined"&&GUN.ring){GUN.ring.visible=false;GUN.lock=null}promptAct=null;const p=document.getElementById("prompt");if(p)p.classList.add("hide")}}
@@ -759,7 +761,7 @@ function startTestDrive(id){
   getCar(id).paint(dPaint);
   attachCar(id,true);
   show("dealer",false);leaveDealerOnRoad();
-  setState("DRIVE");hudOn(true);show("tdPill",true);audioOn(true);snapCam();
+  setState("DRIVE");hudOn(true);$("tdT").textContent="1:30";show("tdPill",true);audioOn(true);snapCam();
   toast("TEST DRIVE",carById(id).md+" · 90 seconds, then it goes back to the dealer");
 }
 function finishTestDrive(backToDealer){
@@ -780,7 +782,7 @@ function endTestDrive(){
 let promptAct=null;
 function updatePrompt(){
   let best=null,bd=1e9;
-  if(!ev&&kphNow()<38){
+  if(!ev&&Math.hypot(P.vx||0,P.vz||0)*3.6<38){   // ground speed, so a sideways slide is not "slow" (bug hunt B12)
     const hm=gW(0,-8),c=[];
     // the dealer sits back from the street: 24 m reaches it from the road, where map travel drops you
     if(testDrive)c.push({x:DEALER_MARK.x,z:DEALER_MARK.z,r:24,t:"Return the test car",a:endTestDrive});
@@ -891,9 +893,14 @@ $("repairNow").onclick=()=>{
   show("damageHud",false);
   toast("VEHICLE REPAIRED","Roadside repair: -"+fmtCr(price)+" CR","gold");
 };
-function pauseOn(){if(state!=="DRIVE")return;setState("PAUSE");clearInput();audioOn(false);
+// the pause title and GO HOME label, again after a contract is started or abandoned from its submenu (an abandoned
+// contract stayed in the title; Codex's bug hunt B20)
+function pauseLabels(){
   $("pTitle").textContent=ev?ev.E.name:testDrive?"Test drive · "+carById(testDrive.id).md:job?"Contract · "+job.def.title:"Free ride";
   $("pHome").textContent=job?"GO HOME · ENDS CONTRACT":"GO HOME · REPAIR FREE";
+}
+function pauseOn(){if(state!=="DRIVE")return;setState("PAUSE");clearInput();audioOn(false);
+  pauseLabels();
   $("pRepair").textContent="VEHICLE CONDITION · "+damagePct()+"%";$("pNeeds").textContent=needsLabel();
   show("pQuit",!!(ev||testDrive));$("pQuit").textContent=testDrive?"END TEST DRIVE":ev&&ev.fin?"SEE RESULT":"QUIT EVENT";show("pHome",!testDrive);
   syncPause();$("pFb").classList.toggle("wide",[...document.querySelectorAll("#pause .mbtn")].filter(b=>b.id!=="pRes"&&!b.classList.contains("hide")).length%2===1);$("pause").inert=false;show("pause",true);hint("you")}
@@ -924,7 +931,7 @@ function skillsOpen(){
   const rows=$("skRows");rows.replaceChildren();
   for(const k of Object.keys(SKILL_RATE)){
     const level=skillLevel(k),lo=skillThreshold(level),next=skillThreshold(Math.min(10,level+1)),xp=save.skills[k],
-      [how,gives,sign]=SKILL_TEXT[k],name=k[0].toUpperCase()+k.slice(1),pct=level===10?100:Math.round((xp-lo)/(next-lo)*100);
+      [how,gives,sign]=SKILL_TEXT[k],name=k[0].toUpperCase()+k.slice(1),pct=level===10?100:Math.min(99,Math.floor((xp-lo)/(next-lo)*100));
     const row=document.createElement("div"),label=document.createElement("span"),bar=document.createElement("div"),
       fill=document.createElement("i"),num=document.createElement("b"),note=document.createElement("small");
     row.className="skr";label.className="ndl";label.textContent=name;
@@ -1250,7 +1257,8 @@ rearButton.addEventListener("pointerdown",e=>{
 });
 ["pointerup","pointercancel","lostpointercapture","blur"].forEach(type=>rearButton.addEventListener(type,()=>{pad.rear=false}));
 function rearButtonKey(e){
-  if(e.key!==" "&&e.key!=="Enter")return;
+  // Space goes on to the handbrake, as with any focused button while driving (bug hunt B14)
+  if(e.key!=="Enter")return;
   e.preventDefault();e.stopPropagation();pad.rear=e.type==="keydown";
 }
 rearButton.addEventListener("keydown",rearButtonKey);rearButton.addEventListener("keyup",rearButtonKey);
@@ -1330,7 +1338,7 @@ addEventListener("keydown",e=>{
   // key mid-race; Enter presses a Tab-focused button there). Anywhere else Space presses the focused button, as on
   // any page, and isn't recorded as a held handbrake
   if(k===" "&&state!=="DRIVE"&&document.activeElement&&document.activeElement.tagName==="BUTTON")return;
-  keys[k]=true;
+  keys[k]=true;if(e.code)keyOfCode[e.code]=k;
   if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)&&state!=="DEALER")e.preventDefault();
   // otherwise Enter is the game's own key: a button the mouse clicked earlier keeps focus, and without this
   // Enter would press it as well (CAM switching camera while starting a race, NEXT changing the garage pick)
@@ -1360,7 +1368,11 @@ addEventListener("keydown",e=>{
   else if(state==="INTRO"){if(k==="enter")$("iGo").onclick();else if(k==="escape")$("iNo").onclick();else if(k==="arrowleft"||k==="a")setDiff(save.diff-1);else if(k==="arrowright"||k==="d")setDiff(save.diff+1)}
   else if(state==="RESULT"){if(k==="enter"||k==="escape")$("rOk").onclick()}
 });
-addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+// a key is released under whatever name it was pressed with: Shift+= pressed "+", and releasing Shift before = sent
+// keyup "=", so "+" stayed held and Photo Mode kept zooming (bug hunt B10)
+/** @type {Record<string,string>} */
+const keyOfCode={};
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;if(e.code&&keyOfCode[e.code]){keys[keyOfCode[e.code]]=false;delete keyOfCode[e.code]}});
 // the pedals, and the two steering pads, each work as one strip: a thumb can roll from BRAKE onto GAS (or from left
 // to right) without lifting, and with two fingers down the one that landed or moved there last counts. Before, a
 // press stayed with the button it started on, and BRAKE held by one finger beat GAS pressed by another, so pulling
@@ -1372,7 +1384,8 @@ for(const grp of [[["bL","L"],["bR","R"]],[["bG","G"],["bB","B"]],[["bH","H"]],[
   const keyAt=(x,y)=>{let best=null,bd=1e9;for(const o of els){const r=o.el.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));if(d<bd){bd=d;best=o.k}}return best};
   const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}};
   for(const o of els){
-    o.el.addEventListener("pointerdown",e=>{e.preventDefault();try{o.el.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k:o.k,order:++order});sync()});
+    o.el.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType!=="touch"&&e.button!==0)return;   // a right or middle click pressed GAS (bug hunt B17)
+      try{o.el.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k:o.k,order:++order});sync()});
     o.el.addEventListener("pointermove",e=>{const v=own.get(e.pointerId);if(!v||els.length<2)return;const k=keyAt(e.clientX,e.clientY);if(k!==v.k){v.k=k;v.order=++order;sync()}});
     const off=e=>{if(own.delete(e.pointerId))sync()};
     ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>o.el.addEventListener(ev,off));

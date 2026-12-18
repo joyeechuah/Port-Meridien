@@ -1127,7 +1127,8 @@ function pollPad(){
   // in the pause menu, B or Start closes a screen opened from it (passport, contracts) before the menu itself
   else if(state==="PAUSE"){if(hit(9)||hit(1)){const sub=PAUSE_SUBS.find(([id])=>!$(id).classList.contains("hide"));if(sub)sub[1]();else pauseOff()}else{padMenu(hit);const now=performance.now(),pdt=GP.t?clamp((now-GP.t)/1000,0,.1):1/60;GP.t=now;padScroll(g,pdt)}}
   else if(state==="LOAD"){if(hit(0)&&!$("lstart").classList.contains("hide"))$("lstart").click()}
-  else if(state==="MAP"){if(hit(8)||hit(1)){if(!$("passport").classList.contains("hide"))passportClose();else closeMap()}}
+  // the passport opened from the map scrolls with the stick too, as from Pause (bug hunt B11)
+  else if(state==="MAP"){if(hit(8)||hit(1)){if(!$("passport").classList.contains("hide"))passportClose();else closeMap()}else if(!$("passport").classList.contains("hide")){const now=performance.now(),pdt=GP.t?clamp((now-GP.t)/1000,0,.1):1/60;GP.t=now;padScroll(g,pdt)}}
   // B closes the picture just taken first, as Escape does; from Photo Mode itself it goes back
   else if(state==="PHOTO"){if(hit(1)){if(!$("phShot").classList.contains("hide"))photoShotClose();else photoExit()}}
   // A press that opened another screen belongs only to the screen it started on.

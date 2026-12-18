@@ -800,7 +800,7 @@ function footTarget(){
     if(WANTED.lvl&&best!==before)best={t:"Lose the police first",a:wantedBlock};
   }
   // in the house, with nothing else in reach: the garage screen (your cars, your home, rest)
-  if(!best&&houseIn(FOOT.x,FOOT.z))best=WANTED.lvl?{t:"Lose the police first",a:wantedBlock}:{t:"Garage · your cars and your home",a:()=>goGarage(false)};
+  if(!best&&houseIn(FOOT.x,FOOT.z))best=WANTED.lvl?{t:"Lose the police first",a:wantedBlock}:{t:"Garage · your cars and your home"+(job?" · ends your contract":""),a:()=>goGarage(false)};   // bug hunt B07
   return best;
 }
 // why you can't get out just now, or null if you can
@@ -861,7 +861,8 @@ function footEnd(){
 const DRIVE_KEYS=$("keys").innerHTML+" &nbsp; <kbd>F</kbd> get out";
 const FOOT_KEYS="<kbd>W</kbd><kbd>S</kbd> walk / back &nbsp; <kbd>A</kbd><kbd>D</kbd> turn &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>E</kbd> interact";
 let keysShown="";
-const gunReady=()=>save.armed&&state==="DRIVE"&&!BOAT.on&&(FOOT.on||(!ev&&!testDrive));
+// not while sitting on a bench (js/life.js), which holds the pistol: FIRE was offered there (bug hunt B25)
+const gunReady=()=>save.armed&&state==="DRIVE"&&!BOAT.on&&(FOOT.on||(!ev&&!testDrive))&&!(FOOT.on&&typeof SIT!=="undefined"&&SIT.on);
 function keyHints(foot){const h=(foot?FOOT_KEYS:DRIVE_KEYS)+(gunReady()?" &nbsp; <kbd>G</kbd> fire":"");if(h!==keysShown){keysShown=h;$("keys").innerHTML=h}}
 function footHud(on){
   keyHints(on);

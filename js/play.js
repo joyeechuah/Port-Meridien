@@ -447,7 +447,8 @@ function openIntro(E,cup){
   const rows=[["Distance",(E.route.len/1000).toFixed(1)+" km"]],G=cup&&E.type==="tt"?cupTimes(E,cup.cls):E;
   if(E.type==="tt")rows.push(["Gold / silver / bronze",fmtT(G.gold)+" / "+fmtT(G.silver)+" / "+fmtT(G.bronze)]);else rows.push(["Opponents",cup?"3 rivals in "+cup.cls+" cars":"3 rivals in cars near your class"]);
   if(cup)rows.push(["Cup points",E.type==="race"?"10 / 6 / 4 / 3 for 1st to 4th":"10 / 6 / 4 / 3 for gold to no medal"]);
-  rows.push(["Rewards",(E.type==="race"?raceRewards(E,save.diff):E.rewards).map(fmtCr).join(" / ")+" CR"]);
+  // a race pays the Driving skill bonus too, so the preview shows it (it read 10% low at level 5; bug hunt B19)
+  rows.push(["Rewards",(E.type==="race"?raceRewards(E,save.diff).map(v=>Math.round(v*skillFactor("driving"))):E.rewards).map(fmtCr).join(" / ")+" CR"]);
   // a time trial: your best in this car's class, which its ghost is, and in any car when that's another
   if(E.type==="tt"){const c=curCar().cls,b=classBest(E,c);rows.push(["Your best in "+c,b?fmtT(b):"--"]);if(save.rec[E.id]&&!(b<=save.rec[E.id]))rows.push(["Your best, any car",fmtT(save.rec[E.id])])}
   else rows.push(["Your best",save.rec[E.id]?fmtT(save.rec[E.id]):"--"]);
@@ -494,7 +495,7 @@ function updateRadars(dt){
   for(const r of RADARS){
     const dx=P.x-r.x,dz=P.z-r.z,al=dx*r.dx+dz*r.dz,side=Math.abs(dx*-r.dz+dz*r.dx);
     if(r.prev!==null&&al*r.prev<0&&side<r.half&&Math.abs(al)<15){
-      const kph=Math.round(kphNow()),best=save.radar[r.id]||0;
+      const kph=Math.round(Math.hypot(P.vx||0,P.vz||0)*3.6),best=save.radar[r.id]||0;   // ground speed: a sideways slide read 0 (bug hunt B12)
       if(testDrive)toast("SPEED RADAR · "+kph+" KM/H","Test drive · records count in your own cars");
       else if(kph>best){save.radar[r.id]=kph;const cr=Math.round(kph*(best?12:18));earn(cr);toast("SPEED RADAR · "+kph+" KM/H",(best?"New record, was "+best:"First record")+" · +"+fmtCr(cr)+" CR","gold")}
       else toast("SPEED RADAR · "+kph+" KM/H","Record "+best+" km/h");

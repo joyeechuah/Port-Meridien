@@ -379,7 +379,7 @@ function renderJobs(){
   }
 }
 function jobsOpen(){if(state!=="PAUSE")return;renderJobs();$("pause").inert=true;show("jobs",true);try{$("jbClose").focus({preventScroll:true})}catch(e){}}
-function jobsClose(){show("jobs",false);$("pause").inert=false;try{$("pJobs").focus({preventScroll:true})}catch(e){}}
+function jobsClose(){show("jobs",false);$("pause").inert=false;if(typeof pauseLabels==="function")pauseLabels();try{$("pJobs").focus({preventScroll:true})}catch(e){}}
 $("pJobs").onclick=jobsOpen;$("jbClose").onclick=jobsClose;
 /* ================================================================ CLASS CHAMPIONSHIPS
    Seven cups, A1 to A7, in the style of Test Drive Unlimited 2. Each is three of the island's events, entered in a car
