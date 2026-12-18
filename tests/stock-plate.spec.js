@@ -12,3 +12,20 @@ test("an old save's stock plate becomes Port Meridien's, and a typed plate stays
   expect(r.mini).toBe("JO 1");
   expect(game.errors).toEqual([]);
 });
+
+test("a paid plate matching the former stock text survives repeated reloads", async ({ game }) => {
+  await game.open();
+  const car = () => game.eval(() => [__T.modsOf("golf").plate, __T.save.cr]);
+  await game.eval(() => {
+    document.getElementById("gCust").click();
+    document.getElementById("cuPlate").value = "WID 2026";
+    document.getElementById("cuApply").click();
+  });
+  expect(await car()).toEqual(["WID 2026", 119500]);
+  await game.reload();
+  expect(await car()).toEqual(["WID 2026", 119500]);
+  await game.eval(() => __T.persist());
+  await game.reload();
+  expect(await car()).toEqual(["WID 2026", 119500]);
+  expect(game.errors).toEqual([]);
+});

@@ -419,7 +419,9 @@ function custChange(){custRender();rebuildCar(cuId,cuDraft)}
 function cuPlateCommit(){const i=$("cuPlate");if(!i||!cuDraft)return false;const v=i.value.toUpperCase().replace(/[^A-Z0-9 ]/g,"").slice(0,8),p=v.trim()?v:MOD_STOCK.plate;
   if(p===cuDraft.plate)return false;cuDraft.plate=p;return true}
 // only what differs from stock is kept (a livery's colour and number only with the livery)
-function modsCompact(d){const o={};for(const k in MOD_STOCK)if(d[k]!==MOD_STOCK[k])o[k]=d[k];if(!(d.liv>0)){delete o.livC;delete o.num}else if(d.liv!==3)delete o.num;return o}
+function modsCompact(d){const o={};for(const k in MOD_STOCK)if(d[k]!==MOD_STOCK[k])o[k]=d[k];
+  if(o.plate===LEGACY_PLATE)o.customPlate=true;
+  if(!(d.liv>0)){delete o.livC;delete o.num}else if(d.liv!==3)delete o.num;return o}
 function custClose(apply){
   if(!cuOpen())return;const id=cuId;
   if(apply){if(cuPlateCommit())custRender();const cost=modCost(cuBase,cuDraft);if(cost>save.cr)return;
