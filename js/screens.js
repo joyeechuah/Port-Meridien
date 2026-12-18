@@ -438,7 +438,8 @@ function goGarage(fromFade){
   if(WANTED.lvl){wantedBlock();return false}
   workCancel();
   const doIt=()=>{
-    const repaired=(testDrive?testDrive.damage:P.damage)>0;
+    // the car you're in, a test drive, or any owned car you left damaged at the Auto Gallery (CAR_DMG)
+    const repaired=(testDrive?testDrive.damage:P.damage)>0||[...CAR_DMG.values()].some(d=>d>0);
     endEvent();if(testDrive)finishTestDrive(false);streetReset();if(repaired){wantEvent("repair");skillAward("handiness",15)}
     P.damage=P.damageT=0;repairWarnLevel=0;if(pc)showDamageSmoke(pc,0);CAR_DMG.clear();
     // going home ends a contract; the garage hides the HUD, so the message waits for the next drive

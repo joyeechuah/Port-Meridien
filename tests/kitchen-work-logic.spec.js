@@ -7,12 +7,13 @@ function part(s, start, end) {
   return s.slice(a,b);
 }
 function kitchen(stored) {
-  const nodes = new Map(), payments=[];
+  const nodes = new Map(), payments=[], disk={work:stored?{...stored}:null};
   const g = { needsMood:()=>"Okay", wantEvent:()=>false, hint:()=>false, wantsTidy:()=>false, window:{}, document:{hidden:false}, state:"DRIVE", save:{cr:0}, QUAY:{kitchen:{x:0,z:0}},
     FOOT:{on:true,x:0,z:0}, BOAT:{on:false}, FOOT_V:{reach:3.4}, WANTED:{lvl:0}, HEALTH:{hp:100},
-    ev:null, job:null, testDrive:null, TALK:{}, SIT:{}, STARTERS:[], show(){},toast(){},clearInput(){},persist(){},
+    ev:null, job:null, testDrive:null, TALK:{}, SIT:{}, STARTERS:[], show(){},toast(){},clearInput(){},
+    persist(){disk.work={...g.save.work};}, disk,
     $: id=>{if(!nodes.has(id))nodes.set(id,{focus(){}});return nodes.get(id);},
-    earn: amount=>{g.save.cr+=amount;payments.push({...g.save.work});}, payments, stored };
+    earn: amount=>{g.save.cr+=amount;g.persist();payments.push({...g.save.work});}, payments, stored };
   const core=read("core"),screens=read("screens");
   Object.assign(g,{P:{x:0,z:0},pc:null,autoHold:false,promptAct:null,GUN:{m:{visible:true}},
     OFFICER:{on:false},COP_V:{fine:200},fadeThen(){},closeMap(){},updateMoney(){},
@@ -60,6 +61,18 @@ test("free ride only and a closed panel cannot take input",()=>{
   const g=kitchen();begin(g);g.workClose();expect(g.workServe(0)).toBe(false);
   g.workOpen();expect(g.workServe(0)).toBe(true);
 });
+test("a finished shift's cooldown is written as it ticks so a reload keeps the wait already served",()=>{
+  const g=kitchen();begin(g);
+  for(let i=0;i<3;i++){g.workServe(i);if(i<2)for(let f=0;f<600;f++)g.workTick(1/60)}
+  expect(g.disk.work).toEqual({v:1,completed:1,cool:120});
+  for(let f=0;f<60;f++)g.workTick(1);   // 60 s of active drive time
+  expect(g.WORK.cool).toBe(60);expect(g.disk.work.cool).toBe(60);
+  for(let f=0;f<60;f++)g.workTick(1);
+  expect(g.WORK.cool).toBe(0);expect(g.disk.work.cool).toBe(0);
+  const reload=kitchen(g.disk.work);reload.workOpen();
+  expect(reload.WORK.cool).toBe(0);expect(reload.workStart()).toBe(true);
+});
+
 test("work migration, completed shifts fingerprint and monotonic cooldown",()=>{
   const g=kitchen();
   for(const bad of [null,[],{v:2,completed:6},{v:1,completed:"5",cool:Infinity}])

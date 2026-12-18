@@ -720,6 +720,8 @@ function rideWhy(who,p){
 function talkRide(){
   const p=TALK.p,who=TALK.person;if(!p||TALK.busy>0||TALK.end>0)return false;
   const why=rideWhy(who,p);if(why){talkShow(who.name+" shakes their head. “"+why+"”");emote(p,"meh");TALK.busy=.7;return false}
+  // following you replaces a pending home invite for the same person (two copies of them; Codex's bug hunt)
+  if(GUEST.who===who&&!GUEST.done){GUEST.who=null;guestDrop();show("gGuest",false)}
   const r=rel(who.id);relSet(who.id,r.f+3,r.n);
   if(!TALK.social&&!(NS.social[who.id]>NS.t)){TALK.social=true;NS.social[who.id]=NS.t+30;needsAdd("social",8)}
   Object.assign(RIDE,{p,who,st:"follow",t:0,stuck:0,gain:0,soc:0,fr:0,chat:RIDE_V.chat[0],fastAt:-99,hitAt:-99,dmg:P.damage||0,dest:null,cops:false,car:null});
@@ -867,6 +869,8 @@ const GUEST_LINES={cheerful:"Love what you've done with the place!",grumpy:"It's
   chatty:"We talked for hours. Same again soon?",shy:"Thanks for having me.",busy:"Got to dash, but that was fun."};
 function talkInvite(){
   const who=TALK.person;if(!who||TALK.busy>0||TALK.end>0||rel(who.id).f<RIDE_AT||GUEST.who===who&&!GUEST.done)return false;
+  // waiting upstairs replaces following you: one friend, one place (Codex's bug hunt)
+  if(RIDE.who===who&&typeof rideEnd==="function")rideEnd("out");
   if(GUEST.who!==who)guestCancel();
   guestDrop();GUEST.who=who;GUEST.done=false;TALK.busy=.7;
   talkShow("“See you at your place, then!”");toast("INVITED",who.name+" will be at your home: go home to hang out","gold");return true;
@@ -904,6 +908,8 @@ function guestAbout(near){
   if(state==="GARAGE"||!GUEST.who||GUEST.done)return;
   // (no longer friends, no longer coming over; Gemini's audit)
   if(rel(GUEST.who.id).f<RIDE_AT){guestCancel();return}
+  // a friend already with you is the rider, not a second mesh at home
+  if(RIDE.who===GUEST.who){if(GUEST.m)GUEST.m.G.visible=false;return}
   if(!near){if(GUEST.m)GUEST.m.G.visible=false;return}
   if(!GUEST.m){const id=GUEST.who.id;GUEST.h=.94+rnd(id,38)*.12;GUEST.m=pedModel(id,GUEST.h,pedLook(id));GUEST.seat=guestSeat();guestPlace(GUEST.m,GUEST.h,GUEST.seat,[]);GUEST.shown=GUEST.m.G.visible}
   GUEST.m.G.visible=!!GUEST.shown;
