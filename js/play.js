@@ -550,7 +550,10 @@ function toast(t,sub,kind){
   box.prepend(d);while(box.children.length>4)box.lastChild.remove();toastFit();
   // the pause menu hides the messages (they covered its buttons; bug hunt B24): one that comes up while it's open
   // starts its time only once play resumes, so it isn't over before it's seen
-  const arm=()=>{if(!$("pause").classList.contains("hide")){setTimeout(arm,250);return}setTimeout(()=>d.classList.add("out"),2800);setTimeout(()=>d.remove(),3200)};arm();
+  // (likewise one held through an event's countdown on a phone held sideways: its time runs only while it can be seen)
+  let left=2800,last=performance.now();const tick=()=>{if(!d.isConnected)return;const now=performance.now();
+    if($("pause").classList.contains("hide")&&!box.classList.contains("hold"))left-=now-last;last=now;
+    if(left>0){setTimeout(tick,Math.min(200,left));return}d.classList.add("out");setTimeout(()=>d.remove(),400)};setTimeout(tick,200);
 }
 // On a phone held upright the messages sit in the column under the speedometer. They start below the free-ride score,
 // the race panel or the contract panel when one is showing, and only as many as fit above the car (and above the
@@ -559,7 +562,7 @@ function toast(t,sub,kind){
 // goes, when the left column changes height, and on each HUD tick while a message is up
 function toastFit(){
   const box=$("toasts"),r=document.documentElement,kids=[...box.children];
-  for(const c of kids)c.style.display="";
+  for(const c of kids)c.style.display="";box.classList.remove("hold");
   // (the column under the speedometer only while the HUD is up: on the garage screen and the menus they keep their place)
   if(!kids.length||$("hud").classList.contains("hide")){r.style.setProperty("--tsx","0px");
     // in the garage, past the first, a message that would reach the car arrows waits (they moved down on an upright
@@ -582,6 +585,9 @@ function toastFit(){
         .filter(b=>b.width&&b.right>col.left&&b.left<col.right).sort((p,q)=>p.top-q.top);
       const base=col.top-tsx;let below=base;for(const b of items)if(b.top<below+need&&b.bottom>below-1)below=Math.max(below,b.bottom+6);
       r.style.setProperty("--tsx",Math.ceil(below-base)+"px");
+      // an event's countdown fills the middle of the screen, and the strip under it is too thin for a message: they
+      // wait out the three seconds (their time doesn't run), and come up at GO
+      box.classList.toggle("hold",on($("count")));
     }
     // past the first, a message that would cover the countdown or a control (the driving pads on a phone held
     // sideways, the minimap, the speedometer) waits off screen rather than over it (bug hunt B24)
@@ -623,7 +629,7 @@ let spD=1,mmD=1;
 function evhudFit(){
   const e=$("evhud");if(!e)return;e.style.top="";if(e.classList.contains("hide"))return;
   const a=e.getBoundingClientRect();if(!a.width)return;
-  const obs=[...$("tl").querySelectorAll(":scope>*,.lvl"),$("chips")].filter(o=>o&&!o.classList.contains("hide")).map(o=>o.getBoundingClientRect()).filter(b=>b.width&&b.height);
+  const obs=[...$("tl").querySelectorAll(":scope>*,.lvl"),$("chips"),$("speedo"),$("mini")].filter(o=>o&&!o.classList.contains("hide")).map(o=>o.getBoundingClientRect()).filter(b=>b.width&&b.height);
   let top=a.top;
   for(let i=0;i<4;i++){let t=top;for(const b of obs)if(a.left<b.right&&b.left<a.right&&t<b.bottom&&b.top<t+a.height)t=Math.max(t,b.bottom+6);if(t===top)break;top=t}
   if(top!==a.top)e.style.top=Math.ceil(top)+"px";

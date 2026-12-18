@@ -288,7 +288,8 @@ body.touch #howto dl div.tc{display:grid}
 #count{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-family:var(--f-num);font-size:120px;font-weight:800;text-shadow:0 6px 30px rgba(0,0,0,.6)}
 /* (on the page itself, not in the HUD: hidden with it on the garage screen, the dealership and the menus, the messages
    given there were never seen; Gemini's audit) */
-body:has(#pause:not(.hide)) #toasts{visibility:hidden}   /* over the pause menu they covered its buttons (bug hunt B24) */
+body:has(#pause:not(.hide)) #toasts{visibility:hidden}
+#toasts.hold{visibility:hidden}   /* a phone on its side, during an event's countdown */   /* over the pause menu they covered its buttons (bug hunt B24) */
 #toasts{position:fixed;z-index:85;pointer-events:none;top:calc(64px + var(--st) + var(--tsx,0px));right:calc(14px + var(--sr));display:flex;flex-direction:column;gap:6px;align-items:flex-end;width:min(300px,70vw)}
 @media (min-width:561px){body.walking:has(#hud>#prompt:not(.hide)) #toasts{top:calc(122px + var(--st) + var(--tsx,0px))}}
 .toast{background:var(--panel2);border-left:3px solid #fff;padding:8px 14px;font-size:12px;transition:opacity .35s,transform .35s;max-width:100%}

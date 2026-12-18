@@ -345,7 +345,7 @@ test("B23 · garage night-time Rest and Sleep controls stay clear of MY GARAGE i
 
 test("B24 · toast notices stay clear of blocking menu buttons and trial countdowns", async ({ browser }, testInfo) => {
   const baseURL = testInfo.project.use.baseURL;
-  const issues = await eachView(browser, baseURL, VIEWS, async (game) => {
+  const issues = await eachView(browser, baseURL, VIEWS, async (game, page) => {
     await game.open();
     await game.eval(() => document.getElementById("gGun").click());
     await game.driveOut();
@@ -412,10 +412,11 @@ test("B24 · toast notices stay clear of blocking menu buttons and trial countdo
         return out;
       }
       const shown = [...document.querySelectorAll("#toasts>.toast")].filter(
-        (t) => getComputedStyle(t).display !== "none" && getComputedStyle(t.parentElement).display !== "none" && t.getClientRects().length > 0
+        (t) => getComputedStyle(t).display !== "none" && getComputedStyle(t.parentElement).display !== "none" && getComputedStyle(t.parentElement).visibility !== "hidden" && t.getClientRects().length > 0
       );
+      // (on a phone held sideways the notices wait out the countdown, which leaves no room for them; checked after GO below)
       if (!shown.length) {
-        out.push("trial: no toast visible during countdown");
+        if (!document.getElementById("toasts").classList.contains("hold")) out.push("trial: no toast visible or held during countdown");
         return out;
       }
       const checks = ["#count", "#evhud", "#tl .money", "#tl .lvl", "#tl .loc", "#gunHud", "#mini", "#speedo", "#chips", "#bL", "#bR", "#bH", "#bF", "#bG", "#bB"]
@@ -430,7 +431,32 @@ test("B24 · toast notices stay clear of blocking menu buttons and trial countdo
       return out;
     });
 
-    return [...pauseBad, ...trialBad];
+    // after GO the held notices come up, clear of the event panel and the pads
+    await game.eval(() => { for (let i = 0; i < 120 && __T.ev && __T.ev.phase === "count"; i++) __T.driveUpdate(0.05); });
+    // (GO stays up 600 ms on a real timer)
+    await page.waitForTimeout(900);
+    const goBad = await game.eval(() => {
+      const T = __T;
+      T.toastFit();
+      const ov = (a, b) => !!(a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1);
+      const box = (sel) => {
+        const e = document.querySelector(sel);
+        if (!e || e.classList.contains("hide") || e.classList.contains("off")) return null;
+        const r = e.getBoundingClientRect();
+        return r.width && r.height && getComputedStyle(e).display !== "none" ? r : null;
+      };
+      const shown = [...document.querySelectorAll("#toasts>.toast")].filter(
+        (t) => getComputedStyle(t).display !== "none" && getComputedStyle(t.parentElement).visibility !== "hidden" && t.getClientRects().length > 0
+      );
+      if (!shown.length) return ["after GO: no notice shown"];
+      const out = [];
+      for (const t of shown) for (const sel of ["#evhud", "#gunHud", "#mini", "#speedo", "#chips", "#bL", "#bR", "#bH", "#bF", "#bG", "#bB"]) {
+        if (ov(t.getBoundingClientRect(), box(sel))) out.push(`after GO: toast overlaps ${sel}`);
+      }
+      return out;
+    });
+
+    return [...pauseBad, ...trialBad, ...goBad];
   });
   expect(issues).toEqual([]);
 });
