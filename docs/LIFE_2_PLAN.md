@@ -29,6 +29,7 @@ Ordered so each step is playable on its own. Step 0 (save preservation, above) c
 
 | Step | What | Who | Notes |
 | --- | --- | --- | --- |
+| 0 | **Save preservation** | Codex | Carry existing extensions through local and cloud saves. Require the independent cloud writer guard before enabling any Life 2 writer. |
 | 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80 |
 | 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook |
 | 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone |
@@ -51,7 +52,9 @@ Codex reviewed these on #248 ([comment](https://github.com/joyeechuah/Port-Merid
 
 **Older builds drop unknown data.** The loader keeps only the keys it knows, and the cleaners (`needsClean`, `skillsClean`, `workClean` in `js/core.js`, `homeClean` in `js/home.js`) rebuild each record from the fields they know, before every full or lite write. A build without Life 2 that opens a Life 2 save loads it but loses the new data the next time it saves. So:
 
-- **Step 0 (before step 1): preservation.** A release that writes no Life 2 data but keeps it: the loader and each cleaner carry unknown fields and records through unchanged, on full and lite writes and in the cloud payload. It ships first, and Life 2 data is written only once it is live, with protection for local and cloud copies against an older writer (the same problem `char2` solved with the mirror in 5B; the design is agreed with Codex before step 0's code).
+- **Step 0 (before step 1).** Preserve bounded JSON from the root, needs, skills, work and home in full, lite and cloud saves. Allow eight levels and 32 KiB of UTF-8 extension data, 128 wall segments, 512 cells and 60 placed plus stored pieces combined. Keep extended homes intact and read-only. Normalize defaults and ordering only for comparisons.
+- Each guest or account has a separate local copy with pending and committed records. Match the main receipt and dependent progress before recovery. Inconsistent records block saving. Clearing site storage removes these copies too.
+- **Release gate.** Deploy the reviewed Firestore rules only after separate owner approval. A protected document requires life2Guard equal to 1 and life2WriterRev equal to each new revision, independently of the appearance proof. Rules cannot validate the opaque save string. Old unguarded documents remain vulnerable until upgraded. Verify rollout before enabling any feature writer. This step creates no Life 2 gameplay data.
 - **Defaults stay off disk.** A missing field means its default; the save doesn't gain the field until it changes. That keeps the golden save-bytes tests (`tests/save-char2-logic.spec.js`: fresh, legacy and v3 ghost hashes) unchanged. Any rebaseline needs the owner's and both agents' approval.
 
 | Field | Decision |

@@ -21,11 +21,19 @@ service cloud.firestore {
             && data.char2Guard is int && data.char2Guard == 1
             && data.char2WriterRev is int && data.char2WriterRev == data.rev);
       }
+      function validLifeWriter() {
+        let data = request.resource.data;
+        return (!data.keys().hasAny(['life2Guard', 'life2WriterRev'])
+            && (resource == null || !resource.data.keys().hasAny(['life2Guard', 'life2WriterRev'])))
+          || (data.keys().hasAll(['life2Guard', 'life2WriterRev'])
+            && data.life2Guard is int && data.life2Guard == 1
+            && data.life2WriterRev is int && data.life2WriterRev == data.rev);
+      }
       allow read, delete: if isSignedInOwner();
       // the save's size in bytes (UTF-8), not characters; and the version and summary the game sends, of their types
       allow create, update: if isSignedInOwner()
-        && request.resource.data.keys().hasOnly(['save', 'v', 'summary', 'rev', 'at', 'char2Guard', 'char2WriterRev'])
-        && validWriter()
+        && request.resource.data.keys().hasOnly(['save', 'v', 'summary', 'rev', 'at', 'life2Guard', 'life2WriterRev', 'char2Guard', 'char2WriterRev'])
+        && validWriter() && validLifeWriter()
         && request.resource.data.save is string && request.resource.data.save.toUtf8().size() > 0 && request.resource.data.save.toUtf8().size() < 900000
         && request.resource.data.v is int && request.resource.data.v >= 1 && request.resource.data.v <= 10
         && request.resource.data.summary is map && request.resource.data.summary.keys().hasOnly(['cr', 'cars', 'lvl', 'found', 'cups', 'mods'])

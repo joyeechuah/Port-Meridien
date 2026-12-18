@@ -307,3 +307,16 @@ test("the game transaction checks the observed timestamp even on delete and recr
     await app.delete();
   }
 });
+
+test("Life 2 requires a fresh writer proof independently of appearance", async () => {
+  const put = async (rev, proof) => (await writeDoc("saves/u1", validPayload(rev, proof), u1)).status;
+  const proof = rev => ({ life2Guard: 1, life2WriterRev: rev });
+  assert.equal(await put(1, { life2Guard: 1 }), 403);
+  assert.equal(await put(1, { life2WriterRev: 1 }), 403);
+  assert.equal(await put(1, proof(1)), 200);
+  assert.equal(await put(2, {}), 403);
+  assert.equal(await put(2, proof(1)), 403);
+  assert.equal(await put(2, { ...proof(2), char2Guard: 1, char2WriterRev: 2 }), 200);
+  assert.equal(await put(3, proof(3)), 403);
+  assert.equal(await put(3, { char2Guard: 1, char2WriterRev: 3 }), 403);
+});

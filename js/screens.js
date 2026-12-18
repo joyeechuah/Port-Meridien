@@ -1499,13 +1499,19 @@ function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charC
 function clClaims(sv){return clCanon([typeof giftClean==="function"?giftClean(sv.gift):sv.gift??null,typeof photoDayClean==="function"?photoDayClean(sv.photoDay):sv.photoDay??null])}
 // (the save's number, gen, is this device's own: neither progress nor sent to the account)
 // (the receipt of an appearance commit is this browser's own note, not progress: js/core.js commitChar2Appearance)
-const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="work"&&k!=="gen"&&k!=="char2Receipt"&&!CL_PREFS.includes(k))o[k]=sv[k];
+const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="work"&&k!=="gen"&&k!=="char2Receipt"&&k!=="lifeReceipt"&&!CL_PREFS.includes(k))o[k]=sv[k];
   delete o.postcards;if(sv.postcards?.length){const cards=postcardsClean(sv.postcards);if(cards.length)o.postcards=cards}
   delete o.traits;if(sv.traits){const t=traitsClean(sv.traits);if(t.ids.length||t.day>=0)o.traits=t}
   delete o.wants;const counts=sv.wants&&wantsClean(sv.wants).completed;if(counts&&Object.keys(counts).length)o.wants=counts;
   // aspiration steps paid count as progress, and none matches a save from before aspirations (js/progress.js)
   delete o.aspire;if(sv.aspire&&typeof aspireClean==="function"){const paid=aspireClean(sv.aspire).claimed;if(Object.keys(paid).length)o.aspire=paid}
-  const layout=homeProgress(sv.home);if(layout)o.home=layout;
+  const extensions=typeof lifeComparison==="function"?lifeComparison(sv):null;
+  if(extensions){
+    for(const k of Object.keys(extensions))if(!lifeKnown.has(k))delete o[k];
+    o.lifeExtensions=extensions;
+  }
+  if(typeof lifeOf==="function"&&lifeOf(sv)?.careers)delete o.careers;
+  const layout=extensions?.home?null:homeProgress(sv.home);if(layout)o.home=layout;
   // (today's gifts, like today's photos, are a limit on the day, not progress)
   const skills=skillsClean(sv.skills);delete o.skills;delete o.photoDay;delete o.gift;
   if(Object.keys(SKILL_RATE).some(k=>skills[k]>0))o.skills=skills;
@@ -1515,9 +1521,9 @@ const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="
   if(o.rel&&typeof o.rel==="object"&&!Object.keys(o.rel).length)delete o.rel;
   // (nobody given a gift yet, the same: js/life.js)
   if(Array.isArray(o.gifted)&&!o.gifted.length)delete o.gifted;return clHash(clCanon(o))};
-const clPayload=sv=>{const o=Object.assign({},sv);delete o.ghost;delete o.gen;delete o.char2Receipt;return o};
+const clPayload=sv=>{const o=Object.assign({},typeof lifePack==="function"&&sv===save?lifePack(sv):sv);delete o.ghost;delete o.gen;delete o.char2Receipt;delete o.lifeReceipt;return o};
 // a save with nothing earned yet (the starting credits and cars, no records, landmarks, contracts, cups or customisation)
-function clFresh(sv){if(!sv)return true;const e=o=>!o||!Object.keys(o).length;
+function clFresh(sv){if(!sv)return true;if(typeof lifeComparison==="function"&&lifeComparison(sv))return false;const e=o=>!o||!Object.keys(o).length;
   // Even an otherwise fresh save can carry another account's appearance.
   if(Object.prototype.hasOwnProperty.call(sv,"char2"))return false;
   if(sv.postcards?.length&&postcardsClean(sv.postcards).length)return false;
@@ -1545,6 +1551,8 @@ function clTransaction(db,ref,data,expected,protect,current){
     if(clVersion(doc)!==expected)return {ok:false,doc};
     if(!protect&&doc&&("char2Guard" in doc||"char2WriterRev" in doc))return {ok:false,doc};
     const rev=doc?doc.rev+1:1;
+    if(doc&&("life2Guard" in doc||"life2WriterRev" in doc)&&data.life2Guard!==1)return {ok:false,doc};
+    if(("life2Guard" in data||"life2WriterRev" in data)&&(data.life2Guard!==1||data.life2WriterRev!==rev))return {ok:false,stale:true};
     const proof=protect?{char2Guard:1,char2WriterRev:rev}:{};
     t.set(ref,{...data,...proof,rev,at:window.firebase.firestore.FieldValue.serverTimestamp()});
     return {ok:true,rev};
@@ -1608,7 +1616,9 @@ function clLoadMeta(holdWrites=false){let m=null;try{m=JSON.parse(localStorage.g
   return o}
 function clSaveMeta(){if(tabIdle||CL.transferBlocked)return false;try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta));return true}catch(e){return false}}
 CL={meta:clLoadMeta(char2TransferBlocked),ad:null,user:null,transferBlocked:char2TransferBlocked,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,holdGhosts:false,deferredDoc:null,nonDestructive:false,retryFull:false,reqSeq:0,inFlight:0,protectSeq:0};
-const clOwn=()=>{CL.meta.owner=CL.user.uid;CL.other=false};
+const clOwn=()=>{
+  if(typeof lifeAdopt==="function")try{lifeAdopt(CL.user.uid)}catch{lifeRefuse();CL.mustRead=true;throw Error("Could not preserve this device’s save")}
+  CL.meta.owner=CL.user.uid;CL.other=false};
 // the appearance this owner last committed in this browser comes back now, before anything shows it (js/core.js)
 char2MirrorRecover();
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
@@ -1694,6 +1704,15 @@ function clReconcile(doc,choice={}){
   // Retry by reading it again before either copy can be replaced.
   CL.mustRead=!!doc&&(!cloud||!Array.isArray(cloud.owned)||!Number.isFinite(cloud.cr));
   if(CL.mustRead){clSet("error","Your account backup could not be read. Your progress is still on this device.");return}
+  if(typeof lifeRead==="function"){
+    try{
+      lifeRequire(!lifeBlocked);
+      const ext=cloud&&lifeRead(cloud);
+      if(doc&&("life2Guard" in doc||"life2WriterRev" in doc))
+        lifeRequire(ext&&doc.life2Guard===1&&Number.isSafeInteger(doc.rev)&&doc.rev>0&&doc.life2WriterRev===doc.rev);
+    }
+    catch{CL.mustRead=true;clSet("error","Unrecognized save data. Both copies have been kept.");return}
+  }
   if(CL.pick){CL.pick=null;show("cloudPick",false)}
   CL.observed=doc;
   const foreign=CL.other||!!(CL.meta?.owner&&CL.user&&CL.meta.owner!==CL.user.uid);
@@ -1738,7 +1757,9 @@ function clReconcile(doc,choice={}){
   // timestamp may not be available yet, so check the gameplay we just sent in that case.
   const sameVersion=CL.meta.rev===rev&&(CL.meta.version?CL.meta.version===clVersion(doc):
     !CL.meta.full||!CL.meta.prog||CL.meta.prog===C);
-  const equal=L===C||(sameVersion&&CL.meta.prog===L&&!CL.meta.pendingPair);
+  // Never let a cached progress hash suppress a restore of missing extension data.
+  const missing=typeof lifeOf==="function"&&lifeOf(cloud)&&!lifeOf(save);
+  const equal=!missing&&(L===C||(sameVersion&&CL.meta.prog===L&&!CL.meta.pendingPair));
   if(hasLook){
     const decision=clAccountAppearanceDecision(cloud,protectedBackup);
     if(decision==="recovery"){CL.mustRead=true;clSet("error","Both appearances are being kept. Check your saved look.");return}
@@ -1932,8 +1953,14 @@ function clNeeds(cloud,preserveGhosts=false){
 function clApply(doc,cloud,selection=null){
   if(CL.transferBlocked)return;
   const localGame=selection?.game==="dev";
-  const lost=[],sv=localGame?{...save}:Object.assign({},cloud,{home:homeClean(cloud.home,lost),ghost:save.ghost||{}});
-  delete sv.char2Receipt;
+  let carry=null;
+  if(typeof lifeOf==="function"){
+    try{lifeRequire(!lifeBlocked);carry=lifeOf(localGame?save:cloud)}
+    catch{CL.mustRead=true;clSet("error","Unrecognized save data. Both copies have been kept.");return}
+  }
+  const lost=[],sv=localGame?{...save}:Object.assign({},cloud,{home:carry?.home||homeClean(cloud.home,lost),ghost:save.ghost||{}});
+  if(carry)Object.assign(sv,lifePack(sv,carry));
+  delete sv.char2Receipt;delete sv.lifeReceipt;
   if(selection){
     sv.outfit=selection.pair.outfit;
     if(selection.pair.char2===null)delete sv.char2;
@@ -1985,7 +2012,7 @@ function clApply(doc,cloud,selection=null){
     }
     CL.meta=nextMeta;CL.other=false;CL.retryFull=false;
   }else{
-    const preserveGhosts=CL.nonDestructive||CL.retryFull;
+    const preserveGhosts=!!carry||CL.nonDestructive||CL.retryFull;
     const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;CL.pick={doc,cloud};CL.mustRead=true;clSet("error","This browser won't store the restored progress.");return}
     if(written===1)sv.ghost={};
     CL.meta.rev=doc.rev||0;CL.meta.version=null;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
@@ -1993,14 +2020,28 @@ function clApply(doc,cloud,selection=null){
   clSet("synced",transfer?"Appearance restored from cloud":"Restoring your progress…");if(window.__cloudNoReload){window.__cloudApplied=sv;return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
 // this device's save goes to the account, if nobody else wrote there since (otherwise: compare again)
 function clUpload(rev,onlyIfChanged){
+  if(typeof lifeBlocked!=="undefined"&&lifeBlocked){CL.mustRead=true;clSet("error","Unrecognized save data. Both copies have been kept.");return Promise.resolve()}
   if(!CL.user||tabIdle||CL.busy||CL.applying||CL.signingOut||CL.transferBlocked||CL.pick||CL.holdGhosts||CL.mustRead)return Promise.resolve();
   const user=CL.user,session=CL.session,observed=CL.observed;
   const pay=clPayload(save),full=clHash(clCanon(pay)),prog=clProg(save),diskGen=SAVE.gen,disk=diskGen?"":clDisk();
-  if(onlyIfChanged&&full===CL.meta.full){clSet("synced");return Promise.resolve()}
+  const life=typeof lifeExtra!=="undefined"&&!!lifeExtra;
+  if(onlyIfChanged&&full===CL.meta.full&&(!life||observed?.life2Guard===1)){clSet("synced");return Promise.resolve()}
   const appearance="char2" in pay;
   const protectedDoc=!!observed&&"char2Guard" in observed;
   const protect=appearance&&CL_PROTECTED_PUBLISH;
   const pending=msg=>{CL.mustRead=true;clSet("pending",msg);return Promise.resolve()};
+  if(observed&&("life2Guard" in observed||"life2WriterRev" in observed)&&
+      (!life||observed.life2Guard!==1||observed.life2WriterRev!==rev))
+    return pending("Your account progress is protected. Both saves have been kept.");
+  if(life){
+    try{
+      const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
+      const copy=lifeMirror(lifeDiskOwner)?.committed;
+      if(!SAVE.ok||!copy?.extra||saved?.gen!==diskGen||saved?.lifeReceipt?.id!==copy.id||
+          clCanon(copy.extra)!==clCanon(lifeExtra)||clCanon(clPayload(saved))!==clCanon(pay))
+        return pending("Waiting for a complete local save before backing up.");
+    }catch{return pending("Could not verify this device’s saved progress.")}
+  }
   if(protectedDoc&&!protect)return pending("Your account look is protected. This version keeps changes on this device.");
   const json=JSON.stringify(pay);
   if(appearance){
@@ -2018,7 +2059,7 @@ function clUpload(rev,onlyIfChanged){
   }
   if(json.length>=225000&&new TextEncoder().encode(json).length>=900000)return pending("Your save is too large for cloud backup.");
   const pin=clPin(),expected=clVersion(observed);
-  const current=()=>pin()&&(!appearance||SAVE.ok&&JSON.stringify(clPayload(save))===json)&&!CL.pick&&!CL.applying&&!CL.holdGhosts&&!CL.mustRead&&CL.observed===observed;
+  const current=()=>pin()&&(!(appearance||life)||SAVE.ok&&JSON.stringify(clPayload(save))===json)&&!CL.pick&&!CL.applying&&!CL.holdGhosts&&!CL.mustRead&&CL.observed===observed;
   if(!current()||observed&&observed.rev!==rev)return pending("Checking the latest save before backing up.");
   const seq=(CL.reqSeq=(CL.reqSeq||0)+1);
   CL.inFlight=(CL.inFlight||0)+1;CL.busy=true;CL.lastPut=Date.now();clRender();
@@ -2028,7 +2069,7 @@ function clUpload(rev,onlyIfChanged){
     return fn();
   });
   CL.sent={uid:user.uid,rev:rev+1,save:json};
-  return CL.ad.put(user.uid,{save:json,v:save.v||2,summary:clSummary(save)},rev,expected,protect,current).then(r=>finish(()=>{
+  return CL.ad.put(user.uid,{save:json,v:save.v||2,summary:clSummary(save),...(life?{life2Guard:1,life2WriterRev:rev+1}:{})},rev,expected,protect,current).then(r=>finish(()=>{
     if(!current()||r.stale||seq!==CL.reqSeq){
       CL.mustRead=true;
       if(!CL.pick){clSet("pending");clChanged()}
@@ -2202,7 +2243,7 @@ function clPickShow(){if(!CL.pick)return;
   try{$("cpkKeepDev").focus({preventScroll:true})}catch(e){}}
 // a new game in this account: this device's save goes (its progress stays in the other account, up to its last backup)
 function clStartNew(doc){CL.applying=true;clearTimeout(CL.timer);CL.timer=0;
-  try{localStorage.removeItem(SAVE_KEY)}catch(e){CL.applying=false;CL.pick=null;CL.mustRead=true;clSet("error","This browser won't let the game start new progress.");return}
+  try{if(typeof lifeReset==="function")lifeReset(CL.user.uid);else localStorage.removeItem(SAVE_KEY)}catch(e){CL.applying=false;CL.pick=null;CL.mustRead=true;clSet("error","This browser won't let the game start new progress.");return}
   CL.meta.rev=doc&&doc.rev||0;CL.meta.rehash=true;clOwn();CL.meta.at=0;clSaveMeta();
   clSet("synced","Starting new progress…");if(window.__cloudNoReload){window.__cloudApplied="new";return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
 function clKeep(which){
@@ -2238,7 +2279,7 @@ function saveMark(){
   const acct=!SAVE.ok&&!!CL&&!CL.transferBlocked&&!!CL.user&&!!CL.meta.full&&clHash(clCanon(clPayload(save)))===CL.meta.full;
   for(const id of ["saveHud","gSave"]){const b=$(id);if(!b)continue;
     b.textContent=acct?"IN YOUR ACCOUNT ONLY":"NOT SAVED";b.classList.toggle("acct",acct);show(id,!SAVE.ok)}}
-function saveWhy(){if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
+function saveWhy(){if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
   toast(acct?"IN YOUR ACCOUNT ONLY":"PROGRESS NOT SAVED",acct?"This browser isn't storing your progress, but your account has all of it, for next time":
     CL&&CL.user?"This browser isn't storing your progress. It goes to your account a few seconds after each change":
     CL&&CL.ad?"This browser isn't storing your progress. SAVE MY PROGRESS in the garage backs it up to your Google account":

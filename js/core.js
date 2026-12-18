@@ -705,7 +705,7 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
       nextMeta.uid !== nextMeta.owner || !OUTFITS.some(o => o.id === candidate.outfit) ||
       ('char2' in candidate && char2StorageJSON(candidate.char2) === null)) return "blocked";
   const owner = nextMeta.owner, key = CHAR2_MIRROR_PREFIX + owner;
-  let journal = null;
+  let journal = null, lifePending = null;
   try {
     if (localStorage.getItem(CHAR2_TRANSFER_KEY) !== null) return "pending";
     const previousMain = localStorage.getItem(SAVE_KEY), previousMeta = localStorage.getItem(CHAR2_CLOUD_META_KEY);
@@ -758,7 +758,10 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     const receipt = { owner, rev: prior.rev + 1, id: char2MirrorUuid() };
     if (!char2ReceiptOk(receipt)) return "blocked";
     const gen = Math.min(Number.MAX_SAFE_INTEGER, (SAVE.gen || 0) + 1);
-    const main = JSON.stringify({ ...candidate, gen, char2Receipt: receipt });
+    const next = { ...candidate, gen, char2Receipt: receipt };
+    if (lifeBlocked) return "blocked";
+    lifePending = lifeStage(next, owner, lifeRead(next));
+    const main = JSON.stringify(next);
     const stagedMirror = JSON.stringify({ ...prior, pending: { id: receipt.id, base: prior.rev, rev: receipt.rev,
       char2: candidate.char2 ?? null, beforeOutfit: switching ? ('outfit' in prior ? prior.outfit : undefined) : save.outfit, outfit: candidate.outfit } });
     const promoted = { ...prior, rev: receipt.rev, char2: candidate.char2 ?? null, outfit: candidate.outfit,
@@ -811,6 +814,14 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     } catch {
       return "pending";
     }
+  } finally {
+    // The existing appearance journal decides whether this main receipt wins.
+    if (lifePending) try {
+      if (!localStorage.getItem(CHAR2_TRANSFER_KEY)) {
+        const disk = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        lifeFinish(owner,lifePending,disk?.lifeReceipt?.id === lifePending.pending.id);
+      }
+    } catch {}
   }
 }
 
@@ -918,6 +929,261 @@ function char2MirrorRecover() {
 }
 
 const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gifted:/** @type {number[]} */ ([]),traits:traitsClean(null),aspire:{v:1,claimed:{}},wants:wantsClean(null),home:{v:1,wall:"plaster",floor:"oak",items:[]},homeWait:{snack:0,play:0},work:workClean(null),v:2,outfit:"palms",nick:"",cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,champ:{},side:"L",armed:false,flash:true,violence:1,mods:{},rel:{},skills:skillsClean(null),photoDay:photoDayClean(null),needs:Object.assign({v:1},NEEDS_START)};
+// Life 2 step 0. Only the serializer sees extensions. Gameplay still uses the
+// existing allowlist and cleaners. Capturing before cleaning also covers records
+// rebuilt from scratch (for example needsCommit and work cooldown updates).
+const LIFE_LIMIT = 32768, LIFE_DEPTH = 8;
+// Fields the game writes only once a player changes them are known too, not extensions:
+// speedAssist (js/screens.js pSpeed) has no default so a save that never touched it keeps its bytes.
+const lifeKnown = new Set([...Object.keys(save), "speedAssist", "char2", "char2Receipt", "lifeReceipt"]);
+const lifeFields = {
+  needs: Object.keys(save.needs), skills: Object.keys(save.skills),
+  work: Object.keys(save.work), home: Object.keys(save.home),
+};
+let lifeDiskOwner = /** @type {string|null} */ (null);
+let lifeExtra = /** @type {any} */ (null), lifeBlocked = false;
+function lifeRequire(ok) {
+  if (!ok) throw new Error("Unsupported save extension");
+}
+function lifeValidate(value, depth) {
+  lifeRequire(depth <= LIFE_DEPTH);
+  if (value && typeof value === "object") {
+    for (const k of Object.keys(value)) {
+      lifeRequire(!CHAR2_UNSAFE_KEYS.has(k));
+      lifeValidate(value[k], depth + 1);
+    }
+  } else lifeRequire(value === null || typeof value === "string" || typeof value === "boolean" || Number.isFinite(value));
+}
+function lifeInt(x, max) {
+  return Number.isSafeInteger(x) && x >= 0 && x <= max;
+}
+function lifeHomeCheck(h) {
+  const { homeId = "mezzanine", walls = [], stored = [], items = [] } = h;
+  lifeRequire(homeId === "mezzanine" || homeId === "loft");
+  lifeRequire(Array.isArray(walls) && walls.length <= 128 && Array.isArray(stored) &&
+    Array.isArray(items) && stored.length + items.length <= 60);
+  // Step 0 reserves the current 42 x 21 grid. A future footprint must be
+  // agreed before publishing it. Never run the mezzanine refund on a loft.
+  let cells = 0;
+  for (const w of walls) {
+    lifeRequire(char2Object(w) && ["wall","door","arch"].includes(w.kind) &&
+      ["x","z"].includes(w.dir) && lifeInt(w.x,41) && lifeInt(w.z,20) &&
+      lifeInt(w.len,42) && w.len > 0 && (w.dir === "x" ? w.x + w.len <= 42 : w.z + w.len <= 21));
+    cells += w.len;
+  }
+  lifeRequire(cells <= 512);
+  for (const piece of [...stored, ...items]) {
+    lifeRequire(char2Object(piece) && typeof piece.id === "string" && /^[a-z0-9_-]{1,48}$/.test(piece.id));
+  }
+  for (const p of items) lifeRequire(lifeInt(p.x,41) && lifeInt(p.z,20) && lifeInt(p.r,3));
+}
+function lifeCheck(extra) {
+  for (const key of Object.keys(extra)) {
+    lifeRequire(!CHAR2_UNSAFE_KEYS.has(key));
+    lifeValidate(extra[key], 1);
+  }
+  const json = JSON.stringify(extra);
+  lifeRequire(json.length <= LIFE_LIMIT && new TextEncoder().encode(json).length <= LIFE_LIMIT);
+  if (extra.needs && "hygiene" in extra.needs) lifeRequire(lifeInt(extra.needs.hygiene,100));
+  if (extra.skills && "creativity" in extra.skills) lifeRequire(lifeInt(extra.skills.creativity,skillThreshold(10)));
+  if (extra.home) lifeHomeCheck(extra.home);
+  if ("careers" in extra) {
+    const c = extra.careers, names = ["boatyard","lifeguard"];
+    lifeRequire(char2Object(c) && c.v === 1 && ["kitchen",...names].includes(c.active) && char2Object(c.jobs));
+    for (const [id, j] of Object.entries(c.jobs)) {
+      lifeRequire(names.includes(id) && char2Object(j) && lifeInt(j.shifts,9999) &&
+        lifeInt(j.cool,86400) && (j.lastDay === -1 || lifeInt(j.lastDay,Number.MAX_SAFE_INTEGER)));
+    }
+  }
+  return extra;
+}
+function lifeRead(raw) {
+  const extra = Object.create(null);
+  for (const key of Object.keys(raw)) if (!lifeKnown.has(key)) extra[key] = raw[key];
+  for (const [name, fields] of Object.entries(lifeFields)) {
+    const record = raw[name];
+    if (!char2Object(record)) continue;
+    // Do not mistake malformed legacy values for a new version.
+    if (Number.isInteger(record.v) && record.v > 1) lifeRequire(false);
+    for (const k of Object.keys(record)) {
+      if (fields.includes(k)) continue;
+      lifeRequire(!CHAR2_UNSAFE_KEYS.has(k));
+      (extra[name] ??= Object.create(null))[k] = record[k];
+    }
+  }
+  // Keep the complete layout together. Old geometry cannot safely validate it.
+  if (extra.home) extra.home = raw.home;
+  return Object.keys(extra).length ? lifeCheck(extra) : null;
+}
+function lifePack(snapshot, extra = lifeExtra) {
+  if (!extra) return snapshot;
+  const out = { ...snapshot };
+  for (const [key, v] of Object.entries(extra)) {
+    out[key] = key !== "home" && Object.prototype.hasOwnProperty.call(lifeFields,key) ?
+      { ...out[key], ...v } : v;
+  }
+  return out;
+}
+function lifeOf(snapshot) {
+  return snapshot === save ? lifeExtra : lifeRead(snapshot);
+}
+// Only comparison copies are normalized. Do not reorder a stored list or
+// manufacture a default when an older client saves the game.
+function lifeComparison(sv) {
+  const e = lifeOf(sv);
+  if (!e) return null;
+  const copy = JSON.parse(JSON.stringify(e));
+  if (copy.needs?.hygiene === 80) delete copy.needs.hygiene;
+  if (copy.skills?.creativity === 0) delete copy.skills.creativity;
+  for (const k of ["needs","skills"]) if (copy[k] && !Object.keys(copy[k]).length) delete copy[k];
+  const h = copy.home;
+  if (h) {
+    if (h.homeId === "mezzanine") delete h.homeId;
+    for (const key of ["walls","stored","items"]) {
+      if (!Array.isArray(h[key])) continue;
+      if (h[key].length) h[key].sort((a,b) => {
+        const x=clCanon(a), y=clCanon(b);
+        return x < y ? -1 : x > y ? 1 : 0;
+      });
+      else if (key !== "items") delete h[key];
+    }
+    if (Object.keys(h).every(k => lifeFields.home.includes(k))) delete copy.home;
+  }
+  const c = copy.careers;
+  if (c && c.active === "kitchen" && !Object.keys(c.jobs).length && Object.keys(c).length === 3) delete copy.careers;
+  return Object.keys(copy).length ? copy : null;
+}
+// Each owner has a separate last committed copy. Its pending successor is
+// authoritative only when the main save names that exact attempt.
+const LIFE_PREFIX = "port-meridien-life2:";
+function lifeOwner() {
+  const m = JSON.parse(localStorage.getItem(CHAR2_CLOUD_META_KEY) || "null");
+  const owner = m && "owner" in m ? m.owner : m?.uid;
+  lifeRequire(owner == null || (owner !== "guest" && char2OwnerOk(owner)));
+  return owner || "guest";
+}
+// Compare the actual dependent records, not an untrusted generation alone.
+// Never guess whether a changed balance or a different layout is compatible.
+function lifeBase(s) {
+  const base = [s.cr,s.xp,s.owned];
+  for (const [name, keys] of Object.entries(lifeFields)) {
+    base.push(keys.map(k => s[name]?.[k]));
+  }
+  return JSON.stringify(base);
+}
+function lifeMirror(owner) {
+  const raw = localStorage.getItem(LIFE_PREFIX + owner);
+  if (raw === null) return null;
+  const m = JSON.parse(raw);
+  lifeRequire(m.v === 1 && m.owner === owner);
+  for (const entry of [m.committed,m.pending]) {
+    if (entry === null) continue;
+    lifeRequire(char2Object(entry) && typeof entry.id === "string" && entry.id &&
+      typeof entry.base === "string" && Number.isSafeInteger(entry.gen));
+    if (entry.extra !== null) {
+      lifeRequire(char2Object(entry.extra));
+      // Mirror keys may never overwrite known fields (including char2).
+      lifeRequire(JSON.stringify(lifeRead(entry.extra)) === JSON.stringify(entry.extra));
+    }
+  }
+  return m;
+}
+function lifeFinish(owner, m, accept) {
+  const committed = accept ? m.pending : m.committed;
+  if (committed) localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify({v:1,owner,committed,pending:null}));
+  else localStorage.removeItem(LIFE_PREFIX + owner);
+}
+function lifeRecover(raw, extra) {
+  const owner = lifeOwner(), receipt = raw?.lifeReceipt;
+  lifeDiskOwner = owner;
+  if (receipt) lifeRequire(receipt.owner === owner);
+  const m = lifeMirror(owner);
+  if (!m) {
+    lifeRequire(!receipt);
+    if (extra) {
+      // Protect an imported save before the first autosave. No new main fields.
+      const committed = {id:char2MirrorUuid(), gen:Number.isSafeInteger(raw.gen)?raw.gen:0, base:lifeBase(raw), extra};
+      localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify({v:1,owner,committed,pending:null}));
+    }
+    return extra;
+  }
+  let entry = m.committed;
+  if (m.pending) {
+    const accepted = receipt?.id === m.pending.id && raw.gen === m.pending.gen;
+    if (accepted) entry = m.pending;
+    lifeFinish(owner,m,accepted);
+  }
+  if (!entry) return extra;
+  if (entry.extra === null) {
+    lifeRequire(!extra && !receipt);
+    return null;
+  }
+  lifeRequire(raw && (raw.gen || 0) >= entry.gen && (!receipt || receipt.id === entry.id));
+  lifeRequire(entry.base === lifeBase(raw));
+  if (extra) lifeRequire(JSON.stringify(extra) === JSON.stringify(entry.extra));
+  return entry.extra;
+}
+function lifeStage(stored, owner, extra) {
+  const old = lifeMirror(owner);
+  if (!extra && !old) return null;
+  lifeRequire(!old?.pending);
+  const id = char2MirrorUuid();
+  lifeRequire(id);
+  if (extra) stored.lifeReceipt = { owner, id };
+  else delete stored.lifeReceipt;
+  const pending = { id, gen: stored.gen, base: lifeBase(stored), extra };
+  const m = { v:1, owner, committed:old?.committed ?? null, pending };
+  localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify(m));
+  return m;
+}
+function lifeStore(stored, restoring) {
+  const owner = restoring && CL?.user ? CL.user.uid : lifeOwner();
+  const extra = restoring ? lifeRead(stored) : lifeExtra;
+  if (!extra && !lifeExtra && !localStorage.getItem(LIFE_PREFIX + owner)) {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(stored));
+    return;
+  }
+  lifeRequire(char2OwnerOk(owner));
+  const previous = localStorage.getItem(SAVE_KEY);
+  const prior = JSON.parse(previous || "null");
+  if (!restoring) {
+    lifeRequire(!lifeDiskOwner || lifeDiskOwner === owner);
+    lifeRequire(!prior?.lifeReceipt || prior.lifeReceipt.owner === owner);
+    lifeRequire(!prior?.gen || prior.gen <= SAVE.gen);
+    lifeRequire(!lifeMirror(owner)?.committed?.extra || extra);
+  }
+  const m = lifeStage(stored, owner, extra);
+  try {
+    lifeRequire(previous === localStorage.getItem(SAVE_KEY));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(stored));
+  } catch (e) {
+    if (m) lifeFinish(owner,m,false);
+    throw e;
+  }
+  // The main receipt is durable. Promotion can safely finish at next boot.
+  if (m) try { lifeFinish(owner,m,true); } catch {}
+  lifeDiskOwner = owner;
+}
+// A confirmed ownership change binds the durable snapshot to its new owner.
+function lifeAdopt(uid) {
+  if (!lifeExtra || lifeDiskOwner === uid || CL.applying) return;
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+  lifeRequire(raw && raw.gen === SAVE.gen && lifeDiskOwner === lifeOwner());
+  lifeStore(lifePack(raw),true);
+}
+function lifeReset(owner) {
+  if (!lifeMirror(owner)) { localStorage.removeItem(SAVE_KEY); return; }
+  const empty = { id:char2MirrorUuid(), gen:0, base:"", extra:null };
+  const key = LIFE_PREFIX + owner, previous = localStorage.getItem(key);
+  localStorage.setItem(key,JSON.stringify({v:1,owner,committed:empty,pending:null}));
+  try { localStorage.removeItem(SAVE_KEY); }
+  catch (e) { char2TransferWrite(key,previous); throw e; }
+}
+function lifeRefuse() {
+  lifeBlocked = true;
+  return false;
+}
+
 const initialProgress=JSON.stringify(save);
 function clNewProgress(){return JSON.parse(initialProgress)}
 let loadedV=0;
@@ -937,8 +1203,11 @@ try{
   saveRaw=localStorage.getItem(SAVE_KEY);
   const s=JSON.parse(saveRaw||"null");
   if(s&&typeof s==="object"&&!Array.isArray(s)){
-    // Only known fields enter the save. The appearance envelope is the one opaque field we carry.
+    try { lifeExtra=lifeRecover(s,lifeRead(s)); } catch { lifeRefuse(); }
+    // Only known fields enter gameplay. Opaque extensions remain separate.
     const old=!s.v;loadedV=+s.v||0;for(const k of Object.keys(save))if(Object.prototype.hasOwnProperty.call(s,k))save[k]=s[k];
+    // SPEED ASSIST has no default (written only once changed), so it isn't in the copy above; the checks below keep a boolean
+    if(Object.prototype.hasOwnProperty.call(s,"speedAssist"))Object.assign(save,{speedAssist:s.speedAssist});
     if(Object.prototype.hasOwnProperty.call(s,"char2")&&char2StorageJSON(s.char2)!==null)Object.assign(save,{char2:s.char2});
     // and the receipt of the last appearance commit (5B), when it's whole
     if(Object.prototype.hasOwnProperty.call(s,"char2Receipt")&&char2ReceiptOk(s.char2Receipt))Object.assign(save,{char2Receipt:{owner:s.char2Receipt.owner,rev:s.char2Receipt.rev,id:s.char2Receipt.id}});
@@ -1031,7 +1300,7 @@ if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 // saveWrite for what it tries)
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
-function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying||CL.transferBlocked)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
+function persist(){if(tabIdle)return 0;if(typeof lifeBlocked!=="undefined"&&lifeBlocked){SAVE.ok=false;if(typeof saveMark==="function")saveMark();return 0}if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying||CL.transferBlocked)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWrite();SAVE.ok=r>0;
   // Keep the disk comparison valid through a second restart before the server answers.
   // Never advance it across earned progress, or when this disk was already ahead of the last backup.
@@ -1051,16 +1320,18 @@ function persist(){if(tabIdle)return 0;if(typeof needsCommit==="function")needsC
 // one that has come back to an earlier state, whatever loading has tidied in it since
 // (whole numbers as far as a number can count exactly: "|0" made 2,147,483,648 negative on the next save, and a negative
 // number reads as no number; Codex's review. At the very top the number stays there rather than wrapping round)
-const SAVE={ok:true,liteUntil:0,liteWarned:false,gen:save.gen,bootGen:save.gen,bootProg:""};
+const SAVE={ok:Boolean(typeof lifeBlocked==="undefined"||!lifeBlocked),liteUntil:0,liteWarned:false,gen:save.gen,bootGen:save.gen,bootProg:""};
 // (an account's progress being restored, js/screens.js clApply, is tried whole first whatever the five minutes say,
 // and doesn't start them: it isn't the save the game goes on writing)
 function saveWrite(snapshot=save, restoring=false){
+  if(typeof lifeBlocked!=="undefined"&&lifeBlocked)return 0;
+  if(!restoring&&typeof lifePack==="function")snapshot=lifePack(snapshot);
   const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0,gen=Math.min(Number.MAX_SAFE_INTEGER,was+1);
   const put=o=>{
     const stored=Object.assign({},o,{gen});
     if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
-    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;
+    if(typeof lifeStore==='function')lifeStore(stored,restoring);else localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;
   };
   if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
@@ -1072,13 +1343,15 @@ const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined
  * @param {number|null} [fixedGen]
  */
 function saveWriteFull(snapshot=save, fixedGen=null){
+  if(typeof lifeBlocked!=="undefined"&&lifeBlocked)return 0;
+  if(typeof lifePack==="function"&&!CL?.applying)snapshot=lifePack(snapshot);
   const was=Number.isSafeInteger(SAVE.gen)&&SAVE.gen>0?SAVE.gen:0;
   const gen=fixedGen===null?Math.min(Number.MAX_SAFE_INTEGER,was+1):fixedGen;
   try{
     const stored=/** @type {typeof save & {char2?: unknown, char2Receipt?: unknown}} */ (Object.assign({},snapshot,{gen}));
     if(Object.prototype.hasOwnProperty.call(stored,"char2")&&char2StorageJSON(stored.char2)===null)delete stored.char2;
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
-    localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;if(fixedGen===null)SAVE.liteUntil=0;return 2;
+    if(typeof lifeStore==='function')lifeStore(stored,!!CL?.applying);else localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;if(fixedGen===null)SAVE.liteUntil=0;return 2;
   }
   catch{return 0}
 }

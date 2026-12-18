@@ -1,0 +1,218 @@
+// Run the shipped boot, home, writer and reconciliation functions with an isolated origin.
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs"), vm = require("node:vm");
+const source = name => fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8").replace(/\r\n/g, "\n");
+const core = source("core"), screens = source("screens"), home = source("home");
+const MAIN = "port-meridien-v1", META = "port-meridien-cloud";
+const extra = {
+  needs: { hygiene: 73 }, skills: { creativity: 234 }, work: { future: "harbour" },
+  home: { homeId: "loft", walls: [{ x: 2, z: 4, dir: "x", len: 4, kind: "wall" }], stored: [{ id: "lamp" }] },
+  careers: { v: 1, active: "boatyard", jobs: { boatyard: { shifts: 3, cool: 12, lastDay: 2 } } },
+  next: { label: "海 🌊", badges: [1, true, null] },
+};
+const initial = {
+  v: 3, gen: 4, owned: ["golf"], cr: 260000, ...extra,
+  home: { v: 1, wall: "sage", floor: "oak", items: [{ id: "future-chair", x: 3, z: 5, r: 0 }], ...extra.home },
+  needs: { v: 1, energy: 200, ...extra.needs }, skills: { v: 1, cooking: 12, ...extra.skills },
+  work: { v: 1, completed: 3, cool: 10, ...extra.work },
+  ghost: { south: { c: "golf", t: 60, d: [1, 2, 3, 4, 1, 2, 3, 4] } },
+};
+function boot(data = initial, disk = new Map(), uid = null) {
+  if (data) disk.set(MAIN, JSON.stringify(data));
+  const part = (a, b) => screens.slice(screens.indexOf(a), screens.indexOf(b, screens.indexOf(a)));
+  const sent = [];
+  const ctx = vm.createContext({
+    TextEncoder, window: { __cloudNoReload: true }, THREE: {}, crypto: { randomUUID: () => "receipt" },
+    document: { createElement: () => ({ getContext: () => ({ getExtension: () => null }) }) },
+    addEventListener() {}, matchMedia: () => ({ matches: false }), clearTimeout() {},
+    localStorage: {
+      getItem: k => disk.get(k) ?? null, removeItem: k => disk.delete(k),
+      key: i => [...disk.keys()][i], get length() { return disk.size; },
+      setItem(k, v) {
+        if (ctx.deny?.(k, v)) throw Error("QuotaExceededError");
+        disk.set(k, v);
+      },
+    },
+    CLOUD_KEY: META, state: "GARAGE", clRender() {}, clSet: st => { ctx.status = st; },
+    clChanged() {}, clPickShow() {}, clSummary: () => ({}), needsKey: () => "", clAt: () => 0,
+    clWork() {}, clNeeds() {}, wantsSync: () => false, clErr: String, clOff: () => false,
+    ad: { put: async (owner, data, rev) => {
+      sent.push(data);
+      return { ok: true, rev: rev + 1, doc: { ...data, rev: rev + 1 } };
+    } },
+  });
+  const run = code => vm.runInContext(code, ctx);
+  run(core.slice(0, core.indexOf("/* " + "================================================================ RENDERER")));
+  run(home.slice(0, home.indexOf("function homePlace")));
+  run([part("const CL_PREFS", "function clSummary"), part("const CL_PROTECTED_PUBLISH", "function clAdapter"),
+    part("function clSaveMeta(", "CL={meta:"), part("const clOwn=", "// the appearance this owner"),
+    part("function clForUser(", "function clConnect("), part("function clReconcile(", "// With the same completed"),
+    part("function clApply(", "// a backup after")].join("\n"));
+  ctx.uid = uid;
+  run("CL={session:{},user:uid?{uid}:null,meta:JSON.parse(localStorage.getItem(CLOUD_KEY)||'{}'),observed:null,ad}");
+  return { disk, run, ctx, sent, read: () => JSON.parse(disk.get(MAIN)) };
+}
+function check(snapshot) {
+  expect(snapshot).toMatchObject(extra);
+  for (const key of ["careers", "home", "next"]) expect(JSON.stringify(snapshot[key])).toBe(JSON.stringify(initial[key]));
+}
+test("extensions survive cleaners, gameplay updates, full, lite, cloud and reload", () => {
+  const b = boot();
+  expect(b.run("save.needs.energy")).toBe(100);
+  expect(b.run("save.work.completed")).toBe(3);
+  expect(b.run("homeEditable()")).toBe(false);
+  b.run("save.needs=needsClean({v:1,energy:49});save.skills=skillsClean(save.skills);save.cr++");
+  expect(b.run("persistFull()")).toBe(2);
+  check(b.read());
+  expect(b.read().needs.energy).toBe(49);
+  b.ctx.deny = (k, v) => k === MAIN && !!JSON.parse(v).ghost.south;
+  expect(b.run("persist()")).toBe(1);
+  expect(b.read().ghost).toEqual({});
+  check(b.read());
+  const next = boot(null, b.disk);
+  check(next.run("clPayload(save)"));
+  expect(next.run("clFresh(save)")).toBe(false);
+});
+test("cloud restore preserves the remote snapshot without leaking local extensions", () => {
+  const b = boot({ ...initial, localOnly: 5 }, new Map(), "u1");
+  b.ctx.remote = initial;
+  b.run("clApply({rev:2},remote)");
+  check(b.read());
+  expect(b.read().localOnly).toBeUndefined();
+});
+test("invalid extensions never replace the only copy", () => {
+  for (const change of [
+    { next: JSON.parse('{"__proto__":{"x":1}}') }, { next: { nested: { constructor: {} } } },
+    { next: "海".repeat(11000) }, { next: [[[[[[[[[1]]]]]]]]] }, { careers: [] },
+    { needs: { v: 1, hygiene: -1 } }, { skills: { v: 1, creativity: "5" } },
+    { home: { v: 1, stored: Array(61).fill({ id: "lamp" }) } },
+    { home: { v: 1, walls: Array(129).fill(extra.home.walls[0]) } },
+    { home: { v: 1, walls: [{ ...extra.home.walls[0], len: 99 }] } },
+  ]) {
+    const b = boot({ ...initial, ...change }), before = b.disk.get(MAIN);
+    expect(b.run("persistFull()")).toBe(0);
+    expect(b.run("persist()")).toBe(0);
+    expect(b.disk.get(MAIN)).toBe(before);
+  }
+});
+
+test("extension budgets count UTF-8 and depth including the root field", () => {
+  const input = { next: "海".repeat(10000) };
+  input.next += "x".repeat(32768 - Buffer.byteLength(JSON.stringify(input)));
+  expect(boot(input).run("persist()")).toBe(2);
+  expect(boot({ next: input.next + "x" }).run("persist()")).toBe(0);
+  expect(boot({ next: [[[[[[[1]]]]]]] }).run("persist()")).toBe(2);
+  expect(boot({ next: [[[[[[[[1]]]]]]]] }).run("persist()")).toBe(0);
+});
+test("full layout, 512 wall cells and both careers fit together", () => {
+  const walls = Array.from({ length: 128 }, (_, i) => ({ x: i % 10 * 4, z: Math.floor(i / 10) + 2, dir: "x", len: 4, kind: "arch" }));
+  const stored = Array.from({ length: 59 }, () => ({ id: "single" }));
+  const data = { ...initial, home: { ...initial.home, stored, walls },
+    careers: { ...extra.careers, jobs: { ...extra.careers.jobs, lifeguard: { shifts: 9999, lastDay: 900, cool: 86400 } } } };
+  const b = boot(data);
+  expect(b.run("persistFull()")).toBe(2);
+  expect(Buffer.byteLength(b.run("JSON.stringify(clPayload(save))"))).toBeLessThan(900000);
+  expect(b.read().home).toEqual(data.home);
+  walls[0].len++;
+  expect(boot(data).run("persist()")).toBe(0);
+});
+test("extension defaults are neutral and only comparison copies sort unordered lists", () => {
+  const b = boot(null);
+  b.ctx.defaults = { skills: { creativity: 0 }, needs: { hygiene: 80 }, home: { stored: [], walls: [], homeId: "mezzanine" } };
+  expect(b.run("lifeComparison(defaults)")).toBeNull();
+  b.ctx.next = { ...initial, skills: { ...initial.skills }, home: { ...initial.home, stored: [{ id: "vase" }, { id: "lamp" }] } };
+  expect(b.run("const before=clProg(next);next.home.stored.reverse();clProg(next)===before")).toBe(true);
+  expect(b.run("next.skills.creativity++;clProg(next)!==before")).toBe(true);
+});
+
+const mirror = owner => "port-meridien-life2:" + owner;
+const sample = { v: 3, gen: 1, cr: 140000, owned: ["golf"], skills: { v: 1, creativity: 90 } };
+test("older writer loses the extension but a compatible same-owner disk recovers it", () => {
+  const b = boot(sample);
+  expect(b.run("persist()")).toBe(2);
+  expect(b.disk.has(mirror("guest"))).toBe(true);
+  const stale = b.read();
+  delete stale.skills.creativity;
+  stale.gen++;
+  const old = boot(stale, b.disk);
+  expect(old.run("persistFull()")).toBe(2);
+  expect(old.read().skills.creativity).toBe(90);
+  expect(old.run("clPayload(save).lifeReceipt")).toBeUndefined();
+  const other = new Map(b.disk);
+  other.set(META, JSON.stringify({ uid: "u2", owner: "u2" }));
+  expect(boot({ v: 3, cr: 120000 }, other, "u2").run("clPayload(save).skills.creativity")).toBeUndefined();
+});
+test("a changed baseline or untrusted mirror blocks replacement", () => {
+  const b = boot(sample);
+  b.run("persistFull()");
+  const stale = b.read();
+  delete stale.skills.creativity;
+  stale.cr++;
+  const changed = boot(stale, b.disk);
+  const prior = b.disk.get(MAIN);
+  expect(changed.run("persist()")).toBe(0);
+  expect(b.disk.get(MAIN)).toBe(prior);
+  b.disk.set(mirror("guest"), '{"v":9}');
+  expect(boot(null, b.disk).run("persistFull()")).toBe(0);
+});
+test("quota failure before main preserves its bytes, a crash after main promotes by receipt", () => {
+  const b = boot(sample);
+  const old = b.disk.get(MAIN);
+  b.ctx.deny = k => k === MAIN;
+  expect(b.run("persistFull()")).toBe(0);
+  expect(b.disk.get(MAIN)).toBe(old);
+  b.ctx.deny = (k, v) => k === mirror("guest") && !JSON.parse(v).pending;
+  expect(b.run("persistFull()")).toBe(2);
+  expect(JSON.parse(b.disk.get(mirror("guest"))).pending).toBeTruthy();
+  const next = boot(null, b.disk);
+  expect(next.run("clPayload(save).skills.creativity")).toBe(90);
+  expect(JSON.parse(b.disk.get(mirror("guest"))).pending).toBeNull();
+});
+test("restored account extensions are kept separate from guest data", () => {
+  const b = boot(null, new Map(), "u1");
+  b.ctx.remote = sample;
+  b.run("clApply({rev:2},remote)");
+  expect(b.disk.has(mirror("u1"))).toBe(true);
+  expect(b.disk.has(mirror("guest"))).toBe(false);
+  const next = boot(null, b.disk, "u1");
+  expect(next.run("clPayload(save).skills.creativity")).toBe(90);
+});
+
+test("Life 2 upload advances an independent proof and never publishes the local receipt", async () => {
+  const b = boot(initial, new Map([[META, JSON.stringify({ owner: "u1", uid: "u1" })]]), "u1");
+  b.run("persistFull()");
+  await b.run("clUpload(0)");
+  expect(b.sent[0]).toMatchObject({ life2Guard: 1, life2WriterRev: 1 });
+  expect(JSON.parse(b.sent[0].save)).toMatchObject(extra);
+  expect(JSON.parse(b.sent[0].save)).not.toHaveProperty("lifeReceipt");
+});
+
+
+test("an inconsistent protected cloud document cannot replace or publish progress", async () => {
+  for (const doc of [
+    { save: JSON.stringify(sample), rev: 2, life2Guard: 1, life2WriterRev: 1 },
+    { save: JSON.stringify({ owned: ["golf"], cr: 120000 }), rev: 1, life2Guard: 1, life2WriterRev: 1 },
+  ]) {
+    const b = boot(initial, new Map(), "u1");
+    b.ctx.doc = doc;
+    await b.run("clReconcile(doc)");
+    expect(b.run("CL.mustRead")).toBe(true);
+    expect(b.sent).toHaveLength(0);
+    expect(b.read()).toEqual(initial);
+  }
+});
+test("SPEED ASSIST is a known setting: it loads, changes and survives a reload, never kept as an extension", () => {
+  const b = boot({ ...initial, speedAssist: false });
+  expect(b.run("save.speedAssist")).toBe(false);
+  expect(b.run("lifeExtra && 'speedAssist' in lifeExtra")).toBeFalsy();
+  b.run("save.speedAssist=true");
+  expect(b.run("persistFull()")).toBe(2);
+  expect(b.read().speedAssist).toBe(true);
+  check(b.read());
+  const next = boot(null, b.disk);
+  expect(next.run("save.speedAssist")).toBe(true);
+  // a save that never changed it still has no such field
+  const fresh = boot({ v: 3, gen: 1, owned: ["golf"], cr: 1 });
+  fresh.run("persistFull()");
+  expect("speedAssist" in fresh.read()).toBe(false);
+});

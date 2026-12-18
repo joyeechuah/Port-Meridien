@@ -82,7 +82,7 @@ function homeClean(raw,lost=null){
   return plan;
 }
 const homeRefund=lost=>lost.reduce((sum,id)=>sum+homeById.get(id).price,0);
-{const lost=[];save.home=homeClean(save.home,lost);save.cr+=homeRefund(lost)}
+{const lost=[];save.home=homeClean(typeof lifeExtra!=="undefined"&&lifeExtra?.home?null:save.home,lost);save.cr+=homeRefund(lost)}
 function homeHas(plan,effect){return plan.items.some(p=>homeById.get(p.id).effect===effect)}
 // Use the same validation and order as the album, even when cards were picked up out of order.
 function postcardBoardCards(){return typeof postcardsClean==="function"?postcardsClean(save.postcards):[]}
@@ -103,7 +103,7 @@ function homeProgress(raw){
   plan.items.sort((a,b)=>a.z-b.z||a.x-b.x);
   return plan;
 }
-const homeEditable=()=>state==="GARAGE"&&!tabIdle&&!(CL&&CL.applying);
+const homeEditable=()=>!(typeof lifeExtra!=="undefined"&&lifeExtra?.home)&&state==="GARAGE"&&!tabIdle&&!(CL&&CL.applying);
 function homePlace(id,x,z,r=0){
   const p=save.home,item=homeById.get(id);
   if(!homeEditable()||!item||!homeItemUnlocked(id)||save.cr<item.price||p.items.length>=HOME_CAP||!homeFits(p,id,x,z,r))return false;
