@@ -939,9 +939,9 @@ function guestHangOut(){
   if(rel(who.id).f<RIDE_AT){guestCancel();return false}
   const r=rel(who.id),comfy=typeof homeComfort==="function"?homeComfort(save.home):0,gain=4+Math.floor(comfy/25);
   const lift=typeof homeComfort==="function"?homeLift():1;
-  relSet(who.id,r.f+gain,r.n+1);needsAdd("social",30*lift);needsAdd("fun",10*lift);skillAward("charisma",4);if(typeof feel==="function")feel("happy",who.name+" came over");
+  const was=r.f;relSet(who.id,r.f+gain,r.n+1);const got=Math.round(rel(who.id).f-was);needsAdd("social",30*lift);needsAdd("fun",10*lift);skillAward("charisma",4);if(typeof feel==="function")feel("happy",who.name+" came over");
   GUEST.done=true;guestSync();persist();restSync();
-  toast(who.name.toUpperCase(),GUEST_LINES[who.trait]+" · friendship +"+gain,"gold");return true;
+  toast(who.name.toUpperCase(),GUEST_LINES[who.trait]+(got>0?" · friendship +"+got:""),"gold");return true;
 }
 $("gGuest").onclick=()=>guestHangOut();
 
