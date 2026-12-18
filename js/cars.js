@@ -1599,14 +1599,28 @@ function clearOncoming(){
     t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;
     t.lost=!spawnTraffic(t,220,560,true)}
 }
+// how far out a car coming into a junction at v m/s is given way to: where it will be in 2.2 s, plus the room it needs
+// to slow to a joining car's speed (12 m/s) at 7 m/s2. 2.2 s alone let a car pull out 150 m ahead of you at race speed,
+// still slow on the road when you got there, and you ran into it (the owner, in the Coastal Highway race)
+const giveWayD=v=>v*2.2+Math.max(0,v-12)**2/14;
+// does car t, coming to junction jn, give way to a car at (x,z) moving at (vx,vz)? Yes when that car is within r of the
+// junction, or heading into it within giveWayD; not when it's behind t on t's road going t's way (t is ahead of it, not
+// pulling out in front of it, and stopping would only hold both up)
+function givesWay(t,jn,x,z,vx,vz,r){
+  const d=Math.hypot(x-jn.x,z-jn.z),to=((jn.x-x)*vx+(jn.z-z)*vz)/Math.max(d,1);
+  if(!(d<r||(to>2&&d<r+giveWayD(to))))return false;
+  const p=edgePos(t.e,t.s),tx=p.dx*t.dir,tz=p.dz*t.dir,v=Math.hypot(vx,vz);
+  if((x-t.wx)*tx+(z-t.wz)*tz<0&&(Math.abs((x-t.wx)*-tz+(z-t.wz)*tx)<4||(v>2&&(vx*tx+vz*tz)/v>.7)))return false;
+  return true;
+}
 // the roads a car could take at a junction (not back the way it came, nor against a race), and which of them are
-// free to turn into now: none whose first few metres hold a car going the same way, none where a race rival is about
-// to pass where it would join
+// free to turn into now: none whose first few metres hold a car going the same way, and none while a race rival is
+// coming into the junction (givesWay, as for you: it used to wait only for a rival within 16 m, a third of a second at
+// race speed, so cars pulled out in front of rivals, which ran into them)
 function exitsAt(t,node){
   const opts=node.adj.filter(a=>a.e!==t.e&&a.e.type!=="drive"&&!oncoming(a.e,a.end==="a"?1:-1));
-  const free=opts.filter(a=>{const d2=a.end==="a"?1:-1,s0=d2>0?0:a.e.len;if(TRAFFIC.some(o=>o!==t&&!o.free&&o.e===a.e&&o.dir===d2&&(o.s-s0)*d2<9))return false;
-    if(ev&&ev.ai.length){const q=edgePos(a.e,s0);if(ev.ai.some(r=>Math.hypot(r.x-q.x,r.z-q.z)<16))return false}
-    return true});
+  if(ev&&ev.ai.some(r=>givesWay(t,node,r.x,r.z,r.v*Math.sin(r.yaw),r.v*Math.cos(r.yaw),16)))return{opts,free:[]};
+  const free=opts.filter(a=>{const d2=a.end==="a"?1:-1,s0=d2>0?0:a.e.len;return !TRAFFIC.some(o=>o!==t&&!o.free&&o.e===a.e&&o.dir===d2&&(o.s-s0)*d2<9)});
   return{opts,free};
 }
 function junction(t,node,over){
@@ -1675,11 +1689,9 @@ function updateTraffic(dt){
       // road it is joining. It used to stop wherever it was when you came near or a race rival passed the road it was
       // turning into, nose across your road, and then wait for you while you waited for it (the owner, blocked in a race)
       const over=dEnd<7.5,ex=exitsAt(t,jn),stuck=!over&&ex.opts.length&&!ex.free.length;
-      // and it gives way to you: in the junction, or heading into it within about 2 s (cars used to pull out across
-      // you). Not when you're behind it on its own road, which would leave you both waiting
-      const pd=Math.hypot(P.x-jn.x,P.z-jn.z),pTo=((jn.x-P.x)*P.vx+(jn.z-P.z)*P.vz)/Math.max(pd,1),
-        pBehind=(P.x-t.wx)*tx+(P.z-t.wz)*tz<0&&Math.abs((P.x-t.wx)*-tz+(P.z-t.wz)*tx)<4,
-        you=!over&&jn.res!==t&&!pBehind&&(pd<10||(pTo>2&&pd<10+pTo*2.2));
+      // and it gives way to you: in the junction, or heading into it (givesWay; cars used to pull out across you). Not
+      // when you're behind it on its own road, which would leave you both waiting
+      const you=!over&&jn.res!==t&&givesWay(t,jn,P.x,P.z,P.vx,P.vz,10);
       if((jn.res&&jn.res!==t)||stuck||you){target=Math.min(target,Math.sqrt(14*Math.max(0,dEnd-7.5)),Math.max(0,(dEnd-7.5)*1.2+(dEnd>12?6:0)));if(dEnd<12)close=true;if(stuck&&jn.res===t)jn.res=null}
       else if(dEnd<12&&!(t.stopT>0))jn.res=t;
       t.jnWait=jn.res===t&&t.v<.2?(t.jnWait||0)+dt:0;

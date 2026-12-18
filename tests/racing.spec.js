@@ -758,4 +758,227 @@ test.describe("races and time trials", () => {
     // traffic going the same way is still there
     expect(Object.values(r).reduce((a, x) => a + x.same, 0)).toBeGreaterThan(0);
   });
+
+  test("a car on a side road waits at the junction for a rival coming at race speed, and the rival never hits it", async ({ game }) => {
+    test.setTimeout(400_000);
+    await ready(game);
+    const out = [];
+    // the Coastal Highway's first two junctions with country roads, the rival 120 to 200 m short of them at full speed
+    for (const [jS, D] of [[192, 120], [192, 160], [412, 120], [412, 160], [412, 200]]) out.push(await game.eval(JUNCTION, [jS, D, "rival"]));
+    test.info().annotations.push({ type: "side-road car and rival", description: JSON.stringify(out) });
+    for (const r of out) {
+      expect(r.speed, `${r.at}: the rival comes at race speed`).toBeGreaterThan(150);
+      expect(r.pulledAhead, `${r.at}: the car pulled out with the rival ${r.pulledAhead} m short of the junction`).toBeNull();
+      expect(r.contacts, `${r.at}: frames with the rival touching the car`).toBe(0);
+      expect(r.damage, `${r.at}: damage to the rival and the car`).toEqual([0, 0]);
+    }
+  });
+
+  test("a car on a side road doesn't pull out in front of you at race speed", async ({ game }) => {
+    test.setTimeout(400_000);
+    await ready(game);
+    const out = [];
+    // you driving the route flat out (the rivals held back at the start), 120 to 260 m short of the junction as the car
+    // on the country road nears it
+    for (const D of [120, 160, 200, 260]) out.push(await game.eval(JUNCTION, [412, D, "you"]));
+    test.info().annotations.push({ type: "side-road car and you", description: JSON.stringify(out) });
+    for (const r of out) {
+      if (r.pulledAhead === null) continue;
+      // it may still go when you're far enough off to slow down for it: 3 s or more away
+      expect(r.pulledAhead / r.speedAtPull, `${r.at}: seconds you were from the junction when it pulled out`).toBeGreaterThanOrEqual(3);
+    }
+    // and it did go in front of you at least once, when you were far enough away
+    expect(out.some((r) => r.pulledAhead !== null)).toBe(true);
+  });
+
+  test("rivals meeting slow traffic on the route slow down or pass it without touching it, each other or you", async ({ game }) => {
+    test.setTimeout(400_000);
+    await ready(game);
+    const out = [];
+    for (const [speed, spots] of [
+      [6, [200, 420, 640, 900]],
+      [22, [200, 420, 640, 900]],
+      [22, [300, 310, 700, 720]],
+    ])
+      out.push(
+        await game.eval(
+          ([speed, spots]) => {
+            const T = __T,
+              E = T.EVENTS[3];
+            T.save.diff = 2;
+            T.P.damage = 0;
+            T.startEvent(E);
+            const R = T.ev.R;
+            for (const t of T.TRAFFIC) {
+              t.e = null;
+              t.lost = false;
+              t.chase = false;
+              t.c.G.visible = false;
+              t.wx = t.wz = 1e6;
+            }
+            T.keys.w = T.keys.s = T.keys.a = T.keys.d = false;
+            // traffic in the race's direction, in either lane, at a steady speed; you wait at the start
+            const placed = [];
+            for (const [k, s] of spots.entries()) {
+              const q = T.edgePos(R, s),
+                nr = T.nearestRoad(q.x, q.z, 4);
+              if (!nr) continue;
+              const t = T.TRAFFIC[k];
+              t.e = nr.e;
+              t.s = nr.s;
+              t.dir = q.dx * nr.dx + q.dz * nr.dz > 0 ? 1 : -1;
+              t.lane = k % 2;
+              t.off = t.offCur = T.RT[nr.e.type].lanes[t.lane] * T.SIDE();
+              t.base = t.v = speed;
+              t.passT = t.waitT = t.stopT = 0;
+              t.lost = false;
+              t.damage = 0;
+              placed.push(t);
+            }
+            let hits = 0,
+              brakes = 0;
+            const dmg = T.ev.ai.map(() => 0);
+            for (let i = 0; i < 5000 && T.ev; i++) {
+              const v0 = T.ev.ai.map((a) => a.v);
+              T.driveUpdate(1 / 60);
+              if (!T.ev) break;
+              T.ev.ai.forEach((a, k) => {
+                // a touch damages it; a speed cut faster than it can brake (11 m/s2) is it running into something
+                if ((a.damage || 0) > dmg[k]) hits++;
+                dmg[k] = a.damage || 0;
+                if (!a.fin && v0[k] - a.v > 11 / 60 + 0.01) brakes++;
+              });
+            }
+            const r = { speed, placed: placed.length, hits, brakes, traffic: placed.map((t) => Math.round(t.damage || 0)), you: Math.round(T.P.damage || 0), progress: T.ev ? T.ev.ai.map((a) => Math.round(a.s)) : null, len: Math.round(R.len) };
+            if (T.ev) T.endEvent();
+            return r;
+          },
+          [speed, spots],
+        ),
+      );
+    test.info().annotations.push({ type: "rivals and slow traffic", description: JSON.stringify(out) });
+    for (const r of out) {
+      expect(r.placed).toBeGreaterThanOrEqual(3);
+      expect(r.hits, `traffic at ${r.speed} m/s: times a rival was damaged`).toBe(0);
+      expect(r.brakes, `traffic at ${r.speed} m/s: frames a rival slowed faster than it brakes`).toBe(0);
+      expect(r.traffic, `traffic at ${r.speed} m/s: damage to the traffic cars`).toEqual(r.traffic.map(() => 0));
+      expect(r.you, `traffic at ${r.speed} m/s: damage to you, waiting at the start`).toBe(0);
+      // and they still finish
+      for (const s of r.progress) expect(s).toBeGreaterThan(r.len);
+    }
+  });
 });
+
+// A car on the country road at the Coastal Highway junction nearest route distance jS, 34 m from it at its usual speed,
+// as a rival ("rival") or you ("you") come along the route at race speed D metres short of the junction. Returns how far
+// short of the junction the rival or you were when the car pulled out onto the route (null: it waited until after),
+// frames they touched, and damage to both
+const JUNCTION = ([jS, D, who]) => {
+  const T = __T,
+    P = T.P,
+    E = T.EVENTS[3];
+  T.save.diff = 2;
+  P.damage = 0;
+  T.startEvent(E);
+  for (let i = 0; i < 200; i++) T.driveUpdate(1 / 60);
+  const R = T.ev.R,
+    ai = T.ev.ai,
+    a = ai[0];
+  for (const t of T.TRAFFIC) {
+    t.e = null;
+    t.lost = false;
+    t.chase = false;
+    t.c.G.visible = false;
+    t.wx = t.wz = 1e6;
+  }
+  const q = T.edgePos(R, jS);
+  let n = null,
+    nd = 1e9;
+  for (const o of T.NODES) {
+    const d = Math.hypot(o.x - q.x, o.z - q.z);
+    if (o.adj.length > 2 && d < nd) {
+      nd = d;
+      n = o;
+    }
+  }
+  const arm = n.adj.find((x) => x.e.type === "country"),
+    e = arm.e,
+    t = T.TRAFFIC[0];
+  const place = () => {
+    t.e = e;
+    t.dir = arm.end === "b" ? 1 : -1;
+    t.s = t.dir > 0 ? e.len - 34 : 34;
+    t.lane = 0;
+    t.off = t.offCur = T.RT[e.type].lanes[0] * T.SIDE();
+    t.base = t.v = T.RT[e.type].spd;
+    t.passT = t.waitT = t.stopT = t.jnWait = 0;
+    t.lost = false;
+    t.damage = 0;
+    n.res = null;
+  };
+  const steer = () => {
+    const la = Math.min(R.len, T.ev.s + 18 + Math.hypot(P.vx, P.vz) * 0.5);
+    let lo = 0,
+      hi = R.cum.length - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (R.cum[m] <= la) lo = m;
+      else hi = m;
+    }
+    const p = R.pts[hi],
+      err = ((Math.atan2(p.x - P.x, p.z - P.z) - P.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    T.keys.a = err > 0.03;
+    T.keys.d = err < -0.03;
+    T.keys.w = true;
+  };
+  const hold = () => ai.forEach((b) => ((b.s = 2), (b.v = 0), (b.lat = b.lane)));
+  let car;
+  if (who === "rival") {
+    ai.forEach((b, k) => k && ((b.s = 2), (b.v = 0)));
+    a.s = jS - D;
+    a.v = Math.min(a.vmax, E.vp[Math.floor(a.s / 4)] * a.sk);
+    a.lat = a.lane;
+    place();
+    car = () => ({ x: a.x, z: a.z, v: a.v, yaw: a.yaw, s: a.s, dmg: a.damage || 0 });
+  } else {
+    for (let i = 0; i < 4000 && T.ev && T.ev.s < jS - D; i++) {
+      steer();
+      hold();
+      T.driveUpdate(1 / 60);
+    }
+    place();
+    car = () => ({ x: P.x, z: P.z, v: Math.hypot(P.vx, P.vz), yaw: P.h, s: T.ev.s, dmg: P.damage || 0 });
+  }
+  const speed = Math.round(car().v * 3.6);
+  let pulledAhead = null,
+    speedAtPull = null,
+    contacts = 0;
+  for (let i = 0; i < 900 && T.ev; i++) {
+    if (who === "rival") ai.forEach((b, k) => k && ((b.s = 2), (b.v = 0)));
+    else {
+      steer();
+      hold();
+    }
+    const before = t.e;
+    T.driveUpdate(1 / 60);
+    if (!T.ev) break;
+    const c = car();
+    // onto the route while the rival or you hadn't reached the junction yet
+    if (before === e && t.e && t.e !== e && pulledAhead === null && c.s < jS) {
+      pulledAhead = Math.round(jS - c.s);
+      speedAtPull = c.v;
+    }
+    if (t.e) {
+      const dx = t.wx - c.x,
+        dz = t.wz - c.z,
+        fx = Math.sin(c.yaw),
+        fz = Math.cos(c.yaw);
+      if (Math.abs(dx * fx + dz * fz) < 4.4 && Math.abs(dx * -fz + dz * fx) < 1.85) contacts++;
+    }
+    if (c.s > jS + 150) break;
+  }
+  T.keys.a = T.keys.d = T.keys.w = false;
+  const r = { at: `junction ${jS} m, ${who} ${D} m short`, speed, pulledAhead, speedAtPull, contacts, damage: [Math.round(car().dmg), Math.round(t.damage || 0)] };
+  T.endEvent();
+  return r;
+};
