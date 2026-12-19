@@ -18,7 +18,7 @@ test("damaged save can be deferred and explicitly replaced with a fresh start on
   await page.getByRole("button", { name: /decide later/i }).click();
   expect(await read(page)).toBe(damaged);
   await warning(page);
-  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Start fresh" }).click()]);
+  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Start fresh", exact: true }).click()]);
   await game.boot();
   expect(await game.eval(() => [__T.save.cr, __T.SAVE.ok])).toEqual([120000, true]);
   await game.eval(() => __T.persist());
