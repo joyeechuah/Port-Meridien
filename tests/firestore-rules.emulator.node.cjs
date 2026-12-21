@@ -320,3 +320,39 @@ test("Life 2 requires a fresh writer proof independently of appearance", async (
   assert.equal(await put(3, proof(3)), 403);
   assert.equal(await put(3, { char2Guard: 1, char2WriterRev: 3 }), 403);
 });
+
+for (const guard of ["char2", "life2", "both"]) {
+  test(`mixed devices: ${guard} survives a cached writer and the current proofs still advance`, async () => {
+    const key = "saves/u1", second = { ...u1 };
+    const guarded = rev => validPayload(rev, {
+      ...(guard === "life2" ? {} : { char2Guard: 1, char2WriterRev: rev }),
+      ...(guard === "char2" ? {} : { life2Guard: 1, life2WriterRev: rev }),
+    });
+    // Both devices used the same unguarded document before the upgrade.
+    assert.equal((await getDoc(key, u1)).status, 404);
+    assert.equal((await writeDoc(key, validPayload(1), u1)).status, 200);
+    assert.equal((await writeDoc(key, validPayload(2), second)).status, 200);
+    assert.equal((await writeDoc(key, guarded(3), u1)).status, 200);
+    const read = async () => {
+      const res = await getDoc(key, second);
+      assert.equal(res.status, 200);
+      return (await res.json()).fields;
+    };
+    const protectedDoc = await read();
+    assert.equal(protectedDoc.rev.integerValue, "3");
+    for (const partial of [false, true]) {
+      // Even knowing the next revision, an old client cannot drop or just echo the proof.
+      const attempts = [validPayload(4), { ...guarded(3), rev: 4 }];
+      if (guard === "both") attempts.push(
+        validPayload(4, { char2Guard: 1, char2WriterRev: 4 }),
+        validPayload(4, { life2Guard: 1, life2WriterRev: 4 })
+      );
+      for (const payload of attempts) {
+        assert.equal((await writeDoc(key, { ...payload, save: "replacement" }, second, { partial })).status, 403);
+        assert.deepEqual(await read(), protectedDoc);
+      }
+    }
+    assert.equal((await writeDoc(key, guarded(4), u1)).status, 200);
+    assert.equal((await read()).rev.integerValue, "4");
+  });
+}
