@@ -347,6 +347,17 @@ body.walking #hud>#prompt{left:auto;right:calc(14px + var(--sr));top:calc(62px +
    column, so the column doesn't widen into the buttons and the dial beside it) and beside them in the garage; amber
    when the account has all of it */
 #saveHud,#gSave{pointer-events:auto;cursor:pointer;border-radius:3px;padding:3px 7px;margin-left:2px;font:inherit;font-size:9.5px;font-weight:800;letter-spacing:.06em;white-space:nowrap;vertical-align:middle}
+.saveWarn.hasRecovery::after{content:" · RECOVER"}
+#cloudPick .card:has(#cloudChoices:not(.hide)){width:min(560px,100%)}
+#saveRecovery .mbtn{min-height:44px;letter-spacing:.08em;font-size:13px}
+#saveRecovery .clp:empty{display:none}
+@media (max-height:520px) and (min-width:520px){
+  #cloudPick .card:has(#saveRecovery:not(.hide)){padding:12px 18px;width:min(560px,100%)}
+  #saveRecovery h2{font-size:22px;margin-bottom:4px}
+  #saveRecovery .clp{margin-top:5px}
+  #saveRecovery .mbtn{margin-top:5px}
+  .recoveryActions{display:flex;gap:8px}
+}
 #gSave{margin-left:10px}#tl>#saveHud{align-self:flex-start;margin:0}
 /* a narrow phone has no room beside the credits: there it goes under them, and the pills below move down to make room */
 @media (max-width:560px){#gSave{position:absolute;top:calc(100% + 6px);right:0;margin:0}
@@ -1166,14 +1177,28 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn hide" id="clOut">SIGN OUT</button>
   <button class="mbtn" id="clClose">CLOSE</button>
 </div></div>
-<div id="cloudPick" class="ov hide"><div class="card" role="dialog" aria-labelledby="cpkTitle" style="width:min(560px,100%)">
+<div id="cloudPick" class="ov hide"><div class="card">
+<div id="cloudChoices" role="dialog" aria-labelledby="cpkTitle">
   <h3>CLOUD SAVE</h3><h2 id="cpkTitle">Which progress do you want to keep?</h2>
   <p class="clp" id="cpkP">This device and your Google account have different progress. The one you don't keep is replaced. Credits aren't added together.</p>
   <div class="clw"><div><h4>THIS DEVICE</h4><ul id="cpkDev"></ul><button class="mbtn" id="cpkKeepDev">KEEP THIS DEVICE'S</button></div>
     <div><h4>GOOGLE ACCOUNT</h4><ul id="cpkAcc"></ul><button class="mbtn" id="cpkKeepAcc">KEEP THE ACCOUNT'S</button></div></div>
   <button class="mbtn" id="cpkLater">DECIDE LATER</button>
   <button class="mbtn hide" id="cpkOut">SIGN OUT</button>
-</div></div>
+</div>
+<div id="saveRecovery" class="hide" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
+  <h3>SAVE RECOVERY</h3><h2 id="recoveryTitle">Can't read this save</h2>
+  <p class="clp">Your original save stays on this device until you choose. Restoring a copy won't bring back ghost laps.</p>
+  <p class="clp" id="recoveryLocalInfo"></p>
+  <button class="mbtn pri" id="recoveryLocal">Restore the last good save</button>
+  <p class="clp" id="recoveryCloudInfo"></p>
+  <button class="mbtn" id="recoveryCloud">Use the cloud copy</button>
+  <p class="clp" id="recoveryMessage" role="status"></p>
+  <div class="recoveryActions">
+    <button class="mbtn" id="recoveryLater">Decide later</button>
+    <button class="mbtn" id="recoveryFresh">Start fresh</button>
+  </div>
+</div></div></div>
 <div id="collections" class="ov hide"><div class="card pzc" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
   <h3>EXPLORE</h3><h2 id="cardTitle">Postcards</h2>
   <div id="cardCount" class="num"></div><div class="pzbar"><i id="cardBar"></i></div><div id="cardNote"></div>
