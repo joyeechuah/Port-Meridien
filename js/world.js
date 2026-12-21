@@ -857,8 +857,32 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 // what was built, for the map, the tests and anything that later needs to know where the town's places are
 // (benches: where you can sit, round the fountain; kitchen: the market stall that serves a meal, and the spot in the
 // aisle in front of it where you ask for one. Both are for js/life.js's needs)
+/** @typedef {{x:number,z:number}} ParkPoint */
+/** @typedef {{x:number,z:number,h:number}} ParkBench */
+/** @typedef {{x0:number,x1:number,z0:number,z1:number,pts:ParkPoint[]}} ParkBounds */
+/** @typedef {{loop:ParkPoint[],benches:ParkBench[],picnic:ParkPoint[],bounds:ParkBounds}} QuayPark */
 const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
-  gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null};
+  gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null,
+  park:/** @type {QuayPark} */ ({loop:[],benches:[],picnic:[],bounds:{x0:0,x1:0,z0:0,z1:0,pts:[]}})};
+const inPark=(x,z,pad=0)=>{const b=QUAY.park.bounds;return b.x1>b.x0&&x>=b.x0-pad&&x<=b.x1+pad&&z>=b.z0-pad&&z<=b.z1+pad};
+// One merged procedural crushed-limestone gravel and dressed-stone mesh for Olive Terrace Park (+1 draw call).
+function parkPaving(slabs){
+  const c=document.createElement("canvas");c.width=c.height=256;
+  const ctx=c.getContext("2d");
+  ctx.fillStyle="#d4cab4";ctx.fillRect(0,0,256,256);
+  for(let i=0;i<2400;i++){
+    const px=rnd(i,17)*256,py=rnd(i,31)*256,r=.7+rnd(i,47)*1.8,v=178+Math.floor(rnd(i,61)*62);
+    ctx.fillStyle="rgb("+v+","+(v-6)+","+(v-18)+")";
+    ctx.beginPath();ctx.arc(px,py,r,0,TAU);ctx.fill();
+  }
+  ctx.strokeStyle="rgba(120,108,88,.18)";ctx.lineWidth=1;
+  for(let k=0;k<256;k+=64){ctx.beginPath();ctx.moveTo(0,k);ctx.lineTo(256,k);ctx.stroke();ctx.beginPath();ctx.moveTo(k,0);ctx.lineTo(k,256);ctx.stroke()}
+  const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;
+  const g=merge(slabs),{position,uv}=g.attributes;
+  for(let i=0;i<position.count;i++)uv.setXY(i,(position.getX(i)-852)/6,(position.getZ(i)-76)/6);
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:tex}));
+  m.name="OliveTerracePaving";m.receiveShadow=true;scene.add(m);
+}
 // The square keeps the same six walkable slabs. World-space UVs line the joints up
 // through the differently coloured borders. The 8 m repeat is local to this square.
 function quayPaving(slabs){
@@ -1276,7 +1300,259 @@ function dressQuay(box,extraBoards=[]){
     palm(722+f*24,53,meshH(722+f*24,53),.85);
     QUAY.kit.push({x:722+f*24,z:53,hx:.39,hz:.39});
   }
+  // Olive Terrace Park: Mediterranean terraced town park east of Old Quay's east gateway,
+  // directly fronting the main Old Quay -> Harbour avenue's south pavement (Life 2 step 5, look & layout).
+  buildOliveTerracePark(box,board,solid,glow);
   quayBoards(boards);
+}
+function buildOliveTerracePark(box,board,solid,glow){
+  const x0=794,x1=910,z0=44,z1=108,cx=(x0+x1)/2,cz=(z0+z1)/2,W=x1-x0,D=z1-z0;
+  const py=meshH(cx,cz),lawnTop=py+.145,pathTop=py+.16;
+  const stone=0xe3cfa9,stoneD=0xc4b596,wallC=0xd6c7a8,teal=0x205658,iron=0x283838,wood=0x8d5836,tile=0xb55938;
+  QUAY.park.bounds={x0,x1,z0,z1,pts:[{x:x0,z:z0},{x:x1,z:z0},{x:x1,z:z1},{x:x0,z:z1}]};
+  // Grounded limestone retaining plinth skirting deep into the ground so no terrace edge ever floats.
+  box(cx,py-.205,cz,W+.4,.69,D+.4,stoneD);
+  // Manicured Mediterranean lawn covering the terrace deck, plus two brighter sunlit picnic lawn inlays.
+  box(cx,lawnTop-.03,cz,W-.6,.06,D-.6,0x6a914a);
+  box(825,lawnTop-.022,cz,34,.05,36,0x779e53);
+  box(879,lawnTop-.022,cz,34,.05,36,0x779e53);
+  QUAY.floors.push({x:cx,z:cz,hx:W/2,hz:D/2,top:lawnTop});
+  // Jogging loop: rounded rectangle (102 m x 51 m centreline, corner radius 14 m -> ~282 m round, 3.6 m wide).
+  const lx=51,lz=25.5,R=14,sx=lx-R,sz=lz-R,pw=3.6,hpw=pw/2;
+  const paving=[];
+  const pave=(x,z,w,d,c=0xdccfba,top=pathTop)=>paving.push({g:GEO.box,m:mat(x,top-.02,z,0,w,.04,d),c});
+  const kerb=(x,z,w,d)=>box(x,pathTop-.014,z,w,.036,d,stone);
+  // Four straight legs (subdivided every ~12 m for smooth per-vertex lamp lighting at night) + stone kerbs with clean junction gaps.
+  const kerbGap=(x0k,x1k,z,g0,g1)=>{
+    if(g0>x0k+.1)kerb((x0k+g0)/2,z,g0-x0k,.16);
+    if(x1k>g1+.1)kerb((g1+x1k)/2,z,x1k-g1,.16);
+  };
+  const kerbGapZ=(z0k,z1k,x,g0,g1)=>{
+    if(g0>z0k+.1)kerb(x,(z0k+g0)/2,.16,g0-z0k);
+    if(z1k>g1+.1)kerb(x,(g1+z1k)/2,.16,z1k-g1);
+  };
+  for(const sg of [-1,1]){
+    const pz=cz+sg*lz;
+    for(let k=0;k<6;k++){const segW=sx*2/6;pave(cx-sx+segW*(k+.5),pz,segW,pw)}
+    // Outer kerb opens at the north/south gates; inner kerb opens at the central axial promenade.
+    kerbGap(cx-sx,cx+sx,pz+sg*(hpw+.09),cx-(sg<0?2.5:2.3),cx+(sg<0?2.5:2.3));
+    kerbGap(cx-sx,cx+sx,pz-sg*(hpw+.09),cx-1.9,cx+1.9);
+    QUAY.floors.push({x:cx,z:pz,hx:sx+.6,hz:hpw+.2,top:pathTop});
+    const px=cx+sg*lx;
+    for(let k=0;k<2;k++){const segD=sz*2/2;pave(px,cz-sz+segD*(k+.5),pw,segD)}
+    // Outer kerb opens at the west gate (z=83) and east sea-view overlook (z=76); inner kerb stays continuous.
+    kerbGapZ(cz-sz,cz+sz,px+sg*(hpw+.09),sg<0?80.8:73.5,sg<0?85.2:78.5);
+    kerb(px-sg*(hpw+.09),cz,.16,sz*2);
+    QUAY.floors.push({x:px,z:cz,hx:hpw+.2,hz:sz+.6,top:pathTop});
+  }
+  // Four quarter-circle corner arcs (smooth RingGeometry segments + overlapping QUAY.floors tiles for exact foot contact).
+  const cornerGeo=new THREE.RingGeometry(R-hpw,R+hpw,14,1,0,Math.PI/2).rotateX(-Math.PI/2);
+  const kerbInGeo=new THREE.RingGeometry(R-hpw-.17,R-hpw,14,1,0,Math.PI/2).rotateX(-Math.PI/2);
+  const kerbOutGeo=new THREE.RingGeometry(R+hpw,R+hpw+.17,14,1,0,Math.PI/2).rotateX(-Math.PI/2);
+  const corners=[
+    {ox:cx+sx,oz:cz-sz,ry:0,a0:-Math.PI/2,a1:0},        // NE: north -> east
+    {ox:cx+sx,oz:cz+sz,ry:-Math.PI/2,a0:0,a1:Math.PI/2},// SE: east -> south
+    {ox:cx-sx,oz:cz+sz,ry:Math.PI,a0:Math.PI/2,a1:Math.PI}, // SW: south -> west
+    {ox:cx-sx,oz:cz-sz,ry:Math.PI/2,a0:Math.PI,a1:Math.PI*1.5}, // NW: west -> north
+  ];
+  for(const cn of corners){
+    paving.push({g:cornerGeo,m:mat(cn.ox,pathTop,cn.oz,cn.ry),c:0xdccfba});
+    paving.push({g:kerbInGeo,m:mat(cn.ox,pathTop+.003,cn.oz,cn.ry),c:stone});
+    paving.push({g:kerbOutGeo,m:mat(cn.ox,pathTop+.003,cn.oz,cn.ry),c:stone});
+    for(let k=0;k<=8;k++){
+      const a=lerp(cn.a0,cn.a1,k/8);
+      QUAY.floors.push({x:cn.ox+Math.cos(a)*R,z:cn.oz+Math.sin(a)*R,hx:2.05,hz:2.05,top:pathTop});
+    }
+  }
+  // Central fountain courtyard + north/south axial promenade + entrance walks linking Old Quay pavements.
+  pave(cx,cz,16,14,0xcfc2a9);
+  pave(cx,cz,12.8,10.8,0xd9ceb8,pathTop+.003);
+  QUAY.floors.push({x:cx,z:cz,hx:8.2,hz:7.2,top:pathTop+.003});
+  for(const oy of [-20.2,-11.4,11.4,20.2])pave(cx,cz+oy,3.8,9.2,0xd6c9b2);
+  QUAY.floors.push({x:cx,z:cz,hx:2.0,hz:lz,top:pathTop});
+  // North entrance walk from the main avenue's south pavement edge (z=33.2) straight through the north gate to the loop.
+  box(cx,py-.14,41.0,5.4,.54,15.6,stoneD);
+  for(const oz of [37.1,44.9])pave(cx,oz,5.0,7.8,0xd4c7b0);
+  kerb(cx-2.6,41.0,.18,15.6);kerb(cx+2.6,41.0,.18,15.6);
+  QUAY.floors.push({x:cx,z:41.0,hx:2.6,hz:8.0,top:pathTop});
+  // West entrance walk aligned with the existing gap in Old Quay's east orchard wall (z=81..85).
+  box(795.2,py-.14,83,11.6,.54,4.8,stoneD);
+  pave(795.2,83,11.6,4.4,0xd4c7b0);
+  QUAY.floors.push({x:795.2,z:83,hx:5.9,hz:2.3,top:pathTop});
+  // South & east gate thresholds.
+  pave(cx,104.8,4.6,6.8,0xd4c7b0);QUAY.floors.push({x:cx,z:104.8,hx:2.4,hz:3.5,top:pathTop});
+  pave(906.5,cz,7.2,5.0,0xd4c7b0);QUAY.floors.push({x:906.5,z:cz,hx:3.7,hz:2.6,top:pathTop});
+  // Bench lay-by paving pads.
+  const benchSpecs=[
+    [827,47.5,0],[877,47.5,0],[835,53.6,Math.PI],[869,53.6,Math.PI],
+    [827,104.5,Math.PI],[877,104.5,Math.PI],[835,98.4,0],[869,98.4,0],
+    [797.9,71.5,Math.PI/2],[899.9,76.0,Math.PI/2],
+  ];
+  for(const [bx,bz,bh] of benchSpecs){
+    const alongX=Math.abs(Math.sin(bh))<.5;
+    pave(bx,bz,alongX?2.8:1.5,alongX?1.5:2.8,0xd2c4aa);
+  }
+  parkPaving(paving);
+  cornerGeo.dispose();kerbInGeo.dispose();kerbOutGeo.dispose();
+
+  // Export the ordered, closed jogging loop centreline (clockwise from the north gate).
+  const loop=[];
+  const addLine=(ax,az,bx,bz,n)=>{for(let i=0;i<n;i++)loop.push({x:+(lerp(ax,bx,i/n)).toFixed(2),z:+(lerp(az,bz,i/n)).toFixed(2)})};
+  const addArc=(ox,oz,a0,a1,n)=>{for(let i=0;i<n;i++){const a=lerp(a0,a1,i/n);loop.push({x:+(ox+Math.cos(a)*R).toFixed(2),z:+(oz+Math.sin(a)*R).toFixed(2)})}};
+  addLine(cx,cz-lz,cx+sx,cz-lz,8);
+  addArc(cx+sx,cz-sz,-Math.PI/2,0,7);
+  addLine(cx+lx,cz-sz,cx+lx,cz+sz,5);
+  addArc(cx+sx,cz+sz,0,Math.PI/2,7);
+  addLine(cx+sx,cz+lz,cx-sx,cz+lz,16);
+  addArc(cx-sx,cz+sz,Math.PI/2,Math.PI,7);
+  addLine(cx-lx,cz+sz,cx-lx,cz-sz,5);
+  addArc(cx-sx,cz-sz,Math.PI,Math.PI*1.5,7);
+  addLine(cx-sx,cz-lz,cx,cz-lz,8);
+  loop.push({x:loop[0].x,z:loop[0].z});
+  QUAY.park.loop=loop;
+
+  // Low limestone perimeter walls, inner rosemary hedges, stone gate piers and park entrance signboard.
+  const wallSeg=(wx,wz,ww,wd,hedgeSide=0)=>{
+    box(wx,py+.36,wz,ww,1.34,wd,wallC);
+    box(wx,py+1.06,wz,ww+.1,.14,wd+.1,stone);
+    solid(wx,wz,ww/2+.05,wd/2+.05,"parkWall");
+    if(hedgeSide){
+      const alongX=ww>wd,hx=alongX?wx:wx+hedgeSide*.72,hz=alongX?wz+hedgeSide*.72:wz;
+      const hw=alongX?Math.max(1,ww-1.4):.56,hd=alongX?.56:Math.max(1,wd-1.4);
+      box(hx,lawnTop+.28,hz,hw,.56,hd,0x486939);
+      const count=Math.max(2,Math.floor((alongX?hw:hd)/5.5));
+      for(let i=0;i<count;i++){
+        const u=((i+.5)/count-.5)*(alongX?hw:hd);
+        box(hx+(alongX?u:0),lawnTop+.56,hz+(alongX?0:u),.45,.16,.45,i%2?0x608147:0x9b7bb8,i,VGEO.shrub);
+      }
+    }
+  };
+  const pier=(px,pz,tall=false)=>{
+    const h=tall?2.35:1.55;
+    box(px,py+.14+h/2,pz,1.08,h,1.08,stone);
+    box(px,py+.2+h,pz,1.26,.16,1.26,stoneD);
+    if(tall){
+      for(const ox of [-.24,.24])for(const oz of [-.24,.24])box(px+ox,py+.48+h,pz+oz,.07,.44,.07,iron);
+      box(px,py+.28+h,pz,.58,.08,.58,iron);box(px,py+.69+h,pz,.58,.08,.58,iron);
+      glow(px,py+.48+h,pz,.42,.36,.42);
+      box(px,py+.82+h,pz,.8,.22,.8,tile,0,PARASOL_GEO);
+    }else box(px,py+.36+h,pz,.92,.24,.92,tile,0,PARASOL_GEO);
+    solid(px,pz,.62,.62,"parkWall");
+  };
+  // North wall (gap 849..855), south wall (gap 849.5..854.5), west wall (gap 80.5..85.5), east wall (gap 73..79).
+  wallSeg(821.2,z0,54.4,.56,1);wallSeg(882.8,z0,54.4,.56,1);
+  wallSeg(821.5,z1,55.0,.56,-1);wallSeg(882.5,z1,55.0,.56,-1);
+  wallSeg(x0,62.0,.56,36.0,1);wallSeg(x0,97.0,.56,22.0,1);
+  wallSeg(x1,58.2,.56,28.4,-1);wallSeg(x1,93.8,.56,28.4,-1);
+  pier(848.4,z0,true);pier(855.6,z0,true);
+  pier(849.0,z1,false);pier(855.0,z1,false);
+  pier(x0,79.9,false);pier(x0,86.1,false);
+  pier(x1,72.4,false);pier(x1,79.6,false);
+  // Entrance signboard beside the north gate facing the avenue (packed into existing QuayBoards atlas, +0 draw calls).
+  box(843.2,py+.54,z0-.55,4.8,.84,.52,stone);
+  box(843.2,py+1.58,z0-.55,4.7,1.24,.24,teal);
+  board("OLIVE TERRACE PARK",843.2,py+1.58,z0-.70,4.55,Math.PI);
+  board("OLIVE TERRACE PARK",843.2,py+1.58,z0-.40,4.55,0);
+  solid(843.2,z0-.55,2.45,.32,"parkWall");
+
+  // Central stone fountain at (852, 76): hollow coping rim leaves clear turquoise water 6 cm below the lip.
+  box(cx,pathTop+.36,cz,5.0,.72,5.0,stoneD,0,DRUM_GEO);
+  box(cx,pathTop+.75,cz,4.45,.06,4.45,0x45a3b8,0,DRUM_GEO);
+  for(let i=0;i<12;i++){
+    const a=i*TAU/12,rx=cx+Math.sin(a)*2.42,rz=cz+Math.cos(a)*2.42;
+    box(rx,pathTop+.79,rz,1.34,.14,.38,stone,a);
+  }
+  box(cx,pathTop+1.34,cz,.86,1.76,.86,stone,0,DRUM_GEO);
+  box(cx,pathTop+2.24,cz,2.25,.2,2.25,stone,0,DRUM_GEO);
+  box(cx,pathTop+2.36,cz,1.88,.06,1.88,0x45a3b8,0,DRUM_GEO);
+  box(cx,pathTop+2.76,cz,.34,.74,.34,stone,0,DRUM_GEO);
+  addCircle(cx,cz,2.65);
+  QUAY.kit.push({x:cx,z:cz,hx:2.65,hz:2.65,kind:"parkFountain"});
+
+  // Shaded timber pergola with climbing bougainvillea framing the north axial approach to the fountain.
+  const pzPerg=64.5;
+  for(const px of [cx-4.2,cx+4.2])for(const oz of [-2.0,0,2.0]){
+    box(px,pathTop+.25,pzPerg+oz,.44,.5,.44,stone);
+    box(px,pathTop+1.75,pzPerg+oz,.22,2.6,.22,wood);
+    solid(px,pzPerg+oz,.26,.26,"parkPergola");
+  }
+  for(const oz of [-2.0,0,2.0])box(cx,pathTop+3.12,pzPerg+oz,9.1,.18,.2,wood);
+  for(let bx=cx-4.2;bx<=cx+4.21;bx+=1.2)box(bx,pathTop+3.28,pzPerg,.12,.14,4.8,wood);
+  for(const [vx,vz,sc,col] of [
+    [cx-3.9,pzPerg-1.5,1.0,0x4a7038],[cx-2.6,pzPerg-1.1,.85,0xc2386e],[cx-1.2,pzPerg-1.6,.75,0xd64a82],
+    [cx+3.9,pzPerg+1.4,1.0,0x4a7038],[cx+2.5,pzPerg+1.2,.85,0xc2386e],[cx+1.1,pzPerg+1.5,.75,0xd64a82],
+    [cx-3.8,pzPerg+1.6,.8,0xc2386e],[cx+3.7,pzPerg-1.5,.8,0x4a7038],
+  ])box(vx,pathTop+3.46,vz,sc*1.3,.36,sc*.95,col,vx,VGEO.shrub);
+
+  // Park benches along the jogging loop, exported in QUAY.park.benches as {x, z, h} (h = facing yaw).
+  const parkBench=(bx,bz,h)=>{
+    const sn=Math.sin(h),cs=Math.cos(h);
+    const put=(lx,ly,lz,w,hh,d,c)=>box(bx+lx*cs+lz*sn,pathTop+ly,bz-lx*sn+lz*cs,w,hh,d,c,h);
+    for(const k of [-.78,.78]){
+      put(k,.22,0,.12,.44,.52,iron);
+      put(k,.66,-.24,.07,.48,.07,iron);
+    }
+    put(0,.46,0,2.0,.1,.56,wood);
+    for(const bh of [.68,.85])put(0,bh,-.24,2.0,.13,.07,wood);
+    const b=addBox(bx,bz,1.02,.32,h);b.kind="parkBench";
+    const alongX=Math.abs(sn)<.5;
+    QUAY.kit.push({x:bx,z:bz,hx:alongX?1.02:.32,hz:alongX?.32:1.02,kind:"parkBench"});
+    QUAY.park.benches.push({x:bx,z:bz,h:+h.toFixed(4)});
+  };
+  for(const [bx,bz,bh] of benchSpecs)parkBench(bx,bz,bh);
+
+  // Picnic lawn furniture (wooden tables with side benches) and woven picnic blankets, exported in QUAY.park.picnic.
+  const picnicTable=(tx,tz)=>{
+    box(tx,lawnTop+.74,tz,2.2,.09,.96,wood);
+    for(const sx of [-.82,.82]){
+      box(tx+sx,lawnTop+.37,tz,.1,.74,.74,iron);
+      box(tx+sx,lawnTop+.35,tz,.1,.1,1.62,iron);
+    }
+    for(const sz of [-.76,.76]){
+      box(tx,lawnTop+.44,tz+sz,2.2,.08,.34,wood);
+      for(const sx of [-.82,.82])box(tx+sx,lawnTop+.22,tz+sz,.1,.44,.28,iron);
+    }
+    solid(tx,tz,1.14,.98,"parkTable");
+    QUAY.park.picnic.push({x:tx,z:tz});
+  };
+  const picnicBlanket=(bx,bz,c1,c2)=>{
+    box(bx,lawnTop+.012,bz,2.2,.024,1.8,c1);
+    for(const dz of [-.55,0,.55])box(bx,lawnTop+.025,bz+dz,2.14,.008,.16,c2);
+    for(const dx of [-.72,.72])box(bx+dx,lawnTop+.025,bz,.14,.008,1.74,c2);
+    // Small woven picnic basket tucked on one corner of the blanket.
+    box(bx+.72,lawnTop+.18,bz-.58,.44,.32,.32,0xb3844e);
+    box(bx+.72,lawnTop+.35,bz-.58,.46,.06,.34,0x8c6034);
+    QUAY.park.picnic.push({x:bx,z:bz});
+  };
+  for(const [tx,tz] of [[820,68],[832,84],[872,68],[884,84]])picnicTable(tx,tz);
+  picnicBlanket(819,85,0xc96c4c,0xf2e8d4);
+  picnicBlanket(835,67,0x2f6b6c,0xede0c2);
+  picnicBlanket(885,67,0xd8a34a,0xf4ecda);
+  picnicBlanket(870,85,0xb85642,0xf0e6d2);
+
+  // Mature olive trees (reusing instanced vegOlive -> +0 draw calls, with solid trunk colliders).
+  const parkOlives=[
+    [799.5,49.5,1.05],[904.5,49.5,1.08],[799.5,102.5,1.02],[904.5,102.5,1.06],
+    [813,62,1.15],[826,61,.98],[812,76,1.18],[827,76,1.04],[814,91,1.1],[825,92,.96],[839,76,1.12],
+    [865,76,1.12],[878,61,1.02],[891,62,1.15],[877,76,1.06],[892,76,1.16],[879,92,.98],[890,91,1.12],
+  ];
+  for(const [ox,oz,os] of parkOlives){
+    olive(ox,oz,lawnTop,os);
+    QUAY.kit.push({x:ox,z:oz,hx:.6,hz:.6,kind:"parkTree"});
+  }
+
+  // Park night lamps reusing lamp() once per lamp (single pool via LAMPS, zero doubled pools).
+  const parkLamps=[
+    [845.5,47.4,0,1],[858.5,47.4,0,1],
+    [803.2,52.8,.707,.707],[900.8,52.8,-.707,.707],
+    [803.2,99.2,.707,-.707],[900.8,99.2,-.707,-.707],
+    [845.5,104.6,0,-1],[858.5,104.6,0,-1],
+    [845.2,76,1,0],[858.8,76,-1,0],
+  ];
+  for(const [lx2,lz2,ax,az] of parkLamps){
+    lamp(lx2,lz2,pathTop,ax,az,9);
+    QUAY.kit.push({x:lx2,z:lz2,hx:.35,hz:.35,kind:"parkLamp"});
+  }
 }
 
 function buildOldQuay(){
@@ -1776,7 +2052,7 @@ function buildScenery(){
   for(let gx=-1350;gx<1350;gx+=step)for(let gz=-1350;gz<1350;gz+=step){
     const x=gx+(rnd(gx,gz)-.5)*step*.8,z=gz+(rnd(gz,gx)-.5)*step*.8;
     const h=meshH(x,z);if(h<1.3)continue;
-    if(inTown(x,z)||QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+3&&Math.abs(z-p.z)<p.hz+3))continue;
+    if(inTown(x,z)||inPark(x,z,3)||QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+3&&Math.abs(z-p.z)<p.hz+3))continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<42||Math.hypot(x-DEALER.x,z-DEALER.z)<40)continue;
     const nr=nearestRoad(x,z,16);if(nr&&nr.d<nr.e.half+3.5)continue;
     const r=rnd(x*.37,z*.53);
@@ -1795,7 +2071,7 @@ function buildScenery(){
   for(let gx=-1200;gx<1200&&villas<100;gx+=62)for(let gz=-1200;gz<1200&&villas<100;gz+=62){
     const x=gx+(rnd(gx,7)-.5)*40,z=gz+(rnd(gz,9)-.5)*40;
     if(rnd(x,z)>.58)continue;
-    const h=meshH(x,z);if(h<8||coastR(x,z)-Math.hypot(x,z)<140||inTown(x,z)||QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+16&&Math.abs(z-p.z)<p.hz+16)||Math.hypot(x-HOUSE.x,z-HOUSE.z)<110||Math.hypot(x-DEALER.x,z-DEALER.z)<90)continue;
+    const h=meshH(x,z);if(h<8||coastR(x,z)-Math.hypot(x,z)<140||inTown(x,z)||inPark(x,z,18)||QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+16&&Math.abs(z-p.z)<p.hz+16)||Math.hypot(x-HOUSE.x,z-HOUSE.z)<110||Math.hypot(x-DEALER.x,z-DEALER.z)<90)continue;
     const nr=nearestRoad(x,z,120);if(!nr||nr.d<24)continue;
     if(Math.abs(Hf(x+10,z)-Hf(x-10,z))+Math.abs(Hf(x,z+10)-Hf(x,z-10))>5)continue;
     ibizaHouse(x,z,h,Math.atan2(nr.x-x,nr.z-z));villas++;
@@ -1839,7 +2115,10 @@ function buildLampPools(){
     const v0=b.P.length/3;
     for(let j=0;j<N;j++)for(let i=0;i<N;i++){const px=L.x+(i/(N-1)*2-1)*L.r,pz=L.z+(j/(N-1)*2-1)*L.r;
       const plaza=px>=629&&px<=681&&pz>=90&&pz<=181;
-      const y=plaza?meshH(655,135.5)+("water" in L ? .88 : .12):Math.max(surfH(px,pz),meshH(px,pz))+.05;
+      let y=plaza?meshH(655,135.5)+("water" in L ? .88 : .12):Math.max(surfH(px,pz),meshH(px,pz))+.05;
+      if(!plaza&&inPark(px,pz,1)){
+        for(const f of QUAY.floors)if(Math.abs(px-f.x)<=f.hx&&Math.abs(pz-f.z)<=f.hz)y=Math.max(y,f.top+.04);
+      }
       b.P.push(px,y,pz);b.U.push(i/(N-1),j/(N-1))}
     for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=v0+j*N+i;b.I.push(a,a+N,a+1,a+1,a+N,a+N+1)}
   }
@@ -2225,7 +2504,7 @@ function buildVegetation(){
   // garrigue shrubs, boulders and almond orchards on the red earth
   const st=isTouch?9:6;
   for(let gx=-1340;gx<1340;gx+=st)for(let gz=-1340;gz<1340;gz+=st){
-    const x=gx+(rnd(gx,gz+.5)-.5)*st,z=gz+(rnd(gz,gx+.5)-.5)*st,h=meshH(x,z);if(h<2.6||inTown(x,z))continue;
+    const x=gx+(rnd(gx,gz+.5)-.5)*st,z=gz+(rnd(gz,gx+.5)-.5)*st,h=meshH(x,z);if(h<2.6||inTown(x,z)||inPark(x,z,2))continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<44||Math.hypot(x-DEALER.x,z-DEALER.z)<42)continue;
     const r=rnd(x*.71,z*.29),n=vegN(x,z),p=n>.55?.14:n>-.15?.34:.07;if(r>p)continue;if(junctionAt(x,z))continue;
     const nr=nearestRoad(x,z,12);if(nr&&nr.d<nr.e.half+2.4)continue;
@@ -2236,7 +2515,7 @@ function buildVegetation(){
   const ost=isTouch?10:8;
   for(let gx=-1300;gx<1300;gx+=ost)for(let gz=-1300;gz<1300;gz+=ost){
     const f=fbm(gx*.011,gz*.011);if(f<.62||vegN(gx,gz)>-.05)continue;
-    const x=gx+(rnd(gx,3)-.5)*.8,z=gz+(rnd(gz,3)-.5)*.8,h=meshH(x,z);if(h<4||inTown(x,z)||rnd(x,z)>.82)continue;
+    const x=gx+(rnd(gx,3)-.5)*.8,z=gz+(rnd(gz,3)-.5)*.8,h=meshH(x,z);if(h<4||inTown(x,z)||inPark(x,z,2)||rnd(x,z)>.82)continue;
     const nr=nearestRoad(x,z,14);if(nr&&nr.d<nr.e.half+4)continue;
     if(Math.abs(meshH(x+3,z)-meshH(x-3,z))+Math.abs(meshH(x,z+3)-meshH(x,z-3))>2)continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<60||Math.hypot(x-DEALER.x,z-DEALER.z)<50)continue;
@@ -2248,10 +2527,10 @@ function buildVegetation(){
     for(let s=4,k=0;s<e.len-4;s+=gs,k++){if(!edgeFree(e,s,3))continue;const p=edgePos(e,s),rx=-p.dz,rz=p.dx;
       for(const sg of [-1,1]){const rr=rnd(s*3.1+sg,e.len);if(rr>.8)continue;
         const off=e.half+1.3+Math.pow(rnd(s,sg*7+e.len),1.6)*7,jx=(rnd(s,sg)-.5)*gs,x=p.x+rx*off*sg+p.dx*jx,z=p.z+rz*off*sg+p.dz*jx,h=meshH(x,z);
-        if(h<2.4||junctionAt(x,z))continue;const nr=nearestRoad(x,z,10);if(nr&&nr.d<nr.e.half+1.2)continue;
+        if(h<2.4||junctionAt(x,z)||inPark(x,z,1))continue;const nr=nearestRoad(x,z,10);if(nr&&nr.d<nr.e.half+1.2)continue;
         const sz=.55+rnd(x,z)*.6;vput("grass",x,h-.05,z,rnd(z,x)*TAU,sz*1.3,sz,sz*1.3,GC[Math.floor(rnd(x+1,z)*GC.length)])}
       if(k%5===0&&rnd(s,e.len+3)<.5){const sg=rnd(s,2)<.5?-1:1,off=e.half+6+rnd(s,4)*24,cx=p.x+rx*off*sg,cz=p.z+rz*off*sg;
-        for(let q=0;q<7;q++){const x=cx+(rnd(q,s)-.5)*7,z=cz+(rnd(s,q)-.5)*7,h=meshH(x,z);if(h<2.6)continue;const nr=nearestRoad(x,z,10);if(nr&&nr.d<nr.e.half+1)continue;
+        for(let q=0;q<7;q++){const x=cx+(rnd(q,s)-.5)*7,z=cz+(rnd(s,q)-.5)*7,h=meshH(x,z);if(h<2.6||inPark(x,z,1))continue;const nr=nearestRoad(x,z,10);if(nr&&nr.d<nr.e.half+1)continue;
           const sz=.5+rnd(x,z)*.55;vput("grass",x,h-.05,z,rnd(z,x)*TAU,sz*1.3,sz,sz*1.3,GC[Math.floor(rnd(x+1,z)*GC.length)])}}
     }
   }
@@ -2545,7 +2824,7 @@ function signBoard(x,y,z,yaw,w,h,slot,back,mirror,backMirror){
   t.solid.push({g:GEO.pole,m:mat(x-nx*.08,y-1.1+h/2,z-nz*.08,0,.55,2.2+h,.55),c:0x9aa0a6});
 }
 
-const clearOfPlaces=(x,z)=>!inTown(x,z)&&Math.hypot(x-HOUSE.x-15,z-HOUSE.z)>70&&Math.hypot(x-DEALER.x,z-DEALER.z)>60;
+const clearOfPlaces=(x,z)=>!inTown(x,z)&&!inPark(x,z,4)&&Math.hypot(x-HOUSE.x-15,z-HOUSE.z)>70&&Math.hypot(x-DEALER.x,z-DEALER.z)>60;
 const utilityPoles=[],utilityWires=[];
 function planUtilityLines(){
   for(const e of EDGES)if(e.type==="country"&&e.len>120){
