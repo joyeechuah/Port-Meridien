@@ -407,18 +407,27 @@ function lifeUpdate(dt){
 // Needs never stop you, slow you or cost you: a low one sets your mood, one suggestion in the pause menu and one
 // short hint, and a need at zero just stays there until you see to it
 // (hunger was 5 an hour as first approved: Hungry after 5 minutes of play. Jo Yee chose 2 on 24 Nov, after Codex's tuning note)
-const NEED_LOSS={energy:3,hunger:2,fun:3,social:2},NEED_HOUR=30,NEED_ORDER=["energy","hunger","fun","social"];
-const NEED_LABEL={energy:"Energy",hunger:"Hunger",fun:"Fun",social:"Social"},MOOD_OF={energy:"Tired",hunger:"Hungry",fun:"Bored",social:"Lonely"};
+// Life 2 step 1 (docs/LIFE_2_PLAN.md): Hygiene, the fifth need. It is off in every shipped build until the Firestore
+// rules that guard Life 2 saves are live (the plan's release gate); tests turn it on with window.__life2Hygiene before
+// the scripts load. Off, it doesn't show, tick or reach the save. It drops 3 an hour: from a wash (100) to Low (25)
+// in 25 hours, about one wash a 12-minute day
+const LIFE2_HYGIENE=window.__life2Hygiene===true,HYGIENE_START=80;
+const NEED_LOSS={energy:3,hunger:2,fun:3,social:2,hygiene:3},NEED_HOUR=30,NEED_BASE=["energy","hunger","fun","social"],
+  NEED_ORDER=LIFE2_HYGIENE?[...NEED_BASE,"hygiene"]:NEED_BASE;
+const NEED_LABEL={energy:"Energy",hunger:"Hunger",fun:"Fun",social:"Social",hygiene:"Hygiene"},
+  MOOD_OF={energy:"Tired",hunger:"Hungry",fun:"Bored",social:"Lonely",hygiene:"Grubby"};
 // what to do about each, short for a hint and in full for the pause menu
 const NEED_HINT={energy:"Sit on a bench by the fountain, or go home and rest",hunger:"The Market Kitchen in Old Quay serves a free meal",
-  fun:"Finish a race, or drive at 80 km/h or more",social:"Stop and talk to someone in Old Quay"};
+  fun:"Finish a race, or drive at 80 km/h or more",social:"Stop and talk to someone in Old Quay",
+  hygiene:"Go home and rest: you wash as you rest"};
 const NEED_TIP={energy:"Sit on a bench by the fountain in Old Quay's civic square, or go home and choose REST in the garage.",
   hunger:"The Market Kitchen, the yellow and white stall in Old Quay's market, serves a free meal.",
   fun:"Finish a race or a time trial, or drive at 80 km/h or more (6 kn on the boat) for a while.",
-  social:"Walk up to someone in Old Quay and talk: a friendly word goes a long way."};
+  social:"Walk up to someone in Old Quay and talk: a friendly word goes a long way.",
+  hygiene:"Go home and choose REST in the garage: you have a wash as you rest. Feeling grubby halves what company does for your Social."};
 // the needs as they are now, fractions and all (the save keeps whole numbers: needsCommit)
-/** @type {{energy:number,hunger:number,fun:number,social:number}} */
-const NEEDS=Object.assign({},NEEDS_START);
+/** @type {{energy:number,hunger:number,fun:number,social:number,hygiene:number}} */
+const NEEDS=Object.assign({},NEEDS_START,{hygiene:HYGIENE_START});
 // this session only: active seconds played (the clock for every wait below), when you can next rest at home or eat
 // again, the low mood being kept, which needs may give a hint, the speed run towards the next point of fun, and when
 // each person next lifts Social
@@ -426,7 +435,10 @@ const NEEDS=Object.assign({},NEEDS_START);
 const NS={t:0,restAt:0,mealAt:0,low:null,armed:{},due:{},fast:0,mode:"",social:{}};
 const needOf=k=>Math.round(NEEDS[k]);
 // the needs from a save (missing: the starting values), and the save's needs as a short key, for comparing two saves
-const needsOfSave=sv=>needsClean(sv&&sv.needs);
+// Hygiene lives in Life 2 step 0's extension record (js/core.js lifeExtra), so the cloud's Life 2 guard covers it:
+// this save's comes from there, another save's from its needs; missing or broken, it is the starting 80
+const hygieneOf=sv=>{const h=sv===save?(typeof lifeExtra!=="undefined"?lifeExtra?.needs?.hygiene:undefined):sv?.needs?.hygiene;return Number.isSafeInteger(h)&&h>=0&&h<=100?h:HYGIENE_START};
+const needsOfSave=sv=>Object.assign(needsClean(sv&&sv.needs),{hygiene:hygieneOf(sv)});
 // (partyAt: when the last party was settled, in seconds since 1970, so two devices can tell the same party's wait,
 // counting down on both, from a newer party's: Codex's review of #127)
 function homeWaitClean(raw){
@@ -449,14 +461,29 @@ function partyWaitMerge(raw){
   homeUntil.party=NS.t+wait;homeUntil.partyAt=Math.max(at,homeUntil.partyAt);
 }
 homeWaitLoad(save.homeWait);
-const needsKey=sv=>{const n=needsOfSave(sv),wait=homeWaitClean(sv.homeWait),key=NEED_ORDER.map(k=>n[k]).join(",")+(wait.rest?"/rest"+wait.rest:"")+(wait.meal?"/meal"+wait.meal:"");
+const needsKey=sv=>{const n=needsOfSave(sv),wait=homeWaitClean(sv.homeWait),key=NEED_BASE.map(k=>n[k]).join(",")+(n.hygiene!==HYGIENE_START?"/hy"+n.hygiene:"")+(wait.rest?"/rest"+wait.rest:"")+(wait.meal?"/meal"+wait.meal:"");
   if(wait.party)return key+"/"+wait.snack+"/"+wait.play+"/"+wait.party;
   return wait.snack||wait.play?key+"/"+wait.snack+"/"+wait.play:key};
 // the save's needs become the ones in play: on loading, and when another device's are newer (js/screens.js)
-function needsLoad(n){n=needsClean(n);for(const k of NEED_ORDER){NEEDS[k]=n[k];NS.armed[k]=n[k]>25;NS.due[k]=false}NS.low=null;save.needs=n}
-function needsCommit(){save.homeWait=homeWaitClean({rest:NS.restAt-NS.t,meal:NS.mealAt-NS.t,snack:homeUntil.snack-NS.t,play:homeUntil.play-NS.t,party:homeUntil.party-NS.t,partyAt:homeUntil.partyAt});save.needs={v:1,energy:needOf("energy"),hunger:needOf("hunger"),fun:needOf("fun"),social:needOf("social")}}
+function needsLoad(n){
+  const h=Number.isSafeInteger(n?.hygiene)&&n.hygiene>=0&&n.hygiene<=100?n.hygiene:HYGIENE_START;
+  n=needsClean(n);NEEDS.hygiene=h;
+  for(const k of NEED_ORDER){NEEDS[k]=k==="hygiene"?h:n[k];NS.armed[k]=NEEDS[k]>25;NS.due[k]=false}NS.low=null;save.needs=n;hygieneStore()}
+// this play's hygiene into the extension record: only once it moves off the starting 80 (a missing field means 80, so a
+// save that never changed it keeps its bytes), and from then on always, so a cloud copy that carries the Life 2 guard
+// keeps it. Off, it never writes
+function hygieneStore(){
+  if(!LIFE2_HYGIENE||lifeBlocked)return;
+  const h=needOf("hygiene"),n=lifeExtra?.needs,had=!!n&&"hygiene" in n;
+  if(had?n.hygiene===h:h===HYGIENE_START)return;
+  const extra=Object.assign(Object.create(null),lifeExtra);
+  extra.needs=Object.assign(Object.create(null),n,{hygiene:h});
+  try{lifeExtra=lifeCheck(extra)}catch(e){}
+}
+function needsCommit(){save.homeWait=homeWaitClean({rest:NS.restAt-NS.t,meal:NS.mealAt-NS.t,snack:homeUntil.snack-NS.t,play:homeUntil.play-NS.t,party:homeUntil.party-NS.t,partyAt:homeUntil.partyAt});save.needs={v:1,energy:needOf("energy"),hunger:needOf("hunger"),fun:needOf("fun"),social:needOf("social")};hygieneStore()}
 // adds to a need (never past 100) and returns how much it really went up
-function needsAdd(k,v){const was=NEEDS[k];NEEDS[k]=clamp(was+v,0,100);if(k==="hunger"&&(state==="GARAGE"||typeof homeOnFoot==="function"&&homeOnFoot())&&NEEDS[k]>was)skillAward("cooking",hasTrait("handy")?10:5);return NEEDS[k]-was}
+// (feeling grubby, below 25 hygiene, company lifts Social half as much: the only cost of a low hygiene)
+function needsAdd(k,v){if(k==="social"&&v>0&&LIFE2_HYGIENE&&needOf("hygiene")<25)v/=2;const was=NEEDS[k];NEEDS[k]=clamp(was+v,0,100);if(k==="hunger"&&(state==="GARAGE"||typeof homeOnFoot==="function"&&homeOnFoot())&&NEEDS[k]>was)skillAward("cooking",hasTrait("handy")?10:5);return NEEDS[k]-was}
 // your mood: Tense while the police are after you; otherwise the lowest need at 25 or under (the first in the list on
 // a tie) gives Tired, Hungry, Bored or Lonely, kept until that need is back to 35, unless another drops to 15 or under
 // and lower still. With no low need: Content when all four are at 70 or more, otherwise Okay
@@ -464,7 +491,7 @@ function needsMood(){
   if(NS.low&&needOf(NS.low)>=35)NS.low=null;
   let lo=null;for(const k of NEED_ORDER)if(needOf(k)<=25&&(lo===null||needOf(k)<needOf(lo)))lo=k;
   if(!NS.low)NS.low=lo;else if(lo&&lo!==NS.low&&needOf(lo)<=15&&needOf(lo)<needOf(NS.low))NS.low=lo;
-  return WANTED.lvl?"Tense":NS.low?MOOD_OF[NS.low]:feeling()?FEELINGS[feeling()].mood:NEED_ORDER.every(k=>needOf(k)>=70)?"Content":"Okay";
+  return WANTED.lvl?"Tense":NS.low?MOOD_OF[NS.low]:feeling()?FEELINGS[feeling()].mood:NEED_ORDER.every(k=>needOf(k)>=70)?(LIFE2_HYGIENE&&needOf("hygiene")>80?"Fresh":"Content"):"Okay";
 }
 // Feelings (docs/MOODS.md): something that has just happened lifts you for a few minutes of play (the needs' clock,
 // NS.t, which stops in menus, the garage and Photo Mode). Only the latest counts. The police and a low need come first;
@@ -479,7 +506,7 @@ function feel(id,why){
   const now=needsMood();
   if(was!==id&&typeof toast==="function"){
     const action=now!==F.mood&&now!=="Tense"&&state==="DRIVE"&&!FOOT.on&&!BOAT.on
-      ?{hunger:"Eat",energy:"Rest",fun:"Do something fun",social:"Spend time with someone"}[NS.low]:null;
+      ?{hunger:"Eat",energy:"Rest",fun:"Do something fun",social:"Spend time with someone",hygiene:"Have a wash"}[NS.low]:null;
     const detail=action?action+" to activate this boost":moodEffect(F.mood)+(now===F.mood?"":" once you're no longer "+now.toLowerCase());
     toast("FEELING "+F.mood.toUpperCase(),why+" · "+detail,"gold");
   }
@@ -490,12 +517,13 @@ function feeling(){if(FEEL.id&&NS.t>=FEEL.until)FEEL.id=null;return FEEL.id}
 function moodEffect(mood){
   const one={Confident:"Driving",Inspired:"Photography",Energised:"Fitness"}[mood];
   return mood==="Lonely"?"Charisma grows 50% faster · other skills grow 15% slower":one?one+" grows 50% faster":mood==="Happy"?"Skills grow 25% faster":
-    mood==="Content"?"Skills grow 15% faster":mood==="Okay"?"Skills grow at their usual rate":"Skills grow 15% slower";
+    mood==="Content"||mood==="Fresh"?"Skills grow 15% faster":mood==="Okay"?"Skills grow at their usual rate":"Skills grow 15% slower";
 }
 // the one suggestion the pause menu makes: about the mood, or the need lowest now
 function needsTip(){
   const m=needsMood();if(m==="Tense")return"The police are after you. Lose them first; the rest can wait.";
   if(m==="Content")return"You're in good shape. Enjoy the city.";
+  if(m==="Fresh")return"You're fresh and in good shape. Enjoy the city.";
   const lift={Happy:"You're happy: whatever you practise now comes on faster.",Confident:"You're feeling confident: a good time for a race.",
     Inspired:"You're inspired: a good time to take some photos.",Energised:"You're full of energy: a good time for a run on foot."}[m];
   if(lift)return lift;
@@ -542,8 +570,9 @@ const homeOnFoot=()=>typeof FOOT!=="undefined"&&FOOT.on&&!BOAT.on&&state==="DRIV
 // Rest at home: the garage's REST, +40 energy, then not again for 30 s of play. Going home because you were knocked
 // out or chose GO HOME is no rest in itself
 function needsRest(){
-  if(!(homeEditable()||typeof homeOnFoot==="function"&&homeOnFoot())||document.hidden||WANTED.lvl||NS.t<NS.restAt||needOf("energy")>=100)return false;
-  needsAdd("energy",homeGain("rest"));if(homeHas(save.home,"rest")&&typeof feel==="function")feel("energised","A rest in your own bed");
+  if(!(homeEditable()||typeof homeOnFoot==="function"&&homeOnFoot())||document.hidden||WANTED.lvl||NS.t<NS.restAt||needOf("energy")>=100&&!(LIFE2_HYGIENE&&needOf("hygiene")<100))return false;
+  // (with Hygiene on, a rest at home is also a wash, until step 2's bathroom pieces bring a shower)
+  needsAdd("energy",homeGain("rest"));if(LIFE2_HYGIENE)NEEDS.hygiene=100;if(homeHas(save.home,"rest")&&typeof feel==="function")feel("energised","A rest in your own bed");
   NS.restAt=NS.t+30;persist();restSync();return true;
 }
 // Sleep advances the local island clock only. Active-play timers keep their remaining waits.
@@ -597,9 +626,9 @@ function restSync(){
     const button=$(id);show(id,homeHas(save.home,action));button.disabled=needOf(k)>=100||NS.t<homeUntil[action];
     button.textContent=action.toUpperCase()+" · "+k.toUpperCase()+" "+needOf(k);
   }
-  const b=$("gRest"),e=needOf("energy"),wait=NS.t<NS.restAt;
-  b.textContent=e>=100?"ENERGY FULL":(wait?"RESTED":"REST")+" · ENERGY "+e;b.disabled=e>=100||wait;
-  b.setAttribute("aria-label",e>=100?"Your energy is full":wait?"Rested. Energy "+e+" of 100. Go out for a while before resting again":"Rest: energy +"+Math.round(homeGain("rest"))+". Energy "+e+" of 100")}
+  const b=$("gRest"),e=needOf("energy"),wait=NS.t<NS.restAt,full=e>=100&&!(LIFE2_HYGIENE&&needOf("hygiene")<100);
+  b.textContent=full?"ENERGY FULL":(wait?"RESTED":"REST")+" · ENERGY "+e;b.disabled=full||wait;
+  b.setAttribute("aria-label",full?"Your energy is full":wait?"Rested. Energy "+e+" of 100. Go out for a while before resting again":"Rest: energy +"+Math.round(homeGain("rest"))+". Energy "+e+" of 100")}
 // The Market Kitchen (js/world.js): a free meal, +35 hunger, at any balance, even none; then not again for 30 s of play
 function needsEat(){return job?kitchenMeal():workOpen()}
 function kitchenMeal(){
@@ -683,7 +712,7 @@ function needsClose(){show("needs",false);$("pause").inert=false;try{$("pNeeds")
     list.appendChild(r)}
   $("ndReroll").onclick=()=>{if(wantsReroll())needsRender()};
   $("pNeeds").onclick=needsOpen;$("ndClose").onclick=needsClose;$("gSnack").onclick=()=>homeUse("snack");$("gPlay").onclick=()=>homeUse("play");$("gRest").onclick=()=>needsRest();$("gSleep").onclick=()=>needsSleep()}
-needsLoad(save.needs);
+needsLoad(needsOfSave(save));
 
 /* ================================================================ RIDES: a friend comes along in your car */
 // Step 5, part 3 (docs/LIFE_DESIGN.md). Ask a friend (40 or more) to come for a ride: they walk with you to your car,

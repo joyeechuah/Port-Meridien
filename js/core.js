@@ -245,7 +245,7 @@ const skillCarry={driving:0,cooking:0,charisma:0,fitness:0,photography:0,handine
 const MOOD_SKILL={Confident:"driving",Inspired:"photography",Energised:"fitness"};
 function moodPercent(mood,k){
   if(mood==="Happy")return 125;
-  if(mood==="Content")return 115;
+  if(mood==="Content"||mood==="Fresh")return 115;
   if(mood==="Lonely"&&k==="charisma")return 150;
   if(MOOD_SKILL[mood])return MOOD_SKILL[mood]===k?150:100;
   return mood==="Okay"?100:85;
