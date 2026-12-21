@@ -1629,19 +1629,20 @@ function clLoadMeta(holdWrites=false){let m=null;try{m=JSON.parse(localStorage.g
   }
   return o}
 function clSaveMeta(){if(tabIdle||CL.transferBlocked)return false;try{localStorage.setItem(CLOUD_KEY,JSON.stringify(CL.meta));return true}catch(e){return false}}
-CL={meta:clLoadMeta(char2TransferBlocked),ad:null,user:null,transferBlocked:char2TransferBlocked,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,holdGhosts:false,deferredDoc:null,nonDestructive:false,retryFull:false,reqSeq:0,inFlight:0,protectSeq:0};
+CL={meta:clLoadMeta(char2TransferBlocked || damagedSave !== null),ad:null,user:null,transferBlocked:char2TransferBlocked,st:"guest",msg:"",busy:false,timer:0,pick:null,lastPut:0,other:false,mustRead:false,signingOut:null,holdGhosts:false,deferredDoc:null,nonDestructive:false,retryFull:false,reqSeq:0,inFlight:0,protectSeq:0};
 const clOwn=()=>{
   if(typeof lifeAdopt==="function")try{lifeAdopt(CL.user.uid)}catch{lifeRefuse();CL.mustRead=true;throw Error("Could not preserve this device’s save")}
   CL.meta.owner=CL.user.uid;CL.other=false};
 // the appearance this owner last committed in this browser comes back now, before anything shows it (js/core.js)
-char2MirrorRecover();
+if(damagedSave===null)char2MirrorRecover();
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
 // a backup a few seconds after a change, and at most every 30 s (the free Firebase plan allows 20,000 writes a day)
 // Later changes don't push a backup already waiting further back (steady progress would otherwise postpone it for good)
 function clChanged(){if(!CL.user||CL.st==="conflict"||CL.timer)return;
   const session=CL.session;
   CL.timer=setTimeout(()=>{if(CL.session===session)clSync()},Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-(Date.now()-CL.lastPut)))}
-function clSet(st,msg){CL.st=st;CL.msg=msg||"";clRender();saveMark()}
+function clSet(st,msg){CL.st=st;CL.msg=msg||"";clRender();saveMark();
+  if(st==="synced"&&typeof lastGoodRefresh==="function")lastGoodRefresh()}
 function clRetry(){
   if(CL.st!=="offline"&&CL.st!=="pending")return;
   if(CL.user)clSync();
@@ -1652,7 +1653,8 @@ function clBoot(){
   if(CL.transferBlocked){clRecoveryShow();return}
   // straight after a restore from the account: the save as this game reads it is the version now in step
   // (unless today's allowances differ from the account's, or the restore didn't note them: then it goes up once)
-  if(CL.meta.rehash){const got=CL.meta.claims;delete CL.meta.claims;CL.meta.rehash=false;CL.meta.prog=clProg(save);CL.meta.diskGen=SAVE.gen;CL.meta.disk=SAVE.gen?"":CL.meta.prog;
+  if(typeof lastGoodStart==="function")lastGoodStart();
+  if(CL.meta.rehash&&(typeof damagedSave==="undefined"||damagedSave===null)){const got=CL.meta.claims;delete CL.meta.claims;CL.meta.rehash=false;CL.meta.prog=clProg(save);CL.meta.diskGen=SAVE.gen;CL.meta.disk=SAVE.gen?"":CL.meta.prog;
     CL.meta.full=typeof got==="string"&&got===clClaims(save)?clHash(clCanon(clPayload(save))):"";CL.meta.needs=needsKey(save);clSaveMeta()}
   if(CL.meta.uid&&CL.ad)clConnect(false);else clRender();
   addEventListener("online",clRetry);
@@ -1706,7 +1708,7 @@ function clConnect(interactive,readyHint=false){
     }
     CL.user=u;CL.other=!!(CL.meta.owner&&CL.meta.owner!==u.uid);
     if(CL.meta.uid&&CL.meta.uid!==u.uid||CL.other){CL.meta.rev=0;CL.meta.prog="";CL.meta.full="";CL.meta.needs="";CL.meta.at=0}
-    CL.meta.uid=u.uid;clSaveMeta();
+    CL.meta.uid=u.uid;if(typeof damagedSave==="undefined"||damagedSave===null)clSaveMeta();
     return clReadAccount()}).catch(e=>{if(CL.session===session&&!tabIdle)clAccountError(e)})}
 /** @param {any} [choice] */
 function clReconcile(doc,choice={}){
@@ -1720,7 +1722,7 @@ function clReconcile(doc,choice={}){
   if(CL.mustRead){clSet("error","Your account backup could not be read. Your progress is still on this device.");return}
   if(typeof lifeRead==="function"){
     try{
-      lifeRequire(!lifeBlocked);
+      lifeRequire(!lifeBlocked || (typeof damagedSave!=="undefined" && damagedSave!==null));
       const ext=cloud&&lifeRead(cloud);
       if(doc&&("life2Guard" in doc||"life2WriterRev" in doc))
         lifeRequire(ext&&doc.life2Guard===1&&Number.isSafeInteger(doc.rev)&&doc.rev>0&&doc.life2WriterRev===doc.rev);
@@ -1738,6 +1740,8 @@ function clReconcile(doc,choice={}){
     CL.mustRead=true;
     clSet("error","A saved appearance could not be read. Both saves are being kept.");return
   }
+  if(typeof damagedSave!=="undefined"&&damagedSave!==null)
+    return recoveryOfferCloud(doc,cloud,choice.recover);
   if(foreign&&(cloud||!clFresh(save))){
     CL.other=true;
     if(!choice.transfer)return clAsk(doc,cloud,"transfer");
@@ -2275,7 +2279,7 @@ function clOpen(){if(CL.transferBlocked)return clRecoveryShow();if(CL.pick){clPi
   if(CL.ad&&!CL.user&&CL.ad.init&&!CL.ad.loaded&&CL.st!=="connecting")clConnect(false);
   clRender();try{$(CL.user?"clClose":"clIn").focus({preventScroll:true})}catch(e){}}
 const clOverlayOpen=()=>!$("cloud").classList.contains("hide")||!$("cloudPick").classList.contains("hide");
-function clDeferPick(){if(CL.pick)CL.pick.deferred=true;show("cloudPick",false);clRender()}
+function clDeferPick(){if(CL.pick)CL.pick.deferred=true;show("cloudPick",false);show("saveRecovery",false);show("cloudChoices",true);clRender()}
 function clEscape(){if(CL.transferBlocked)return;if(!$("cloudPick").classList.contains("hide"))clDeferPick();else show("cloud",false)}
 function clLine(){const m=CL.meta;
   if(!CL.ad)return "";
@@ -2293,7 +2297,108 @@ function saveMark(){
   const acct=!SAVE.ok&&!!CL&&!CL.transferBlocked&&!!CL.user&&!!CL.meta.full&&clHash(clCanon(clPayload(save)))===CL.meta.full;
   for(const id of ["saveHud","gSave"]){const b=$(id);if(!b)continue;
     b.textContent=acct?"IN YOUR ACCOUNT ONLY":"NOT SAVED";b.classList.toggle("acct",acct);show(id,!SAVE.ok)}}
-function saveWhy(){if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
+// A parse failure is distinct from an unsupported extension or an interrupted transfer.
+// Keep the write block through reload, even if the player continues with temporary progress.
+let recoveryAccount = null, recoveryLocal = null, recoveryFreshAt = 0;
+function recoverySummary(data, at) {
+  const cars = data.owned.length;
+  return fmtCr(data.cr) + " CR · " + cars + (cars === 1 ? " car" : " cars") +
+    (at ? " · " + new Date(at).toLocaleDateString() + " " + new Date(at).toLocaleTimeString() : "");
+}
+function recoveryOptions(message = "") {
+  const local = lastGoodRead();
+  recoveryLocal = local?.data ? local : null;
+  $("recoveryLocalInfo").textContent = recoveryLocal ? recoverySummary(local.data, local.at) : local?.error || "";
+  show("recoveryLocal", !!recoveryLocal);
+  const account = recoveryAccount;
+  const valid = account && account.current();
+  $("recoveryCloudInfo").textContent = valid ? recoverySummary(account.cloud, clAt(account.doc)) :
+    CL.st === "connecting" ? "Checking your cloud save…" : CL.user ? "No readable cloud copy available." : "";
+  show("recoveryCloud", !!valid);
+  $("recoveryMessage").textContent = message;
+  // Any refresh of the choices takes back a first tap on Start fresh.
+  recoveryFreshAt = 0;
+  $("recoveryFresh").textContent = "Start fresh";
+}
+function recoveryOpen() {
+  show("cloud",false);
+  show("cloudChoices",false);
+  show("saveRecovery",true);
+  recoveryOptions();
+  show("cloudPick",true);
+  $("recoveryLater").focus({preventScroll:true});
+}
+function recoveryCurrent() {
+  return !tabIdle && !CL.applying && !CL.busy && !CL.transferBlocked && !CL.signingOut &&
+    damagedSave !== null && localStorage.getItem(SAVE_KEY) === damagedSave &&
+    localStorage.getItem(CHAR2_TRANSFER_KEY) === null;
+}
+function recoveryChooseLocal(fresh) {
+  try {
+    if (!recoveryCurrent()) return recoveryOptions("Storage changed. Reload to check your saves.");
+    const copy = fresh ? null : lastGoodRead();
+    if (!fresh && (!copy?.data || copy.raw !== recoveryLocal?.raw))
+      return recoveryOptions("The recovery copy changed. Check it again.");
+    const owner = lifeOwner();
+    const data = fresh ? { ...clNewProgress(), v: 3 } : { ...copy.data };
+    // An earlier checkpoint cannot use the current sync baseline. Force normal
+    // comparison on reload, or stay local after Start fresh until the next sign-in.
+    const before = localStorage.getItem(CLOUD_KEY);
+    CL.applying = true;
+    try {
+      if (before !== null) localStorage.setItem(CLOUD_KEY, JSON.stringify({
+        owner: owner === "guest" ? null : owner, uid: fresh ? null : CL.meta.uid
+      }));
+      lifeStore(data, true, owner);
+    } catch (e) {
+      CL.applying = false;
+      char2TransferWrite(CLOUD_KEY, before);
+      throw e;
+    }
+    location.reload();
+  } catch {
+    recoveryOptions("Could not save on this device. Free some space and try again.");
+  }
+}
+function recoveryOfferCloud(doc, cloud, approved) {
+  CL.mustRead = true;
+  recoveryAccount = cloud ? { doc, cloud, current: clPin() } : null;
+  if (approved && cloud && recoveryCurrent()) {
+    // clReadAccount has rechecked the user, local bytes and remote revision.
+    // Allow only this synchronous restore through the normal guarded writer.
+    lifeBlocked = false;
+    try { clApply(doc, cloud); }
+    finally { lifeBlocked = true; }
+    if (CL.transferBlocked) { show("saveRecovery",false); show("cloudChoices",true); return; }
+    if (CL.applying) return;
+    CL.pick = null;
+    return recoveryOptions("Could not restore the cloud copy. Check storage and try again.");
+  }
+  clSet("error", "This device’s save needs recovery. Select NOT SAVED to choose a copy.");
+  if (!$("saveRecovery").classList.contains("hide")) recoveryOptions();
+}
+$("recoveryLocal").onclick = () => recoveryChooseLocal(false);
+// Starting fresh erases the damaged save, so it takes two separate taps (a double tap counts as one).
+$("recoveryFresh").onclick = () => {
+  if (recoveryFreshAt) {
+    if (performance.now() - recoveryFreshAt > 600) recoveryChooseLocal(true);
+    return;
+  }
+  recoveryOptions("This erases the save on this device for good. Tap Erase and start to begin a new game.");
+  recoveryFreshAt = performance.now();
+  $("recoveryFresh").textContent = "Erase and start";
+};
+$("recoveryLater").onclick = clDeferPick;
+$("recoveryCloud").onclick = () => {
+  const pick = recoveryAccount;
+  if (!pick?.current() || CL.applying || CL.inFlight) return recoveryOptions("Check your cloud copy again.");
+  recoveryAccount = null;
+  recoveryOptions("Checking the cloud copy again…");
+  return clReadAccount({ pick, choice: { recover: true } }).catch(clAccountError).finally(() => {
+    if (!CL.applying && !recoveryAccount) recoveryOptions("Could not verify this cloud copy. Reconnect and try again.");
+  });
+};
+function saveWhy(){if(damagedSave!==null&&!CL.transferBlocked)return recoveryOpen();if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
   toast(acct?"IN YOUR ACCOUNT ONLY":"PROGRESS NOT SAVED",acct?"This browser isn't storing your progress, but your account has all of it, for next time":
     CL&&CL.user?"This browser isn't storing your progress. It goes to your account a few seconds after each change":
     CL&&CL.ad?"This browser isn't storing your progress. SAVE MY PROGRESS in the garage backs it up to your Google account":
@@ -2301,6 +2406,11 @@ function saveWhy(){if(lifeBlocked)return toast("SAVE KEPT","This save needs reco
 $("saveHud").onclick=saveWhy;$("gSave").onclick=saveWhy;
 // A save rejected at load needs a warning before the first attempted write.
 if(!SAVE.ok)saveMark();
+if(damagedSave!==null)for(const id of ["saveHud","gSave"]){
+  $(id).title="Choose a recovery copy or start fresh";
+  $(id).setAttribute("aria-label","Not saved. Choose a recovery copy or start fresh");
+  $(id).classList.add("hasRecovery");
+}
 function clRender(){if(!CL)return;const on=!!CL.user,line=clLine(),bad=CL.st==="offline"||CL.st==="pending"||CL.st==="error"||CL.st==="signedout"||CL.st==="conflict";
   const g=$("gCloud");g.textContent=on||CL.meta.uid?(line||"SAVED").toUpperCase():"SAVE MY PROGRESS";g.classList.toggle("warn",bad&&!!CL.meta.uid);show("gCloud",!!CL.ad);
   $("pCloud").textContent=CL.transferBlocked?"PROGRESS NOT SAVED · CHOOSE SAVE":on?"CLOUD SAVE: "+(bad?"CHECK":"ON"):"SAVE MY PROGRESS";

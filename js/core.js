@@ -711,7 +711,7 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     const previousMain = localStorage.getItem(SAVE_KEY), previousMeta = localStorage.getItem(CHAR2_CLOUD_META_KEY);
     const previousMirror = localStorage.getItem(key), found = char2MirrorParse(owner, previousMirror);
     if (found.state === "unknown" || found.state === "foreign" || (found.state === "ok" && found.m.pending)) return "blocked";
-    const disk = JSON.parse(previousMain || "null");
+    const disk = previousMain === damagedSave ? null : JSON.parse(previousMain || "null");
     if (disk?.gen > SAVE.gen) return "blocked";
     const previous = JSON.parse(previousMeta || "null");
     const previousOwner = previous && !Object.prototype.hasOwnProperty.call(previous, "owner") ? previous.uid || null : previous?.owner || null;
@@ -793,7 +793,7 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     }
     localStorage.setItem(key, stagedMirror);
     if (!pinned(previousMain, stagedMirror)) return "pending";
-    localStorage.setItem(SAVE_KEY, main);
+    saveMainBytes(main);
     if (!pinned(main, stagedMirror)) return "pending";
     if (extra > 0) {
       localStorage.setItem(CHAR2_TRANSFER_KEY, compact);
@@ -1136,26 +1136,96 @@ function lifeStage(stored, owner, extra) {
   localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify(m));
   return m;
 }
-function lifeStore(stored, restoring) {
-  const owner = restoring && CL?.user ? CL.user.uid : lifeOwner();
+// This checkpoint is expendable. Never trade a full main save for a second copy.
+const LAST_GOOD_KEY = SAVE_KEY + "-last-good";
+const LAST_GOOD_INTERVAL = 5 * 60 * 1000;
+let nextCheckpoint = Infinity;
+let damagedSave = /** @type {string|null} */ (null);
+function lastGoodOwner() {
+  const owner = lifeOwner();
+  if (CL.other || CL.signingOut || (CL.meta.owner || "guest") !== owner) return null;
+  if (owner === "guest") return !CL.user && !CL.meta.uid ? owner : null;
+  return CL.user?.uid === owner && CL.meta.uid === owner ? owner : null;
+}
+function lastGoodValid(data, owner) {
+  if (!char2Object(data) || data.v !== 3 || !Number.isFinite(data.cr) || data.cr < 0 || data.cr > 1e12 ||
+      !Array.isArray(data.owned) || !data.owned.length || data.owned.length > GARAGE_CAP ||
+      !data.owned.every(id => CARS.some(c => c.id === id)) || "ghost" in data ||
+      ("char2" in data && char2StorageJSON(data.char2) === null) ||
+      (data.char2Receipt && (!char2ReceiptOk(data.char2Receipt) || data.char2Receipt.owner !== owner))) return false;
+  lifeRead(data); // Also validate unknown fields and Life 2 records before replacing any bytes.
+  return true;
+}
+function lastGoodRefresh() {
+  if (tabIdle || lifeBlocked || !SAVE.ok || !CL || CL.transferBlocked || CL.applying || CL.pick || CL.other ||
+      CL.st === "connecting" || CL.busy || CL.mustRead || Date.now() < nextCheckpoint) return;
+  try {
+    const owner = lastGoodOwner();
+    if (!owner || localStorage.getItem(CHAR2_TRANSFER_KEY) !== null) return;
+    const at = Date.now();
+    nextCheckpoint = at + LAST_GOOD_INTERVAL;
+    const data = { ...lifePack(save) };
+    delete data.ghost;
+    if (lastGoodValid(data, owner))
+      localStorage.setItem(LAST_GOOD_KEY, JSON.stringify({ owner, at, data }));
+  } catch {} // A full origin, disabled storage or an invalid copy never changes SAVE.ok.
+}
+function lastGoodStart() {
+  // Boot calls this after the loader, all field cleaners, saveTrim and the tab check.
+  // Give new games and restored accounts a grace period before replacing a copy.
+  nextCheckpoint = loadedProgress && !CL.meta.rehash && !clFresh(save) ? 0 : Date.now() + LAST_GOOD_INTERVAL;
+  lastGoodRefresh();
+}
+function lastGoodRead() {
+  try {
+    const raw = localStorage.getItem(LAST_GOOD_KEY);
+    if (raw === null) return null;
+    const copy = JSON.parse(raw), owner = lastGoodOwner();
+    if (!owner || copy?.owner !== owner) return { error: "The local copy’s owner could not be verified. Check the signed-in account." };
+    if (Number.isSafeInteger(copy.at) && copy.at > 0 && Number.isFinite(new Date(copy.at).getTime()) &&
+        lastGoodValid(copy.data, owner)) return { ...copy, raw };
+  } catch {}
+  return { error: "The local recovery copy could not be read." };
+}
+// The extension mirror can also run out of room before the main write.
+function saveWithRoom(write) {
+  try { return write(); }
+  catch (e) {
+    if (e.name !== "QuotaExceededError") throw e;
+    const copy = localStorage.getItem(LAST_GOOD_KEY);
+    if (copy === null) throw e;
+    localStorage.removeItem(LAST_GOOD_KEY);
+    nextCheckpoint = Date.now() + LAST_GOOD_INTERVAL;
+    try { return write(); }
+    catch (retry) {
+      // If even the retry fails, keep the player's remaining recovery option if possible.
+      try { if (localStorage.getItem(LAST_GOOD_KEY) === null) localStorage.setItem(LAST_GOOD_KEY, copy); } catch {}
+      throw retry;
+    }
+  }
+}
+function saveMainBytes(bytes) {
+  saveWithRoom(() => localStorage.setItem(SAVE_KEY, bytes));
+}
+function lifeStore(stored, restoring, owner = restoring && CL?.user ? CL.user.uid : lifeOwner()) {
   const extra = restoring ? lifeRead(stored) : lifeExtra;
   if (!extra && !lifeExtra && !localStorage.getItem(LIFE_PREFIX + owner)) {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(stored));
+    saveMainBytes(JSON.stringify(stored));
     return;
   }
   lifeRequire(char2OwnerOk(owner));
   const previous = localStorage.getItem(SAVE_KEY);
-  const prior = JSON.parse(previous || "null");
   if (!restoring) {
+    const prior = JSON.parse(previous || "null");
     lifeRequire(!lifeDiskOwner || lifeDiskOwner === owner);
     lifeRequire(!prior?.lifeReceipt || prior.lifeReceipt.owner === owner);
     lifeRequire(!prior?.gen || prior.gen <= SAVE.gen);
     lifeRequire(!lifeMirror(owner)?.committed?.extra || extra);
   }
-  const m = lifeStage(stored, owner, extra);
+  const m = saveWithRoom(() => lifeStage(stored, owner, extra));
   try {
     lifeRequire(previous === localStorage.getItem(SAVE_KEY));
-    localStorage.setItem(SAVE_KEY, JSON.stringify(stored));
+    saveMainBytes(JSON.stringify(stored));
   } catch (e) {
     if (m) lifeFinish(owner,m,false);
     throw e;
@@ -1186,7 +1256,7 @@ function lifeRefuse() {
 
 const initialProgress=JSON.stringify(save);
 function clNewProgress(){return JSON.parse(initialProgress)}
-let loadedV=0;
+let loadedV=0, loadedProgress=false;
 const char2TransferBlocked = !char2TransferRecover();
 // Keep the original save for the legacy cloud fingerprint, even if a checkpoint rewrites the disk before reconciliation.
 let saveRaw=/** @type {string|null} */ (null);
@@ -1203,8 +1273,10 @@ try{
   saveRaw=localStorage.getItem(SAVE_KEY);
   // Only a missing key is a fresh start. Keep unreadable data in place and
   // use the same write protection and warning as an unrecognized save.
-  const s=saveRaw===null?null:JSON.parse(saveRaw);
+  let s=null;
+  if(saveRaw!==null)try{s=JSON.parse(saveRaw)}catch{}
   if(s&&typeof s==="object"&&!Array.isArray(s)){
+    loadedProgress=Number.isFinite(s.cr)&&Array.isArray(s.owned)&&s.owned.some(id=>CARS.some(c=>c.id===id));
     try { lifeExtra=lifeRecover(s,lifeRead(s)); } catch { lifeRefuse(); }
     // Only known fields enter gameplay. Opaque extensions remain separate.
     const old=!s.v;loadedV=+s.v||0;for(const k of Object.keys(save))if(Object.prototype.hasOwnProperty.call(s,k))save[k]=s[k];
@@ -1214,7 +1286,7 @@ try{
     // and the receipt of the last appearance commit (5B), when it's whole
     if(Object.prototype.hasOwnProperty.call(s,"char2Receipt")&&char2ReceiptOk(s.char2Receipt))Object.assign(save,{char2Receipt:{owner:s.char2Receipt.owner,rev:s.char2Receipt.rev,id:s.char2Receipt.id}});
     if(old&&Array.isArray(save.owned)){save.v=2;STARTERS.forEach(id=>{if(!save.owned.includes(id))save.owned.push(id)});save.cr=Math.max(+save.cr||0,60000)}
-  }else if(saveRaw!==null)lifeRefuse();
+  }else if(saveRaw!==null){damagedSave=saveRaw;lifeRefuse()}
 }catch(e){lifeRefuse()}
 // whatever came out of storage, every field ends up with the right type and a sane value
 {
@@ -1304,6 +1376,7 @@ let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a 
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
 function persist(){if(tabIdle)return 0;if(typeof lifeBlocked!=="undefined"&&lifeBlocked){SAVE.ok=false;if(typeof saveMark==="function")saveMark();return 0}if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying||CL.transferBlocked)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWrite();SAVE.ok=r>0;
+  if(r&&typeof lastGoodRefresh==="function")lastGoodRefresh();
   // Keep the disk comparison valid through a second restart before the server answers.
   // Never advance it across earned progress, or when this disk was already ahead of the last backup.
   if(r&&CL?.st==="connecting"&&CL.meta?.diskGen>0&&CL.meta.diskGen===SAVE.bootGen&&
@@ -1365,6 +1438,7 @@ function persistFull(){
   const r=saveWriteFull(save);
   if(!r)return 0;
   SAVE.ok=true;
+  if(typeof lastGoodRefresh==="function")lastGoodRefresh();
   if(CL)clChanged();
   if(typeof saveMark==="function")saveMark();
   return 2;
