@@ -1008,6 +1008,41 @@ function footCamClearTouch(px,pz,fx,fz,D){
   }
   return{dist:best,fx:bx,fz:bz};
 }
+// a solid wall or building at the camera, not a lamp post. HOUSE_BOX is the whole home, so a camera inside it
+// while the walker is still outside has gone through the wall
+function footCamWallHit(x,z,fromX,fromZ){
+  if(!houseIn(fromX,fromZ)&&houseIn(x,z))return true;
+  let hit=false;
+  obstaclesNear(x,z,2.5,o=>{
+    if(hit||o.c||o===HOUSE_BOX||Math.min(o.hx,o.hz)<.45)return;
+    const dx=x-o.x,dz=z-o.z,lx=dx*o.cs-dz*o.sn,lz=dx*o.sn+dz*o.cs;
+    if(Math.abs(lx)<o.hx+.2&&Math.abs(lz)<o.hz+.2)hit=true;
+  });
+  return hit;
+}
+// walls win over the 2.2 m touch minimum: step along the wall if that stays outside, otherwise come in until the
+// camera is back on the walker's side. Posts keep their own longer boom
+function footCamWallSafe(px,pz,fx,fz,back){
+  if(!footCamWallHit(px-fx*back,pz-fz*back,px,pz))return{dist:back,fx,fz};
+  // Shortening along the boom stays inside a wall the walker is already against. Stand the camera off to the side,
+  // on the walker's side of the wall, and keep enough distance for the head to stay on screen
+  const rx=fz,rz=-fx;
+  let best=null;
+  for(const side of [1.3,-1.3,1.9,-1.9,2.5,-2.5,3.1,-3.1]){
+    // along can be negative: once the walker is against the wall, the camera has to stand on the open side
+    for(const along of [-1.8,-1.0,-.3,.2,.8,1.4]){
+      const x=px-fx*along+rx*side,z=pz-fz*along+rz*side;
+      if(footCamWallHit(x,z,px,pz)||solidNear(x,z,.28))continue;
+      const dist=Math.hypot(x-px,z-pz);
+      if(dist<2)continue;
+      const score=dist-Math.abs(side)*.08-along*.05;
+      if(!best||score>best.score)best={x,z,dist,score};
+    }
+  }
+  if(!best)return{dist:back,fx,fz};
+  const dx=px-best.x,dz=pz-best.z;
+  return{dist:best.dist,fx:dx/best.dist,fz:dz/best.dist};
+}
 // behind and above the walker, coming in closer when a wall, tree or lamp post is in the way, and over a car standing
 // there
 const FOOT_FORWARD_CONE=4*Math.PI/180;
@@ -1036,8 +1071,12 @@ function footCam(dt,snap){
   const want=Math.min(D+(boomClear(p.x,p.z,fx,fz,D)-D)*outside,thin.dist);
   const close=stickCam?5:30;
   if(snap||!(FOOT.boom>0))FOOT.boom=want;else FOOT.boom+=(want-FOOT.boom)*(1-Math.exp(-dt*(want<FOOT.boom?close:2.5)));
-  const back=stickCam?Math.max(FOOT.boom,outside>0?2.2:FOOT.boom):FOOT.boom;
-  const cx=stickCam&&outside>0?thin.fx:fx,cz=stickCam&&outside>0?thin.fz:fz;
+  let back=stickCam?Math.max(FOOT.boom,outside>0?2.2:FOOT.boom):FOOT.boom;
+  let cx=stickCam&&outside>0?thin.fx:fx,cz=stickCam&&outside>0?thin.fz:fz;
+  if(stickCam&&outside>0){
+    const safe=footCamWallSafe(p.x,p.z,cx,cz,back);
+    back=safe.dist;cx=safe.fx;cz=safe.fz;
+  }
   const px=p.x-cx*back,pz=p.z-cz*back,base=p.y+FOOT_CAM.height+(D-back)*(stickCam?.45:.2)+FOOT_TOUCH.pitch*back;
   const ground=outside?Math.max(base,camFloor(px,pz,p)):base;
   const py=Math.max(base+(ground-base)*outside,carClearY(px,pz));
@@ -1047,7 +1086,12 @@ function footCam(dt,snap){
   // never let the follow lag pull the touch camera inside about 2 m of the walker
   if(stickCam){
     const hx=FOOT.cp.x-p.x,hz=FOOT.cp.z-p.z,hd=Math.hypot(hx,hz);
-    if(!snap&&hd<2&&hd>1e-4){FOOT.cp.x=p.x+hx/hd*2;FOOT.cp.z=p.z+hz/hd*2}
+    if(!snap&&hd<2&&hd>1e-4){
+      const nx=p.x+hx/hd*2,nz=p.z+hz/hd*2;
+      if(!(outside>0&&footCamWallHit(nx,nz,p.x,p.z))){FOOT.cp.x=nx;FOOT.cp.z=nz}
+    }
+    // the follow must not drag the camera through a wall on the way to a safe spot
+    if(outside>0&&footCamWallHit(FOOT.cp.x,FOOT.cp.z,p.x,p.z)){FOOT.cp.x=px;FOOT.cp.z=pz}
   }
   if(edge<5){
     // Preserve the chase lens's half-metre clearance along the side walls.
@@ -1059,7 +1103,9 @@ function footCam(dt,snap){
   // with the road ahead above you (it looked down at a point 2.3 m ahead of your waist, and the near ground filled the
   // screen). Indoors it looks at you, as before. A drag up or down tilts it
   const lp=FOOT_CAM.pitch-FOOT_TOUCH.pitch,lc=Math.cos(lp)*FOOT_CAM.ahead,ly=FOOT.cp.y+Math.sin(lp)*FOOT_CAM.ahead;
-  FOOT.cl.lerp(new V3(lerp(p.x,FOOT.cp.x+fx*lc,outside),lerp(eye.y,ly,outside),lerp(p.z,FOOT.cp.z+fz*lc,outside)),k);
+  // a wall has stood the camera beside or in front of the walker: look at them, or they leave the screen
+  const wallSide=stickCam&&outside>0&&(FOOT.cp.x-p.x)*fx+(FOOT.cp.z-p.z)*fz>-.4;
+  FOOT.cl.lerp(wallSide?eye:new V3(lerp(p.x,FOOT.cp.x+fx*lc,outside),lerp(eye.y,ly,outside),lerp(p.z,FOOT.cp.z+fz*lc,outside)),wallSide?1:k);
   camera.position.copy(FOOT.cp);camera.lookAt(FOOT.cl);
   camera.near=.25;camera.fov+=(60-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
 }

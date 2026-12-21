@@ -624,6 +624,46 @@ test.describe("on-foot camera touch gestures", () => {
     await cdp.detach();
   });
 
+  for (const [mode, path] of [["Classic", "/index.html"], ["Enhanced World", "/index.html?models=glb&char=glb"]]) {
+    test(`walking backwards into a wall keeps the camera outside it (${mode})`, async ({ game, page }) => {
+      await parked(game, { path });
+      await page.locator("#chFoot").tap();
+      await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(resolve); window.requestAnimationFrame = () => 0; }));
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, touchPoints = []) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      for (const [label, x, z, face] of [
+        ["home", 430, -405.6, 0],
+        ["terrace", 580.7, -41, Math.PI / 2],
+        ["warehouse", 749.7, -97, Math.PI / 2],
+      ]) {
+        await page.evaluate(([x, z, face]) => {
+          footTouchReset();
+          FOOT.x = x; FOOT.z = z; FOOT.y = footGround(x, z); FOOT.h = FOOT.cy = face; FOOT.v = 0;
+          footCam(0, true);
+        }, [x, z, face]);
+        const box = await page.locator("#footStick").boundingBox();
+        const back = { id: 1, x: box.x + box.width / 2, y: box.y + box.height * 0.95 };
+        await touch("touchStart", [back]);
+        await touch("touchMove", [back]);
+        const seen = await page.evaluate(() => {
+          let inside = 0, head = 9;
+          for (let i = 0; i < 180; i++) {
+            footUpdate(1 / 60);
+            camera.updateMatrixWorld();
+            if (footCamWallHit(camera.position.x, camera.position.z, FOOT.x, FOOT.z)) inside++;
+            const h = new THREE.Vector3(FOOT.x, FOOT.y + 1.7, FOOT.z).project(camera);
+            head = Math.min(head, 1 - Math.abs(h.y), 1 - Math.abs(h.x));
+          }
+          return { inside, head };
+        });
+        await touch("touchEnd");
+        expect(seen.inside, `${label} camera inside the wall`).toBe(0);
+        expect(seen.head, `${label} head on screen`).toBeGreaterThan(0);
+      }
+      await cdp.detach();
+    });
+  }
+
   for (const [rig, path] of [["procedural", "/index.html"], ["GLB", "/index.html?models=glb&char=glb"]]) test(`a lock aims the arm without turning the walker off the stick (${rig})`, async ({ game, page }) => {
     await parked(game, { path });
     await page.locator("#chFoot").tap();
