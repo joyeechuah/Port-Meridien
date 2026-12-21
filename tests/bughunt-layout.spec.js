@@ -349,6 +349,10 @@ test("B24 · toast notices stay clear of blocking menu buttons and trial countdo
     await game.open();
     await game.eval(() => document.getElementById("gGun").click());
     await game.driveOut();
+    // The page's own frames keep running between Playwright calls. A loaded runner can
+    // spend more than the 0.8 s left on "3" before the countdown check. Freeze those
+    // frames so only this test's steps move the countdown.
+    await game.eval(() => { window.__DTMAX = 1e-9; });
 
     // 1) Abandoning a contract from Pause -> Contracts -> close submenu
     const pauseBad = await game.eval(() => {
@@ -386,7 +390,7 @@ test("B24 · toast notices stay clear of blocking menu buttons and trial countdo
     }
 
     // 2) Starting a time trial while four recent notices are on screen
-    await game.eval(() => {
+    const trialBad = await game.eval(() => {
       const T = __T;
       document.getElementById("toasts").replaceChildren();
       T.toast("TEST DRIVE", "Pip S · 90 seconds, then it goes back to the dealer");
@@ -395,9 +399,7 @@ test("B24 · toast notices stay clear of blocking menu buttons and trial countdo
       T.toast("FREE RIDE", "Explore Port Meridien. Tap MAP to plan a route.");
       T.startEvent(T.EVENTS[0]);
       for (let i = 0; i < 4; i++) T.driveUpdate(0.05);
-    });
-    await game.frames(2);
-    const trialBad = await game.eval(() => {
+      T.toastFit();
       const ov = (a, b) => !!(a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1);
       const box = (sel) => {
         const e = document.querySelector(sel);
@@ -434,7 +436,7 @@ test("B24 · toast notices stay clear of blocking menu buttons and trial countdo
     // after GO the held notices come up, clear of the event panel and the pads
     await game.eval(() => { for (let i = 0; i < 120 && __T.ev && __T.ev.phase === "count"; i++) __T.driveUpdate(0.05); });
     // (GO stays up 600 ms on a real timer)
-    await page.waitForTimeout(900);
+    await page.waitForFunction(() => document.getElementById("count").classList.contains("hide"), null, { timeout: 5000 });
     const goBad = await game.eval(() => {
       const T = __T;
       T.toastFit();
