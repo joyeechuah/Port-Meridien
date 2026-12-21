@@ -18,7 +18,29 @@ test("damaged save can be deferred and explicitly replaced with a fresh start on
   await page.getByRole("button", { name: /decide later/i }).click();
   expect(await read(page)).toBe(damaged);
   await warning(page);
-  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Start fresh", exact: true }).click()]);
+  // One tap, or a double tap, only asks; Decide later takes it back
+  const fresh = page.getByRole("button", { name: "Start fresh", exact: true });
+  const erase = page.getByRole("button", { name: "Erase and start", exact: true });
+  await fresh.dblclick();
+  await expect(erase).toBeVisible();
+  await expect(page.locator("#recoveryMessage")).toContainText("erases the save");
+  expect(await read(page)).toBe(damaged);
+  for (const [width, height] of [[1280, 720], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await erase.scrollIntoViewIfNeeded();
+    const fits = await erase.evaluate(b => {
+      const r = b.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && b.scrollWidth <= b.clientWidth;
+    });
+    expect(fits, `${width}x${height}`).toBe(true);
+  }
+  await page.getByRole("button", { name: /decide later/i }).click();
+  await warning(page);
+  await expect(fresh).toBeVisible();
+  expect(await read(page)).toBe(damaged);
+  await fresh.click();
+  await page.waitForTimeout(700);
+  await Promise.all([page.waitForEvent("load"), erase.click()]);
   await game.boot();
   expect(await game.eval(() => [__T.save.cr, __T.SAVE.ok])).toEqual([120000, true]);
   await game.eval(() => __T.persist());

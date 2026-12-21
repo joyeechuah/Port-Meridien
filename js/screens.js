@@ -2299,7 +2299,7 @@ function saveMark(){
     b.textContent=acct?"IN YOUR ACCOUNT ONLY":"NOT SAVED";b.classList.toggle("acct",acct);show(id,!SAVE.ok)}}
 // A parse failure is distinct from an unsupported extension or an interrupted transfer.
 // Keep the write block through reload, even if the player continues with temporary progress.
-let recoveryAccount = null, recoveryLocal = null;
+let recoveryAccount = null, recoveryLocal = null, recoveryFreshAt = 0;
 function recoverySummary(data, at) {
   const cars = data.owned.length;
   return fmtCr(data.cr) + " CR · " + cars + (cars === 1 ? " car" : " cars") +
@@ -2316,6 +2316,9 @@ function recoveryOptions(message = "") {
     CL.st === "connecting" ? "Checking your cloud save…" : CL.user ? "No readable cloud copy available." : "";
   show("recoveryCloud", !!valid);
   $("recoveryMessage").textContent = message;
+  // Any refresh of the choices takes back a first tap on Start fresh.
+  recoveryFreshAt = 0;
+  $("recoveryFresh").textContent = "Start fresh";
 }
 function recoveryOpen() {
   show("cloud",false);
@@ -2375,7 +2378,16 @@ function recoveryOfferCloud(doc, cloud, approved) {
   if (!$("saveRecovery").classList.contains("hide")) recoveryOptions();
 }
 $("recoveryLocal").onclick = () => recoveryChooseLocal(false);
-$("recoveryFresh").onclick = () => recoveryChooseLocal(true);
+// Starting fresh erases the damaged save, so it takes two separate taps (a double tap counts as one).
+$("recoveryFresh").onclick = () => {
+  if (recoveryFreshAt) {
+    if (performance.now() - recoveryFreshAt > 600) recoveryChooseLocal(true);
+    return;
+  }
+  recoveryOptions("This erases the save on this device for good. Tap Erase and start to begin a new game.");
+  recoveryFreshAt = performance.now();
+  $("recoveryFresh").textContent = "Erase and start";
+};
 $("recoveryLater").onclick = clDeferPick;
 $("recoveryCloud").onclick = () => {
   const pick = recoveryAccount;
