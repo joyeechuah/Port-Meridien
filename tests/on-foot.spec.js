@@ -493,92 +493,135 @@ for (const [orientation, viewport] of Object.entries({
 test.describe("on-foot camera touch gestures", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
-  test("holding up, right, back or left keeps the view steady and follow resumes smoothly on release", async ({ game, page }) => {
+  test("holding the stick swings the camera behind the walk after half a second, and the walk stays straight", async ({ game, page }) => {
     await parked(game);
     await page.locator("#chFoot").tap();
-    const result = await game.eval(() => {
-      const { FOOT: F, HOUSE, driveUpdate, camera } = __T;
-      const stick = document.getElementById("footStick"), b = stick.getBoundingClientRect();
-      const send = (type, angle) => stick.dispatchEvent(new PointerEvent(type, {
-        pointerType: "touch", pointerId: 61,
-        clientX: b.x + b.width * (0.5 + 0.45 * Math.sin(angle)),
-        clientY: b.y + b.height * (0.5 - 0.45 * Math.cos(angle)),
-        bubbles: true, cancelable: true,
-      }));
-      const reset = () => {
-        F.x = HOUSE.x - 22;
-        F.z = HOUSE.z;
-        F.y = footGround(F.x, F.z);
-        F.h = F.cy = Math.PI / 2;
-        F.v = 0;
-        footCam(0, true);
-      };
+    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(resolve); window.requestAnimationFrame = () => 0; }));
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints = []) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const box = await page.locator("#footStick").boundingBox();
+    const stickAt = (angle) => ({
+      id: 1,
+      x: box.x + box.width * (0.5 + 0.45 * Math.sin(angle)),
+      y: box.y + box.height * (0.5 - 0.45 * Math.cos(angle)),
+    });
+    const reset = () => page.evaluate(() => {
+      footTouchReset();
+      const F = FOOT;
+      F.x = HOUSE.x - 22; F.z = HOUSE.z; F.y = footGround(F.x, F.z);
+      F.h = F.cy = Math.PI / 2; F.v = 0;
+      footCam(0, true);
+    });
+    const hold = (angle, frames, earlyFrames = 0) => page.evaluate(([angle, frames, earlyFrames]) => {
+      const F = FOOT, delta = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      const course = Math.PI / 2 - angle;
+      let distance = 0, drift = 0, bodyTurn = 0, viewTurn = 0, early = 0;
+      for (let i = 0; i < frames; i++) {
+        const { x, z, h, cy } = F;
+        footUpdate(1 / 60);
+        distance += Math.hypot(F.x - x, F.z - z);
+        if (i > 8) drift = Math.max(drift, delta(Math.atan2(F.x - x, F.z - z), course));
+        bodyTurn = Math.max(bodyTurn, delta(F.h, h));
+        const turn = delta(F.cy, cy);
+        viewTurn = Math.max(viewTurn, turn);
+        if (i < earlyFrames) early = Math.max(early, turn);
+      }
+      return { distance, drift, bodyTurn, viewTurn, early, behind: delta(F.cy, F.h), courseBehind: delta(F.cy, course) };
+    }, [angle, frames, earlyFrames]);
+
+    const holds = [];
+    for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      await reset();
+      await touch("touchStart", [stickAt(angle)]);
+      await touch("touchMove", [stickAt(angle)]);
+      const held = await hold(angle, 180, 24);
+      await touch("touchEnd");
+      const released = await hold(angle, 180);
+      holds.push({ angle, ...held, viewTurn: Math.max(held.viewTurn, released.viewTurn), behind: released.behind });
+    }
+
+    await reset();
+    await touch("touchStart", [stickAt(0)]);
+    await touch("touchMove", [stickAt(0)]);
+    await hold(0, 4);
+    const circle = [];
+    for (let i = 1; i <= 36; i++) {
+      const angle = i * Math.PI / 18;
+      await touch("touchMove", [stickAt(angle)]);
+      circle.push(await hold(angle, 1));
+    }
+    await touch("touchEnd");
+
+    await reset();
+    await touch("touchStart", [stickAt(Math.PI / 2)]);
+    await touch("touchMove", [stickAt(Math.PI / 2)]);
+    await hold(Math.PI / 2, 12);
+    const beforeLook = await page.evaluate(() => FOOT.cy);
+    await touch("touchStart", [stickAt(Math.PI / 2), { id: 2, x: 530, y: 165 }]);
+    await touch("touchMove", [stickAt(Math.PI / 2), { id: 2, x: 670, y: 165 }]);
+    const dual = await page.evaluate(() => {
       const delta = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
       const forward = new THREE.Vector3();
-      const measure = (angle) => {
-        const { x, z, h, cy } = F;
+      let error = 0;
+      for (let i = 0; i < 36; i++) {
+        const { x, z } = FOOT;
+        footUpdate(1 / 60);
         camera.getWorldDirection(forward);
         const view = Math.atan2(forward.x, forward.z);
-        driveUpdate(1 / 60);
-        return {
-          distance: Math.hypot(F.x - x, F.z - z),
-          error: delta(view - Math.atan2(F.x - x, F.z - z), angle),
-          bodyTurn: delta(F.h, h),
-          viewTurn: delta(F.cy, cy),
-        };
-      };
-      const press = angle => send("pointerdown", angle);
-      const holds = [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
-        reset();
-        press(angle);
-        const samples = Array.from({ length: 180 }, () => measure(angle));
-        send("pointerup", angle);
-        const released = Array.from({ length: 180 }, () => measure(angle));
-        return {
-          angle, distance: samples.reduce((total, p) => total + p.distance, 0), error: Math.max(...samples.map(p => p.error)),
-          bodyTurn: Math.max(...samples.map(p => p.bodyTurn)), viewTurn: Math.max(...samples.concat(released).map(p => p.viewTurn)),
-          behind: delta(F.cy, F.h),
-        };
-      });
-
-      reset();
-      press(0);
-      for (let i = 0; i < 4; i++) measure(0);
-      const circle = Array.from({ length: 36 }, (_, i) => {
-        const angle = (i + 1) * Math.PI / 18;
-        send("pointermove", angle);
-        return measure(angle);
-      });
-      send("pointerup", 0);
-
-      reset();
-      const right = Math.PI / 2, canvas = document.getElementById("c");
-      const look = (type, x) => canvas.dispatchEvent(new PointerEvent(type, {
-        pointerType: "touch", pointerId: 63, clientX: x, clientY: 165, bubbles: true, cancelable: true,
-      }));
-      send("pointerdown", right);
-      for (let i = 0; i < 12; i++) measure(right);
-      const originalYaw = F.cy;
-      look("pointerdown", 530);
-      look("pointermove", 670);
-      const dualTouch = Array.from({ length: 36 }, () => measure(right));
-      look("pointerup", 670);
-      send("pointerup", right);
-      return { holds, circle, dualTouch, lookYaw: delta(F.cy, originalYaw) };
+        error = Math.max(error, delta(view - Math.atan2(FOOT.x - x, FOOT.z - z), Math.PI / 2));
+      }
+      return error;
     });
-    for (const { angle, distance, error, bodyTurn, viewTurn, behind } of result.holds) {
+    const lookYaw = await page.evaluate((yaw) => Math.abs(Math.atan2(Math.sin(FOOT.cy - yaw), Math.cos(FOOT.cy - yaw))), beforeLook);
+    await touch("touchEnd");
+    await cdp.detach();
+
+    for (const { angle, distance, drift, bodyTurn, viewTurn, early, courseBehind, behind } of holds) {
       expect(distance, `distance at angle ${angle}`).toBeGreaterThan(12);
-      expect(error, `screen-relative error at angle ${angle}`).toBeLessThanOrEqual(Math.PI / 36);
-      // turning: quick but never a snap (630 degrees a second); the view: never faster than 120 degrees a second
+      expect(drift, `world drift at angle ${angle}`).toBeLessThanOrEqual(Math.PI / 36);
+      expect(early, `view held for the first 0.4 s at angle ${angle}`).toBeLessThan(0.02);
       expect(bodyTurn, `turn in one frame at angle ${angle}`).toBeLessThanOrEqual(11 / 60 + 1e-6);
       expect(viewTurn, `view turn in one frame at angle ${angle}`).toBeLessThanOrEqual(2.1 / 60 + 1e-6);
-      // After three seconds with the stick released the view is behind you.
+      expect(courseBehind, `camera behind the walk after 3 s at angle ${angle}`).toBeLessThan(0.12);
       expect(behind, `view behind you 3 s after release at angle ${angle}`).toBeLessThan(0.1);
     }
-    expect(Math.max(...result.circle.map(point => point.error))).toBeLessThan(Math.PI / 9);
-    expect(Math.max(...result.circle.map(point => point.bodyTurn))).toBeLessThan(Math.PI / 6);
-    expect(result.lookYaw).toBeGreaterThan(0.55);
-    expect(Math.max(...result.dualTouch.map(point => point.error))).toBeLessThan(Math.PI / 36);
+    expect(Math.max(...circle.map(point => point.drift))).toBeLessThan(Math.PI / 9);
+    expect(Math.max(...circle.map(point => point.bodyTurn))).toBeLessThan(Math.PI / 6);
+    expect(lookYaw).toBeGreaterThan(0.55);
+    expect(dual).toBeLessThan(Math.PI / 36);
+  });
+
+  test("walking backwards into a post keeps the camera out and the head on screen", async ({ game, page }) => {
+    await parked(game);
+    await page.locator("#chFoot").tap();
+    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(resolve); window.requestAnimationFrame = () => 0; }));
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints = []) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    for (const [x, z, face] of [[583, 46, -1.61], [790, 40, 5.89]]) {
+      await page.evaluate(([x, z, face]) => {
+        footTouchReset();
+        FOOT.x = x; FOOT.z = z; FOOT.y = footGround(x, z); FOOT.h = FOOT.cy = face; FOOT.v = 0;
+        footCam(0, true);
+      }, [x, z, face]);
+      const box = await page.locator("#footStick").boundingBox();
+      const back = { id: 1, x: box.x + box.width / 2, y: box.y + box.height * 0.95 };
+      await touch("touchStart", [back]);
+      await touch("touchMove", [back]);
+      const seen = await page.evaluate(() => {
+        let minD = 99, head = 9;
+        for (let i = 0; i < 150; i++) {
+          footUpdate(1 / 60);
+          minD = Math.min(minD, Math.hypot(camera.position.x - FOOT.x, camera.position.z - FOOT.z));
+          const h = new THREE.Vector3(FOOT.x, FOOT.y + 1.7, FOOT.z).project(camera);
+          head = Math.min(head, 1 - Math.abs(h.y), 1 - Math.abs(h.x));
+        }
+        return { minD, head };
+      });
+      await touch("touchEnd");
+      expect(seen.minD, `camera distance at ${x},${z}`).toBeGreaterThanOrEqual(1.95);
+      expect(seen.head, `head on screen at ${x},${z}`).toBeGreaterThan(0);
+    }
+    await cdp.detach();
   });
 
   for (const [rig, path] of [["procedural", "/index.html"], ["GLB", "/index.html?models=glb&char=glb"]]) test(`a lock aims the arm without turning the walker off the stick (${rig})`, async ({ game, page }) => {

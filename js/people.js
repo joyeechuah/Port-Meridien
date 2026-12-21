@@ -879,9 +879,9 @@ function footHud(on){
   show("bH",true);
 }
 const footStick=$("footStick"),footStickThumb=$("footStickThumb"),footLookSurface=$("c");
-/** @type {{stick: {id:number, angle:number, amount:number, x:number, y:number} | null, drag: {id:number, x:number, y:number} | null, yaw: number | null, pitch: number, walkTime: number, latch: number | null}} */
-const FOOT_TOUCH={stick:null,drag:null,yaw:null,pitch:0,walkTime:0,latch:null};
-const FOOT_STICK_DEAD=.16,FOOT_STICK_RUN=.82,FOOT_LOOK_DELAY=1.5;
+/** @type {{stick: {id:number, angle:number, amount:number, x:number, y:number} | null, drag: {id:number, x:number, y:number} | null, yaw: number | null, pitch: number, walkTime: number, latch: number | null, holdTime: number}} */
+const FOOT_TOUCH={stick:null,drag:null,yaw:null,pitch:0,walkTime:0,latch:null,holdTime:0};
+const FOOT_STICK_DEAD=.16,FOOT_STICK_RUN=.82,FOOT_LOOK_DELAY=1.5,FOOT_SWING_DELAY=.5;
 const footPanelOpen=()=>typeof WORK!=="undefined"&&WORK.panel||typeof partyOpen==="function"&&partyOpen();
 const footTouchAllowed=()=>isTouch&&state==="DRIVE"&&FOOT.on&&!locked&&!TALK.p&&!footPanelOpen()&&!pageZoomed;
 const footViewYaw=()=>Math.atan2(FOOT.cl.x-FOOT.cp.x,FOOT.cl.z-FOOT.cp.z);
@@ -895,7 +895,7 @@ function footLookEnd(){
   if(id!==undefined&&footLookSurface.hasPointerCapture(id))footLookSurface.releasePointerCapture(id);
 }
 function footTouchReset(){
-  footStickEnd();footLookEnd();FOOT_TOUCH.yaw=FOOT_TOUCH.latch=null;FOOT_TOUCH.pitch=FOOT_TOUCH.walkTime=0;
+  footStickEnd();footLookEnd();FOOT_TOUCH.yaw=FOOT_TOUCH.latch=null;FOOT_TOUCH.pitch=FOOT_TOUCH.walkTime=FOOT_TOUCH.holdTime=0;
 }
 function footStickMove(e){
   const stick=FOOT_TOUCH.stick;
@@ -989,6 +989,25 @@ function footCamClear(px,pz,fx,fz,D){
     if(hit)return Math.max(1.2,d-.45)}
   return D;
 }
+// touch stick only: keep the boom out by stepping aside, so a backwards walk into a post does not drop the camera
+// inside a metre of the walker and push the head off the top of the screen
+function footCamClearTouch(px,pz,fx,fz,D){
+  const clear=(sx,sz,d)=>{const x=px-sx*d,z=pz-sz*d;let hit=false;
+    obstaclesNear(x,z,1,o=>{if(!hit&&o.c&&Math.hypot(x-o.x,z-o.z)<o.r+.3)hit=true});
+    return !hit};
+  const reach=(sx,sz)=>{
+    for(let d=.9;d<=D+.01;d+=.3)if(!clear(sx,sz,d))return Math.max(2.35,d-.45);
+    return D};
+  let best=reach(fx,fz),bx=fx,bz=fz;
+  if(best<D-.05){
+    const rx=fz,rz=-fx;
+    for(const side of [.7,-.7,1.15,-1.15]){
+      const sx=fx+rx*side,sz=fz+rz*side,len=Math.hypot(sx,sz),nx=sx/len,nz=sz/len,got=reach(nx,nz);
+      if(got>best+.05){best=got;bx=nx;bz=nz}
+    }
+  }
+  return{dist:best,fx:bx,fz:bz};
+}
 // behind and above the walker, coming in closer when a wall, tree or lamp post is in the way, and over a car standing
 // there
 const FOOT_FORWARD_CONE=4*Math.PI/180;
@@ -997,11 +1016,11 @@ function footCam(dt,snap){
   if(snap)FOOT.cy+=wrapA((FOOT_TOUCH.yaw??FOOT.h)-FOOT.cy);
   else if(manual)FOOT.cy+=wrapA(/** @type {number} */(FOOT_TOUCH.yaw)-FOOT.cy)*follow;
   else{
-    // Ease onto the fixed course only near straight ahead. Following the moving
-    // body heading while steering sideways would make a held push circle.
+    // A held stick keeps the view for half a second, so the first steps go the way the stick points on screen.
+    // Then the camera swings round behind the walk. The walk itself stays on the heading latched at the press.
     const {latch,stick}=FOOT_TOUCH;
-    const target=latch===null||!stick?FOOT.h:
-      Math.abs(stick.angle)<=FOOT_FORWARD_CONE?latch-stick.angle:latch;
+    const walk=latch===null||!stick?FOOT.h:wrapA(latch-stick.angle);
+    const target=latch===null||!stick||FOOT_TOUCH.holdTime<FOOT_SWING_DELAY? (latch===null||!stick?FOOT.h:latch) : walk;
     const r=FOOT_CAM.maxRate*dt;
     FOOT.cy+=clamp(wrapA(target-FOOT.cy)*(1-Math.exp(-dt/FOOT_CAM.settle)),-r,r);
   }
@@ -1011,14 +1030,25 @@ function footCam(dt,snap){
   // Across the driveway the same open doorway remains visible from either side.
   const outside=clamp((edge-1)/4,0,1),D=FOOT_CAM.dist;
   // something thin in the way outdoors: in front of it at once, then back out gently once it's passed
-  const want=Math.min(D+(boomClear(p.x,p.z,fx,fz,D)-D)*outside,outside>0?footCamClear(p.x,p.z,fx,fz,D):D);
-  if(snap||!(FOOT.boom>0))FOOT.boom=want;else FOOT.boom+=(want-FOOT.boom)*(1-Math.exp(-dt*(want<FOOT.boom?30:2.5)));
-  const back=FOOT.boom;
-  const px=p.x-fx*back,pz=p.z-fz*back,base=p.y+FOOT_CAM.height+(D-back)*.2+FOOT_TOUCH.pitch*back;
+  // the touch stick keeps more room: a backwards walk into a post used to pull the boom to 1.2 m
+  const stickCam=!!FOOT_TOUCH.stick;
+  const thin=outside>0?(stickCam?footCamClearTouch(p.x,p.z,fx,fz,D):{dist:footCamClear(p.x,p.z,fx,fz,D),fx,fz}):{dist:D,fx,fz};
+  const want=Math.min(D+(boomClear(p.x,p.z,fx,fz,D)-D)*outside,thin.dist);
+  const close=stickCam?5:30;
+  if(snap||!(FOOT.boom>0))FOOT.boom=want;else FOOT.boom+=(want-FOOT.boom)*(1-Math.exp(-dt*(want<FOOT.boom?close:2.5)));
+  const back=stickCam?Math.max(FOOT.boom,outside>0?2.2:FOOT.boom):FOOT.boom;
+  const cx=stickCam&&outside>0?thin.fx:fx,cz=stickCam&&outside>0?thin.fz:fz;
+  const px=p.x-cx*back,pz=p.z-cz*back,base=p.y+FOOT_CAM.height+(D-back)*(stickCam?.45:.2)+FOOT_TOUCH.pitch*back;
   const ground=outside?Math.max(base,camFloor(px,pz,p)):base;
   const py=Math.max(base+(ground-base)*outside,carClearY(px,pz));
-  const k=snap?1:1-Math.exp(-dt*10),eye=new V3(p.x,p.y+1.1,p.z);
+  const gap=Math.hypot(FOOT.cp.x-p.x,FOOT.cp.z-p.z);
+  const k=snap?1:1-Math.exp(-dt*(stickCam&&gap<2.3?16:10)),eye=new V3(p.x,p.y+1.1,p.z);
   FOOT.cp.lerp(new V3(px,py,pz),k);
+  // never let the follow lag pull the touch camera inside about 2 m of the walker
+  if(stickCam){
+    const hx=FOOT.cp.x-p.x,hz=FOOT.cp.z-p.z,hd=Math.hypot(hx,hz);
+    if(!snap&&hd<2&&hd>1e-4){FOOT.cp.x=p.x+hx/hd*2;FOOT.cp.z=p.z+hz/hd*2}
+  }
   if(edge<5){
     // Preserve the chase lens's half-metre clearance along the side walls.
     // A fixed setback along an oblique ray leaves less room perpendicular to the wall.
@@ -1052,9 +1082,13 @@ function footUpdate(dt){
   // After looking around, steer against the visible view during its bounded
   // return. Keep the camera target independent of that changing reference.
   if(!stick){
-    FOOT_TOUCH.latch=null;
+    FOOT_TOUCH.latch=null;FOOT_TOUCH.holdTime=0;
     if(FOOT_TOUCH.yaw===null)FOOT_TOUCH.walkTime=0;
-  }else if(FOOT_TOUCH.latch===null||FOOT_TOUCH.yaw!==null)FOOT_TOUCH.latch=footViewYaw();
+  }else{
+    if(FOOT_TOUCH.latch===null||FOOT_TOUCH.yaw!==null)FOOT_TOUCH.latch=footViewYaw();
+    // the swing waits out a look-drag, whose own hold is 1.5 s of walking
+    if(FOOT_TOUCH.yaw===null)FOOT_TOUCH.holdTime+=dt;else FOOT_TOUCH.holdTime=0;
+  }
   const reference=FOOT_TOUCH.walkTime>=FOOT_LOOK_DELAY?footViewYaw():FOOT_TOUCH.latch;
   const stickHeading=stick&&!still?wrapA((reference??footViewYaw())-stick.angle):null;
   if(stickHeading!==null)FOOT.v=Math.max(0,FOOT.v);
