@@ -1776,7 +1776,8 @@ function clReconcile(doc,choice={}){
   const sameVersion=CL.meta.rev===rev&&(CL.meta.version?CL.meta.version===clVersion(doc):
     !CL.meta.full||!CL.meta.prog||CL.meta.prog===C);
   // Never let a cached progress hash suppress a restore of missing extension data.
-  const missing=typeof lifeOf==="function"&&lifeOf(cloud)&&!lifeOf(save);
+  // (compared as lifeComparison sees them: an incoming Hygiene alone is a need for clNeeds, not missing data)
+  const missing=typeof lifeComparison==="function"&&!!lifeComparison(cloud)&&!lifeComparison(save);
   const equal=!missing&&(L===C||(sameVersion&&CL.meta.prog===L&&!CL.meta.pendingPair));
   if(hasLook){
     const decision=clAccountAppearanceDecision(cloud,protectedBackup);
@@ -2398,7 +2399,7 @@ $("recoveryCloud").onclick = () => {
     if (!CL.applying && !recoveryAccount) recoveryOptions("Could not verify this cloud copy. Reconnect and try again.");
   });
 };
-function saveWhy(){if(damagedSave!==null&&!CL.transferBlocked)return recoveryOpen();if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
+function saveWhy(){if(damagedSave!==null&&!CL.transferBlocked)return recoveryOpen();if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved)return toast("NOT SAVED","Your Hygiene can't be saved: this save's extra data is full. The rest of your progress is saved.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
   toast(acct?"IN YOUR ACCOUNT ONLY":"PROGRESS NOT SAVED",acct?"This browser isn't storing your progress, but your account has all of it, for next time":
     CL&&CL.user?"This browser isn't storing your progress. It goes to your account a few seconds after each change":
     CL&&CL.ad?"This browser isn't storing your progress. SAVE MY PROGRESS in the garage backs it up to your Google account":

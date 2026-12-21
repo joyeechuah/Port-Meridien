@@ -26,7 +26,7 @@ test("same-account restore keeps elapsed time for the same party", () => {
 });
 test("a newer expired party checkpoint survives a restart", () => {
   const g={NS:{t:0},save:{homeWait:{partyAt:100}},CL:{meta:{}},state:"DRIVE",
-    clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),NEED_ORDER:["energy"],needsOfSave:()=>({energy:65}),needOf:()=>65,
+    clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),NEED_ORDER:["energy"],NEED_BASE:["energy"],HYGIENE_START:80,LIFE2_HYGIENE:false,needsOfSave:()=>({energy:65}),needOf:()=>65,
     persist(){g.disk=JSON.parse(JSON.stringify(g.save))},disk:{homeWait:{partyAt:100}}};
   vm.runInNewContext(part("life","function homeWaitClean(","// adds to a need")+
     part("screens","function clNeeds(","// the account's save becomes")+

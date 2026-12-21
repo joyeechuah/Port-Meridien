@@ -45,7 +45,7 @@ test("session invitations, cancellation, single guests and cooldown",()=>{
   }
 });
 test("only the active-time wait survives reload and participates in needs sync",()=>{
-  const {g,run}=home();Object.assign(g,{needOf:()=>65,needsOfSave:()=>({energy:65}),NEED_ORDER:["energy"]});
+  const {g,run}=home();Object.assign(g,{needOf:()=>65,needsOfSave:()=>({energy:65}),NEED_ORDER:["energy"],NEED_BASE:["energy"],HYGIENE_START:80,hygieneStore(){}});
   run(part("life","const needsKey=","// the save's needs")+part("life","function needsCommit()","// adds to a need"));
   run("partyInvite([0]);partyStart();partyEnd();NS.t+=50;needsCommit()");
   expect(g.save.homeWait.party).toBe(130);expect(run("needsKey(save)===needsKey({})")).toBe(false);

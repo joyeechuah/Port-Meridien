@@ -461,7 +461,7 @@ function partyWaitMerge(raw){
   homeUntil.party=NS.t+wait;homeUntil.partyAt=Math.max(at,homeUntil.partyAt);
 }
 homeWaitLoad(save.homeWait);
-const needsKey=sv=>{const n=needsOfSave(sv),wait=homeWaitClean(sv.homeWait),key=NEED_BASE.map(k=>n[k]).join(",")+(n.hygiene!==HYGIENE_START?"/hy"+n.hygiene:"")+(wait.rest?"/rest"+wait.rest:"")+(wait.meal?"/meal"+wait.meal:"");
+const needsKey=sv=>{const n=needsOfSave(sv),wait=homeWaitClean(sv.homeWait),key=NEED_BASE.map(k=>n[k]).join(",")+(Number.isFinite(n.hygiene)&&n.hygiene!==HYGIENE_START?"/hy"+n.hygiene:"")+(wait.rest?"/rest"+wait.rest:"")+(wait.meal?"/meal"+wait.meal:"");
   if(wait.party)return key+"/"+wait.snack+"/"+wait.play+"/"+wait.party;
   return wait.snack||wait.play?key+"/"+wait.snack+"/"+wait.play:key};
 // the save's needs become the ones in play: on loading, and when another device's are newer (js/screens.js)
@@ -472,13 +472,16 @@ function needsLoad(n){
 // this play's hygiene into the extension record: only once it moves off the starting 80 (a missing field means 80, so a
 // save that never changed it keeps its bytes), and from then on always, so a cloud copy that carries the Life 2 guard
 // keeps it. Off, it never writes
+// true while a change can't be kept: the extension record is full (32 KiB, js/core.js lifeCheck). The rest of the
+// save is still written, but it says NOT SAVED (persist) and why (saveWhy), and the stored data is left as it was
+let hygieneUnsaved=false;
 function hygieneStore(){
   if(!LIFE2_HYGIENE||lifeBlocked)return;
   const h=needOf("hygiene"),n=lifeExtra?.needs,had=!!n&&"hygiene" in n;
-  if(had?n.hygiene===h:h===HYGIENE_START)return;
+  if(had?n.hygiene===h:h===HYGIENE_START){hygieneUnsaved=false;return}
   const extra=Object.assign(Object.create(null),lifeExtra);
   extra.needs=Object.assign(Object.create(null),n,{hygiene:h});
-  try{lifeExtra=lifeCheck(extra)}catch(e){}
+  try{lifeExtra=lifeCheck(extra);hygieneUnsaved=false}catch(e){hygieneUnsaved=true}
 }
 function needsCommit(){save.homeWait=homeWaitClean({rest:NS.restAt-NS.t,meal:NS.mealAt-NS.t,snack:homeUntil.snack-NS.t,play:homeUntil.play-NS.t,party:homeUntil.party-NS.t,partyAt:homeUntil.partyAt});save.needs={v:1,energy:needOf("energy"),hunger:needOf("hunger"),fun:needOf("fun"),social:needOf("social")};hygieneStore()}
 // adds to a need (never past 100) and returns how much it really went up
