@@ -8,7 +8,7 @@ if(window.__gameOff)throw window.__gameOff;
 // on: designing. sel: the catalogue piece being placed, pick: the index of the placed piece picked, r: the turn for a
 // new piece, at: the cell the preview stands on, tap: the cell a touch first previewed (a second touch there places)
 const HV={on:false,sel:null,pick:-1,r:0,at:null,pin:null,tap:null,down:null,stickAt:0,ptrs:new Set(),multi:false,group:"beds",root:null,meshes:[],ghost:null,mark:null,grid:null,floor:null,wall:null,geo:new Map(),roofs:[]};
-const HV_GROUPS=[["beds","BEDS"],["seating","SEATING"],["tables","TABLES"],["kitchen","KITCHEN"],["fun","FUN"],["decor","DECOR"],["room","ROOM"]];
+const HV_GROUPS=[["beds","BEDS"],["seating","SEATING"],["tables","TABLES"],["kitchen","KITCHEN"],["fun","FUN"],["bath","BATHROOM"],["fitness","FITNESS"],["decor","DECOR"],["room","ROOM"]];
 const HV_WALL={plaster:0xe9e2d4,sage:0xb4c3a7,sand:0xe2cca0,slate:0x8b98a2},HV_FLOOR={oak:0xb48a5a,tile:0xd9d4c8,concrete:0x9b9d9b,walnut:0x6a4730};
 const HV_MAT=new THREE.MeshLambertMaterial({vertexColors:true});
 const HV_GHOST=new THREE.MeshBasicMaterial({color:0x6fd08a,transparent:true,opacity:.5,depthWrite:false});
@@ -22,7 +22,9 @@ function hvSpot(id,x,z,r){const q=homeRect(id,x,z,r);return gW(HOME_ORIGIN.x+(x+
 // is a draw a piece
 function hvParts(id,W,D,H){
   const P=[],b=(w,h,d,x,y,z,c,ry=0,rz=0)=>P.push({g:GEO.box,m:mat(x,y+h/2,z,ry,w,h,d,0,rz),c}),
-    cy=(r,h,x,y,z,c)=>P.push({g:HV_CYL,m:mat(x,y+h/2,z,0,r*2,h,r*2),c});
+    cy=(r,h,x,y,z,c)=>P.push({g:HV_CYL,m:mat(x,y+h/2,z,0,r*2,h,r*2),c}),
+    // a bar or a disc lying across the piece: its middle at y
+    bar=(r,len,x,y,z,c)=>P.push({g:HV_CYL,m:mat(x,y,z,0,r*2,len,r*2,0,Math.PI/2),c});
   const WOOD=0xa47a4c,DARK=0x5e4029,WHITE=0xf1efe9,LINEN=0xe7ddcb,METAL=0x8b9196,BLACK=0x26292c;
   const bed=(blanket,pillows)=>{b(W,.28,D,0,0,0,WOOD);b(W-.08,.2,D-.12,0,.28,.02,WHITE);b(W,.95,.08,0,0,D/2-.04,DARK);
     b(W-.04,.07,D*.55,0,.46,-D/2+D*.3,blanket);
@@ -79,6 +81,51 @@ function hvParts(id,W,D,H){
       for(const id of found){const k=found.indexOf(id),col=k%4,row=Math.floor(k/4),x=-.33+col*.22,y=H-.28-row*.2;
         b(.18,.13,.012,x,y,.002,0xf4ecd8,(k%3-1)*.04);b(.16,.07,.006,x,y+.045,-.006,PIC[ids.indexOf(id)%PIC.length],(k%3-1)*.04)}
       break}
+    // open towards the front: a tray, two tiled sides, a frosted one, and the shower head on its pole
+    case"shower":{const TILE=0xb9cdca,GROUT=0x9db5b2;b(W,.08,D,0,0,0,WHITE);cy(.05,.01,0,.08,-.1,METAL);
+      b(W,H-.08,.05,0,.08,D/2-.025,TILE);b(.05,H-.08,D-.05,-W/2+.025,.08,-.025,TILE);b(.03,H-.3,D-.12,W/2-.03,.08,.02,0xdcebea);
+      for(let k=1;k<5;k++)b(W-.02,.012,.012,0,k*.42,D/2-.056,GROUT);
+      b(.035,H-.2,.035,W/2-.03,.08,-D/2+.04,METAL);b(W-.05,.035,.035,0,H-.06,-D/2+.04,METAL);
+      b(.025,1.1,.025,-.1,.95,D/2-.08,METAL);b(.025,.025,.3,-.1,2,D/2-.2,METAL);cy(.13,.025,-.1,1.96,D/2-.34,METAL);
+      b(.16,.05,.05,-.1,1,D/2-.09,METAL);b(.24,.03,.12,.24,1.15,D/2-.1,WOOD);cy(.03,.13,.2,1.18,D/2-.1,0x5d8aa8);cy(.03,.1,.29,1.18,D/2-.1,0xc9a46a);break}
+    // a hollow tub in a timber surround, with water in it
+    case"tub":{const w=W-.08,d=D-.1,h=.56;b(w,.1,d,0,0,0,WHITE);for(const sx of[-1,1])b(.09,h,d,sx*(w/2-.045),0,0,WHITE);
+      for(const sz of[-1,1])b(w,h,.12,0,0,sz*(d/2-.06),WHITE);b(w-.18,.02,d-.24,0,.4,0,0x86b7c4);
+      for(const sx of[-1,1])b(.02,h-.06,d+.04,sx*(w/2+.01),0,0,0xb08a60);for(const sz of[-1,1])b(w+.02,h-.06,.02,0,0,sz*(d/2+.01),0xb08a60);
+      b(.05,.16,.05,0,h,d/2-.07,METAL);b(.04,.03,.2,0,h+.14,d/2-.15,METAL);for(const sx of[-1,1])cy(.03,.06,sx*.13,h,d/2-.07,METAL);
+      b(w+.02,.03,.2,0,h,-.15,WOOD);b(.2,.06,.14,.18,h+.03,-.15,LINEN);cy(.035,.09,-.2,h+.03,-.15,0xe6d3a8);break}
+    case"washbasin":b(W-.06,.62,D-.08,0,.14,.03,0x9a7650);b(W-.14,.14,D-.16,0,0,.05,DARK);b(.012,.5,.012,0,.2,-D/2+.06,DARK);
+      for(const sx of[-1,1])b(.12,.02,.02,sx*.2,.62,-D/2+.055,METAL);b(W,.05,D-.02,0,.76,0,0xe6e1d6);
+      cy(.19,.11,0,.81,-.02,WHITE);cy(.155,.012,0,.915,-.02,0xc3d3d6);b(.03,.24,.03,0,.81,D/2-.07,METAL);b(.03,.025,.14,0,1.03,D/2-.13,METAL);
+      b(.05,1.04,.03,-W/2+.09,.81,D/2-.03,DARK);b(.05,1.04,.03,W/2-.09,.81,D/2-.03,DARK);b(W-.14,.74,.03,0,H-.76,D/2-.035,DARK);
+      b(W-.22,.66,.012,0,H-.72,D/2-.056,0xc9dde2);cy(.035,.13,.36,.81,0,0x6f927d);break;
+    case"toilet":b(W-.08,.42,.2,0,.4,D/2-.14,WHITE);b(W-.04,.03,.22,0,.82,D/2-.14,WHITE);b(.05,.02,.03,0,.85,D/2-.14,METAL);
+      b(.22,.36,.42,0,0,D/2-.42,WHITE);cy(.19,.1,0,.32,D/2-.5,WHITE);b(.36,.1,.24,0,.32,D/2-.34,WHITE);
+      cy(.195,.03,0,.42,D/2-.5,0xe2ddd2);b(.37,.03,.24,0,.42,D/2-.34,0xe2ddd2);b(.3,.012,.4,0,0,-D/2+.24,0x9fb8b4);break;
+    // leans on nothing: two uprights on feet, rungs, and three folded towels
+    case"towels":for(const sx of[-1,1]){b(.035,H,.035,sx*(W/2-.05),0,.05,WOOD);b(.05,.03,.34,sx*(W/2-.05),0,.02,WOOD)}
+      for(const y of[.35,.72,1.09,1.46])b(W-.12,.03,.03,0,y,.05,WOOD);
+      for(const[y,h,c]of[[.42,.33,0xf1efe9],[.8,.32,0x7fa3a0],[1.14,.35,0xd9b48a]])b(.3,h,.07,0,y,.05,c);break;
+    // you step on from the front and face the console at the back
+    case"treadmill":b(W-.12,.14,D-.1,0,.03,0,0x3a3f44);b(W-.34,.02,D-.24,0,.165,-.04,BLACK);for(const sx of[-1,1])b(.08,.03,D-.16,sx*(W/2-.12),.17,0,METAL);
+      b(W-.14,.16,.34,0,.06,D/2-.24,0x4a5157);for(const sx of[-1,1]){b(.05,1,.07,sx*(W/2-.13),.17,D/2-.2,METAL);b(.045,.045,.5,sx*(W/2-.13),.93,D/2-.42,BLACK)}
+      b(W-.2,.3,.07,0,1.03,D/2-.18,BLACK);b(.42,.17,.012,0,1.1,D/2-.221,0x3f8f8a);b(W-.24,.05,.05,0,1,D/2-.26,METAL);break;
+    case"bike":b(W-.08,.05,.08,0,0,-D/2+.16,BLACK);b(W-.08,.05,.08,0,0,D/2-.12,BLACK);b(.07,.07,D-.3,0,.05,0,0x3a3f44);
+      bar(.25,.06,0,.36,D/2-.36,METAL);bar(.19,.075,0,.36,D/2-.36,0x3a3f44);b(.06,.62,.06,0,.1,-.2,METAL);b(.26,.07,.28,0,.72,-.24,BLACK);
+      b(.06,.8,.06,0,.12,D/2-.22,METAL);b(.4,.04,.04,0,.94,D/2-.24,BLACK);for(const sx of[-1,1])b(.035,.035,.2,sx*.18,.95,D/2-.34,BLACK);
+      b(.2,.14,.03,0,1.02,D/2-.2,BLACK);b(.15,.09,.01,0,1.045,D/2-.22,0x3f8f8a);b(.06,.06,.4,0,.34,.06,0x3a3f44);
+      bar(.02,.34,0,.34,0,METAL);b(.09,.025,.13,.19,.4,0,BLACK);b(.09,.025,.13,-.19,.26,0,BLACK);break;
+    // the bench runs front to back, the loaded bar on its stand at the head
+    case"weights":b(.3,.08,1.05,0,.42,-.12,0x8a3f34);for(const z of[-.52,.26]){b(.06,.42,.06,0,0,z,0x3a3f44);b(.42,.05,.06,0,0,z,0x3a3f44)}b(.07,.05,.8,0,.37,-.12,0x3a3f44);
+      for(const sx of[-1,1]){b(.06,1,.06,sx*.36,0,.42,0x3a3f44);b(.06,.05,.5,sx*.36,0,.42,0x3a3f44);b(.06,.1,.1,sx*.36,.96,.39,0x3a3f44)}
+      b(.72,.05,.05,0,.2,.42,0x3a3f44);bar(.016,W-.06,0,1.02,.36,METAL);
+      for(const sx of[-1,1]){bar(.2,.05,sx*.55,1.02,.36,BLACK);bar(.15,.045,sx*.605,1.02,.36,0x8a3f34);bar(.03,.03,sx*.645,1.02,.36,METAL)}break;
+    case"dumbbells":for(const sx of[-1,1]){b(.06,H-.06,.06,sx*(W/2-.08),0,.1,0x3a3f44);b(.06,.05,D-.04,sx*(W/2-.08),0,0,0x3a3f44)}
+      for(const[y,r,n]of[[.32,.075,4],[.7,.055,5]]){b(W-.1,.04,D-.16,0,y,0,0x4a5157);
+        for(let k=0;k<n;k++){const x=-W/2+.22+k*(W-.44)/(n-1),y0=y+.04+r;b(.03,.03,.2,x,y0-.015,0,METAL);
+          for(const sz of[-1,1])P.push({g:HV_CYL,m:mat(x,y0,sz*.11,0,r*2,.08,r*2,Math.PI/2,0),c:BLACK})}}break;
+    case"yoga-mat":b(W-.3,.02,D-.2,0,0,0,0x6f927d);b(W-.42,.004,.03,0,.02,D/2-.3,0xdfe6d8);b(W-.42,.004,.03,0,.02,-D/2+.3,0xdfe6d8);
+      b(.24,.1,.14,-.2,.02,D/2-.24,0xc9a46a);bar(.075,.4,.16,.095,D/2-.24,0x8a6a9a);break;
     default:b(W,H,D,0,0,0,WOOD);
   }
   return P;
@@ -265,7 +312,7 @@ function hvPanel(){
 }
 function hvPanelDraw(){
   const g=$("hdGroups");g.textContent="";
-  for(const[k,label]of HV_GROUPS){const t=document.createElement("button");t.className="hdt"+(k===HV.group?" on":"");t.id="hdg_"+k;t.dataset.k="g:"+k;t.textContent=label;
+  for(const[k,label]of HV_GROUPS){if(k!=="room"&&!HOME_ITEMS.some(it=>it.group===k&&homeSold(it)))continue;const t=document.createElement("button");t.className="hdt"+(k===HV.group?" on":"");t.id="hdg_"+k;t.dataset.k="g:"+k;t.textContent=label;
     t.setAttribute("aria-pressed",String(k===HV.group));t.onclick=()=>{HV.group=k;HV.sel=null;HV.at=HV.pin=HV.tap=null;hvPanel();hvMarks();hvMsg("")};g.appendChild(t)}
   const l=$("hdList");l.textContent="";
   if(HV.group==="room"){
@@ -278,7 +325,7 @@ function hvPanelDraw(){
     return;
   }
   for(const it of HOME_ITEMS){if(it.group!==HV.group)continue;
-    const b=document.createElement("button"),fx=it.effect==="rest"?"Better rest":it.effect==="snack"?"SNACK at home":it.effect==="play"?"PLAY at home":"";
+    const b=document.createElement("button"),fx=it.effect==="rest"?"Better rest":it.effect==="snack"?"SNACK at home":it.effect==="play"?"PLAY at home":homeBodyText(it.id);
     // the postcard board: only once you've found a card, and its comfort grows with the album (js/home.js)
     const locked=typeof homeItemUnlocked==="function"&&!homeItemUnlocked(it.id),cards=it.id==="postcard-board"?postcardBoardCards().length:0;
     b.className="hdc"+(HV.sel===it.id?" on":"")+(save.cr<it.price||locked?" dim":"");b.dataset.k="i:"+it.id;b.setAttribute("aria-pressed",String(HV.sel===it.id));b.disabled=locked;
