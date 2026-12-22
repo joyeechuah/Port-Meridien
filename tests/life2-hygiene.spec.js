@@ -187,6 +187,32 @@ for (const [name, start, local, edit, guard, want] of [
   });
 }
 
+// The account's save became a Life 2 one on another device. This device has no Hygiene stored of its own, and must
+// still be able to back up (it used to stay "pending" for good)
+for (const [name, remote, fun, sw, want] of [
+  ["the starting 80", 80, null, true, 80],
+  ["42, while this device keeps its own changed needs", 42, 54, true, 80],
+  ["the starting 80, with Hygiene switched off here", 80, null, false, 80],
+]) {
+  test(`a device with no stored Hygiene still backs up to an account holding ${name}`, async ({ game, page }) => {
+    if (sw) await on(page);
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await signIn(page, game);
+    if (fun !== null) await game.eval((f) => { __T.NEEDS.fun = f; __T.needsCommit(); __T.persist(); }, fun);
+    await newerCloud(game, `sv.needs.hygiene=${remote}`, true);
+    await game.reload();
+    await synced(game);
+    const cr = await game.eval(() => { __T.save.cr += 5; __T.persist(); __T.clSync(); return __T.save.cr; });
+    await expect.poll(async () => (await cloudSave(game))?.cr, { timeout: 20000 }).toBe(cr);
+    await synced(game);
+    const doc = await cloudDoc(game);
+    expect([doc.life2Guard, doc.life2WriterRev]).toEqual([1, doc.rev]);
+    expect((await cloudSave(game)).needs.hygiene).toBe(want);
+    expect(game.errors).toEqual([]);
+  });
+}
+
 test("genuinely unknown data from the cloud is still protected, not merged away", async ({ game, page }) => {
   await on(page);
   await page.addInitScript(FAKE_CLOUD);
