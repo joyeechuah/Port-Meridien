@@ -2046,15 +2046,21 @@ function clApply(doc,cloud,selection=null){
     CL.meta.rev=doc.rev||0;CL.meta.version=null;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
   }
   clSet("synced",transfer?"Appearance restored from cloud":"Restoring your progress…");if(window.__cloudNoReload){window.__cloudApplied=sv;return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
-// Once the account holds Life 2 data every upload must carry some too. A device that never moved Hygiene off its
-// starting 80 stores nothing, so its uploads were refused for good. When Hygiene is all the account's Life 2 data,
+// The Life 2 data an account's save holds and this device's doesn't, by name ("needs.hygiene", "future"). An upload would
+// wipe it, whatever the values
+function clLifeMissing(doc){
+  if(doc?.life2Guard!==1||typeof lifeRead!=="function")return [];
+  const names=x=>Object.keys(x||{}).flatMap(k=>k in lifeFields?Object.keys(x[k]).map(f=>k+"."+f):[k]);
+  try{const here=new Set(names(lifeExtra));return names(lifeRead(JSON.parse(doc.save))).filter(n=>!here.has(n))}catch(e){return ["unreadable"]}
+}
+// Once the account holds Life 2 data every upload must carry it too. A device that never moved Hygiene off its
+// starting 80 doesn't store it, so its uploads were refused for good. When Hygiene is all that's missing here,
 // this device's own value is written out (switched off: the account's is kept). Anything else is still refused
 function clHygieneSeed(doc){
-  if(typeof hygieneOf!=="function"||typeof lifeExtra==="undefined"||lifeExtra||lifeBlocked||doc?.life2Guard!==1)return;
+  if(typeof hygieneOf!=="function"||typeof lifeExtra==="undefined"||lifeBlocked||clLifeMissing(doc).join()!=="needs.hygiene")return;
   try{
-    const ext=lifeRead(JSON.parse(doc.save));
-    if(!ext||Object.keys(ext).join()!=="needs"||Object.keys(ext.needs).join()!=="hygiene")return;
-    lifeExtra=lifeCheck({needs:{hygiene:LIFE2_HYGIENE?needOf("hygiene"):ext.needs.hygiene}});
+    const theirs=lifeRead(JSON.parse(doc.save)).needs.hygiene;
+    lifeExtra=lifeCheck({...lifeExtra,needs:{...lifeExtra?.needs,hygiene:LIFE2_HYGIENE?needOf("hygiene"):theirs}});
     persist();
   }catch(e){}   // left as it was: the upload is refused below, and both saves are kept
 }
@@ -2072,7 +2078,7 @@ function clUpload(rev,onlyIfChanged){
   const protect=appearance&&CL_PROTECTED_PUBLISH;
   const pending=msg=>{CL.mustRead=true;clSet("pending",msg);return Promise.resolve()};
   if(observed&&("life2Guard" in observed||"life2WriterRev" in observed)&&
-      (!life||observed.life2Guard!==1||observed.life2WriterRev!==rev))
+      (!life||observed.life2Guard!==1||observed.life2WriterRev!==rev||clLifeMissing(observed).length))
     return pending("Your account progress is protected. Both saves have been kept.");
   // Protected writes must still match the durable snapshot. If Auto
   // advanced since persist(), send the time from that snapshot and pin every other field.

@@ -228,6 +228,52 @@ test("genuinely unknown data from the cloud is still protected, not merged away"
   expect((await cloudSave(game)).future).toBe("kept");
 });
 
+// Codex's second review of #264: this device has Life 2 data of its own, so its upload carried the guard's proof, and an
+// account field it had never seen was wiped. Only Hygiene may be filled in; anything else missing here stops the upload
+for (const [name, sw, local, edit, kept] of [
+  ["a field this device has never seen", false, { needs: { hygiene: 65 } }, 'sv.needs.hygiene=42;sv.future="must survive"', true],
+  ["the same, with Hygiene switched on", true, { needs: { hygiene: 65 } }, 'sv.needs.hygiene=42;sv.future="must survive"', true],
+  ["only a Hygiene this device doesn't store, beside a field both have", true, { future: "both" }, 'sv.needs.hygiene=42;sv.future="both"', false],
+]) {
+  test(`keeping this device's progress over an account that holds ${name} ${kept ? "leaves the account alone" : "fills it in and backs up"}`, async ({ game, page }) => {
+    if (sw) await on(page);
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await signIn(page, game);
+    await newerCloud(game, "sv.cr=555555;" + edit, true);
+    const before = await cloudDoc(game);
+    // the same browser, now a guest with progress and Life 2 data of its own
+    await page.evaluate((local) => {
+      const cloud = JSON.parse(localStorage.getItem("__fakeCloud")); cloud.user = null; cloud.puts = 0;
+      const needs = { v: 1, energy: 80, hunger: 75, fun: 65, social: 65, ...local.needs };
+      window.__guest = [JSON.stringify(cloud), JSON.stringify({ v: 3, cr: 333333, owned: ["golf"], todMode: 1, ...local, needs })];
+      addEventListener("pagehide", () => { localStorage.clear(); localStorage.setItem("__fakeCloud", window.__guest[0]); localStorage.setItem("port-meridien-v1", window.__guest[1]); });
+    }, local);
+    await game.reload();
+    await game.eval(() => { __T.save.cr += 1; __T.persist(); });
+    expect(await game.eval(() => [__T.SAVE.ok, __T.save.cr, !!__T.lifeExtra])).toEqual([true, 333334, true]);
+    const options = page.locator("#gMore");
+    if (await options.isVisible() && await options.getAttribute("aria-expanded") !== "true") await options.click();
+    await page.locator("#gCloud").click();
+    await page.locator("#clIn").click();
+    await page.locator("#cpkKeepDev").click({ timeout: 20000 });
+    if (kept) {
+      await expect.poll(() => game.eval(() => __T.CL.st), { timeout: 20000 }).toBe("pending");
+      await game.eval(() => __T.clSync());
+      expect(await cloudDoc(game)).toEqual(before);
+      expect(await game.eval(() => [__T.save.cr, __T.SAVE.ok])).toEqual([333334, true]);
+    } else {
+      await expect.poll(async () => (await cloudSave(game))?.cr, { timeout: 20000 }).toBe(333334);
+      await synced(game);
+      expect(await cloudSave(game)).toMatchObject({ future: "both", needs: { hygiene: 80 } });
+      // and the next edit goes up too
+      await game.eval(() => { __T.save.cr += 5; __T.persist(); __T.clSync(); });
+      await expect.poll(async () => (await cloudSave(game))?.cr, { timeout: 20000 }).toBe(333339);
+    }
+    expect(game.errors).toEqual([]);
+  });
+}
+
 // the extension record holds 32 KiB (js/core.js LIFE_LIMIT): {"future":"x…","needs":{"hygiene":99}} fills it exactly
 const FULL = 32768 - '{"future":"'.length - '","needs":{"hygiene":99}}'.length;
 for (const [name, seed, to] of [
