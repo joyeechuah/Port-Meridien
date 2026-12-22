@@ -1567,6 +1567,197 @@ function parkPlanter(){
   };
   return{card,tuft,mass,done};
 }
+/* ---------- Harbour Iron Gym ---------- */
+// The gym, in the DOCK NINE warehouse: a brick harbour store of about 1900, with coped gables, arched steel windows, a clay
+// tile roof and the name painted on the brick. One mesh, one draw call. Its texture keeps a material in each channel
+// (brick, stone blocks, roof tiles, worn paint and metal); glass, glazing bars, weathering and the sign are done in the shader.
+function gymTexture(){
+  // writes a picture a pixel at a time: at(x, y) gives its grey, 0 to 1
+  const px=at=>(c,n)=>{const im=c.createImageData(n,n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const k=(y*n+x)*4,v=clamp(at(x,y,n),0,1)*255;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}c.putImageData(im,0,0)};
+  return parkChannels([
+    // brick, 24 courses of 8 to 1.8 m: each brick its own tone, up to .78; the lime mortar is the lightest, from .9
+    px((x,y,n)=>{
+      const h=n/24,r=Math.floor(y/h),fy=y-r*h,hd=r%2,w=n/8,q=(x+(hd?w/2:0)+(rnd(r,3)-.5)*3+n)%n,i=Math.floor(q/w),fx=q-i*w,s=rnd(x*3+y*269,7);
+      if(fy<1.5||fx<1.5)return .93+s*.07-(fy<.8?.3:0);
+      const t=rnd(r*8+i%8,11);return (t<.13?.06:.2+t*.5)+(s-.5)*.17+(fy<2.8?.09:fy>h-1.6?-.1:0);
+    }),
+    // squared stone blocks, five courses to 2.4 m, with tight joints and a rough face
+    px((x,y,n)=>{
+      const h=n/5,r=Math.floor(y/h),fy=y-r*h,w=n/3,q=(x+(r%2?w*.5:0)+(rnd(r,31)-.5)*w*.3+n)%n,i=Math.floor(q/w),fx=q-i*w,s=rnd(x*7+y*263,33),b=rnd((x>>2)*5+(y>>2)*131,35);
+      return (fy<1.6||fx<1.6?.3:.56+rnd(r*3+i,37)*.2+(fy<4?.08:fy>h-3?-.1:0))+(s-.5)*.14+(b-.5)*.1;
+    }),
+    // clay pantiles, 8 rows of 10 to 2.4 m: a rounded roll, a shadow under each row's lip, and every tile its own shade
+    px((x,y,n)=>{
+      const h=n/8,w=n/10,r=Math.floor(y/h),i=Math.floor(x/w),fy=(y-r*h)/h,fx=(x-i*w)/w,t=rnd(r*10+i,21);
+      return (.42+t*.3)*(.5+.62*Math.pow(Math.sin(fx*Math.PI),.7))*(fy<.1?.42:.86+.2*fy)+(rnd(x*5+y*311,23)-.5)*.09;
+    }),
+    // worn paint, iron and dressed stone: faint streaks and pits
+    (c,n)=>{c.fillStyle=parkGrey(170);c.fillRect(0,0,n,n);parkMottle(c,n,161,120,6,40,120,215,.26);
+      for(let i=0;i<150;i++){c.fillStyle=parkGrey(90+rnd(i,162)*130,.14);c.fillRect(rnd(i,163)*n,0,1+rnd(i,164)*4,n)}},
+  ]);
+}
+// the painted name: letters in red, their shaded edge in green
+function gymSign(){
+  const c=document.createElement("canvas");c.width=1024;c.height=64;const x=/** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+  x.fillStyle="#000";x.fillRect(0,0,1024,64);x.textAlign="center";x.textBaseline="middle";x.globalCompositeOperation="lighter";
+  const word=(t,at,size,wide)=>{x.font="700 "+size+"px Georgia,'Times New Roman',serif";const k=wide/x.measureText(t).width;
+    for(const col of["#0f0","#f00"]){const o=col==="#0f0"?2.4:0;x.save();x.translate(at+o,34+o);x.scale(k,1);x.fillStyle=x.strokeStyle=col;x.lineWidth=1.6;x.fillText(t,0,0);x.strokeText(t,0,0);x.restore()}};
+  word("HARBOUR IRON GYM",512,54,560);word("BOXING",120,34,130);word("BARBELLS",904,34,150);
+  x.globalCompositeOperation="source-over";x.fillStyle="#f00";for(const y of[1,60])x.fillRect(6,y,1012,2.4);
+  const t=new THREE.CanvasTexture(c);t.anisotropy=isTouch?2:4;return t;
+}
+const GYM_KIND={brick:[1,0,0,0],block:[0,1,0,0],tile:[0,0,1,0],worn:[0,0,0,1]},GYM_SIZE={brick:1/1.8,block:1/2.4,tile:1/2.4,worn:.5};
+const GYM_GLSL=`
+varying vec4 vKind;varying float vPart;varying vec3 vAt;uniform float night;uniform vec3 gymAt;uniform sampler2D signMap;
+float gH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH(i),gH(i+vec2(1,0)),f.x),mix(gH(i+vec2(0,1)),gH(i+vec2(1,1)),f.x),f.y);}
+`;
+const GYM_FRAG=`
+{
+  float g=dot(texture2D(map,vUv),vKind),h=vAt.y-gymAt.y,along=vAt.x+vAt.z;vec3 c=vColor;
+  vec2 st=vec2((vAt.z-gymAt.z)/25.+.5,(h-6.12)/1.2);vec3 ink=texture2D(signMap,st).rgb;
+  // the lamps over the sign and by the door, on the front wall only
+  float front=step(vAt.x,gymAt.x-23.4),s=vAt.z-gymAt.z,near=s-6.*clamp(floor(s/6.),-2.,1.)-3.;
+  float lit=front*(exp(-near*near*.13)*exp(-pow(max(7.9-h,0.),2.)*.16)*step(h,8.)+.8*exp(-(pow(abs(s)-3.45,2.)*.5+pow(h-3.1,2.)*.35)));
+  vec2 bw=fwidth(vUv),id=floor(vUv),q=abs(fract(vUv)-.5);
+  if(vPart>1.5){
+    float bar=max(smoothstep(.45-bw.x,.45+bw.x,q.x),smoothstep(.45-bw.y,.45+bw.y,q.y)),r=gH(id+floor(along*.2));
+    vec3 pane=mix(vec3(.010,.015,.018),vec3(.085,.125,.155),smoothstep(.25,.8,gN(vec2(along*.42+h*.3,h*.55-along*.2)))*.8+.16*r);
+    c=mix(pane,vec3(.022,.027,.027),bar);
+    totalEmissiveRadiance+=night*(1.-bar)*vec3(.92,.47,.16)*mix(.06,.4,smoothstep(.2,.75,gN(vec2(along*1.1,h*.7))*.55+.09*h+.1*r));
+  }else{
+    float big=gN(vec2(along*.33,h*.4))*.6+gN(vec2(along*1.3,h*1.1))*.4;
+    if(vKind.x>.5){
+      float m=smoothstep(.8,.92,g);
+      c=mix(c*mix(vec3(.38,.42,.56),vec3(1.7,1.5,1.32),g/.8),vec3(.23,.2,.165),m*.8);
+      c*=mix(vec3(.66,.68,.74),vec3(1.24,1.2,1.14),big);
+    }else c*=(.3+1.1*g)*(vKind.z>.5?.55+.9*big:.8+.4*big);
+    // rain streaks from the ledges, grime at the foot of the walls
+    c*=1.-.3*smoothstep(.5,.95,gN(vec2(along*2.1,h*.16+3.)))*step(abs(vNy),.5);
+    c*=mix(vNy>.5?.9:.5,1.,smoothstep(-.1,1.5,h+.5*big));
+    if(vPart>.5&&st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.){
+      float worn=clamp(1.25-smoothstep(.45,.95,gN(vec2(s*2.6,h*3.1))*.6+gN(vec2(s*9.,h*8.))*.45)*.9-.16*step(.8,g),0.,1.)*.95;
+      vec3 paint=mix(mix(vec3(.018,.036,.034),vec3(.23,.045,.03),ink.g),vec3(.60,.53,.40),ink.r);
+      c=mix(c,paint*(.75+.5*g),worn);
+    }
+    totalEmissiveRadiance+=night*lit*c*vec3(1.5,1.02,.55)*1.25;
+  }
+  diffuseColor.rgb=c;
+}`;
+function buildIronGym(cx,cz,w,d,h,rh,y){
+  const P=[],N=[],C=[],U=[],K=[],B=[],I=[],col=new THREE.Color(),v=new V3(),n=new V3(),nm=new THREE.Matrix3();
+  const BRICK=0x4a2c22,TRIM=0x7f7768,STEEL=0x141a1b,CLAY=0x5a3426,OAK=0x4a3222;
+  const vert=(x,py,z,nx,ny,nz,u,t,kind,part)=>{P.push(x,py,z);N.push(nx,ny,nz);C.push(col.r,col.g,col.b);U.push(u,t);const q=GYM_KIND[kind];K.push(q[0],q[1],q[2],q[3]);B.push(part);return P.length/3-1};
+  // any shape, its picture laid on flat from the side it faces. part: 0 plain, 1 carries the sign, 2 glass
+  const add=(g,m,hex,kind,part=0,tint=1)=>{
+    const p=g.attributes.position,no=g.attributes.normal,o=P.length/3,f=GYM_SIZE[kind];nm.getNormalMatrix(m);col.setHex(hex).multiplyScalar(tint);
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i).applyMatrix4(m);n.fromBufferAttribute(no,i).applyMatrix3(nm).normalize();
+      const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z);
+      vert(v.x,v.y,v.z,n.x,n.y,n.z,(ax>ay&&ax>=az?v.z:v.x)*f,(ay>ax&&ay>az?v.z:-(v.y-y))*f,kind,part);
+    }
+    if(g.index)for(const i of g.index.array)I.push(i+o);else for(let i=0;i<p.count;i++)I.push(i+o);
+  };
+  const quad=(pts,nx,ny,nz,uv,hex,kind,part=0)=>{col.setHex(hex);const o=P.length/3;pts.forEach((p,i)=>vert(p[0],p[1],p[2],nx,ny,nz,uv[i][0],uv[i][1],kind,part));I.push(o,o+1,o+2,o,o+2,o+3)};
+  let salt=0;const jit=(a=.16)=>1-a/2+a*rnd(++salt,171);
+  // one side of the building: s runs along it to the right as you face it, o comes out of it
+  const side=(x,z,ry)=>{
+    const F=mat(x,y,z,ry,1,1,1),M=new THREE.Matrix4(),e=new V3();
+    const box=(s,py,o,bw,bh,bd,hex,kind="worn",rz=0,tint=1,g=GEO.box,rx=0)=>add(g,M.multiplyMatrices(F,mat(s,py,o,0,bw,bh,bd,rx,rz)),hex,kind,0,tint);
+    // a flat arch's outline over an opening: half width a, springing at y0, rising r
+    const arc=(a,y0,r,k,out=0)=>{const R=(a*a+r*r)/(2*r),t=Math.asin(a/R),q=-t+2*t*k;return[Math.sin(q)*(R+out),y0+r-R+Math.cos(q)*(R+out),q]};
+    const hole=(s,a,y0,y1,r)=>{const pts=[[s-a,y0],[s+a,y0]];for(let i=10;i>=0;i--){const p=arc(a,y1,r,i/10);pts.push([s+p[0],p[1]])}return pts};
+    const wall=(line,holes,part=0)=>{
+      const V=l=>l.map(p=>new THREE.Vector2(p[0],p[1])),sh=new THREE.Shape(V(line));for(const q of holes)sh.holes.push(new THREE.Path(V(q)));
+      add(new THREE.ExtrudeGeometry(sh,{depth:.46,bevelEnabled:false}),M.multiplyMatrices(F,mat(0,0,-.46,0,1,1,1)),BRICK,"brick",part);
+    };
+    // the opening's arch of blocks, its keystone and sill
+    const trim=(s,a,y0,y1,r,c,deep,sill=true)=>{
+      const m=Math.max(5,Math.round(a*2/.34)|1);
+      for(let i=0;i<m;i++){const key=i===(m>>1),p=arc(a,y1,r,(i+.5)/m,deep/2+(key?.05:0));box(s+p[0],p[1],.03,(a*2.12)/m*(key?1.15:.93)+deep*.06,deep+(key?.14:0),.14+(key?.1:0),key?TRIM:c,"worn",-p[2],jit(.3))}
+      if(sill)box(s,y0-.09,.07,a*2+.36,.18,.34,TRIM,"worn",0,jit());
+    };
+    // glass filling an opening, in panes of about pw by ph
+    const glass=(s,a,y0,top,pw,ph,o=-.33)=>{
+      const nx=Math.max(1,Math.round(a*2/pw)),ny=Math.max(1,Math.round((top-y0)/ph)),p=(q,py)=>{e.set(q,py,o).applyMatrix4(F);return[e.x,e.y,e.z]},k=salt++*7;
+      n.set(0,0,1).transformDirection(F);quad([p(s-a,y0),p(s+a,y0),p(s+a,top),p(s-a,top)],n.x,n.y,n.z,[[k,0],[k+nx,0],[k+nx,ny],[k,ny]],0xffffff,"worn",2);
+    };
+    return{box,hole,wall,trim,glass};
+  };
+  const RED=0x5c3427,slope=rh/(d/2),top=s=>h+.62+(d/2+.16-Math.abs(s))*slope;
+  for(const ry of[-Math.PI/2,Math.PI/2]){
+    const west=ry<0,f=side(cx+(west?-1:1)*w/2,cz,ry),e=d/2+.16,wins=[[-10.9,1.2,1.6,4.35,.5],[-6.8,1.2,1.6,4.35,.5],[6.8,1.2,1.6,4.35,.5],[10.9,1.2,1.6,4.35,.5],[-4.3,.75,8.6,9.75,.32],[4.3,.75,8.6,9.75,.32],[0,1.05,8.45,10.3,.45]],door=[0,2.6,0,3.55,.95];
+    f.wall([[-e,-.5],[e,-.5],[e,top(e)],[1.5,top(1.5)],[1.5,top(1.5)+.5],[-1.5,top(1.5)+.5],[-1.5,top(1.5)],[-e,top(e)]],[...wins,door].map(q=>f.hole(q[0],q[1],q[2],q[3],q[4])),west?1:0);
+    wins.forEach((q,i)=>{f.trim(q[0],q[1],q[2],q[3],q[4],RED,.36);if(i<6)f.glass(q[0],q[1],q[2],q[3]+q[4],.6,.62)});
+    // the loading door in the gable, and its hoist
+    f.box(0,9.6,-.3,2.1,2.4,.1,OAK);for(const s of[-.7,-.35,0,.35,.7])f.box(s,9.6,-.24,.05,2.3,.03,0x2c1e15);for(const q of[8.9,10.1])f.box(0,q,-.22,2,.09,.04,STEEL);
+    f.box(0,11.45,.62,.26,.3,1.6,OAK);f.box(0,11.2,1.15,.2,.26,.2,STEEL,"worn",0,1,DRUM_GEO);f.box(0,10.55,1.15,.03,1.1,.03,STEEL);
+    // stone foot, piers, string course, the frieze's dentils and cornice
+    for(const[a,b]of[[-e,-2.95],[2.95,e]]){f.box((a+b)/2,.45,.05,b-a,.9,.18,TRIM,"block",0,.86);f.box((a+b)/2,.94,.08,b-a,.1,.26,TRIM,"worn")}
+    for(const s of[-13.55,-4.25,4.25,13.55]){f.box(s,3.3,.1,Math.abs(s)>9?1.2:.95,4.7,.22,BRICK,"brick",0,.94);f.box(s,.5,.14,Math.abs(s)>9?1.32:1.07,1,.34,TRIM,"block");f.box(s,5.55,.14,Math.abs(s)>9?1.36:1.1,.22,.36,TRIM)}
+    f.box(0,5.8,.1,e*2,.2,.26,TRIM);for(let s=-13.8;s<=13.81;s+=.6)f.box(s,7.62,.08,.28,.26,.2,BRICK,"worn",0,jit(.3)*1.15);f.box(0,7.86,.13,e*2+.1,.2,.34,TRIM);
+    // coping up both slopes, a block on each shoulder and the raised middle
+    const l=Math.hypot(e-1.5,(e-1.5)*slope),m=11,t=Math.atan(slope);
+    for(const k of[-1,1]){for(let i=0;i<m;i++){const s=1.5+(i+.5)/m*(e-1.5);f.box(k*s,top(s)+.07,-.2,l/m-.02,.17,.74,TRIM,"worn",-k*t,jit(.2))}f.box(k*(e-.3),top(e)+.02,-.18,.95,.42,.8,TRIM,"worn",0,jit())}
+    f.box(0,top(1.5)+.58,-.2,3.4,.2,.8,TRIM);
+    if(west){
+      f.trim(0,2.6,0,3.55,.95,TRIM,.56,false);for(let i=0;i<8;i++)for(const k of[-1,1])f.box(k*2.78,.24+i*.46,.05,i%2?.5:.36,.44,.2,TRIM,"worn",0,jit(.26));
+      // the entrance: a steel and glass screen filling the arch, double doors in the middle
+      f.glass(0,2.6,.0,4.5,.65,.75,-.36);f.box(0,2.72,-.28,5.2,.14,.12,STEEL);for(const s of[-1.32,1.32])f.box(s,2.25,-.28,.13,4.5,.12,STEEL);
+      f.box(0,1.35,-.27,.1,2.7,.1,STEEL);f.box(0,.24,-.29,5.2,.5,.08,STEEL);for(const s of[-.13,.13])f.box(s,1.2,-.2,.04,.6,.06,0x9a7a3c);
+      f.box(0,.02,1.35,6.4,.08,2.7,TRIM,"block",0,.95);
+      // lamps on swan necks over the name, lanterns beside the door
+      for(const s of[-9,-3,3,9]){f.box(s,8.2,.55,.05,.05,1,STEEL,"worn",0,1,GEO.box,-.25);f.box(s,8.16,1.08,.46,.24,.46,STEEL,"worn",0,1,GEO.cone);
+        const x=cx-w/2-1.08;tileOf(x,cz+s).glow.push({g:GEO.box,m:mat(x,y+8.02,cz+s,0,.17,.05,.17),c:0xffe2a8})}
+      for(const s of[-3.45,3.45]){f.box(s,3.52,.2,.07,.07,.34,STEEL);f.box(s,3.4,.36,.26,.08,.26,STEEL);f.box(s,2.92,.36,.2,.05,.2,STEEL);
+        const x=cx-w/2-.36;tileOf(x,cz+s).glow.push({g:GEO.box,m:mat(x,y+3.15,cz+s,0,.15,.4,.15),c:0xffdc96})}
+      QUAY.pools.push({x:cx-w/2-2,z:cz,r:3.6});
+    }else{
+      // the harbour side keeps its big timber doors
+      f.trim(0,2.6,0,3.55,.95,RED,.5,false);f.box(0,2.2,-.3,5.3,4.8,.1,0x23383a);for(let s=-2.4;s<=2.41;s+=.4)f.box(s,2.2,-.24,.05,4.8,.03,0x16282a);for(const q of[.9,2.9])f.box(0,q,-.22,5.2,.16,.05,STEEL);f.box(0,2.2,-.21,.12,4.8,.06,STEEL);
+    }
+  }
+  // the long sides: high arched windows between piers, a gutter and its downpipes
+  for(const ry of[0,Math.PI]){
+    const f=side(cx,cz+(ry?-1:1)*d/2,ry),e=w/2-.4,bays=[-17.5,-10.5,-3.5,3.5,10.5,17.5];
+    f.wall([[-e,-.5],[e,-.5],[e,h+.1],[-e,h+.1]],bays.map(s=>f.hole(s,1.5,4.3,5.65,.5)));
+    for(const s of bays){f.trim(s,1.5,4.3,5.65,.5,RED,.34);f.glass(s,1.5,4.3,6.15,.6,.62)}
+    f.box(0,.45,.04,e*2,.9,.14,TRIM,"block",0,.86);f.box(0,.94,.06,e*2,.1,.2,TRIM);
+    for(let s=-21;s<=21;s+=7){f.box(s,4,.06,.7,6.2,.16,BRICK,"brick",0,.94);f.box(s,.5,.08,.82,1,.22,TRIM,"block")}
+    for(let s=-23.4;s<=23.41;s+=.6)f.box(s,7.36,.06,.28,.26,.18,BRICK,"worn",0,jit(.3)*1.15);f.box(0,7.6,.08,e*2,.2,.26,BRICK,"brick",0,1.05);
+    f.box(0,h+.02,.42,e*2,.14,.17,STEEL);for(const s of[-20.3,20.3]){f.box(s,4,.13,.12,7.9,.12,STEEL);f.box(s,7.95,.27,.12,.12,.38,STEEL)}
+  }
+  // the roof: two slopes of clay tiles, a ridge, and the glazed lantern along it
+  const x0=cx-w/2+.4,x1=cx+w/2-.4,ry0=h+.2,ridge=ry0+rh,E=d/2+.42,f=GYM_SIZE.tile;
+  const pitch=(xa,xb,yr,half,drop,k,hex)=>{const l=Math.hypot(half,drop),a=[xa,y+yr-drop,cz+k*half],b=[xb,y+yr-drop,cz+k*half],c=[xb,y+yr,cz],q=[xa,y+yr,cz],nz=k*drop/l,ny=half/l,uv=[[xa*f,l*f],[xb*f,l*f],[xb*f,0],[xa*f,0]];
+    k>0?quad([a,b,c,q],0,ny,nz,uv,hex,"tile"):quad([b,a,q,c],0,ny,nz,[uv[1],uv[0],uv[3],uv[2]],hex,"tile")};
+  for(const k of[-1,1])pitch(x0,x1,ridge,E,E*slope,k,CLAY);
+  const lx=14,lz=1.75,ly=ridge+.85;
+  for(const k of[-1,1]){
+    add(GEO.box,mat(cx,y+ridge+.12,cz+k*lz,0,lx*2,1.5,.1),0x2b3331,"worn");
+    const g=[[cx-lx+.3,y+ridge+.02,cz+k*(lz+.07)],[cx+lx-.3,y+ridge+.02,cz+k*(lz+.07)],[cx+lx-.3,y+ridge+.74,cz+k*(lz+.07)],[cx-lx+.3,y+ridge+.74,cz+k*(lz+.07)]],uv=[[0,0],[40,0],[40,1],[0,1]];
+    k>0?quad(g,0,0,1,uv,0xffffff,"worn",2):quad([g[1],g[0],g[3],g[2]],0,0,-1,uv,0xffffff,"worn",2);
+    pitch(cx-lx-.25,cx+lx+.25,ly+.72,lz+.3,.75,k,CLAY);add(ROOF_GEO,mat(cx+k*lx,y+ly-.02,cz,Math.PI/2,lz*2,.68,.12),0x2b3331,"worn");add(GEO.box,mat(cx+k*lx,y+ridge+.1,cz,0,.12,1.5,lz*2),0x2b3331,"worn");
+    for(let q=0;q<2;q++){const a=q?cx+k*(lx+.25):cx+k*(lx+.25),b=q?0:cx+k*(w/2-.4);if(!q)add(DRUM_GEO,mat((a+b)/2,y+ridge+.02,cz,0,.32,Math.abs(b-a),.32,0,Math.PI/2),CLAY,"worn")}
+  }
+  add(DRUM_GEO,mat(cx,y+ly+.73,cz,0,.26,lx*2+.5,.26,0,Math.PI/2),CLAY,"worn");
+  // the timber water tank on its iron stand
+  {const tx=cx-13,tz=cz+6,ty=y+ridge-6*slope;
+    for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])add(GEO.box,mat(tx+a,ty+1.1,tz+b,0,.14,3.2,.14),STEEL,"worn");
+    for(const b of[-1,1]){for(const r of[-.75,.75])add(GEO.box,mat(tx,ty+1.4,tz+b,0,.06,2.9,.06,0,r),STEEL,"worn");add(GEO.box,mat(tx,ty+2.7,tz+b,0,2.5,.16,.16),STEEL,"worn");add(GEO.box,mat(tx+b,ty+2.7,tz,0,.16,.16,2.5),STEEL,"worn")}
+    add(DRUM_GEO,mat(tx,ty+3.9,tz,0,2.7,2.2,2.7),OAK,"worn",0,1.3);for(const q of[3.2,3.9,4.6])add(DRUM_GEO,mat(tx,ty+q,tz,0,2.76,.08,2.76),STEEL,"worn");add(new THREE.ConeGeometry(.5,1,14),mat(tx,ty+5.35,tz,0,3,.75,3),0x39413f,"worn")}
+  const g=new THREE.BufferGeometry(),set=(k,a,q)=>g.setAttribute(k,new THREE.Float32BufferAttribute(a,q));
+  set("position",P,3);set("normal",N,3);set("color",C,3);set("uv",U,2);set("gymKind",K,4);set("gymPart",B,1);g.setIndex(I);
+  const m=new THREE.MeshLambertMaterial({map:gymTexture(),vertexColors:true});/** @type {any} */ (m).extensions={derivatives:true};
+  const sign=gymSign();
+  m.onBeforeCompile=s=>{
+    // the same evening switch as the town's windows
+    s.uniforms.night={get value(){return winGlowMat?winGlowMat.emissiveIntensity:0}};s.uniforms.gymAt={value:new V3(cx,y,cz)};s.uniforms.signMap={value:sign};
+    s.vertexShader="attribute vec4 gymKind;attribute float gymPart;varying vec4 vKind;varying float vPart,vNy;varying vec3 vAt;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvKind=gymKind;vPart=gymPart;vAt=position;vNy=normal.y;");
+    s.fragmentShader="varying float vNy;"+GYM_GLSL+s.fragmentShader.replace("#include <map_fragment>","").replace("#include <color_fragment>",GYM_FRAG);
+  };
+  const mesh=new THREE.Mesh(g,m);mesh.name="HarbourIronGym";mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);return mesh;
+}
 function buildOliveTerracePark(box,board,solid,glow){
   const {x0,x1,z0,z1}=PARK_GRASS,cx=852,cz=76,py=meshH(cx,cz)+.08,K=parkBuilder(py),L=parkPlanter(),less=isTouch?.6:1;
   QUAY.park.bounds={x0,x1,z0,z1,pts:[{x:x0,z:z0},{x:x1,z:z0},{x:x1,z:z1},{x:x0,z:z1}]};
@@ -1960,6 +2151,8 @@ function buildOldQuay(){
   // corner quoins, clerestory roof monitors, projecting gable hoists, recessed loading doors & dusk interior light
   {const BR=[0x9c5b45,0x8a6d59,0x67777e,0xa26448],RF=[0x474f56,0x844432,0x535a61,0x733e30],SG=[0xd8a836,0x357d78,0xc85c2a,0xdcd4c0];
     for(let i=0;i<4;i++){const cx=725,cz=-97+i*36,w=48,d=28,h=7.4+(i%2)*.7,rh=4.2+(i%2)*.55,y=gy(cx,cz);
+      // the last one is the Harbour Iron Gym, built on its own
+      if(i===3){buildIronGym(cx,cz,w,d,h,rh,y);addBox(cx,cz,w/2,d/2,0);QUAY.sheds.push([cx,cz,w,d]);continue}
       // main masonry body + heavy weathered stone plinth & capstone water table
       box(cx,y+h/2-.5,cz,w,h+1,d,BR[i]);
       box(cx,y+.7,cz,w+.28,1.4,d+.28,0x857c6d);box(cx,y+1.45,cz,w+.38,.16,d+.38,0xb8ae9c);
