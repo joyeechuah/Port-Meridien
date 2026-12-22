@@ -233,16 +233,22 @@ function paintSurface(za,zb,secFn,TW,TH0,ends,fn,geo,zr0){
   const col=new Uint8ClampedArray(TW*TH*4),rm=new Uint8ClampedArray(TW*TH*4),lit=new Uint8ClampedArray(TW*TH*4);
   // The panels are flat between the loft's rings, so each pixel takes its place (x,y) from the panel it is drawn on. Worked out
   // on the true curve instead, lamp edges near the nose and the tail came out jagged. Normals blend from ring to ring.
-  const at=zs.map(z=>segCurve(secFn(z),counts,new Float32Array((NU+1)*2))),ring=at.map((B,k)=>{
+  const at=zs.map(z=>segCurve(secFn(z),counts,new Float32Array((NU+1)*2))),raw=at.map((B,k)=>{
     const out=new Float32Array(W5),A=at[Math.max(0,k-1)],C=at[Math.min(NS,k+1)],dz=zs[Math.min(NS,k+1)]-zs[Math.max(0,k-1)]||1e-4;
     for(let j=0;j<=NU;j++){const jn=Math.min(NU,j+1),jp=Math.max(0,j-1),q=j*5;let tx=B[jn*2]-B[jp*2],ty=B[jn*2+1]-B[jp*2+1];const tl=Math.hypot(tx,ty)||1;tx/=tl;ty/=tl;
       // across: outward normal in the section plane is (ty,-tx) for a curve going up the right side; along: slope of the surface in z
       const nz=(tx*(C[j*2+1]-A[j*2+1])-ty*(C[j*2]-A[j*2]))/dz,nl=Math.hypot(1,nz);
       out[q]=B[j*2];out[q+1]=B[j*2+1];out[q+2]=ty/nl;out[q+3]=-tx/nl;out[q+4]=nz/nl}
     return out});
-  const o={c:1,r:.3,m:.5,l:0,lr:0,lg:0,lb:0},px=(zb-za)/TW,line5=new Float32Array(W5),sum=new Float64Array(6);let z=0;
+  // Averaged over a few centimetres of skin: the sections' own kinks otherwise leave a ragged edge along the lip.
+  const ring=raw.map((B,k)=>{const out=B.slice();
+    for(let j=0;j<=NU;j++){const q=j*5;let nx=0,ny=0,nz=0;
+      for(let e=Math.max(0,k-6);e<=Math.min(NS,k+6);e++){const A=raw[e],d=(A[q]-B[q])**2+(A[q+1]-B[q+1])**2+(zs[e]-zs[k])**2,w=Math.exp(-d/.0018);nx+=A[q+2]*w;ny+=A[q+3]*w;nz+=A[q+4]*w}
+      const l=Math.hypot(nx,ny,nz)||1;out[q+2]=nx/l;out[q+3]=ny/l;out[q+4]=nz/l}
+    return out});
+  const o={c:1,r:.3,m:.5,l:0,lr:0,lg:0,lb:0,za:0,zb:0,t:0},px=(zb-za)/TW,line5=new Float32Array(W5),sum=new Float64Array(6);let z=0;
   const column=i=>{const g=Math.max(0,(i+.5)/TW*NS),k=Math.min(NS-1,Math.floor(g)),t=g-k,A=ring[k],B=ring[k+1];
-    for(let q=0;q<W5;q++)line5[q]=A[q]+(B[q]-A[q])*t;z=zs[k]+(zs[k+1]-zs[k])*t};
+    for(let q=0;q<W5;q++)line5[q]=A[q]+(B[q]-A[q])*t;z=zs[k]+(zs[k+1]-zs[k])*t;o.za=zs[k];o.zb=zs[k+1];o.t=t};
   const sample=j=>{const h=Math.max(0,(j+.5)/r),m=Math.min(NU-1,Math.floor(h)),f=h-m,e=1-f,a=m*5,L=line5;
     o.c=1;o.r=.36;o.m=.35;o.l=0;o.lr=1;o.lg=1;o.lb=1;fn(L[a]*e+L[a+5]*f,L[a+1]*e+L[a+6]*f,z,L[a+2]*e+L[a+7]*f,L[a+3]*e+L[a+8]*f,L[a+4]*e+L[a+9]*f,o,px,j/TH);
     sum[0]+=Math.min(1,o.c);sum[1]+=o.r;sum[2]+=o.m;sum[3]+=o.l*o.lr;sum[4]+=o.l*o.lg;sum[5]+=o.l*o.lb};
@@ -267,9 +273,12 @@ const line=(d,w,aa)=>1-smooth01(w,w+aa,Math.abs(d));
 // everything about the body's surface: where each detail goes
 function bodyPaint(K){
   const{S,pr,bp,arch,halfW,hy}=K,F=K.z1,R=K.z0,wsz=pr.ws[0],cab0=K.cz0,cab1=K.cz1;
+  // the car's width, floor and deck at the pixel's place along it, on the same panel; the same for a whole column of pixels
+  let seenZ=NaN,hw=0,Bo=0,T=0;
   const dA=S.doors;
   return(x,y,z,nx,ny,nz,o,px)=>{
-    const ax=Math.abs(x),hw=halfW(z),Bo=bp.bot(z),T=bp.top(z),aa=px*.8;
+    if(z!==seenZ){seenZ=z;const panel=f=>o.zb>o.za?f(o.za)+(f(o.zb)-f(o.za))*o.t:f(z);hw=panel(halfW);Bo=panel(bp.bot);T=panel(bp.top)}
+    const ax=Math.abs(x),aa=px*.8;
     const side=Math.abs(nx)>.55,top=ny>.55;
     let dark=0,glossDark=0;
     // underneath and inside the wheel arches
@@ -286,6 +295,8 @@ function bodyPaint(K){
         const edge=Math.min(hi-y,wLow-ax);
         if(edge<.013){o.c=.18;o.r=.22;o.m=.75;return}
         const hex=((Math.floor(x/.022)+Math.floor(y/.02))&1)?.06:.014;o.c=hex;o.r=.55;o.m=0;return}
+      // dark trim joins the grille to the corner pockets, with no sliver of paint left between them
+      if(y>=lo+.018&&ax>=wLow&&ax<=wLow+.05&&y<hi+(ax-wLow)*.5){o.c=.018;o.r=.32;o.m=.12;return}
       // sculpted corner air-curtain intakes / fog-lamp pockets flanking the central lower grille
       if(y>=lo+.035&&y<hi+.025&&ax>wLow+.05&&ax<hw*.9){
         const ce=Math.min(hi+.025-y,y-(lo+.035),ax-(wLow+.05),hw*.9-ax);
