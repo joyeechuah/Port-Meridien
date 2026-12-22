@@ -194,7 +194,9 @@ test("genuinely unknown data from the cloud is still protected, not merged away"
   await signIn(page, game);
   await newerCloud(game, 'sv.future="kept"');
   await game.reload();
-  await page.waitForFunction(() => ["synced", "pending", "error"].includes(__T.CL.st) || !document.getElementById("cloudPick").classList.contains("hide"), null, { timeout: 20000 });
+  // wait for the outcome itself: a restore says "synced" and then reloads the page to load what it wrote, so the
+  // status alone is too early, and there is no __T for a moment during the reload
+  await page.waitForFunction(() => typeof __T !== "undefined" && (__T.lifeExtra?.future === "kept" || !document.getElementById("cloudPick").classList.contains("hide")), null, { timeout: 20000 });
   const r = await game.eval(() => ({ kept: __T.lifeExtra?.future === "kept", asked: !document.getElementById("cloudPick").classList.contains("hide") }));
   expect(r.kept || r.asked).toBe(true);
   expect((await cloudSave(game)).future).toBe("kept");
