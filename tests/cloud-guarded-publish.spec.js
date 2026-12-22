@@ -97,6 +97,22 @@ test("a lost acknowledgement is recovered by a matching server read without a se
   expect(JSON.parse(s.values.get(key)).cloudBase).toMatchObject({ rev: 1, protected: true, char2: local });
 });
 
+test("a matching read recovers a lost look acknowledgement after Auto time advances without a second put", async () => {
+  const s = session(true);
+  s.run("save.todMode=0;save.tod=8.5;saveWriteFull()");
+  const done = s.run("clReconcile(null)");
+  const doc = { ...s.calls[0].data, rev: 1, at: 123, char2Guard: 1, char2WriterRev: 1 };
+  s.finish({ stale: true });
+  await done;
+  s.run("save.tod=9");
+  s.ctx.ad.get = async () => doc;
+  s.ctx.ad.put = () => { throw Error("Unexpected second put after a clock tick"); };
+  await s.run("clReadAccount()");
+  expect(s.ctx.status).toBe("synced");
+  expect(s.run("save.tod")).toBe(9);
+  expect(JSON.parse(s.values.get(key)).cloudBase).toMatchObject({ rev: 1, protected: true, char2: local });
+});
+
 test("a matching read after an in-flight edit backs up the later progress against the acknowledged version", async () => {
   const s = session();
   s.values.delete(key);

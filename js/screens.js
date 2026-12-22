@@ -1804,7 +1804,7 @@ function clReconcile(doc,choice={}){
     }
     if(upload||resume)return clUpload(rev);
     if(!clConfirmPair(pair,rev,protectedBackup))return clStorageError();
-    if(clCanon(clPayload(save))===clCanon(cloud)){
+    if(clCanon(clPayload(save,true))===clCanon(clPayload(cloud,true))){
       CL.meta.full=clHash(clCanon(clPayload(cloud,true)));CL.meta.diskGen=SAVE.gen;
       delete CL.meta.pendingPair;
     }
