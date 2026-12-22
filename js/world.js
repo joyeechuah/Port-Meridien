@@ -861,7 +861,7 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 /** @typedef {{x:number,z:number,h:number}} ParkBench */
 /** @typedef {{x0:number,x1:number,z0:number,z1:number,pts:ParkPoint[]}} ParkBounds */
 /** @typedef {{loop:ParkPoint[],benches:ParkBench[],picnic:ParkPoint[],bounds:ParkBounds}} QuayPark */
-const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
+const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],gym:/** @type {any} */ (null),houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
   gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null,
   park:/** @type {QuayPark} */ ({loop:[],benches:[],picnic:[],bounds:{x0:0,x1:0,z0:0,z1:0,pts:[]}})};
 const inPark=(x,z,pad=0)=>{const b=QUAY.park.bounds;return b.x1>b.x0&&x>=b.x0-pad&&x<=b.x1+pad&&z>=b.z0-pad&&z<=b.z1+pad};
@@ -881,7 +881,7 @@ function quayPaving(slabs){
   const g=merge(slabs),{position,uv}=g.attributes;
   for(let i=0;i<position.count;i++)uv.setXY(i,(position.getX(i)-656)/8,(position.getZ(i)-136)/8);
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:tex}));
-  m.receiveShadow=true;scene.add(m);
+  m.name="HarbourSquarePaving";m.receiveShadow=true;scene.add(m);
 }
 
 // Only Enhanced World has a separate classic batch to swap out. Never change
@@ -1487,9 +1487,9 @@ function parkBuilder(gy){
     for(let i=0;i<p.count;i++){
       v.fromBufferAttribute(p,i);q.copy(v).multiply(s);v.applyMatrix4(m);n.fromBufferAttribute(no,i);
       let u,w;
-      if(kind==="wood"){const big=s.x>=s.y&&s.x>=s.z?0:s.y>=s.z?1:2;w=(big===0?q.x:big===1?q.y:q.z)*.7+o*.13;u=(big===0?q.y+q.z:big===1?q.x+q.z:q.x+q.y)*1.9+o*.37}
+      if(kind==="wood"){const big=s.x>=s.y&&s.x>=s.z?0:s.y>=s.z?1:2;w=(big===0?q.x:big===1?q.y:q.z)*.7+o*.13%5;u=(big===0?q.y+q.z:big===1?q.x+q.z:q.x+q.y)*1.9+o*.37%7}
       else{const ax=Math.abs(n.x)*1,ay=Math.abs(n.y),az=Math.abs(n.z),f=kind==="rubble"?.56:.42;
-        if(ay>ax&&ay>az){u=v.x*f;w=v.z*f}else{const along=ax>az?q.z:q.x;u=(along+t.x+t.z)*f;w=-v.y*f}}
+        if(ay>ax&&ay>az){u=(v.x-850)*f;w=(v.z-76)*f}else{const along=ax>az?q.z:q.x;u=(along+t.x+t.z-926)*f;w=-v.y*f}}   // from the park's middle: big coordinates go blocky on a phone
       n.applyMatrix3(nm).normalize();vert(v.x,v.y,v.z,n.x,n.y,n.z,u,w,kind,col);
     }
     if(g.index)for(const i of g.index.array)I.push(i+o);else for(let i=0;i<p.count;i++)I.push(i+o);
@@ -1566,6 +1566,397 @@ function parkPlanter(){
     scene.add(mesh);return mesh;
   };
   return{card,tuft,mass,done};
+}
+/* ---------- Harbour Iron Gym ---------- */
+// The gym, in the DOCK NINE warehouse: a brick harbour store of about 1900, with coped gables, arched steel windows, a clay
+// tile roof and the name painted on the brick. One mesh, one draw call. Its texture keeps a material in each channel
+// (brick, stone blocks, roof tiles, worn paint and metal); glass, glazing bars, boards, weathering and the sign are done in
+// the shader. Inside is a boxing and lifting hall lit by its own lamps, day and night: the ring in the middle, racks to the
+// left, benches to the right, bags at the back. On foot you walk in; to a car the building is one solid box.
+const GYM_ROOM={long:26,half:13.54,door:1.25,lamp:5.3};
+function gymTexture(){
+  // writes a picture a pixel at a time: at(x, y) gives its grey, 0 to 1
+  const px=at=>(c,n)=>{const im=c.createImageData(n,n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const k=(y*n+x)*4,v=clamp(at(x,y,n),0,1)*255;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}c.putImageData(im,0,0)};
+  return parkChannels([
+    // brick, 24 courses of 8 to 1.8 m: each brick its own tone, up to .78; the lime mortar is the lightest, from .9
+    px((x,y,n)=>{
+      const h=n/24,r=Math.floor(y/h),fy=y-r*h,hd=r%2,w=n/8,q=(x+(hd?w/2:0)+(rnd(r,3)-.5)*3+n)%n,i=Math.floor(q/w),fx=q-i*w,s=rnd(x*3+y*269,7);
+      if(fy<1.5||fx<1.5)return .93+s*.07-(fy<.8?.3:0);
+      const t=rnd(r*8+i%8,11);return (t<.13?.06:.2+t*.5)+(s-.5)*.17+(fy<2.8?.09:fy>h-1.6?-.1:0);
+    }),
+    // squared stone blocks, five courses to 2.4 m, with tight joints and a rough face
+    px((x,y,n)=>{
+      const h=n/5,r=Math.floor(y/h),fy=y-r*h,w=n/3,q=(x+(r%2?w*.5:0)+(rnd(r,31)-.5)*w*.3+n)%n,i=Math.floor(q/w),fx=q-i*w,s=rnd(x*7+y*263,33),b=rnd((x>>2)*5+(y>>2)*131,35);
+      return (fy<1.6||fx<1.6?.3:.56+rnd(r*3+i,37)*.2+(fy<4?.08:fy>h-3?-.1:0))+(s-.5)*.14+(b-.5)*.1;
+    }),
+    // clay pantiles, 8 rows of 10 to 2.4 m: a rounded roll, a shadow under each row's lip, and every tile its own shade
+    px((x,y,n)=>{
+      const h=n/8,w=n/10,r=Math.floor(y/h),i=Math.floor(x/w),fy=(y-r*h)/h,fx=(x-i*w)/w,t=rnd(r*10+i,21);
+      return (.42+t*.3)*(.5+.62*Math.pow(Math.sin(fx*Math.PI),.7))*(fy<.1?.42:.86+.2*fy)+(rnd(x*5+y*311,23)-.5)*.09;
+    }),
+    // worn paint, iron and dressed stone: faint streaks and pits
+    (c,n)=>{c.fillStyle=parkGrey(170);c.fillRect(0,0,n,n);parkMottle(c,n,161,120,6,40,120,215,.26);
+      for(let i=0;i<150;i++){c.fillStyle=parkGrey(90+rnd(i,162)*130,.14);c.fillRect(rnd(i,163)*n,0,1+rnd(i,164)*4,n)}},
+  ]);
+}
+// the lettering. Top row: the name on the front, letters in red and their shaded edge in green. Second row: the back
+// wall's. Lower half: eight posters and boards, in their own colours
+function gymSign(){
+  const c=document.createElement("canvas");c.width=1024;c.height=256;const x=/** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+  x.fillStyle="#000";x.fillRect(0,0,1024,256);x.textAlign="center";x.textBaseline="middle";
+  const text=(t,at,y,size,wide,col,line=0,face="Georgia,'Times New Roman',serif")=>{x.save();x.font="700 "+size+"px "+face;x.translate(at,y);x.scale(wide/x.measureText(t).width,1);x.fillStyle=x.strokeStyle=col;x.lineWidth=line;x.fillText(t,0,0);if(line)x.strokeText(t,0,0);x.restore()};
+  x.globalCompositeOperation="lighter";
+  for(const[t,at,size,wide]of/** @type {[string,number,number,number][]} */([["HARBOUR IRON GYM",512,54,560],["BOXING",120,34,130],["BARBELLS",904,34,150]]))for(const o of[2.4,0])text(t,at+o,34+o,size,wide,o?"#0f0":"#f00",1.6);
+  x.fillStyle="#f00";for(const y of[1,60])x.fillRect(6,y,1012,2.4);
+  text("HARBOUR IRON",512,97,62,860,"#f00",2);
+  x.globalCompositeOperation="source-over";
+  const sans="'Arial Narrow',Arial,sans-serif",cell=(i,bg,draw)=>{x.save();x.translate(i*128,128);x.beginPath();x.rect(0,0,128,128);x.clip();x.fillStyle=bg;x.fillRect(0,0,128,128);draw();x.restore()};
+  // two fighters squaring up
+  const pair=(col,y)=>{x.fillStyle=col;for(const k of[-1,1]){x.beginPath();x.arc(64+k*17,y,6,0,TAU);x.fill();x.fillRect(64+k*20-7,y+7,14,22);x.fillRect(64+k*24-3,y+28,6,16);x.fillRect(64+k*15-3,y+28,6,16);x.beginPath();x.arc(64+k*4.5,y+7+k*3,4.4,0,TAU);x.fill();x.fillRect(64+Math.min(k*4,k*17),y+6+k*3,13,4)}};
+  cell(0,"#b9a77e",()=>{text("FIGHT NIGHT",64,17,20,112,"#7a1d14",0,sans);pair("#241c17",40);text("OLD QUAY",64,100,15,70,"#241c17");text("SATURDAY 8PM",64,117,12,92,"#7a1d14",0,sans)});
+  cell(1,"#7a2018",()=>{text("GOLDEN GLOVES",64,18,17,112,"#d8c48c",0,sans);pair("#e0cd98",40);text("PORT MERIDIEN",64,108,14,104,"#d8c48c")});
+  cell(2,"#20303a",()=>{text("TRAIN HARD",64,34,24,108,"#cfc7b0",0,sans);x.fillStyle="#b8862c";x.fillRect(22,62,84,5);x.fillRect(26,50,8,29);x.fillRect(94,50,8,29);x.fillRect(16,55,6,19);x.fillRect(106,55,6,19);text("REST WELL",64,100,24,108,"#cfc7b0",0,sans)});
+  cell(3,"#1b1f1e",()=>{text("DAY PASS",64,18,17,84,"#cdbf98");["MON  6 - 22","TUE  6 - 22","WED  6 - 22","THU  6 - 22","FRI  6 - 22","SAT  8 - 20"].forEach((t,i)=>text(t,64,40+i*14.5,11,78,"#a9a592",0,sans))});
+  // framed photographs, gone brown
+  for(let i=4;i<8;i++)cell(i,"#1e1610",()=>{x.fillStyle="#c9bd9f";x.fillRect(9,9,110,110);const g=x.createLinearGradient(0,20,0,108);g.addColorStop(0,"#8f7a59");g.addColorStop(1,"#3d2f20");x.fillStyle=g;x.fillRect(20,20,88,88);
+    x.fillStyle="#241a11";if(i<6)pair(i===4?"#241a11":"#d3bd94",42+i%2*4);else for(let k=0;k<5;k++){const a=30+k*17;x.beginPath();x.arc(a,56+k%2*4,6,0,TAU);x.fill();x.fillRect(a-7,63+k%2*4,14,40)}});
+  const t=new THREE.CanvasTexture(c);t.anisotropy=isTouch?2:4;return t;
+}
+// the light on the floor: a pool under each lamp, and shade under whatever stands there
+function gymFloorLight(lamps,shade){
+  const c=document.createElement("canvas");c.width=c.height=128;const x=/** @type {CanvasRenderingContext2D} */ (c.getContext("2d")),X=u=>u/GYM_ROOM.long*128,Z=q=>(q/(2*GYM_ROOM.half)+.5)*128;
+  x.fillStyle=parkGrey(58);x.fillRect(0,0,128,128);x.globalCompositeOperation="lighter";
+  for(const[u,q]of lamps){const g=x.createRadialGradient(X(u),Z(q),0,X(u),Z(q),34);g.addColorStop(0,parkGrey(165));g.addColorStop(.42,parkGrey(80));g.addColorStop(1,parkGrey(0));x.fillStyle=g;x.fillRect(0,0,128,128)}
+  x.globalCompositeOperation="source-over";
+  // (a shadow cast from off the picture is a blur that every browser has)
+  const blot=(u,q,w,d,a,blur)=>{x.save();x.shadowColor="rgba(0,0,0,"+a+")";x.shadowBlur=blur;x.shadowOffsetX=600;x.fillStyle="#000";x.fillRect(X(u-w/2)-600,Z(q-d/2),X(w),d/(2*GYM_ROOM.half)*128);x.restore()};
+  for(const[u,q,w,d,a]of shade)blot(u,q,w+.1,d+.1,a,3.5);
+  for(const q of[-1,1])blot(GYM_ROOM.long/2,q*GYM_ROOM.half,GYM_ROOM.long,.7,.6,9);blot(GYM_ROOM.long,0,.7,30,.6,9);
+  const t=new THREE.CanvasTexture(c);t.flipY=false;return t;
+}
+const GYM_KIND={brick:[1,0,0,0],block:[0,1,0,0],tile:[0,0,1,0],worn:[0,0,0,1]},GYM_SIZE={brick:1/1.8,block:1/2.4,tile:1/2.4,worn:.5};
+const GYM_GLSL=`
+varying vec4 vKind;varying float vPart;varying vec3 vAt,vNo;uniform float night;uniform vec3 gymAt;uniform sampler2D signMap,floorMap;
+float gH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH(i),gH(i+vec2(1,0)),f.x),mix(gH(i+vec2(0,1)),gH(i+vec2(1,1)),f.x),f.y);}
+// the hall's lamps hang in rows; the nearest one lights a point, and daylight comes in round the edges
+vec3 gymLamp(vec3 p,vec3 n){
+  vec3 l=vec3((clamp(floor(p.x/6.5),0.,3.)+.5)*6.5-p.x,5.3-p.y,clamp(floor(p.z/8.+.5),-1.,1.)*8.-p.z);
+  float r=dot(l,l),k=max(dot(n,l)/sqrt(r),0.)*mix(1.,.22,smoothstep(4.9,5.5,p.y));
+  return vec3(1.,.79,.55)*(k*10./(r+6.)+.13)+vec3(.62,.8,1.)*(1.-min(night,1.))*(.1+.1*smoothstep(8.,14.,abs(p.z)));
+}
+`;
+const GYM_FRAG=`
+{
+  float g=dot(texture2D(map,vUv),vKind),h=vAt.y-gymAt.y,along=vAt.x+vAt.z;vec3 c=vColor;
+  float s=vAt.z-gymAt.z,back=step(gymAt.x-8.,vAt.x);
+  vec2 st=back>.5?vec2(s/15.+.5,(h-4.35)/1.9):vec2(s/25.+.5,(h-6.12)/1.2);
+  bool pic=vPart>7.5&&vPart<8.5;vec3 ink=texture2D(signMap,pic?vUv:vec2(st.x,clamp(st.y,.01,.99)*.25+.75-.25*back)).rgb;
+  vec3 room=vec3(vAt.x-gymAt.x+23.54,h,s);float bake=texture2D(floorMap,vec2(room.x/26.,s/27.08+.5)).r;
+  // the lamps over the sign and by the door, on the front wall only
+  float front=step(vAt.x,gymAt.x-23.4),near=s-6.*clamp(floor(s/6.),-2.,1.)-3.;
+  float lit=front*(exp(-near*near*.13)*exp(-pow(max(7.9-h,0.),2.)*.16)*step(h,8.)+.8*exp(-(pow(abs(s)-3.45,2.)*.5+pow(h-3.1,2.)*.35)));
+  vec2 bw=fwidth(vUv),id=floor(vUv),q=abs(fract(vUv)-.5);
+  if(vPart>2.5){
+    // ---- inside: 3 plain, 4 window, 5 wood, 6 brick, 7 floor, 8 picture, 9 lamp, 10 mirror
+    vec3 light=gymLamp(room,vNo);
+    if(vPart<3.5)c*=.42+.85*g;
+    else if(vPart<4.5){
+      float bar=max(smoothstep(.45-bw.x,.45+bw.x,q.x),smoothstep(.45-bw.y,.45+bw.y,q.y)),day=1.-min(night,1.);
+      c=mix(mix(vec3(.004,.006,.012),vec3(.36,.47,.56)*(.65+.5*gN(vec2(along*.4,h*.6))),day),vec3(.012,.015,.015),bar);light=vec3(1.);
+    }else if(vPart<5.5){
+      float pl=floor(vUv.x/.21);c*=(.55+.55*gN(vec2(vUv.x*46.+pl*7.,vUv.y*1.9+pl*13.))+.35*gH(vec2(pl,3.)))*(1.-.55*smoothstep(.44,.5,abs(fract(vUv.x/.21)-.5)));
+    }else if(vPart<6.5){
+      float m=smoothstep(.8,.92,g),big=gN(vec2(along*.4,h*.5));
+      vec3 b=mix(c*mix(vec3(.5,.53,.6),vec3(1.5,1.38,1.26),g/.8),vec3(.19,.17,.145),m*.7)*(.72+.56*big);
+      // painted up to shoulder height, with a cream line along the top
+      float wear=1.-.7*smoothstep(.62,.8,gN(vec2(along*3.,h*3.5))*.65+gN(vec2(along*11.,h*11.))*.35);
+      vec3 paint=(h>1.5?vec3(.42,.37,.27):vec3(.035,.06,.055))*(.7+.45*g);b=mix(b,paint,wear*step(h,1.58));
+      if(back>.5&&st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.)b=mix(b,vec3(.56,.5,.4)*(.7+.4*g),ink.r*.88*(1.-.55*smoothstep(.5,.85,gN(vec2(s*2.2,h*2.6))*.6+gN(vec2(s*9.,h*9.))*.4)));
+      c=b*mix(.55,1.,smoothstep(-.1,.7,h));
+    }else if(vPart<7.5){
+      // worn boards down the middle, black rubber tiles either side
+      vec2 bd=vec2(s/.15,room.x/2.4+gH(vec2(floor(s/.15),1.))*5.);float id2=gH(floor(bd)),sm=max(smoothstep(.42,.5,abs(fract(bd.x)-.5)),smoothstep(.494,.5,abs(fract(bd.y)-.5)));
+      vec3 wood=vec3(.21,.125,.066)*(.55+.4*id2+.45*gN(vec2(s*62.,room.x*2.4+id2*9.)))*(1.-.6*sm)*(.7+.5*gN(room.xz*.7));
+      vec2 rt=abs(fract(room.xz)-.5);float fleck=step(.93,gH(floor(room.xz*70.)))*(1.-smoothstep(.004,.016,fwidth(room.x)+fwidth(room.z)));
+      vec3 rub=vec3(.026,.028,.03)*(.8+.5*gN(room.xz*1.3))+fleck*vec3(.045,.06,.07);rub*=1.-.5*smoothstep(.485,.5,max(rt.x,rt.y));
+      float side=smoothstep(5.38,5.4,abs(s)),line=smoothstep(.06,.045,abs(abs(s)-5.4));
+      c=mix(mix(wood,rub,side),vec3(.4,.36,.27),line*(.6+.3*gN(room.xz*4.)));light=(vec3(1.,.79,.55)*bake*bake*.62+vec3(.62,.8,1.)*(1.-min(night,1.))*.17*bake);
+    }else if(pic)c=ink*ink;
+    else if(vPart<9.5)light=vec3(1.7,1.4,1.);
+    else{c=mix(vec3(.07,.06,.05),vec3(.2,.18,.15),gN(vec2(along*.55+h*.35,h*.6)))+.05*step(.96,fract((along+h)*.31));light=vec3(1.);}
+    totalEmissiveRadiance+=c*light*2.3;
+  }else if(vPart>1.5){
+    float bar=max(smoothstep(.45-bw.x,.45+bw.x,q.x),smoothstep(.45-bw.y,.45+bw.y,q.y)),r=gH(id+floor(along*.2));
+    vec3 pane=mix(vec3(.010,.015,.018),vec3(.085,.125,.155),smoothstep(.25,.8,gN(vec2(along*.42+h*.3,h*.55-along*.2)))*.8+.16*r);
+    c=mix(pane,vec3(.022,.027,.027),bar);
+    totalEmissiveRadiance+=night*(1.-bar)*vec3(.92,.47,.16)*mix(.06,.4,smoothstep(.2,.75,gN(vec2(along*1.1,h*.7))*.55+.09*h+.1*r));
+  }else{
+    float big=gN(vec2(along*.33,h*.4))*.6+gN(vec2(along*1.3,h*1.1))*.4;
+    if(vKind.x>.5){
+      float m=smoothstep(.8,.92,g);
+      c=mix(c*mix(vec3(.38,.42,.56),vec3(1.7,1.5,1.32),g/.8),vec3(.23,.2,.165),m*.8);
+      c*=mix(vec3(.66,.68,.74),vec3(1.24,1.2,1.14),big);
+    }else c*=(.3+1.1*g)*(vKind.z>.5?.55+.9*big:.8+.4*big);
+    // rain streaks from the ledges, grime at the foot of the walls
+    c*=1.-.3*smoothstep(.5,.95,gN(vec2(along*2.1,h*.16+3.)))*step(abs(vNo.y),.5);
+    c*=mix(vNo.y>.5?.9:.5,1.,smoothstep(-.1,1.5,h+.5*big));
+    if(vPart>.5&&st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.){
+      float worn=clamp(1.25-smoothstep(.45,.95,gN(vec2(s*2.6,h*3.1))*.6+gN(vec2(s*9.,h*8.))*.45)*.9-.16*step(.8,g),0.,1.)*.95;
+      vec3 paint=mix(mix(vec3(.018,.036,.034),vec3(.23,.045,.03),ink.g),vec3(.60,.53,.40),ink.r);
+      c=mix(c,paint*(.75+.5*g),worn);
+    }
+    totalEmissiveRadiance+=night*lit*c*vec3(1.5,1.02,.55)*1.25;
+  }
+  diffuseColor.rgb=c;
+}`;
+function buildIronGym(cx,cz,w,d,h,rh,y){
+  const P=[],N=[],C=[],U=[],K=[],B=[],I=[],col=new THREE.Color(),v=new V3(),n=new V3(),nm=new THREE.Matrix3();
+  const BRICK=0x4a2c22,TRIM=0x7f7768,STEEL=0x141a1b,CLAY=0x5a3426,OAK=0x4a3222;
+  const vert=(x,py,z,nx,ny,nz,u,t,kind,part)=>{P.push(x,py,z);N.push(nx,ny,nz);C.push(col.r,col.g,col.b);U.push(u,t);const q=GYM_KIND[kind];K.push(q[0],q[1],q[2],q[3]);B.push(part);return P.length/3-1};
+  // any shape, its picture laid on flat from the side it faces. part: 0 plain, 1 carries the sign, 2 glass. (Measured from
+  // the gym's own middle, and every offset kept small: big texture coordinates go blocky on a phone)
+  const big=new V3(),turned=new THREE.Quaternion(),at=new V3();
+  const add=(g,m,hex,kind,part=0,tint=1)=>{
+    const p=g.attributes.position,no=g.attributes.normal,o=P.length/3,f=GYM_SIZE[kind];nm.getNormalMatrix(m);col.setHex(hex).multiplyScalar(tint);m.decompose(at,turned,big);
+    const axis=big.x>=big.y&&big.x>=big.z?0:big.y>=big.z?1:2,off=o*.137%5;
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i);let wu=0,wt=0;
+      if(part===5){const q=[v.x*big.x,v.y*big.y,v.z*big.z];wt=q[axis]+off;wu=q[(axis+1)%3]+q[(axis+2)%3]+off}
+      v.applyMatrix4(m);n.fromBufferAttribute(no,i).applyMatrix3(nm).normalize();
+      const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z);
+      if(part===5)vert(v.x,v.y,v.z,n.x,n.y,n.z,wu,wt,kind,part);
+      else vert(v.x,v.y,v.z,n.x,n.y,n.z,(ax>ay&&ax>=az?v.z-cz:v.x-cx)*f,(ay>ax&&ay>az?v.z-cz:-(v.y-y))*f,kind,part);
+    }
+    if(g.index)for(const i of g.index.array)I.push(i+o);else for(let i=0;i<p.count;i++)I.push(i+o);
+  };
+  const quad=(pts,nx,ny,nz,uv,hex,kind,part=0)=>{col.setHex(hex);const o=P.length/3;pts.forEach((p,i)=>vert(p[0],p[1],p[2],nx,ny,nz,uv[i][0],uv[i][1],kind,part));I.push(o,o+1,o+2,o,o+2,o+3)};
+  let salt=0;const jit=(a=.16)=>1-a/2+a*rnd(++salt,171);
+  // one side of the building: s runs along it to the right as you face it, o comes out of it
+  const side=(x,z,ry)=>{
+    const F=mat(x,y,z,ry,1,1,1),M=new THREE.Matrix4(),e=new V3();
+    const box=(s,py,o,bw,bh,bd,hex,kind="worn",rz=0,tint=1,g=GEO.box,rx=0)=>add(g,M.multiplyMatrices(F,mat(s,py,o,0,bw,bh,bd,rx,rz)),hex,kind,0,tint);
+    // a flat arch's outline over an opening: half width a, springing at y0, rising r
+    const arc=(a,y0,r,k,out=0)=>{const R=(a*a+r*r)/(2*r),t=Math.asin(a/R),q=-t+2*t*k;return[Math.sin(q)*(R+out),y0+r-R+Math.cos(q)*(R+out),q]};
+    const hole=(s,a,y0,y1,r)=>{const pts=[[s-a,y0],[s+a,y0]];for(let i=10;i>=0;i--){const p=arc(a,y1,r,i/10);pts.push([s+p[0],p[1]])}return pts};
+    const wall=(line,holes,part=0)=>{
+      const V=l=>l.map(p=>new THREE.Vector2(p[0],p[1])),sh=new THREE.Shape(V(line));for(const q of holes)sh.holes.push(new THREE.Path(V(q)));
+      add(new THREE.ExtrudeGeometry(sh,{depth:.46,bevelEnabled:false}),M.multiplyMatrices(F,mat(0,0,-.46,0,1,1,1)),BRICK,"brick",part);
+    };
+    // the opening's arch of blocks, its keystone and sill
+    const trim=(s,a,y0,y1,r,c,deep,sill=true)=>{
+      const m=Math.max(5,Math.round(a*2/.34)|1);
+      for(let i=0;i<m;i++){const key=i===(m>>1),p=arc(a,y1,r,(i+.5)/m,deep/2+(key?.05:0));box(s+p[0],p[1],.03,(a*2+deep*r/a*2.4)/m*(key?1.18:1.04),deep+(key?.14:0),.14+(key?.1:i%2*.016),key?TRIM:c,"worn",-p[2],jit(.3))}
+      if(sill)box(s,y0-.09,.07,a*2+.36,.18,.34,TRIM,"worn",0,jit());
+    };
+    // glass filling an opening, in panes of about pw by ph
+    const glass=(s,a,y0,top,pw,ph,o=-.33,inner=false)=>{
+      const nx=Math.max(1,Math.round(a*2/pw)),ny=Math.max(1,Math.round((top-y0)/ph)),p=(q,py)=>{e.set(q,py,o).applyMatrix4(F);return[e.x,e.y,e.z]},k=salt++*7%9;
+      n.set(0,0,1).transformDirection(F);quad([p(s-a,y0),p(s+a,y0),p(s+a,top),p(s-a,top)],n.x,n.y,n.z,[[k,0],[k+nx,0],[k+nx,ny],[k,ny]],0xffffff,"worn",2);
+      if(inner)quad([p(s+a,y0),p(s-a,y0),p(s-a,top),p(s+a,top)],-n.x,-n.y,-n.z,[[k,0],[k+nx,0],[k+nx,ny],[k,ny]],0xffffff,"worn",4);
+    };
+    // the brick on the inside of a wall, with the same openings
+    const lining=(line,holes)=>{
+      const V=l=>l.map(p=>new THREE.Vector2(p[0],p[1])),sh=new THREE.Shape(V(line));for(const q of holes)sh.holes.push(new THREE.Path(V(q)));
+      const g=new THREE.ShapeGeometry(sh),i=/** @type {any} */ (g.index).array,no=g.attributes.normal;
+      for(let k=0;k<i.length;k+=3){const t=i[k];i[k]=i[k+1];i[k+1]=t}for(let k=0;k<no.count;k++)no.setXYZ(k,0,0,-1);
+      add(g,M.multiplyMatrices(F,mat(0,0,-.47,0,1,1,1)),0x43302a,"brick",6);
+    };
+    return{box,hole,wall,trim,glass,lining};
+  };
+  const RED=0x5c3427,slope=rh/(d/2),top=s=>h+.62+(d/2+.16-Math.abs(s))*slope;
+  for(const ry of[-Math.PI/2,Math.PI/2]){
+    const west=ry<0,f=side(cx+(west?-1:1)*w/2,cz,ry),e=d/2+.16,wins=[[-10.9,1.2,1.6,4.35,.5],[-6.8,1.2,1.6,4.35,.5],[6.8,1.2,1.6,4.35,.5],[10.9,1.2,1.6,4.35,.5],[-4.3,.75,8.6,9.75,.32],[4.3,.75,8.6,9.75,.32],[0,1.05,8.45,10.3,.45]],door=[0,2.6,0,3.55,.95];
+    f.wall([[-e,-.5],[e,-.5],[e,top(e)],[1.5,top(1.5)],[1.5,top(1.5)+.5],[-1.5,top(1.5)+.5],[-1.5,top(1.5)],[-e,top(e)]],[...wins,door].map(q=>f.hole(q[0],q[1],q[2],q[3],q[4])),west?1:0);
+    wins.forEach((q,i)=>{f.trim(q[0],q[1],q[2],q[3],q[4],RED,.36);if(i<6)f.glass(q[0],q[1],q[2],q[3]+q[4],.6,.62,-.33,west)});
+    if(west)f.lining([[-e+.4,0],[e-.4,0],[e-.4,top(e)-.6],[0,top(0)-.6],[-e+.4,top(e)-.6]],[...wins.slice(0,6),door].map(q=>f.hole(q[0],q[1],q[2],q[3],q[4])));
+    // the loading door in the gable, and its hoist
+    f.box(0,9.6,-.3,2.1,2.4,.1,OAK);for(const s of[-.7,-.35,0,.35,.7])f.box(s,9.6,-.24,.05,2.3,.03,0x2c1e15);for(const q of[8.9,10.1])f.box(0,q,-.22,2,.09,.04,STEEL);
+    f.box(0,11.45,.62,.26,.3,1.6,OAK);f.box(0,11.2,1.15,.2,.26,.2,STEEL,"worn",0,1,DRUM_GEO);f.box(0,10.55,1.15,.03,1.1,.03,STEEL);
+    // stone foot, piers, string course, the frieze's dentils and cornice
+    for(const[a,b]of[[-e,-2.95],[2.95,e]]){f.box((a+b)/2,.45,.05,b-a,.9,.18,TRIM,"block",0,.86);f.box((a+b)/2,.94,.08,b-a,.1,.26,TRIM,"worn")}
+    for(const s of[-13.55,-4.25,4.25,13.55]){f.box(s,3.3,.1,Math.abs(s)>9?1.2:.95,4.7,.22,BRICK,"brick",0,.94);f.box(s,.5,.14,Math.abs(s)>9?1.32:1.07,1,.34,TRIM,"block");f.box(s,5.55,.14,Math.abs(s)>9?1.36:1.1,.22,.36,TRIM)}
+    f.box(0,5.8,.1,e*2,.2,.26,TRIM);for(let s=-13.8;s<=13.81;s+=.6)f.box(s,7.62,.08,.28,.26,.2,BRICK,"worn",0,jit(.3)*1.15);f.box(0,7.86,.13,e*2+.1,.2,.34,TRIM);
+    // coping up both slopes, a block on each shoulder and the raised middle
+    const l=Math.hypot(e-1.5,(e-1.5)*slope),m=11,t=Math.atan(slope);
+    for(const k of[-1,1]){for(let i=0;i<m;i++){const s=1.5+(i+.5)/m*(e-1.5);f.box(k*s,top(s)+.07,-.2,l/m-.02,.17,.74,TRIM,"worn",-k*t,jit(.2))}f.box(k*(e-.3),top(e)+.02,-.18,.95,.42,.8,TRIM,"worn",0,jit())}
+    f.box(0,top(1.5)+.58,-.2,3.4,.2,.8,TRIM);
+    if(west){
+      f.trim(0,2.6,0,3.55,.95,TRIM,.56,false);for(let i=0;i<8;i++)for(const k of[-1,1])f.box(k*2.78,.24+i*.46,.05,i%2?.5:.36,.44,.2,TRIM,"worn",0,jit(.26));
+      // the entrance: a steel and glass screen filling the arch, and double doors standing open in the middle
+      f.glass(0,2.6,2.75,4.5,.65,.75,-.36,true);for(const k of[-1,1]){f.glass(k*1.96,.64,.0,2.75,.64,.75,-.36,true);f.box(k*1.96,.24,-.29,1.28,.5,.08,STEEL);f.box(k*1.32,2.25,-.28,.13,4.5,.12,STEEL)}
+      f.box(0,2.72,-.28,5.2,.14,.12,STEEL);
+      for(const k of[-1,1]){
+        // each leaf folded back at a right angle, glazed on both faces
+        const lx=cx-w/2+.36,lz=cz+k*1.27;for(const[a,b,c,q]of[[.05,1.33,.09,2.62],[1.17,1.33,.09,2.62]])add(GEO.box,mat(lx+a,y+b,lz,0,c,q,.06),STEEL,"worn");
+        for(const[b,q]of[[.27,.5],[2.6,.1],[1.35,.06]])add(GEO.box,mat(lx+.61,y+b,lz,0,1.2,q,.06),STEEL,"worn");
+        for(const z of[-1,1]){const p=[[lx+.05,y+.5,lz+z*.012],[lx+1.17,y+.5,lz+z*.012],[lx+1.17,y+2.56,lz+z*.012],[lx+.05,y+2.56,lz+z*.012]],uv=[[0,0],[2,0],[2,3],[0,3]];
+          z>0?quad(p,0,0,1,uv,0xffffff,"worn",2):quad([p[1],p[0],p[3],p[2]],0,0,-1,uv,0xffffff,"worn",2)}
+        for(const z of[-.06,.06])add(GEO.box,mat(lx+1.02,y+1.2,lz+z,0,.04,.6,.05),0x9a7a3c,"worn");
+      }
+      f.box(0,.02,1.35,6.4,.08,2.7,TRIM,"block",0,.95);
+      // lamps on swan necks over the name, lanterns beside the door
+      for(const s of[-9,-3,3,9]){f.box(s,8.2,.55,.05,.05,1,STEEL,"worn",0,1,GEO.box,-.25);f.box(s,8.16,1.08,.46,.24,.46,STEEL,"worn",0,1,GEO.cone);
+        const x=cx-w/2-1.08;tileOf(x,cz+s).glow.push({g:GEO.box,m:mat(x,y+8.02,cz+s,0,.17,.05,.17),c:0xffe2a8})}
+      for(const s of[-3.45,3.45]){f.box(s,3.52,.2,.07,.07,.34,STEEL);f.box(s,3.4,.36,.26,.08,.26,STEEL);f.box(s,2.92,.36,.2,.05,.2,STEEL);
+        const x=cx-w/2-.36;tileOf(x,cz+s).glow.push({g:GEO.box,m:mat(x,y+3.15,cz+s,0,.15,.4,.15),c:0xffdc96})}
+      QUAY.pools.push({x:cx-w/2-2,z:cz,r:3.6});
+    }else{
+      // the harbour side keeps its big timber doors
+      f.trim(0,2.6,0,3.55,.95,RED,.5,false);f.box(0,2.2,-.3,5.3,4.8,.1,0x23383a);for(let s=-2.4;s<=2.41;s+=.4)f.box(s,2.2,-.24,.05,4.8,.03,0x16282a);for(const q of[.9,2.9])f.box(0,q,-.22,5.2,.16,.05,STEEL);f.box(0,2.2,-.21,.12,4.8,.06,STEEL);
+    }
+  }
+  // the long sides: high arched windows between piers, a gutter and its downpipes
+  for(const ry of[0,Math.PI]){
+    const f=side(cx,cz+(ry?-1:1)*d/2,ry),e=w/2-.4,bays=[-17.5,-10.5,-3.5,3.5,10.5,17.5];
+    f.wall([[-e,-.5],[e,-.5],[e,h+.1],[-e,h+.1]],bays.map(s=>f.hole(s,1.5,4.3,5.65,.5)));
+    for(const s of bays){f.trim(s,1.5,4.3,5.65,.5,RED,.34);f.glass(s,1.5,4.3,6.15,.6,.62,-.33,ry?s>3:s<-3)}
+    f.lining(ry?[[-2.4,0],[e,0],[e,h+.3],[-2.4,h+.3]]:[[-e,0],[2.4,0],[2.4,h+.3],[-e,h+.3]],bays.filter(s=>ry?s>3:s<-3).map(s=>f.hole(s,1.5,4.3,5.65,.5)));
+    f.box(0,.45,.04,e*2,.9,.14,TRIM,"block",0,.86);f.box(0,.94,.06,e*2,.1,.2,TRIM);
+    for(let s=-21;s<=21;s+=7){f.box(s,4,.06,.7,6.2,.16,BRICK,"brick",0,.94);f.box(s,.5,.08,.82,1,.22,TRIM,"block")}
+    for(let s=-23.4;s<=23.41;s+=.6)f.box(s,7.36,.06,.28,.26,.18,BRICK,"worn",0,jit(.3)*1.15);f.box(0,7.6,.08,e*2,.2,.26,BRICK,"brick",0,1.05);
+    f.box(0,h+.02,.42,e*2,.14,.17,STEEL);for(const s of[-20.3,20.3]){f.box(s,4,.13,.12,7.9,.12,STEEL);f.box(s,7.95,.27,.12,.12,.38,STEEL)}
+  }
+  // the roof: two slopes of clay tiles, a ridge, and the glazed lantern along it
+  const x0=cx-w/2+.4,x1=cx+w/2-.4,ry0=h+.2,ridge=ry0+rh,E=d/2+.42,f=GYM_SIZE.tile;
+  const pitch=(xa,xb,yr,half,drop,k,hex)=>{const l=Math.hypot(half,drop),a=[xa,y+yr-drop,cz+k*half],b=[xb,y+yr-drop,cz+k*half],c=[xb,y+yr,cz],q=[xa,y+yr,cz],nz=k*drop/l,ny=half/l,uv=[[(xa-cx)*f,l*f],[(xb-cx)*f,l*f],[(xb-cx)*f,0],[(xa-cx)*f,0]];
+    k>0?quad([a,b,c,q],0,ny,nz,uv,hex,"tile"):quad([b,a,q,c],0,ny,nz,[uv[1],uv[0],uv[3],uv[2]],hex,"tile")};
+  for(const k of[-1,1])pitch(x0,x1,ridge,E,E*slope,k,CLAY);
+  const lx=14,lz=1.75,ly=ridge+.85;
+  for(const k of[-1,1]){
+    add(GEO.box,mat(cx,y+ridge+.12,cz+k*lz,0,lx*2,1.5,.1),0x2b3331,"worn");
+    const g=[[cx-lx+.3,y+ridge+.02,cz+k*(lz+.07)],[cx+lx-.3,y+ridge+.02,cz+k*(lz+.07)],[cx+lx-.3,y+ridge+.74,cz+k*(lz+.07)],[cx-lx+.3,y+ridge+.74,cz+k*(lz+.07)]],uv=[[0,0],[40,0],[40,1],[0,1]];
+    k>0?quad(g,0,0,1,uv,0xffffff,"worn",2):quad([g[1],g[0],g[3],g[2]],0,0,-1,uv,0xffffff,"worn",2);
+    pitch(cx-lx-.25,cx+lx+.25,ly+.72,lz+.3,.75,k,CLAY);add(ROOF_GEO,mat(cx+k*lx,y+ly-.02,cz,Math.PI/2,lz*2,.68,.12),0x2b3331,"worn");add(GEO.box,mat(cx+k*lx,y+ridge+.1,cz,0,.12,1.5,lz*2),0x2b3331,"worn");
+    for(let q=0;q<2;q++){const a=q?cx+k*(lx+.25):cx+k*(lx+.25),b=q?0:cx+k*(w/2-.4);if(!q)add(DRUM_GEO,mat((a+b)/2,y+ridge+.02,cz,0,.32,Math.abs(b-a),.32,0,Math.PI/2),CLAY,"worn")}
+  }
+  add(DRUM_GEO,mat(cx,y+ly+.73,cz,0,.26,lx*2+.5,.26,0,Math.PI/2),CLAY,"worn");
+  // the timber water tank on its iron stand
+  {const tx=cx-13,tz=cz+6,ty=y+ridge-6*slope;
+    for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])add(GEO.box,mat(tx+a,ty+1.1,tz+b,0,.14,3.2,.14),STEEL,"worn");
+    for(const b of[-1,1]){for(const r of[-.75,.75])add(GEO.box,mat(tx,ty+1.4,tz+b,0,.06,2.9,.06,0,r),STEEL,"worn");add(GEO.box,mat(tx,ty+2.7,tz+b,0,2.5,.16,.16),STEEL,"worn");add(GEO.box,mat(tx+b,ty+2.7,tz,0,.16,.16,2.5),STEEL,"worn")}
+    add(DRUM_GEO,mat(tx,ty+3.9,tz,0,2.7,2.2,2.7),OAK,"worn",0,1.3);for(const q of[3.2,3.9,4.6])add(DRUM_GEO,mat(tx,ty+q,tz,0,2.76,.08,2.76),STEEL,"worn");add(new THREE.ConeGeometry(.5,1,14),mat(tx,ty+5.35,tz,0,3,.75,3),0x39413f,"worn")}
+  const floorLight=gymInside(cx,cz,w,h,rh,y,add,quad);
+  const g=new THREE.BufferGeometry(),set=(k,a,q)=>g.setAttribute(k,new THREE.Float32BufferAttribute(a,q));
+  set("position",P,3);set("normal",N,3);set("color",C,3);set("uv",U,2);set("gymKind",K,4);set("gymPart",B,1);g.setIndex(I);
+  const m=new THREE.MeshLambertMaterial({map:gymTexture(),vertexColors:true});/** @type {any} */ (m).extensions={derivatives:true};
+  const sign=gymSign();
+  m.onBeforeCompile=s=>{
+    // the same evening switch as the town's windows
+    s.uniforms.night={get value(){return winGlowMat?winGlowMat.emissiveIntensity:0}};s.uniforms.gymAt={value:new V3(cx,y,cz)};s.uniforms.signMap={value:sign};s.uniforms.floorMap={value:floorLight};
+    s.vertexShader="attribute vec4 gymKind;attribute float gymPart;varying vec4 vKind;varying float vPart;varying vec3 vAt,vNo;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvKind=gymKind;vPart=gymPart;vAt=position;vNo=normal;");
+    s.fragmentShader=GYM_GLSL+s.fragmentShader.replace("#include <map_fragment>","").replace("#include <color_fragment>",GYM_FRAG);
+  };
+  const mesh=new THREE.Mesh(g,m);mesh.name="HarbourIronGym";mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);return mesh;
+}
+// the hall itself. u runs in from the front wall, q across from the middle (to the right as you come in)
+function gymInside(cx,cz,w,h,rh,y,add,quad){
+  const {long,half}=GYM_ROOM,X=cx-w/2+.46,fl=.06,slope=rh/14,roofAt=q=>h+.02+rh-Math.abs(q)*slope,shade=[],F=y+fl;
+  const ROD=new THREE.CylinderGeometry(.5,.5,1,7),BALL=new THREE.SphereGeometry(.5,12,8);
+  const STEEL=0x1c2123,BLACK=0x121314,OAK=0x553c26,PINE=0x4a3522,HIDE=0x43221a,CANVAS=0x8f8876,RED=0x5e211a,BLUE=0x1d3550,CREAM=0x978c74,CHROME=0x8b9092;
+  // a piece at u, py (its middle, above the floor), q
+  const put=(u,py,q,a,b,c,hex,part=3,ry=0,g=GEO.box,rx=0,rz=0,tint=1)=>add(g,mat(X+u,F+py,cz+q,ry,a,b,c,rx,rz),hex,"worn",part,tint);
+  const dark=(u,q,a,c,k=.6)=>shade.push([u,q,a,c,k]);
+  const solid=(u,q,a,c)=>addBox(X+u,cz+q,a/2,c/2,0),post=(u,q,r)=>addCircle(X+u,cz+q,r);
+  // a bar between two points
+  const A=new V3(),B=new V3(),mid=new V3(),up=new V3(0,1,0),rot=new THREE.Quaternion(),m4=new THREE.Matrix4(),sc=new V3();
+  const bar=(a,b,d,hex,part=3)=>{A.set(X+a[0],F+a[1],cz+a[2]);B.set(X+b[0],F+b[1],cz+b[2]);mid.addVectors(A,B).multiplyScalar(.5);const l=A.distanceTo(B);rot.setFromUnitVectors(up,B.sub(A).normalize());add(ROD,m4.compose(mid,rot,sc.set(d,l,d)),hex,"worn",part)};
+  // picture i on a wall (0 the front, 1 the back, 2 the left, 3 the right), a wide and b high, in a frame
+  const pic=(i,u,py,q,a,b,wall)=>{
+    const [nx,nz]=[[1,0],[-1,0],[0,1],[0,-1]][wall],c=(k,t)=>[X+u+nx*.035+nz*k*a/2,F+py+t*b/2,cz+q+nz*.035-nx*k*a/2],u0=i/8+.002,u1=(i+1)/8-.002;
+    put(u,py,q,wall<2?.05:a+.1,b+.1,wall<2?a+.1:.05,0x15100c);
+    quad([c(-1,-1),c(1,-1),c(1,1),c(-1,1)],nx,0,nz,[[u0,.004],[u1,.004],[u1,.496],[u0,.496]],0xffffff,"worn",8);
+  };
+  // ---- the shell: floor, back wall, roof boards, columns and trusses
+  const x0=X,x1=X+long,z0=cz-half,z1=cz+half;
+  quad([[x0-.5,F,z1],[x1,F,z1],[x1,F,z0],[x0-.5,F,z0]],0,1,0,[[0,0],[1,0],[1,1],[0,1]],0xffffff,"worn",7);
+  {const g=new THREE.ShapeGeometry(new THREE.Shape([[-half,0],[half,0],[half,roofAt(half)],[0,roofAt(0)],[-half,roofAt(half)]].map(p=>new THREE.Vector2(p[0],p[1]))));add(g,mat(x1,F,cz,-Math.PI/2,1,1,1),0x43302a,"brick",6)}
+  for(const k of[-1,1]){
+    const a=[x0-.3,y+roofAt(half)-.06,cz+k*half],b=[x1,y+roofAt(half)-.06,cz+k*half],c=[x1,y+roofAt(0)-.06,cz],d=[x0-.3,y+roofAt(0)-.06,cz],l=Math.hypot(half,half*slope),nz=-k*half*slope/l,ny=-half/l,t=[[0,0],[0,long],[l,long],[l,0]];
+    k>0?quad([b,a,d,c],0,ny,nz,[t[1],t[0],t[3],t[2]],PINE,"worn",5):quad([a,b,c,d],0,ny,nz,t,PINE,"worn",5);
+    for(const q of[3.4,6.7,10])put(long/2,roofAt(q)-.22-fl,k*q,long,.2,.14,PINE,5);
+  }
+  put(long/2,roofAt(0)-.3-fl,0,long,.28,.18,PINE,5);
+  for(const u of[6.3,13,19.7]){
+    put(u,7.5,0,.24,.34,half*2,OAK,5);put(u,7.5+(roofAt(0)-7.8)/2,0,.22,roofAt(0)-7.9,.24,OAK,5);
+    for(const k of[-1,1]){const l=Math.hypot(half,half*slope),t=Math.atan(slope);put(u,roofAt(half/2)-.42-fl,k*half/2,.22,.28,l,OAK,5,0,GEO.box,k*t);
+      bar([u,7.7,k*.3],[u,roofAt(5)-.5,k*5],.17,OAK,5);put(u,7.5,k*4.6,.27,.4,.09,STEEL);put(u,7.5,k*.42,.27,.4,.09,STEEL);
+      put(u,3.7,k*6.6,.24,7.3,.24,STEEL,3,0,DRUM_GEO);put(u,.12,k*6.6,.46,.24,.46,STEEL,3,0,DRUM_GEO);put(u,7.2,k*6.6,.5,.2,.5,STEEL);put(u,1,k*6.6,.3,1.9,.3,0x5a4a22,3,0,DRUM_GEO);dark(u,k*6.6,.5,.5);post(u,k*6.6,.2)}
+  }
+  // enamel lamps in three rows; what they light is worked out in the shader
+  const lamps=[];
+  for(const u of[3.25,9.75,16.25,22.75])for(const q of[-8,0,8]){lamps.push([u,q]);const t=roofAt(q)-.3;bar([u,5.5,q],[u,t,q],.03,BLACK);put(u,5.46,q,.42,.24,.42,0x1d3a36,3,0,GEO.cone);put(u,5.33,q,.3,.05,.3,0xffe2b0,9,0,DRUM_GEO)}
+  // ---- the ring: 6.6 m square, a metre up, canvas, padded corners, four ropes
+  {const U=13,R=3.3,H=.95;
+    put(U,H/2-.06,0,R*2-.1,H-.16,R*2-.1,0x18262b);for(const k of[-1,1]){for(let i=-3;i<=3;i++){put(U+k*(R-.02),H/2-.06,i*.93,.05,H-.16,.05,OAK,5);put(U+i*.93,H/2-.06,k*(R-.02),.05,H-.16,.05,OAK,5)}}
+    put(U,H-.07,0,R*2+.12,.14,R*2+.12,OAK,5);put(U,H+.015,0,R*2-.02,.05,R*2-.02,CANVAS);put(U,H+.045,0,2.1,.012,2.1,0x7d3226);put(U,H+.05,0,1.9,.012,1.9,CANVAS);
+    for(const a of[-1,1])for(const b of[-1,1]){const pad=a*b>0?(a>0?BLUE:RED):CREAM;put(U+a*(R-.2),H+.72,b*(R-.2),.12,1.55,.12,STEEL,3,0,DRUM_GEO);put(U+a*(R-.36),H+.78,b*(R-.36),.2,1.2,.42,pad,3,a*b*Math.PI/4)}
+    [.4,.72,1.04,1.36].forEach((t,i)=>{const e=R-.32,c=[RED,CREAM,BLUE,CREAM][i];for(const k of[-1,1]){bar([U-e,H+t,k*e],[U+e,H+t,k*e],.045,c);bar([U+k*e,H+t,-e],[U+k*e,H+t,e],.045,c)}});
+    for(let i=0;i<3;i++){put(U-R-.98+i*.32,.16+i*.27,1.1,.34,.06,1.05,OAK,5);for(const k of[-.46,.46])put(U-R-.98+i*.32,.08+i*.135,1.1+k,.3,.12+i*.27,.06,OAK,5)}
+    put(U-R-.3,.6,-1.6,.42,.05,.42,OAK,5);for(const[a,b]of[[-.16,-.16],[.16,-.16],[-.16,.16],[.16,.16]])put(U-R-.3+a,.3,-1.6+b,.04,.6,.04,OAK,5);put(U-R-.3,.72,-1.6,.26,.22,.26,CHROME,3,0,DRUM_GEO);
+    dark(U,0,R*2+.5,R*2+.5,.75);dark(U-R-.65,1.1,1.1,1.1);solid(U,0,R*2+.1,R*2+.1);solid(U-R-.65,1.1,.95,1.05);solid(U-R-.3,-1.6,.4,.4)}
+  // ---- left: racks on lifting platforms, plate trees between them
+  const plate=(u,py,q,r,t,c,ry=0)=>put(u,py,q,r*2,t,r*2,c,3,ry,DRUM_GEO,0,Math.PI/2);
+  const disc=(u,py,q,r,t,c)=>put(u,py,q,r*2,t,r*2,c,3,0,DRUM_GEO,Math.PI/2);
+  const barbell=(u,py,q,load)=>{bar([u-1.1,py,q],[u+1.1,py,q],.032,CHROME);for(const k of[-1,1])load.forEach(([r,c],i)=>plate(u+k*(.78+i*.065),py,q,r,.055,c))};
+  const PL=[[[.225,BLACK],[.225,RED],[.16,BLACK]],[[.225,BLUE],[.225,BLACK],[.12,CREAM]],[[.225,BLACK],[.17,0x5a4a22]]];
+  [3.6,9.65,16.35].forEach((u,i)=>{const q=-11.3;
+    put(u,.03,q+.3,2.9,.06,3,BLACK);put(u,.045,q+.3,1.35,.065,3,OAK,5);
+    for(const a of[-.58,.58])for(const b of[-.62,.55]){put(u+a,1.25,q+b,.08,2.5,.08,STEEL)}
+    for(const b of[-.62,.55])put(u,2.46,q+b,1.24,.08,.08,STEEL);for(const a of[-.58,.58]){put(u+a,2.46,q,.08,.08,1.2,STEEL);put(u+a,.12,q,.08,.1,1.2,STEEL);put(u+a,.95,q,.05,.05,1.2,0x5a4a22)}
+    bar([u-.6,2.5,q+.62],[u+.6,2.5,q+.62],.035,CHROME);barbell(u,1.48,q+.66,PL[i]);for(const a of[-.58,.58])put(u+a,1.44,q+.64,.06,.05,.14,CHROME);
+    put(u,.47,q-.05,.32,.09,1.15,HIDE);put(u,.24,q-.05,.08,.38,.9,STEEL);dark(u,q+.1,1.5,1.8,.5);solid(u,q-.02,1.35,1.35);
+  });
+  for(const u of[6.65,13,19.4]){const q=-12.4;put(u,.7,q,.08,1.4,.08,STEEL);put(u,.05,q,.7,.08,.5,STEEL);[[.35,.21,BLACK],[.78,.18,RED],[1.2,.13,BLUE]].forEach(([t,r,c])=>{for(const k of[-1,1])for(let i=0;i<3;i++)disc(u,t,q+k*(.07+i*.07),r,.05,i===1?c:BLACK)});dark(u,q,.8,.8);solid(u,q,.5,.6)}
+  // ---- right: flat benches, a long dumbbell rack under the mirrors
+  [8.6,12.6,16.6].forEach((u,i)=>{const q=8.9;put(u,.46,q,.32,.1,1.25,HIDE);for(const b of[-.45,.5]){put(u,.22,q+b,.07,.4,.07,STEEL);put(u,.03,q+b,.6,.05,.08,STEEL)}
+    for(const a of[-.55,.55]){put(u+a,.55,q+.72,.07,1.1,.07,STEEL);put(u+a,.03,q+.6,.08,.05,.9,STEEL);put(u+a,1.08,q+.66,.06,.06,.16,CHROME)}put(u,.3,q+.72,1.1,.06,.06,STEEL);barbell(u,1.14,q+.64,PL[(i+1)%3]);
+    dark(u,q+.1,.9,1.6,.55);solid(u,q+.15,1.3,1.5)});
+  {const q=12.95;for(let t=0;t<3;t++)put(12.6,.42+t*.34,q-.1+t*.1,9.4,.05,.34,STEEL,3,0,GEO.box,-.25);for(const u of[8,11,14.2,17.2]){put(u,.55,q+.12,.07,1.1,.07,STEEL);put(u,.05,q-.05,.08,.08,.6,STEEL)}
+    for(let t=0;t<3;t++)for(let i=0;i<15;i++){const r=.055+i*.0042+(2-t)*.008,u=8.25+i*.62,z=q-.12+t*.1,py=.45+t*.34+r;put(u,py,z,.03,.03,.3,CHROME);for(const k of[-.11,.11])put(u,py,z+k,r*2,r*2,.09,BLACK,3,0,DRUM_GEO,Math.PI/2)}
+    dark(12.6,q,9.6,.8,.7);solid(12.6,q,9.5,.7);
+    for(let i=0;i<4;i++){const u=9.05+i*2.36,zz=z1-.05,a=1.1;put(u,2.35,half-.03,2.3,1.75,.05,0x15100c);quad([[X+u+a,F+1.53,zz-.02],[X+u-a,F+1.53,zz-.02],[X+u-a,F+3.17,zz-.02],[X+u+a,F+3.17,zz-.02]],0,0,-1,[[0,0],[1,0],[1,1],[0,1]],0xffffff,"worn",10)}}
+  // ---- back: the bag frame and five heavy bags, a speed ball, the doors through to the changing rooms
+  {const u=21.6;for(const k of[-5.2,0,5.2]){put(u,1.75,k,.14,3.5,.14,STEEL);put(u,.04,k,1.3,.07,.16,STEEL);dark(u,k,1.2,.3,.5);post(u,k,.12)}put(u,3.5,0,.16,.2,10.6,STEEL);for(const k of[-5.2,5.2])for(const s of[-1,1])bar([u+s*.6,.08,k],[u,1.1,k],.06,STEEL);
+    [[-4.15,1.25,HIDE,.36],[-2.6,1.5,0x2a2422,.34],[-1.1,1.1,0x4c2a1f,.4],[1.35,1.4,HIDE,.36],[3.1,1.2,0x2f2a20,.38]].forEach(([q,l,c,d],i)=>{const t=2.75-i%2*.12,lean=(i%3-1)*.012;
+      put(u,t-l/2,q,d,l,d,c,3,i,DRUM_GEO,lean);put(u,t-l*.62,q,d+.012,l*.26,d+.012,i%2?CREAM:0x4a4640,3,i,DRUM_GEO,lean);put(u,t+.02,q,d*.98,.05,d*.98,BLACK,3,0,DRUM_GEO);
+      for(let k=0;k<4;k++){const a=k*Math.PI/2+.4;bar([u+Math.cos(a)*d*.45,t+.03,q+Math.sin(a)*d*.45],[u,t+.36,q],.018,CHROME)}bar([u,t+.34,q],[u,3.42,q],.03,CHROME);dark(u,q,d+.1,d+.1,.45);post(u,q,d/2)});
+    for(const q of[-8.4,8.4]){put(long-.35,2.25,q,.7,.06,.8,OAK,5);put(long-.05,2.1,q,.1,.6,.7,OAK,5);put(long-.42,2,q,.2,.32,.2,HIDE,3,0,BALL)}
+    for(const k of[-.52,.52]){put(long-.06,1.15,k,.1,2.3,1,0x23383a);put(long-.12,1.15,k,.03,2.1,.06,0x16282a);put(long-.13,1.1,k*.2,.05,.24,.04,CHROME)}put(long-.05,2.38,0,.16,.14,2.3,OAK,5);for(const k of[-1.1,1.1])put(long-.05,1.2,k,.16,2.4,.12,OAK,5)}
+  // ---- by the door: the desk on the right, a bench and lockers on the left
+  {put(3.2,.52,4.6,.7,1.04,3.2,0x2a4442);put(3.2,1.08,4.6,.86,.07,3.36,OAK,5);put(4.35,.52,6.05,1.7,1.04,.6,0x2a4442);put(4.35,1.08,6.05,1.76,.07,.76,OAK,5);for(let i=-3;i<=3;i++)put(2.84,.52,4.6+i*.45,.03,.96,.04,OAK,5);
+    put(3.3,1.22,3.6,.3,.2,.34,0x16181a);put(3.22,1.36,3.6,.05,.24,.34,0x16181a,3,0,GEO.box,0,.25);[0,1,2,3].forEach(i=>put(3.25,1.15+i*.07,5.3,.36,.065,.5,i%2?CREAM:0x3f6a68));put(3.1,1.17,4.4,.2,.1,.2,0x9a7a3c,3,0,BALL);put(4.7,1.2,6.05,.5,.18,.34,HIDE);
+    dark(3.2,4.6,.9,3.4,.7);dark(4.35,6.05,1.8,.8,.7);solid(3.2,4.6,.8,3.3);solid(4.35,6.05,1.7,.7);
+    pic(3,.03,2.55,3.9,1.1,1.1,0);[[4,-3.9],[5,-5.3]].forEach(([i,q])=>pic(i,.03,2.5,q,.8,.8,0));pic(6,.03,2.55,5.3,.8,.8,0);
+    for(let i=0;i<8;i++){const q=-6.5-i*.62;put(.3,.98,q,.5,1.9,.58,i%3===1?0x2d4b49:0x263f3e);for(const t of[1.62,1.68,1.74])put(.565,t,q,.02,.02,.32,0x101a1a);put(.57,1.05,q+.2,.03,.12,.03,CHROME)}dark(.35,-8.7,.8,5.2,.7);solid(.3,-8.67,.6,5);
+    put(1.6,.44,-8.7,.36,.07,3.4,OAK,5);for(const k of[-1.4,1.4])put(1.6,.21,-8.7+k,.3,.42,.06,STEEL);put(1.6,.6,-9.6,.34,.26,.5,0x1f3a52);dark(1.6,-8.7,.45,3.4,.45);solid(1.6,-8.7,.36,3.4)}
+  // ---- corners: kettlebells, medicine balls, boxes to jump on, two rowers and a mat
+  for(let i=0;i<7;i++){const q=9+i*.42,r=.13+i*.012;put(25.2,r,q,r*2,r*2,r*2,[BLACK,RED,BLACK,BLUE][i%4],3,0,BALL);for(const k of[-1,1])put(25.2,r*2+.05,q+k*r*.55,.03,.14,.03,CHROME);put(25.2,r*2+.12,q,.03,.03,r*1.2,CHROME)}dark(25.2,10.3,.5,3,.5);solid(25.2,10.25,.4,2.9);
+  {put(25.5,.9,-12,.06,1.8,.06,STEEL);put(25.5,.9,-9.6,.06,1.8,.06,STEEL);for(let t=0;t<3;t++){put(25.5,.3+t*.6,-10.8,.36,.04,2.5,STEEL);for(let i=0;i<6;i++)put(25.5,.47+t*.6,-11.8+i*.4,.3,.3,.3,[HIDE,0x3a3028,RED,0x2d4b49][(i+t)%4],3,i,BALL)}dark(25.5,-10.8,.6,2.7,.6);solid(25.5,-10.8,.45,2.6)}
+  [[23,-9.4,.75],[23,-10.5,.55],[22.9,-11.5,.4]].forEach(([u,q,t])=>{put(u,t/2,q,.85,t,.75,OAK,5);dark(u,q,.9,.8,.6);solid(u,q,.85,.75)});
+  for(const u of[20.6,23]){const q=10.6;put(u,.3,q,.12,.1,2.3,CHROME);put(u,.46,q-1.25,.1,.52,.52,STEEL,3,0,GEO.box);disc(u,.5,q-1.2,.27,.14,BLACK);put(u,.4,q+.35,.34,.07,.3,BLACK);for(const b of[-.95,1])put(u,.13,q+b,.5,.06,.08,STEEL);put(u,.85,q-1.15,.05,.5,.05,STEEL);put(u,1.12,q-1.1,.3,.2,.04,BLACK);dark(u,q,.5,2.6,.45);solid(u,q-.1,.5,2.6)}
+  put(20,.03,-9.6,1.5,.05,2.2,BLUE);put(20,.03,-11.6,1.5,.05,1.5,RED);
+  // round the ring: benches to watch from, a chalk stand, a timekeeper's table and a loaded sled
+  for(const k of[-1,1]){const q=k*4.75;put(13,.44,q,3.4,.07,.34,OAK,5);for(const a of[-1.45,1.45]){put(13+a,.21,q,.07,.42,.3,OAK,5)}put(13,.18,q,2.9,.06,.05,OAK,5);dark(13,q,3.5,.42,.5);solid(13,q,3.4,.34);put(13+k*.9,.53,q,.5,.1,.3,k>0?CREAM:BLUE)}
+  put(7.2,.42,-4.6,.1,.84,.1,STEEL,3,0,DRUM_GEO);put(7.2,.03,-4.6,.5,.05,.5,STEEL,3,0,DRUM_GEO);put(7.2,.92,-4.6,.52,.16,.52,STEEL,3,0,DRUM_GEO);put(7.2,.99,-4.6,.44,.06,.44,0xb4b0a6,3,0,DRUM_GEO);dark(7.2,-4.6,.55,.55);post(7.2,-4.6,.26);
+  put(18.2,.74,2.9,.7,.05,1.1,OAK,5);for(const a of[-.28,.28])for(const b of[-.46,.46])put(18.2+a,.36,2.9+b,.06,.72,.06,OAK,5);put(18.2,.84,2.6,.16,.16,.16,CHROME,3,0,BALL);put(18.25,.79,3.1,.3,.03,.22,CREAM);dark(18.2,2.9,.8,1.2);solid(18.2,2.9,.7,1.1);
+  {const u=6.4,q=10.4;for(const k of[-.32,.32]){put(u,.06,q+k,1.15,.09,.07,STEEL);put(u-.45,.6,q+k,.05,1.05,.05,STEEL);put(u+.45,.6,q+k,.05,1.05,.05,STEEL)}put(u,.12,q,.6,.05,.66,STEEL);put(u,.4,q,.06,.6,.06,CHROME);[0,1,2,3].forEach(i=>put(u,.18+i*.06,q,.45-i*.04,.055,.45-i*.04,i===2?RED:BLACK,3,0,DRUM_GEO));dark(u,q,1.2,.8,.5);solid(u,q,1.1,.7)}
+  // a water cooler and towels by the desk
+  put(.35,.55,7.4,.36,1.1,.36,CREAM);put(.35,1.32,7.4,.3,.44,.3,0x5d8296,3,0,DRUM_GEO);put(.35,.5,8.5,.5,1,1.1,OAK,5);[0,1,2].forEach(i=>[0,1].forEach(k=>put(.35,1.04+i*.075,8.25+k*.5,.36,.065,.42,[CREAM,0x3f5f5c,CREAM][(i+k)%3])));dark(.4,8,.7,1.9,.6);solid(.35,8.1,.5,1.9);
+  // posters and photographs, a clock over the door, pennants on the beams
+  pic(0,6.65,2.7,-half+.03,1.2,1.7,2);pic(2,13,2.7,-half+.03,1.2,1.7,2);pic(1,19.4,2.7,-half+.03,1.2,1.7,2);[[4,-4.2],[7,-3],[5,3],[6,4.2]].forEach(([i,q])=>pic(i,long-.03,2.7,q,.95,.95,1));
+  put(.06,5.55,0,.9,.1,.9,0x15100c,3,0,DRUM_GEO,0,Math.PI/2);put(.12,5.55,0,.78,.06,.78,0xb8ae96,3,0,DRUM_GEO,0,Math.PI/2);put(.17,5.68,0,.02,.3,.04,BLACK);put(.17,5.55,.1,.02,.04,.24,BLACK);
+  for(const u of[6.3,19.7])for(let i=0;i<9;i++)if(i!==4)put(u-.16,7.05,-4.8+i*1.2,.02,.62,.5,[RED,CREAM,0x1f4a46][i%3]);
+  // ---- walls that stop you on foot, and the floor you stand on (the whole building is one solid box to a car)
+  const E=cx+w/2,gap=GYM_ROOM.door;
+  for(const k of[-1,1]){addBox(X-.25,cz+k*(gap+(14.1-gap)/2),.25,(14.1-gap)/2,0);addBox(cx,cz+k*(half+.27),w/2+.1,.27,0)}
+  addBox(X+long+.3,cz,.3,14,0);addBox(E-.1,cz,.3,14,0);
+  QUAY.floors.push({x:X+long/2-.25,z:cz,hx:long/2+.25,hz:half,top:F},{x:cx-w/2-1.35,z:cz,hx:1.4,hz:3.2,top:y+.06});
+  // where things are, for the workouts to come: x, z and the way to face
+  const spot=(u,q,a)=>({x:X+u,z:cz+q,h:a});
+  QUAY.gym={x0:X,x1:X+long,z0:cz-half,z1:cz+half,y:F,door:{x:X,z:cz,half:gap},lamps:lamps.map(([u,q])=>({x:X+u,y:F+5.3,z:cz+q})),
+    spots:{desk:spot(2.3,3.6,Math.PI/2),ring:spot(8.1,1.1,Math.PI/2),rack:spot(9.65,-9.6,Math.PI),bench:spot(12.6,7.6,0),bag:spot(20.7,-1.1,Math.PI/2),dumbbells:spot(14.6,12.1,0),rower:spot(21.8,9.2,Math.PI/2)}};
+  return gymFloorLight(lamps,shade);
 }
 function buildOliveTerracePark(box,board,solid,glow){
   const {x0,x1,z0,z1}=PARK_GRASS,cx=852,cz=76,py=meshH(cx,cz)+.08,K=parkBuilder(py),L=parkPlanter(),less=isTouch?.6:1;
@@ -1960,6 +2351,9 @@ function buildOldQuay(){
   // corner quoins, clerestory roof monitors, projecting gable hoists, recessed loading doors & dusk interior light
   {const BR=[0x9c5b45,0x8a6d59,0x67777e,0xa26448],RF=[0x474f56,0x844432,0x535a61,0x733e30],SG=[0xd8a836,0x357d78,0xc85c2a,0xdcd4c0];
     for(let i=0;i<4;i++){const cx=725,cz=-97+i*36,w=48,d=28,h=7.4+(i%2)*.7,rh=4.2+(i%2)*.55,y=gy(cx,cz);
+      // the last one is the Harbour Iron Gym, built on its own
+      // (solid to a car; on foot you go in: js/people.js inGym)
+      if(i===3){buildIronGym(cx,cz,w,d,h,rh,y);/** @type {any} */ (addBox(cx,cz,w/2,d/2,0)).walk=true;QUAY.sheds.push([cx,cz,w,d]);continue}
       // main masonry body + heavy weathered stone plinth & capstone water table
       box(cx,y+h/2-.5,cz,w,h+1,d,BR[i]);
       box(cx,y+.7,cz,w+.28,1.4,d+.28,0x857c6d);box(cx,y+1.45,cz,w+.38,.16,d+.38,0xb8ae9c);

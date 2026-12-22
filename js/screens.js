@@ -124,11 +124,13 @@ function placeCarMesh(dt){
 function updateLampLights(){
   const on=night>.02&&pc&&state!=="GARAGE"&&state!=="LOAD"&&state!=="DEALER"&&state!=="EXIT";
   let a=null,b=null,da=1e18,db=1e18;
-  if(on){const {x,z}=activePlayer();for(const L of LAMPS){const d=(L.x-x)**2+(L.z-z)**2;if(d<da){db=da;b=a;da=d;a=L}else if(d<db){db=d;b=L}}}
+  // in the gym its own lamps light you, by day too
+  const me=activePlayer(),gym=typeof inGym==="function"&&FOOT.on&&!BOAT.on&&inGym(me.x,me.z)&&state!=="GARAGE"&&state!=="LOAD";
+  if(on||gym){const {x,z}=me;for(const L of gym?QUAY.gym.lamps:LAMPS){const d=(L.x-x)**2+(L.z-z)**2;if(d<da){db=da;b=a;da=d;a=L}else if(d<db){db=d;b=L}}}
   [[a,da],[b,db]].forEach(([L,d2],i)=>{const l=LAMP_LIGHTS[i];
-    if(!on||!L){l.intensity=0;return}
+    if(!(on||gym)||!L){l.intensity=0;return}
     // fades out before the next lamp takes over, so the light never jumps between poles
-    l.position.set(L.x,L.y-.4,L.z);l.intensity=night*1.9*(1-smooth(9,21,Math.sqrt(d2)))});
+    l.position.set(L.x,L.y-.4,L.z);l.intensity=(gym?1.15:night*1.9)*(1-smooth(9,21,Math.sqrt(d2)))});
 }
 function placeOnRoad(nr,dirSign){
   const ux=nr.dx*dirSign,uz=nr.dz*dirSign,off=RT[nr.e.type].lanes[0]*SIDE();
