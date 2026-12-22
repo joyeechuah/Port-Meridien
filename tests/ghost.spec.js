@@ -10,6 +10,9 @@ async function ready(game) {
     for (const L of T.LANDMARKS) T.save.found[L.id] = 1;
     T.save.passBonus = true;
     for (const r of T.RADARS) T.save.radar[r.id] = 999;
+    // the page's own frames keep running between Playwright calls; with this they
+    // hand the game almost no time, so a lap is only the test's 1/60 s steps
+    window.__DTMAX = 1e-9;
   });
   await game.park();
 }
@@ -192,19 +195,42 @@ test.describe("time trial ghost", () => {
     test.setTimeout(400_000);
     await ready(game);
     const lap = async (car) => {
-      await game.eval((car) => {
-        const T = __T;
+      // Start, read the ghost, and drive in one evaluate: frames between those
+      // calls used to mix real dt into the countdown, so a later A7 lap could
+      // beat the first and replace the ghost the exact checks still named.
+      const ran = await game.eval((car) => {
+        const T = __T,
+          P = T.P;
         if (!T.save.owned.includes(car)) T.save.owned.push(car);
         T.attachCar(car);
         T.P.damage = 0;
         T.startEvent(T.EVENTS.find((E) => E.id === "oldtown"));
+        const ghost = T.ev.ghost ? { c: T.ev.ghost.c, t: T.ev.ghost.t } : null;
+        for (let i = 0; i < 30000 && T.state === "DRIVE"; i++) {
+          if (!T.ev) break;
+          const R = T.ev.R,
+            la = Math.min(R.len, T.ev.s + 18 + Math.hypot(P.vx, P.vz) * 0.5);
+          let lo = 0,
+            hi = R.cum.length - 1;
+          while (hi - lo > 1) {
+            const m = (lo + hi) >> 1;
+            if (R.cum[m] <= la) lo = m;
+            else hi = m;
+          }
+          const p = R.pts[hi],
+            err = ((Math.atan2(p.x - P.x, p.z - P.z) - P.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          T.keys.a = err > 0.03;
+          T.keys.d = err < -0.03;
+          T.keys.w = Math.hypot(P.vx, P.vz) * 3.6 < 999;
+          T.driveUpdate(1 / 60);
+        }
+        T.keys.a = T.keys.d = T.keys.w = false;
+        return { ghost, state: T.state, rows: [...document.querySelectorAll("#rRows .row")].map((r) => r.textContent) };
       }, car);
-      const ghost = await game.eval(() => (__T.ev.ghost ? { c: __T.ev.ghost.c, t: __T.ev.ghost.t } : null));
-      expect(await game.eval(RUN, 999)).toBe("RESULT");
-      const rows = await game.eval(() => [...document.querySelectorAll("#rRows .row")].map((r) => r.textContent));
+      expect(ran.state).toBe("RESULT");
       await page.locator("#rOk").click();
       await game.waitState("DRIVE");
-      return { ghost, rows };
+      return { ghost: ran.ghost, rows: ran.rows };
     };
     // a record in an A7 car
     const fast = await lap("ccx");
