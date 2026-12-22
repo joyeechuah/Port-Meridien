@@ -1,0 +1,76 @@
+{
+  "asset": "muscle-coupe-1.glb",
+  "blender_version": "5.3.1",
+  "bytes": 141828,
+  "sha256": "55e4f901d05d139eac6f1409de4029eed955a100c468422d582b60c6f5fbd44f",
+  "meshes": 3,
+  "triangles": 4600,
+  "triangles_by_mesh": {
+    "Body": 2264,
+    "Trim": 2176,
+    "Glass": 160
+  },
+  "vertices": 3089,
+  "bounds_gltf_m": {
+    "x": [
+      -1.077,
+      1.077
+    ],
+    "y": [
+      0.232,
+      1.36
+    ],
+    "z": [
+      -2.465,
+      2.434
+    ]
+  },
+  "budgets": {
+    "max_bytes": 200000,
+    "max_triangles": 5000,
+    "max_meshes": 3
+  },
+  "meta": {
+    "archetype": "muscle-coupe",
+    "game_shape": "muscle",
+    "wheelbase_half": 1.5,
+    "wheel_radius": 0.37,
+    "track_half": 0.92,
+    "anchors": {
+      "front_plate": [
+        0.0,
+        0.325,
+        2.423
+      ],
+      "rear_plate": [
+        0.0,
+        0.59,
+        -2.448
+      ],
+      "headlights": [
+        [
+          0.62,
+          0.68,
+          2.43
+        ],
+        [
+          -0.62,
+          0.68,
+          2.43
+        ]
+      ],
+      "taillights": [
+        [
+          0.585,
+          0.81,
+          -2.47
+        ],
+        [
+          -0.585,
+          0.81,
+          -2.47
+        ]
+      ]
+    }
+  }
+}

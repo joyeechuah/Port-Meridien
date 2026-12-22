@@ -1,16 +1,16 @@
 {
-  "asset": "sports-coupe-1.glb",
+  "asset": "sports-coupe-2.glb",
   "blender_version": "5.3.1",
-  "bytes": 126840,
-  "sha256": "8a7f4e2dcf8c859442b0788087bf1f3f1bfa85a31b0e0487e381f6b5671cd439",
+  "bytes": 144264,
+  "sha256": "7eef221d71eb53be067764fb9841cdcaa774af4eb41349a9cc65bfdea75cb538",
   "meshes": 3,
-  "triangles": 4220,
+  "triangles": 4566,
   "triangles_by_mesh": {
     "Body": 2096,
-    "Trim": 1964,
+    "Trim": 2310,
     "Glass": 160
   },
-  "vertices": 2704,
+  "vertices": 2971,
   "bounds_gltf_m": {
     "x": [
       -1.09,
@@ -21,8 +21,8 @@
       1.372
     ],
     "z": [
-      -2.345,
-      2.311
+      -2.351,
+      2.341
     ]
   },
   "budgets": {
@@ -40,35 +40,35 @@
       "front_plate": [
         0.0,
         0.32,
-        2.302
+        2.313
       ],
       "rear_plate": [
         0.0,
         0.56,
-        -2.332
+        -2.328
       ],
       "headlights": [
         [
           0.62,
           0.65,
-          2.18
+          2.303
         ],
         [
           -0.62,
           0.65,
-          2.18
+          2.303
         ]
       ],
       "taillights": [
         [
           0.6,
           0.86,
-          -2.332
+          -2.35
         ],
         [
           -0.6,
           0.86,
-          -2.332
+          -2.35
         ]
       ]
     }

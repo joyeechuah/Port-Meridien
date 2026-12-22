@@ -23,6 +23,7 @@ import zlib
 import bpy
 import bmesh
 from mathutils import Vector, Euler
+from mathutils.bvhtree import BVHTree
 from glb_quantize import quantize
 
 # Standardized 16-slot material palette shared across all Port Meridien vehicles
@@ -221,35 +222,6 @@ def sample_section_xy(section_fn, z, y_target):
     if y_target <= flank[0][1]:
         return flank[0][0]
     return best_x
-
-
-def fascia_curve_z(x, half_w, z_center, wrap_back):
-    """Smooth convex plan-view fascia curve (nose or tail): recedes smoothly toward the fenders."""
-    f = clamp(abs(x) / max(0.05, half_w), 0.0, 1.0)
-    return z_center - wrap_back * (f ** 2.2)
-
-
-def surface_z_for_fascia(bounds_fn, x, z_shoulder, z_tip, out_pad=0.014):
-    """Exact outer surface Z of the body hull at lateral coordinate x on the front (z_tip > z_shoulder)
-    or rear (z_tip < z_shoulder) fascia, offset outward by out_pad so lamps/grilles always sit cleanly
-    flush outside the body with zero clipping and zero floating corners."""
-    ax = abs(x)
-    _, _, hw_tip = bounds_fn(z_tip)
-    sgn = 1.0 if z_tip > z_shoulder else -1.0
-    if ax <= hw_tip * 0.96:
-        # Subtle outward crown across the flat center fascia
-        f = ax / max(0.05, hw_tip * 0.96)
-        return z_tip + sgn * (out_pad + 0.003 * (1.0 - f * f))
-    # Binary search along [z_shoulder, z_tip] for exact z where hw(z) == ax
-    lo, hi = z_shoulder, z_tip
-    for _ in range(14):
-        mid = 0.5 * (lo + hi)
-        _, _, hwm = bounds_fn(mid)
-        if hwm >= ax:
-            lo = mid
-        else:
-            hi = mid
-    return lo + sgn * (out_pad + 0.012)
 
 
 class MeshBuilder:
@@ -471,20 +443,130 @@ class MeshBuilder:
                                        (thickness_z/2, thickness_y/2), (-thickness_z/2, thickness_y/2)]])
         self.add_tube_loft(rings, u_slot, color_hex, ao=ao, smooth=smooth)
 
-    def add_fascia_band(self, xs, y_lo_fn, y_hi_fn, z_fn, depth_in, u_slot, color_hex, forward_sign=1.0, ao=1.0, smooth=True):
-        """Build a sleek, body-conforming curved fascia panel (grille, headlamp, taillight, splitter, diffuser).
-        Sweeps across xs (ascending) with front face at z_fn(x) and back tucked inside the body by depth_in.
+    def wrap_onto(self, body):
+        """Measure lamps, grilles and bumpers off the finished body shell, as it is really faceted."""
+        body.bm.normal_update()   # faces made by hand have no normal until asked
+        self.hull = BVHTree.FromBMesh(body.bm)
+        self.body = body
+        self.laid = []   # lamps already on it: what is laid over them sits on top
+
+    def on_hull(self, x, y, sign, pad):
+        """The point of the body straight ahead of (x, y), seen from the front (sign 1) or the rear (-1), pad metres
+        out from the skin. Below or beside the body it takes the nearest skin above or towards the middle."""
+        for k in range(24):
+            px, py = x * (1 - 0.012 * k), y + 0.012 * k
+            hit, normal, _, _ = self.hull.ray_cast(Vector(to_bl(px, py, sign * 4.0)), Vector(to_bl(0, 0, -sign)))
+            if hit:
+                gx, gz = hit.x, -hit.y
+                nx, nz = normal.x, -normal.y
+                if nz * sign < 0:
+                    nx, nz = -nx, -nz
+                size = max(1e-6, math.hypot(nx, nz))
+                return gx + (x - px) + nx / size * pad, y, gz + nz / size * pad
+        raise ValueError(f"no body at x {x}, y {y}")
+
+    def _cap(self, points, towards, slot, color_hex, ao):
+        """One flat face through these points, looking towards a direction."""
+        verts = [Vector(to_bl(*q)) for q in points]
+        if (verts[1] - verts[0]).cross(verts[-1] - verts[0]).dot(Vector(to_bl(*towards))) < 0:
+            verts.reverse()
+        self._paint_face(self.bm.faces.new([self.bm.verts.new(v) for v in verts]), slot, hex_rgba_linear(color_hex, ao), False)
+
+    def glow(self, x, y, sign):
+        """Where the game hangs a lamp's glow at night: just ahead of the lamp, one on each side."""
+        z = round(self.on_hull(x, y, sign, 0.030)[2], 3)
+        return [[x, y, z], [-x, y, z]]
+
+    def plate(self, y, sign):
+        """Where a number plate hangs at height y: just in front of everything behind its 46 x 10 cm. Call it last."""
+        trees = [BVHTree.FromBMesh(m.bm) for m in (self, self.body)]
+        out = []
+        for i in range(13):
+            for j in range(5):
+                start = to_bl(lerp(-0.235, 0.235, i / 12), y + lerp(-0.052, 0.052, j / 4), sign * 4.0)
+                for tree in trees:
+                    hit = tree.ray_cast(start, to_bl(0, 0, -sign))[0]
+                    if hit is not None:
+                        out.append(-hit.y * sign)
+        return [0.0, y, round(sign * (max(out) + 0.008), 3)]
+
+    def _faced_loft(self, rings, outward, slot, color_hex, ao, smooth=True):
+        """An open strip of quads whose faces look towards outward."""
+        m = len(rings[0]) // 2
+        a, b, d = Vector(rings[0][m - 1]), Vector(rings[0][m]), Vector(rings[1][m - 1])
+        self.add_open_loft(rings if (b - a).cross(d - a).dot(Vector(outward)) > 0 else rings[::-1], slot, color_hex, ao, smooth)
+
+    def _corner_columns(self, xs, y_fn, sign):
+        """Add a column where the body turns a corner between two others, so the lamp bends there too."""
+        def ahead(x):
+            return self.on_hull(x, y_fn(x), sign, 0.0)[2] * sign
+
+        done = [xs[0]]
+        for x1 in xs[1:]:
+            x0 = done[-1]
+            z0, z1 = ahead(x0), ahead(x1)
+            far, at = 0.004, None
+            for k in range(1, 12):
+                x = lerp(x0, x1, k / 12)
+                bulge = ahead(x) - lerp(z0, z1, k / 12)
+                if bulge > far and 0.15 < k / 12 < 0.85:
+                    far, at = bulge, x
+            done += [x1] if at is None else [at, x1]
+        return done
+
+    def _clear_skin(self, grid, sign, pads):
+        """Lift the lamp's points until no part of its flat faces dips into the body or the lamp under it."""
+        ray = Vector(to_bl(0, 0, -sign))
+        for _ in range(4):
+            lift = {}
+            for i in range(len(grid) - 1):
+                for j in range(len(grid[0]) - 1):
+                    a, b, c, d = grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]
+                    for u in (0.02, 0.25, 0.5, 0.75, 0.98):
+                        for v in (0.02, 0.5, 0.98):
+                            p = a.lerp(b, v).lerp(d.lerp(c, v), u)
+                            need = 0.0
+                            for k, tree in enumerate([self.hull, *self.laid]):
+                                hit, normal, _, _ = tree.ray_cast(Vector(to_bl(p.x, p.y, sign * 4.0)), ray)
+                                if not hit:
+                                    continue
+                                clear = 0.6 * min(pads[i], pads[i + 1]) if k == 0 else 0.0045
+                                need = max(need, clear - (p.z + hit.y) * sign * max(0.2, abs(normal.y)))
+                            if need > 0.0003:
+                                for q in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)):
+                                    lift[q] = max(lift.get(q, 0.0), need)
+            if not lift:
+                return
+            for (i, j), need in lift.items():
+                p = grid[i][j]
+                _, normal, _, _ = self.hull.ray_cast(Vector(to_bl(p.x, p.y, sign * 4.0)), ray)
+                n = Vector((normal.x, normal.z, -normal.y)) if normal else Vector((0, 0, sign))
+                if n.z * sign < 0:
+                    n = -n
+                n.y = 0
+                grid[i][j] = p + n.normalized() * need if n.length > 0.01 else p + Vector((0, 0, sign * need))
+
+    def add_fascia_band(self, xs, y_lo_fn, y_hi_fn, pad, depth_in, u_slot, color_hex, forward_sign=1.0, ao=1.0, smooth=True):
+        """A lamp, grille or strip lying on the nose or the tail, pad metres proud of the skin at every height.
+        Sweeps across xs (ascending); the edges turn back into the body by depth_in.
         """
+        sign = 1.0 if forward_sign > 0 else -1.0
+        tall = max(y_hi_fn(x) - y_lo_fn(x) for x in xs)
+        rows = 1 + (tall > 0.055) + (tall > 0.17)
+        out = pad if callable(pad) else lambda x: pad
+        xs = self._corner_columns(list(xs), lambda x: 0.5 * (y_lo_fn(x) + y_hi_fn(x)), sign)
+        grid = [[Vector(self.on_hull(x, lerp(y_lo_fn(x), y_hi_fn(x), i / rows), sign, out(x))) for i in range(rows + 1)] for x in xs]
+        self._clear_skin(grid, sign, [out(x) for x in xs])
+        points = [tuple(p) for column in grid for p in column]
+        n = rows + 1
+        self.laid.append(BVHTree.FromPolygons([to_bl(*p) for p in points], [
+            (i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(xs) - 1) for j in range(rows)]))
         rings = []
-        for x in xs:
-            yl = y_lo_fn(x)
-            yh = y_hi_fn(x)
-            zf = z_fn(x)
-            zb = zf - forward_sign * depth_in
-            if forward_sign > 0:
-                rings.append([(x, yl, zb), (x, yl, zf), (x, yh, zf), (x, yh, zb)])
-            else:
-                rings.append([(x, yh, zb), (x, yh, zf), (x, yl, zf), (x, yl, zb)])
+        for x, column in zip(xs, grid):
+            face = [tuple(p) for p in column]
+            back = [(x, y, z - sign * depth_in) for _, y, z in (face[0], face[-1])]
+            ring = [back[0], *face, back[1]]
+            rings.append(ring if sign > 0 else ring[::-1])
         # The rings run clockwise seen from +X. Sweep towards -X so that
         # front and rear lenses both face out under the game's back-face culling.
         # Leave out the buried rear face. Keep the ends on the outside corners.
@@ -492,6 +574,90 @@ class MeshBuilder:
         for end in (rings[0], rings[-1][::-1]):
             verts = [self.bm.verts.new(to_bl(*p)) for p in end]
             self._paint_face(self.bm.faces.new(verts), u_slot, hex_rgba_linear(color_hex, ao), False)
+
+    def add_side_band(self, side, zs, y_lo_fn, y_hi_fn, pad, u_slot, color_hex, ao=1.0, smooth=True):
+        """A flush strip or panel on the flank, following the skin's bulge between its lower and upper edges."""
+        s = 1.0 if side > 0 else -1.0
+        tall = max(y_hi_fn(z) - y_lo_fn(z) for z in zs)
+        rows = 1 + (tall > 0.05) + (tall > 0.16)
+        rings = []
+        for z in zs:
+            yl, yh = y_lo_fn(z), y_hi_fn(z)
+            face = []
+            for i in range(rows + 1):
+                y = lerp(yl, yh, i / rows)
+                hit, _, _, _ = self.hull.ray_cast(Vector(to_bl(s * 2.0, y, z)), Vector(to_bl(-s, 0, 0)))
+                face.append((hit.x + s * pad, y, z))
+            rings.append([(face[0][0] - s * (pad + 0.02), yl, z), *face, (face[-1][0] - s * (pad + 0.02), yh, z)])
+        a, b, d = Vector(rings[0][1]), Vector(rings[0][2]), Vector(rings[1][1])
+        if (b - a).cross(d - a).dot(Vector((s, 0, 0))) < 0:
+            rings = rings[::-1]
+        self.add_open_loft(rings, u_slot, color_hex, ao, smooth)
+        for end, other in ((rings[0], rings[-1]), (rings[-1], rings[0])):
+            self._cap(end, (0, 0, end[0][2] - other[0][2]), u_slot, color_hex, ao)
+
+    def add_bumper(self, sign, arch_z, y_ref, levels, u_slot, color_hex, ao=0.80, strips=()):
+        """A lower bumper that follows the car's own outline round both corners to the wheel arches.
+        arch_z: where the wheel opening ends. levels: (height, how far out from the body's outline at y_ref), top first.
+        strips: (from angle, to angle, low, high, slot, colour) laid on it, in degrees from the middle."""
+        origin = Vector(to_bl(0, y_ref, sign * (arch_z + 0.012)))
+
+        def outline(deg):
+            a = math.radians(deg)
+            hit, _, _, _ = self.hull.ray_cast(origin, Vector(to_bl(math.sin(a), 0, sign * math.cos(a))))
+            return hit.x, -hit.y
+
+        def plan(deg):
+            (x0, z0), (x1, z1), (x, z) = outline(deg - 1.5), outline(deg + 1.5), outline(deg)
+            nx, nz = (z0 - z1), (x1 - x0)
+            if nx * math.sin(math.radians(deg)) + nz * sign * math.cos(math.radians(deg)) < 0:
+                nx, nz = -nx, -nz
+            size = math.hypot(nx, nz)
+            return x, z, nx / size, nz / size
+
+        def out_at(y):
+            for (ya, oa), (yb, ob) in zip(levels, levels[1:]):
+                if yb <= y <= ya:
+                    return lerp(ob, oa, (y - yb) / max(1e-6, ya - yb))
+            return levels[0][1]
+
+        half = [0]
+        for d1 in (18, 34, 46, 55, 62, 69, 77, 86):
+            d0 = half[-1]
+            (x0, z0), (x1, z1) = outline(d0), outline(d1)
+            far, at = 0.004, None
+            for k in range(1, 12):
+                x, z = outline(lerp(d0, d1, k / 12))
+                bulge = abs((x - x0) * (z1 - z0) - (z - z0) * (x1 - x0)) / math.hypot(x1 - x0, z1 - z0)
+                if bulge > far:
+                    far, at = bulge, lerp(d0, d1, k / 12)
+            half += [d1] if at is None else [at, d1]
+        angles = [-d for d in half[:0:-1]] + half
+        rings = []
+        for deg in angles:
+            x, z, nx, nz = plan(deg)
+            ring = [(x + nx * o, y, z + nz * o) for y, o in levels]
+            ring.append((x - nx * 0.16, levels[-1][0] + 0.004, z - nz * 0.16))
+            rings.append(ring)
+        mid = len(half) - 1
+        a, b, d = Vector(rings[mid][0]), Vector(rings[mid][1]), Vector(rings[mid + 1][0])
+        flip = (b - a).cross(d - a).dot(Vector((0, 0, sign))) < 0
+        self.add_open_loft(rings[::-1] if flip else rings, u_slot, color_hex, ao, smooth=False)
+        # close the two ends, inside the wheel openings
+        for ring in (rings[0], rings[-1]):
+            self._cap(ring, (0, 0, -sign), u_slot, color_hex, ao)
+        for d0, d1, lo, hi, slot, colour in strips:
+            steps = max(2, int(abs(d1 - d0) / 9) + 1)
+            band = []
+            for i in range(steps + 1):
+                x, z, nx, nz = plan(lerp(d0, d1, i / steps))
+                band.append([(x + nx * o, y, z + nz * o) for y, o in
+                             ((lo, out_at(lo) - 0.004), (lo, out_at(lo) + 0.008), (hi, out_at(hi) + 0.008), (hi, out_at(hi) - 0.004))])
+            a, b, d = Vector(band[0][1]), Vector(band[0][2]), Vector(band[1][1])
+            x, z, nx, nz = plan((d0 + d1) / 2)
+            if (b - a).cross(d - a).dot(Vector((nx, 0, nz))) < 0:
+                band = band[::-1]
+            self.add_open_loft(band, slot, colour, 1.0, smooth=False)
 
     def add_side_panel(self, side, zs, y_lo_fn, y_hi_fn, section_fn, out_pad, depth_in, u_slot, color_hex, ao=1.0, smooth=True):
         """Build a sleek flush side trim panel (vent, rocker molding, stripe) hugging section_fn(z)."""
@@ -511,26 +677,6 @@ class MeshBuilder:
             else:
                 rings.append([(xo_l, yl, z), (xi_l, yl, z), (xi_h, yh, z), (xo_h, yh, z)])
         self.add_tube_loft(rings, u_slot, color_hex, ao=ao, smooth=smooth)
-
-    def add_curved_splitter(self, bounds_fn, z0, z1, y_bot, y_top, x_scale, u_slot, color_hex, ao=0.80):
-        """Build a curved front splitter or rear diffuser whose width matches bounds_fn(z) cleanly."""
-        zs = [lerp(z0, z1, i / 6.0) for i in range(7)]
-
-        def sec(z):
-            floor, _, hw = bounds_fn(z)
-            # The raised floor near the tail can clear a constant-height diffuser.
-            # Tuck its upper edge into the body and keep the exposed side upright.
-            top = max(y_top, floor + 0.020) if z1 < 0 else y_top
-            w = hw * x_scale
-            return [
-                (0.0, y_bot),
-                (w * 0.92, y_bot),
-                (w, lerp(y_bot, y_top, 0.45)),
-                (w if z1 < 0 else w * 0.94, top),
-                (0.0, top),
-            ]
-
-        self.add_symmetric_loft(zs, sec, u_slot=u_slot, base_hex=color_hex, cap_ends=True, ao_fn=lambda x, y, z: ao, smooth=False)
 
     def add_mirror_pod(self, side, x_root, y_root, z_root, reach=0.135, cap_w=0.135, cap_h=0.075, cap_l=0.175,
                        body_builder=None, u_slot=SLOT_PAINT, color_hex=0xFFFFFF):
@@ -618,7 +764,8 @@ class MeshBuilder:
                     angle = math.pi * i / 14
                     pair = []
                     for outer in (False, True):
-                        r = radius + (0.055 if cladding else 0.025) * outer
+                        # starts a little inside, over the straight runs between the opening's corners
+                        r = radius - 0.018 + (0.073 if cladding else 0.043) * outer
                         z = axle + r * math.cos(angle)
                         y = wr + r * math.sin(angle)
                         edge = max(x for x, _ in section(z))
@@ -626,16 +773,6 @@ class MeshBuilder:
                     rings.append(pair)
                 self.add_open_loft(rings[::-1] if side > 0 else rings, SLOT_RUBBER,
                                    0x29333F if cladding else 0x161C23)
-
-    def add_rear_apron(self, rear, width, low, high, *, bright=False):
-        """A dark bumper return and inset reflectors below the registration plate."""
-        self.add_box(0, (low + high) / 2, rear + 0.025, width * 2, high-low, 0.072,
-                     SLOT_RUBBER, 0x272E38)
-        self.add_box(0, low + 0.031, rear - 0.015, width * 1.78, 0.024, 0.014,
-                     SLOT_CHROME if bright else SLOT_CARBON, 0xBBC8D3 if bright else 0x475462)
-        for side in (-1, 1):
-            self.add_box(side * width * 0.78, high - 0.039, rear - 0.013,
-                         0.19, 0.029, 0.016, SLOT_TAIL, 0xB51512)
 
     def to_object(self, material):
         bmesh.ops.triangulate(self.bm, faces=self.bm.faces[:])

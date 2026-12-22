@@ -1,17 +1,17 @@
 // Runtime verification for the opt-in ?models=glb vehicle pipeline prototypes
 // sharing the js/core.js GLB loader with the harbour boat:
 // 1. Default mode (no ?models=glb) makes zero requests for GLTFLoader.js or any .glb
-// 2. ?models=glb loads sports-coupe-1.glb, luxury-sedan-1.glb, and harbour-boat-1.glb via a single GLTFLoader.js request,
+// 2. ?models=glb loads sports-coupe-2.glb, luxury-sedan-2.glb, and harbour-boat-1.glb via a single GLTFLoader.js request,
 //    skins GT hero cars and non-cop traffic sedans with dynamic repainting, preserves wheels/physics, and compiles zero extra shaders
 // 3. Network failure on one vehicle GLB falls back cleanly to the procedural body while other GLBs still load
 const { test, expect } = require("./support/game");
 
-const COUPE = "assets/models/vehicles/sports-coupe-1.glb";
-const SEDAN = "assets/models/vehicles/luxury-sedan-1.glb";
-const SUV = "assets/models/vehicles/suv-1.glb";
-const SUPER = "assets/models/vehicles/supercar-1.glb";
-const POLICE = "assets/models/vehicles/police-cruiser-1.glb";
-const VAN = "assets/models/vehicles/delivery-van-1.glb";
+const COUPE = "assets/models/vehicles/sports-coupe-2.glb";
+const SEDAN = "assets/models/vehicles/luxury-sedan-2.glb";
+const SUV = "assets/models/vehicles/suv-2.glb";
+const SUPER = "assets/models/vehicles/supercar-2.glb";
+const POLICE = "assets/models/vehicles/police-cruiser-2.glb";
+const VAN = "assets/models/vehicles/delivery-van-2.glb";
 const BOAT = "assets/models/harbour-boat-1.glb";
 
 test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
@@ -84,9 +84,9 @@ test.describe("experimental GLB vehicle pipeline (shared loader)", () => {
     expect(info.copsGlb).toBe(true);
   });
 
-  test("missing sports-coupe-1.glb falls back cleanly to the procedural GT car while luxury-sedan still loads", async ({ game, page }) => {
-    game.allowErrors.push(/404|Not Found|sports-coupe-1\.glb|Failed to load resource/i);
-    await page.route("**/assets/models/vehicles/sports-coupe-1.glb", (route) => route.fulfill({ status: 404, body: "missing" }));
+  test("missing sports-coupe-2.glb falls back cleanly to the procedural GT car while luxury-sedan still loads", async ({ game, page }) => {
+    game.allowErrors.push(/404|Not Found|sports-coupe-2\.glb|Failed to load resource/i);
+    await page.route("**/assets/models/vehicles/sports-coupe-2.glb", (route) => route.fulfill({ status: 404, body: "missing" }));
     await game.open({ path: "/index.html?models=glb" });
     await game.waitState("GARAGE");
     await page.waitForFunction(([coupe, sedan]) => {

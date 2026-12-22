@@ -7,12 +7,15 @@
 const { test, expect } = require("./support/game");
 
 const ALL_MODELS = [
-  "assets/models/vehicles/sports-coupe-1.glb",
-  "assets/models/vehicles/luxury-sedan-1.glb",
-  "assets/models/vehicles/suv-1.glb",
-  "assets/models/vehicles/supercar-1.glb",
-  "assets/models/vehicles/police-cruiser-1.glb",
-  "assets/models/vehicles/delivery-van-1.glb",
+  "assets/models/vehicles/sports-coupe-2.glb",
+  "assets/models/vehicles/luxury-sedan-2.glb",
+  "assets/models/vehicles/suv-2.glb",
+  "assets/models/vehicles/supercar-2.glb",
+  "assets/models/vehicles/hatchback-1.glb",
+  "assets/models/vehicles/muscle-coupe-1.glb",
+  "assets/models/vehicles/roadster-1.glb",
+  "assets/models/vehicles/police-cruiser-2.glb",
+  "assets/models/vehicles/delivery-van-2.glb",
   "assets/models/harbour-boat-1.glb",
   "assets/models/characters/humanoid-proto-1.glb",
 ];
@@ -113,7 +116,7 @@ test.describe("GLB-R10 / Task 6 cumulative integration coverage", () => {
     await page.waitForFunction((urls) => urls.every((u) => {
       const f = __T.MODELS.files.get(u);
       return f && f.state === "ready";
-    }), ALL_MODELS.slice(0, 7), { timeout: 25000 });
+    }), ALL_MODELS.slice(0, 10), { timeout: 25000 });
 
     const saved = await game.eval(() => {
       const T = __T;

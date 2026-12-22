@@ -1,0 +1,76 @@
+{
+  "asset": "roadster-1.glb",
+  "blender_version": "5.3.1",
+  "bytes": 134296,
+  "sha256": "90b98537f8ae590b282a2c8ca669edeabea75c06a7ef4accfa8a1a972476065a",
+  "meshes": 3,
+  "triangles": 3960,
+  "triangles_by_mesh": {
+    "Body": 1880,
+    "Trim": 2040,
+    "Glass": 40
+  },
+  "vertices": 2694,
+  "bounds_gltf_m": {
+    "x": [
+      -1.007,
+      1.007
+    ],
+    "y": [
+      0.206,
+      1.215
+    ],
+    "z": [
+      -2.206,
+      2.177
+    ]
+  },
+  "budgets": {
+    "max_bytes": 200000,
+    "max_triangles": 5000,
+    "max_meshes": 3
+  },
+  "meta": {
+    "archetype": "roadster",
+    "game_shape": "roadster",
+    "wheelbase_half": 1.3,
+    "wheel_radius": 0.33,
+    "track_half": 0.86,
+    "anchors": {
+      "front_plate": [
+        0.0,
+        0.295,
+        2.151
+      ],
+      "rear_plate": [
+        0.0,
+        0.575,
+        -2.168
+      ],
+      "headlights": [
+        [
+          0.6,
+          0.61,
+          2.16
+        ],
+        [
+          -0.6,
+          0.61,
+          2.16
+        ]
+      ],
+      "taillights": [
+        [
+          0.62,
+          0.77,
+          -2.19
+        ],
+        [
+          -0.62,
+          0.77,
+          -2.19
+        ]
+      ]
+    }
+  }
+}

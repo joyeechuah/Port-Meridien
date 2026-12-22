@@ -14,7 +14,6 @@ from vehicle_kit import (
     build_adaptive_zs,
     wheel_arch_height,
     fender_flare_amount,
-    surface_z_for_fascia,
     clamp,
     lerp,
     smoothstep,
@@ -118,6 +117,8 @@ def build():
     body.add_symmetric_loft(body_zs, _gt_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_gt_body_ao,
                             round_ends=True, bonnet=(0.74, 2.13))
 
+    trim.wrap_onto(body)
+
     # 2. Mathematically watertight greenhouse (Glass + Roof + flush A/C pillars + B-pillar + trim)
     def belt_y(z):
         _, top, _ = _body_bounds(z)
@@ -156,60 +157,58 @@ def build():
     # 4. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.91, inner_x=0.52, arch_pad=ARCH_PAD, segs=10)
     trim.add_coachwork(_gt_body_section, WB, WR, (-0.79, 0.62), 0.28, 0.91)
-    trim.add_rear_apron(Z_REAR, 0.72, 0.285, 0.421)
 
-    # 5. Body-conforming curved front splitter & rear diffuser
-    trim.add_curved_splitter(_body_bounds, 1.94, 2.275, 0.205, 0.352, 0.90, SLOT_CARBON, 0x16191E, ao=0.80)
-    trim.add_curved_splitter(_body_bounds, -2.295, -1.96, 0.225, 0.355, 0.85, SLOT_CARBON, 0x15181C, ao=0.76)
+    # 5. Front splitter and rear diffuser, following the car's outline round to the wheels
+    ARCH = WB + WR + ARCH_PAD
+    trim.add_bumper(1, ARCH, 0.40, [(0.345, 0.003), (0.318, 0.013), (0.250, 0.011), (0.225, 0.032), (0.207, 0.026)], SLOT_CARBON, 0x16191E)
+    trim.add_bumper(-1, ARCH, 0.45, [(0.428, 0.003), (0.405, 0.013), (0.300, 0.010), (0.225, -0.030)], SLOT_CARBON, 0x1D2228,
+                    strips=[(-59, -47, 0.368, 0.392, SLOT_TAIL, 0xB51512), (47, 59, 0.368, 0.392, SLOT_TAIL, 0xB51512)])
     for fx in (-0.34, -0.11, 0.11, 0.34):
-        fz = surface_z_for_fascia(_body_bounds, fx, -1.90, -2.29, out_pad=0.008)
-        trim.add_box(fx, 0.290, fz + 0.05, 0.022, 0.115, 0.09, SLOT_CARBON, 0x282D35, ao=0.88)
+        fz = trim.on_hull(fx, 0.45, -1, 0.0)[2]
+        trim.add_box(fx, 0.272, fz + 0.034, 0.020, 0.095, 0.09, SLOT_CARBON, 0x282D35, ao=0.88)
 
     # 6. Contoured front grille
-    z_nose = lambda x: surface_z_for_fascia(_body_bounds, x, 1.82, Z_FRONT, out_pad=0.010)
+    pad_nose = 0.010
     g_xs = [lerp(-0.46, 0.46, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_xs, lambda x: 0.33 + 0.02 * (abs(x) / 0.46) ** 2, lambda x: 0.51 - 0.015 * (abs(x) / 0.46) ** 2, z_nose, 0.06, SLOT_CHROME, 0xCFD6DE, forward_sign=1.0, ao=0.94)
+    trim.add_fascia_band(g_xs, lambda x: 0.33 + 0.02 * (abs(x) / 0.46) ** 2, lambda x: 0.51 - 0.015 * (abs(x) / 0.46) ** 2, pad_nose, 0.06, SLOT_CHROME, 0xCFD6DE, forward_sign=1.0, ao=0.94)
     g_in = [lerp(-0.42, 0.42, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_in, lambda x: 0.35 + 0.018 * (abs(x) / 0.42) ** 2, lambda x: 0.49 - 0.012 * (abs(x) / 0.42) ** 2, lambda x: z_nose(x) + 0.008, 0.05, SLOT_GRILLE, 0x12151A, forward_sign=1.0, ao=0.76)
+    trim.add_fascia_band(g_in, lambda x: 0.35 + 0.018 * (abs(x) / 0.42) ** 2, lambda x: 0.49 - 0.012 * (abs(x) / 0.42) ** 2, pad_nose + 0.008, 0.05, SLOT_GRILLE, 0x12151A, forward_sign=1.0, ao=0.76)
     for gy in (0.403, 0.45):
-        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.008, lambda x, y=gy: y + 0.008, lambda x: z_nose(x) + 0.014, 0.02, SLOT_CHROME, 0xB8C0CA, forward_sign=1.0, ao=0.92)
+        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.008, lambda x, y=gy: y + 0.008, pad_nose + 0.014, 0.02, SLOT_CHROME, 0xB8C0CA, forward_sign=1.0, ao=0.92)
     for s in (-1.0, 1.0):
         c_xs = sorted([s * lerp(0.52, 0.72, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(c_xs, lambda x: 0.331, lambda x: 0.465 - 1.8 * (x*x - 0.38)**2, lambda x: surface_z_for_fascia(_body_bounds, x, 1.82, Z_FRONT, out_pad=0.010), 0.06, SLOT_GRILLE, 0x121519, forward_sign=1.0, ao=0.78)
+        trim.add_fascia_band(c_xs, lambda x: 0.331, lambda x: 0.465 - 1.8 * (x*x - 0.38)**2, 0.010, 0.06, SLOT_GRILLE, 0x121519, forward_sign=1.0, ao=0.78)
 
     # 7. Flush body-conforming multi-element swept LED headlamps wrapping cleanly around the front fenders
     for s in (-1.0, 1.0):
         h_xs = sorted([s * lerp(0.46, 0.84, i / 6.0) for i in range(7)])
-        z_hl = lambda x: surface_z_for_fascia(_body_bounds, x, 1.82, Z_FRONT, out_pad=0.012)
+        pad_hl = 0.012
         y_hl_lo = lambda x: lerp(0.547, 0.626, clamp((abs(x) - 0.46) / 0.38, 0.0, 1.0))
         y_hl_hi = lambda x: lerp(0.644, 0.698, clamp((abs(x) - 0.46) / 0.38, 0.0, 1.0))
-        trim.add_fascia_band(h_xs, y_hl_lo, lambda x: y_hl_hi(x) + 0.043 * (1 - ((abs(x) - 0.65) / 0.19)**2), z_hl, 0.11, SLOT_LAMP_DARK, 0x141A22, forward_sign=1.0, ao=0.88)
+        trim.add_fascia_band(h_xs, y_hl_lo, lambda x: y_hl_hi(x) + 0.043 * (1 - ((abs(x) - 0.65) / 0.19)**2), pad_hl, 0.11, SLOT_LAMP_DARK, 0x141A22, forward_sign=1.0, ao=0.88)
         drl_xs = sorted([s * lerp(0.48, 0.81, i / 6.0) for i in range(7)])
-        trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.028, lambda x: z_hl(x) + 0.008, 0.03, SLOT_DRL, 0xFFF4DF, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.028, pad_hl + 0.008, 0.03, SLOT_DRL, 0xFFF4DF, forward_sign=1.0, ao=1.0)
         for px in (0.56, 0.68):
             pxs = sorted([s * (px - 0.038), s * (px + 0.038)])
-            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.034, lambda x: y_hl_hi(x) - 0.010, lambda x: z_hl(x) + 0.007, 0.025, SLOT_DRL, 0xEDF4FF, forward_sign=1.0, ao=1.0)
+            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.034, lambda x: y_hl_hi(x) - 0.010, pad_hl + 0.007, 0.025, SLOT_DRL, 0xEDF4FF, forward_sign=1.0, ao=1.0)
         axs = sorted([s * 0.79, s * 0.835])
-        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.012, lambda x: z_hl(x) + 0.007, 0.025, SLOT_AMBER, 0xFF9C1A, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.012, pad_hl + 0.007, 0.025, SLOT_AMBER, 0xFF9C1A, forward_sign=1.0, ao=1.0)
 
     # 8. Flush wrap-around full-width ruby LED taillight fascia spanning the entire tail
-    t_xs = [lerp(-0.84, 0.84, i / 14.0) for i in range(15)]
-    z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -1.80, Z_REAR, out_pad=0.014)
-    trim.add_fascia_band(t_xs, lambda x: 0.780, lambda x: 0.905, z_tail, 0.09, SLOT_LAMP_DARK, 0x101318, forward_sign=-1.0, ao=0.84)
-    t_bar = [lerp(-0.776, 0.776, i / 14.0) for i in range(15)]
-    trim.add_fascia_band(t_bar, lambda x: 0.854, lambda x: 0.888, lambda x: z_tail(x) - 0.008, 0.03, SLOT_TAIL, 0xE61E14, forward_sign=-1.0, ao=1.0)
+    # closer together where the tail turns the corner
+    half = (0.0, 0.24, 0.46, 0.60, 0.68, 0.73, 0.77, 0.81, 0.84)
+    t_xs = [-x for x in half[:0:-1]] + list(half)
+    pad_tail = 0.014
+    trim.add_fascia_band(t_xs, lambda x: 0.780, lambda x: 0.905, pad_tail, 0.09, SLOT_LAMP_DARK, 0x101318, forward_sign=-1.0, ao=0.84)
+    t_bar = [clamp(x, -0.776, 0.776) for x in t_xs[2:-2]]
+    trim.add_fascia_band(t_bar, lambda x: 0.854, lambda x: 0.888, pad_tail + 0.008, 0.03, SLOT_TAIL, 0xE61E14, forward_sign=-1.0, ao=1.0)
     for s in (-1.0, 1.0):
         lo_xs = sorted([s * lerp(0.50, 0.765, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(lo_xs, lambda x: 0.802, lambda x: 0.832, lambda x: z_tail(x) - 0.008, 0.025, SLOT_TAIL, 0xD4160E, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(lo_xs, lambda x: 0.802, lambda x: 0.832, pad_tail + 0.008, 0.025, SLOT_TAIL, 0xD4160E, forward_sign=-1.0, ao=1.0)
         rv_xs = sorted([s * 0.34, s * 0.46])
-        trim.add_fascia_band(rv_xs, lambda x: 0.804, lambda x: 0.828, lambda x: z_tail(x) - 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
+        trim.add_fascia_band(rv_xs, lambda x: 0.804, lambda x: 0.828, pad_tail + 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
     trim.add_box(0.0, 0.945, -2.318, 0.085, 0.024, 0.020, SLOT_CHROME, 0xE4EAF0, ao=0.96)
 
-    objs = [
-        body.to_object(mat_body),
-        trim.to_object(mat_trim),
-        glass.to_object(mat_glass),
-    ]
     meta = {
         "archetype": "sports-coupe",
         "game_shape": "gt",
@@ -217,10 +216,16 @@ def build():
         "wheel_radius": WR,
         "track_half": TR,
         "anchors": {
-            "front_plate": [0.0, 0.32, 2.302],
-            "rear_plate": [0.0, 0.56, -2.332],
-            "headlights": [[0.62, 0.65, 2.18], [-0.62, 0.65, 2.18]],
-            "taillights": [[0.60, 0.86, -2.332], [-0.60, 0.86, -2.332]],
+            "front_plate": trim.plate(0.32, 1),
+            "rear_plate": trim.plate(0.56, -1),
+            "headlights": trim.glow(0.62, 0.65, 1),
+            "taillights": trim.glow(0.60, 0.86, -1),
         },
     }
+
+    objs = [
+        body.to_object(mat_body),
+        trim.to_object(mat_trim),
+        glass.to_object(mat_glass),
+    ]
     return objs, meta

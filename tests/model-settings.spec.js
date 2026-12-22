@@ -314,7 +314,7 @@ test.describe("Experimental Model Detail settings", () => {
     const gate = new Promise((res) => { releaseDelayed = res; });
 
     await page.route("**/*.glb", async (route) => {
-      if (route.request().url().includes("delivery-van-1.glb")) {
+      if (route.request().url().includes("delivery-van-2.glb")) {
         await gate;
       }
       return route.fulfill({ status: 404, body: "missing" });

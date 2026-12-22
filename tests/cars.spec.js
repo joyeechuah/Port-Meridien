@@ -28,7 +28,9 @@ test.describe("car models", () => {
         out.wheels += c.wheels.length;
         c.paint(0xaa2211);
         const want = new THREE.Color(0xaa2211).getHex();
-        if (c.bodyM.color.getHex() !== want || c.glass.material.color.getHex() !== want) out.bad.push({ id: cd.id, paint: false });
+        // an open car has no roof to repaint: the frame round its windscreen stays black
+        const roof = c.shape === "roadster" ? new THREE.Color(SCREEN_FRAME).getHex() : want;
+        if (c.bodyM.color.getHex() !== want || c.glass.material.color.getHex() !== roof) out.bad.push({ id: cd.id, paint: false });
         out.shapes.add(c.shape);
       }
       // two cars of one body type use the same geometry and textures
