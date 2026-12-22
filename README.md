@@ -1,6 +1,6 @@
 # Port Meridien
 
-![Port Meridien: an orange sports car on the coast road at golden hour, with palm trees, a beach and the sea behind it](docs/images/port-meridien-coast.jpg)
+![Port Meridien: an orange sports car in Old Quay's market square, with the clock tower, stalls and brick and stone houses behind it](docs/images/port-meridien-old-quay.jpg)
 
 **[Play Port Meridien in your browser](https://joyeechuah.github.io/Port-Meridien/)**
 
@@ -112,18 +112,19 @@ See the [Blender pipeline](tools/blender/README.md) for asset generation and the
 
 ## Old Quay
 
-The port town on the east side has six blocks between its streets:
+The port town on the east side has six blocks between its streets, and a park next to it:
 
 | Block | What's there |
 | --- | --- |
-| North-west | Terraces with shops, two to four floors |
-| North-middle | A market yard round a clock tower, with stalls. Ways in from both side streets and from the avenue |
-| North-east | Workshops in four old warehouses, with lanes between them |
+| North-west | Stone, brick and painted houses with shutters and balconies, two to four floors, over arched shopfronts |
+| North-middle | A paved market round a stone clock tower, with stalls. Ways in from both side streets and from the avenue |
+| North-east | The Harbour Iron Gym in a brick harbour store, and three more warehouses: a sail loft, an engine works and a boatbuilder's. Lanes run between them |
 | South-west | Houses round a garden |
 | South-middle | A civic square: the Harbour Hall, a fountain, benches and palms |
 | South-east | The Auto Gallery, where you buy and test-drive cars |
+| East of the town | Olive Terrace Park: a stone court round a basin, olive trees and lavender, a lawn under pines, and a winding loop path |
 
-You can walk or drive into the market, the square, the garden and the lanes.
+You can walk or drive into the market, the square, the garden and the lanes. The gym's doors are open: walk in and look round. Workouts are still to come.
 
 ### People
 
@@ -175,7 +176,7 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 - **Driving:** 24 cars with made-up names, paint and customisation; collision damage and roadside repairs; keyboard, touch pads, tilt and game controllers.
 - **On foot:** walking and running, getting in and out, taking stopped traffic cars, and going back to cars you left.
 - **The boat:** a motorboat from the pier, with its own sound.
-- **The world:** an island with roads, traffic, day and night, a map with GPS, Photo Mode, the Old Quay district with people walking its streets, and walkers on the country roads.
+- **The world:** an island with roads, traffic, day and night, a map with GPS, Photo Mode, the Old Quay district with people walking its streets, a gym to look round and a park, and walkers on the country roads.
 - **The police:** patrols, a wanted level of one to five stars, chases by car and on foot, fines, and losing them.
 - **The pistol:** lock-on aiming, health, being knocked out, arrest, and settings for violence and flashes.
 - **Things to do:** races, time trials, championships, delivery contracts, speed radars, an explorer passport of 18 landmarks, and twelve postcards to find on foot by the roadside, 12,000 CR for the set ([docs/POSTCARDS.md](docs/POSTCARDS.md)).
