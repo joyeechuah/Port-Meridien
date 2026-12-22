@@ -618,6 +618,9 @@ function houseUse(p,it){
     return{t:e>=100?"Energy full":NS.t<NS.restAt?"Rested · energy "+e:"Rest · energy "+e,a:needsRest}}
   if(it.effect==="snack"||it.effect==="play"){const k=it.effect==="snack"?"hunger":"fun",v=needOf(k),wait=NS.t<homeUntil[it.effect];
     return{t:v>=100?(k==="hunger"?"Not hungry":"Fun full"):wait?(it.effect==="snack"?"Snack again soon":"Play again soon"):(it.effect==="snack"?"Snack":"Play")+" · "+k+" "+v,a:()=>homeUse(it.effect)}}
+  const body=HOME_BODY[p.id];
+  if(homeBodyOn(body)){const why=homeBodyWhy(p.id);
+    return{t:why||body.verb+(body.wash?" · hygiene "+needOf("hygiene"):" · energy "+needOf("energy")),a:()=>homeBodyUse(p.id)}}
   if(it.group==="seating"){
     // not a seat a friend is on: you used to sit down in their lap (theirs is the prompt there, HANG OUT or SEE THEM OFF)
     if(typeof GUEST!=="undefined"&&GUEST.m&&GUEST.m.G.visible&&!GUEST.done&&GUEST.seat===p)return null;

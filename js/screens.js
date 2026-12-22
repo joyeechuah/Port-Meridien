@@ -39,7 +39,7 @@ function clInert(){
 // on a phone held upright, the car arrows midway between the lowest pill on the right and the car's name (index.html
 // #gpick), checked each garage frame as pills come and go and the bar's height changes
 // (OPTIONS opens over the others: its three don't move the arrows)
-const GPICK_PILLS=["gMore","gBedActions","gSnack","gPlay","gGuest","gParty"];let gpickWas="";
+const GPICK_PILLS=["gMore","gBedActions","gSnack","gPlay","gBodyActions","gGuest","gParty"];let gpickWas="";
 function gpickPlace(){
   if(!matchMedia("(max-width:560px) and (min-height:521px)").matches){if(gpickWas){gpickWas="";document.documentElement.style.removeProperty("--gpick-mid")}return}
   const n=$("gbar").querySelector(".cname");if(!n||!n.offsetParent)return;

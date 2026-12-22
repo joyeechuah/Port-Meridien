@@ -46,14 +46,17 @@ for (const [name, w, h] of [
         T.earn(1);
         T.persist();
         // SNACK and PLAY show with a fridge and a games console at home, SAVE MY PROGRESS where the account is on offer
-        for (const id of ["gSnack", "gPlay", "gCloud"]) document.getElementById(id).classList.remove("hide");
+        // (and WASH and WORK OUT, at their widest, with the bathroom and fitness pieces: Life 2 step 2)
+        for (const id of ["gSnack", "gPlay", "gCloud", "gWash", "gWorkout"]) document.getElementById(id).classList.remove("hide");
+        document.getElementById("gWash").textContent = "WASH · HYGIENE 100";
+        document.getElementById("gWorkout").textContent = "WORK OUT · FITNESS 10";
       }, mode);
       await page.waitForTimeout(400);
       const r = await game.eval(() => {
         const els = [...document.querySelectorAll("#gui button, #gui .pill, #gui .cname, #gui .stats")].filter((e) => e.offsetParent && e.getBoundingClientRect().width);
         return els.map((e) => ({ id: e.id || e.className, box: e.getBoundingClientRect().toJSON(), inside: els.filter((o) => o !== e && (o.contains(e) || e.contains(o))).map((o) => o.id || o.className) }));
       });
-      expect(r.map((e) => e.id)).toEqual(expect.arrayContaining([mode === "a friend over" ? "gGuest" : "gParty", "gSave", "gSnack", "gPlay", "gRest", "gprev", "gnext"]));
+      expect(r.map((e) => e.id)).toEqual(expect.arrayContaining([mode === "a friend over" ? "gGuest" : "gParty", "gSave", "gSnack", "gPlay", "gWash", "gWorkout", "gRest", "gprev", "gnext"]));
       const hits = [];
       for (let i = 0; i < r.length; i++)
         for (let j = i + 1; j < r.length; j++) if (!r[i].inside.includes(r[j].id) && overlap(r[i].box, r[j].box)) hits.push(r[i].id + " / " + r[j].id);

@@ -23,16 +23,16 @@ function game(stored={}){
     section(screens,"function clNeeds(","// the account")].join("\n"),ctx);
   return {ctx,$,writes,run:code=>vm.runInContext(code,ctx)};
 }
-test("25 catalogue entries describe six groups, positive prices, geometry, comfort and actions",()=>{
+test("35 catalogue entries describe eight groups, positive prices, geometry, comfort and actions",()=>{
   const {run}=game(),items=run("HOME_ITEMS");
-  expect(items).toHaveLength(25);
-  expect(new Set(items.map(i=>i.id)).size).toBe(25);
-  expect(new Set(items.map(i=>i.group)).size).toBe(6);
+  expect(items).toHaveLength(35);
+  expect(new Set(items.map(i=>i.id)).size).toBe(35);
+  expect(new Set(items.map(i=>i.group)).size).toBe(8);
   for(const i of items){
     expect(i.name.length).toBeGreaterThan(0);
     for(const n of [i.w,i.d,i.price])expect(Number.isInteger(n)&&n>0).toBe(true);
     expect(i.height).toBeGreaterThan(0);expect(i.comfort).toBeGreaterThanOrEqual(0);
-    expect([null,"rest","snack","play"]).toContain(i.effect);
+    expect([null,"rest","snack","play","wash","workout"]).toContain(i.effect);
   }
 });
 test("the postcard board unlocks on the first valid card and derives capped comfort from album order",()=>{
