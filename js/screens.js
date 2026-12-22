@@ -125,7 +125,7 @@ function updateLampLights(){
   const on=night>.02&&pc&&state!=="GARAGE"&&state!=="LOAD"&&state!=="DEALER"&&state!=="EXIT";
   let a=null,b=null,da=1e18,db=1e18;
   // in the gym its own lamps light you, by day too
-  const me=activePlayer(),gym=FOOT.on&&!BOAT.on&&typeof inGym==="function"&&inGym(me.x,me.z)&&state!=="GARAGE"&&state!=="LOAD";
+  const me=activePlayer(),gym=typeof inGym==="function"&&FOOT.on&&!BOAT.on&&inGym(me.x,me.z)&&state!=="GARAGE"&&state!=="LOAD";
   if(on||gym){const {x,z}=me;for(const L of gym?QUAY.gym.lamps:LAMPS){const d=(L.x-x)**2+(L.z-z)**2;if(d<da){db=da;b=a;da=d;a=L}else if(d<db){db=d;b=L}}}
   [[a,da],[b,db]].forEach(([L,d2],i)=>{const l=LAMP_LIGHTS[i];
     if(!(on||gym)||!L){l.intensity=0;return}
