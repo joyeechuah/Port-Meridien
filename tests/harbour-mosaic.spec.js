@@ -49,16 +49,19 @@ test.describe("harbour surface precision and foam/shadow regressions", () => {
       for (let i = 3; i < botRows.length; i += 4) maxBotAlpha = Math.max(maxBotAlpha, botRows[i]);
 
       // Harbour Square paving UVs should stay centered near 0 rather than ~82.
-      const plaza = T.scene.children.find(
-        (c) => c.isMesh && c.material && c.material.vertexColors && c.material.map && c.material.map.anisotropy === 4
-      );
-      let maxPlazaUv = 0;
-      if (plaza && plaza.geometry && plaza.geometry.attributes.uv) {
-        const pUv = plaza.geometry.attributes.uv;
-        for (let i = 0; i < pUv.count; i++) {
-          maxPlazaUv = Math.max(maxPlazaUv, Math.abs(pUv.getX(i)), Math.abs(pUv.getY(i)));
-        }
-      }
+      const maxUv = (mesh) => {
+        const a = mesh.geometry.attributes.uv;
+        let most = 0;
+        for (let i = 0; i < a.count; i++) most = Math.max(most, Math.abs(a.getX(i)), Math.abs(a.getY(i)));
+        return most;
+      };
+      const plaza = T.scene.children.find((c) => c.name === "HarbourSquarePaving");
+      const maxPlazaUv = plaza ? maxUv(plaza) : 0;
+      // The park's and the gym's textured meshes: their coordinates once ran into the thousands.
+      const townUv = ["OliveTerraceBuilt", "HarbourIronGym"].map((name) => {
+        const mesh = T.scene.children.find((c) => c.name === name);
+        return [name, mesh ? maxUv(mesh) : Infinity];
+      });
 
       return {
         terrUsesCamSnap: terrHook.includes("cameraPosition") && terrHook.includes("vGroundUvA"),
@@ -74,6 +77,7 @@ test.describe("harbour surface precision and foam/shadow regressions", () => {
         maxBotAlpha,
         hasPlaza: !!plaza,
         maxPlazaUv,
+        townUv,
         shadowRange: sun.shadow.camera.far - sun.shadow.camera.near,
       };
     });
@@ -93,6 +97,7 @@ test.describe("harbour surface precision and foam/shadow regressions", () => {
     expect(res.maxBotAlpha).toBe(0);
     expect(res.hasPlaza).toBe(true);
     expect(res.maxPlazaUv).toBeLessThan(16);
+    for (const [name, most] of res.townUv) expect(most, name).toBeLessThan(64);
     expect(res.shadowRange).toBeLessThanOrEqual(450);
   });
 
