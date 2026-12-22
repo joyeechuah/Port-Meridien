@@ -1678,7 +1678,7 @@ const SKYK=[
 SKYK.forEach(k=>{for(const f of ["top","hor","sun","lc","hs","hg","fog","sea","cl","cs"])k[f]=new THREE.Color(k[f])});
 const SUN=new V3(),MOON=new V3();let night=0;
 function mixKey(f,a,b,t,out){return out.copy(a[f]).lerp(b[f],t)}
-let water=null,lampMat=null,townMat=null,winGlowMat=null,poolMat=null;
+let water=null,lampMat=null,winGlowMat=null,poolMat=null;
 // a photo-mode look: lights the scene as at its own hour, with a little exposure and colour of its own, without
 // changing save.tod. Everything below is worked out afresh every frame, so the island's own light is back the
 // moment the look is cleared
@@ -1704,7 +1704,6 @@ function applyDayNight(){
   renderer.toneMappingExposure=.92+.2*night;
   if(poolMat){poolMat.opacity=night*.5;poolMat.visible=night>.02}
   if(lampMat)lampMat.color.setRGB(lerp(.62,1,night),lerp(.62,.93,night),lerp(.58,.78,night)).convertSRGBToLinear();
-  if(townMat)townMat.emissiveIntensity=night*1.1;
   if(winGlowMat)winGlowMat.emissiveIntensity=night*1.15;
   if(e>-.06)MOON.copy(SUN);else MOON.copy(SUN).negate();
   if(MOON.y<.25){MOON.y=.25;MOON.normalize()}

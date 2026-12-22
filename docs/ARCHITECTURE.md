@@ -17,7 +17,7 @@ Return to [README](../README.md) · Set up [Cloud Save](../CLOUD_SETUP.md).
 | Optional cloud backup | Firebase Auth + Firestore (disabled until configured) | `js/screens.js`, `firestore.rules`, `CLOUD_SETUP.md` |
 | Automation | Playwright / ESLint / GitHub Actions, including manual rendered-only runs | `tests/`, `playwright.config.js`, `.github/workflows/test.yml`, `.github/workflows/drawn-webgl.yml` |
 
-The production game is `index.html` (markup and styles) and the classic scripts in `js/` (fourteen; `index.html` lists them), loaded in order and sharing one global scope: no framework, modules or bundler. [CODE_LAYOUT.md](CODE_LAYOUT.md) says what's in each file and the one rule the split brings. Search the section comments and functions listed below.
+The production game is `index.html` (markup and styles) and the classic scripts in `js/` (fifteen; `index.html` lists them), loaded in order and sharing one global scope: no framework, modules or bundler. [CODE_LAYOUT.md](CODE_LAYOUT.md) says what's in each file and the one rule the split brings. Search the section comments and functions listed below.
 
 ## Boot and the main loop
 
