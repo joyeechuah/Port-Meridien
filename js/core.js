@@ -245,7 +245,7 @@ const skillCarry={driving:0,cooking:0,charisma:0,fitness:0,photography:0,handine
 const MOOD_SKILL={Confident:"driving",Inspired:"photography",Energised:"fitness"};
 function moodPercent(mood,k){
   if(mood==="Happy")return 125;
-  if(mood==="Content")return 115;
+  if(mood==="Content"||mood==="Fresh")return 115;
   if(mood==="Lonely"&&k==="charisma")return 150;
   if(MOOD_SKILL[mood])return MOOD_SKILL[mood]===k?150:100;
   return mood==="Okay"?100:85;
@@ -1033,7 +1033,10 @@ function lifeComparison(sv) {
   const e = lifeOf(sv);
   if (!e) return null;
   const copy = JSON.parse(JSON.stringify(e));
-  if (copy.needs?.hygiene === 80) delete copy.needs.hygiene;
+  // With Hygiene on it is a need like the other four, merged by clNeeds (js/screens.js), not progress to choose
+  // between; off, a value from a newer build is still protected as unknown data
+  if (copy.needs && "hygiene" in copy.needs &&
+      (copy.needs.hygiene === 80 || typeof LIFE2_HYGIENE !== "undefined" && LIFE2_HYGIENE)) delete copy.needs.hygiene;
   if (copy.skills?.creativity === 0) delete copy.skills.creativity;
   for (const k of ["needs","skills"]) if (copy[k] && !Object.keys(copy[k]).length) delete copy[k];
   const h = copy.home;
@@ -1236,8 +1239,16 @@ function lifeStore(stored, restoring, owner = restoring && CL?.user ? CL.user.ui
 }
 // A confirmed ownership change binds the durable snapshot to its new owner.
 function lifeAdopt(uid) {
-  if (!lifeExtra || lifeDiskOwner === uid || CL.applying) return;
+  if (lifeDiskOwner === uid || CL.applying) return;
   const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+  if (!lifeExtra) {
+    // Nothing to move yet, but the first extension written this session (a Hygiene change, say) belongs to the
+    // confirmed owner: bind it now, with the same receipt and owner checks (Codex's review of #264)
+    lifeRequire(!raw?.lifeReceipt && (!lifeDiskOwner || lifeDiskOwner === lifeOwner()) &&
+      !lifeMirror(lifeDiskOwner || "guest")?.committed?.extra);
+    lifeDiskOwner = uid;
+    return;
+  }
   lifeRequire(raw && raw.gen === SAVE.gen && lifeDiskOwner === lifeOwner());
   lifeStore(lifePack(raw),true);
 }
@@ -1375,7 +1386,7 @@ if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
 function persist(){if(tabIdle)return 0;if(typeof lifeBlocked!=="undefined"&&lifeBlocked){SAVE.ok=false;if(typeof saveMark==="function")saveMark();return 0}if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying||CL.transferBlocked)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
-  const r=saveWrite();SAVE.ok=r>0;
+  const r=saveWrite();SAVE.ok=r>0&&!(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved);
   if(r&&typeof lastGoodRefresh==="function")lastGoodRefresh();
   // Keep the disk comparison valid through a second restart before the server answers.
   // Never advance it across earned progress, or when this disk was already ahead of the last backup.
@@ -1437,7 +1448,7 @@ function persistFull(){
   if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWriteFull(save);
   if(!r)return 0;
-  SAVE.ok=true;
+  SAVE.ok=!(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved);
   if(typeof lastGoodRefresh==="function")lastGoodRefresh();
   if(CL)clChanged();
   if(typeof saveMark==="function")saveMark();

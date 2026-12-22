@@ -1783,7 +1783,8 @@ function clReconcile(doc,choice={}){
   const sameVersion=CL.meta.rev===rev&&(CL.meta.version?CL.meta.version===clVersion(doc):
     !CL.meta.full||!CL.meta.prog||CL.meta.prog===C);
   // Never let a cached progress hash suppress a restore of missing extension data.
-  const missing=typeof lifeOf==="function"&&lifeOf(cloud)&&!lifeOf(save);
+  // (compared as lifeComparison sees them: an incoming Hygiene alone is a need for clNeeds, not missing data)
+  const missing=typeof lifeComparison==="function"&&!!lifeComparison(cloud)&&!lifeComparison(save);
   const equal=!missing&&(L===C||(sameVersion&&CL.meta.prog===L&&!CL.meta.pendingPair));
   if(hasLook){
     const decision=clAccountAppearanceDecision(cloud,protectedBackup);
@@ -2043,11 +2044,24 @@ function clApply(doc,cloud,selection=null){
     CL.meta.rev=doc.rev||0;CL.meta.version=null;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
   }
   clSet("synced",transfer?"Appearance restored from cloud":"Restoring your progress…");if(window.__cloudNoReload){window.__cloudApplied=sv;return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
+// Once the account holds Life 2 data every upload must carry some too. A device that never moved Hygiene off its
+// starting 80 stores nothing, so its uploads were refused for good. When Hygiene is all the account's Life 2 data,
+// this device's own value is written out (switched off: the account's is kept). Anything else is still refused
+function clHygieneSeed(doc){
+  if(typeof hygieneOf!=="function"||typeof lifeExtra==="undefined"||lifeExtra||lifeBlocked||doc?.life2Guard!==1)return;
+  try{
+    const ext=lifeRead(JSON.parse(doc.save));
+    if(!ext||Object.keys(ext).join()!=="needs"||Object.keys(ext.needs).join()!=="hygiene")return;
+    lifeExtra=lifeCheck({needs:{hygiene:LIFE2_HYGIENE?needOf("hygiene"):ext.needs.hygiene}});
+    persist();
+  }catch(e){}   // left as it was: the upload is refused below, and both saves are kept
+}
 // this device's save goes to the account, if nobody else wrote there since (otherwise: compare again)
 function clUpload(rev,onlyIfChanged){
   if(typeof lifeBlocked!=="undefined"&&lifeBlocked){CL.mustRead=true;clSet("error","Unrecognized save data. Both copies have been kept.");return Promise.resolve()}
   if(!CL.user||tabIdle||CL.busy||CL.applying||CL.signingOut||CL.transferBlocked||CL.pick||CL.holdGhosts||CL.mustRead)return Promise.resolve();
   const user=CL.user,session=CL.session,observed=CL.observed;
+  if(typeof clHygieneSeed==="function")clHygieneSeed(observed);
   const pay=clPayload(save),full=clHash(clCanon(clPayload(pay,true))),prog=clProg(save),diskGen=SAVE.gen,disk=diskGen?"":clDisk();
   const life=typeof lifeExtra!=="undefined"&&!!lifeExtra;
   if(onlyIfChanged&&full===CL.meta.full&&(!life||observed?.life2Guard===1)){clSet("synced");return Promise.resolve()}
@@ -2412,7 +2426,7 @@ $("recoveryCloud").onclick = () => {
     if (!CL.applying && !recoveryAccount) recoveryOptions("Could not verify this cloud copy. Reconnect and try again.");
   });
 };
-function saveWhy(){if(damagedSave!==null&&!CL.transferBlocked)return recoveryOpen();if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
+function saveWhy(){if(damagedSave!==null&&!CL.transferBlocked)return recoveryOpen();if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved)return toast("NOT SAVED","Your Hygiene can't be saved: this save's extra data is full. The rest of your progress is saved.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
   toast(acct?"IN YOUR ACCOUNT ONLY":"PROGRESS NOT SAVED",acct?"This browser isn't storing your progress, but your account has all of it, for next time":
     CL&&CL.user?"This browser isn't storing your progress. It goes to your account a few seconds after each change":
     CL&&CL.ad?"This browser isn't storing your progress. SAVE MY PROGRESS in the garage backs it up to your Google account":

@@ -1,0 +1,256 @@
+// Life 2 step 1 (docs/LIFE_2_PLAN.md): Hygiene, the fifth need. It stays off (window.__life2Hygiene) until the cloud's
+// Life 2 guard is live. Off, nothing changes. On, it falls 3 an hour, a rest at home washes, below 25 company lifts
+// Social half as much, above 80 with every need good the mood is Fresh, and it reaches the save only through the
+// Life 2 extension record, once it has moved off the starting 80.
+const { test, expect, SAVE_KEY } = require("./support/game");
+
+const on = (page) => page.addInitScript(() => { window.__life2Hygiene = true; });
+const disk = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), SAVE_KEY);
+const mirror = (page) => page.evaluate(() => localStorage.getItem("port-meridien-life2:guest"));
+const load = (game, n) => game.eval((n) => __T.needsLoad(Object.assign({ v: 1 }, __T.NEEDS_START, n)), n);
+
+test("off: no Hygiene row, mood or Social cost, and nothing new in the save", async ({ game, page }) => {
+  await game.open();
+  expect(await game.eval(() => [__T.LIFE2_HYGIENE, __T.NEED_ORDER.join(","), !!document.getElementById("nd_hygiene")]))
+    .toEqual([false, "energy,hunger,fun,social", false]);
+  await load(game, { social: 10, hygiene: 5 });
+  expect(await game.eval(() => [__T.needsMood(), __T.needsAdd("social", 8)])).toEqual(["Lonely", 8]);
+  await game.eval(() => { __T.needsCommit(); __T.persist(); });
+  const s = await disk(page);
+  expect(s.needs).not.toHaveProperty("hygiene");
+  expect(s).not.toHaveProperty("lifeReceipt");
+  expect(await mirror(page)).toBe(null);
+  expect(await game.eval(() => __T.lifeExtra)).toBe(null);
+  expect(game.errors).toEqual([]);
+});
+
+test("on: starts at 80 off the disk, falls 3 an hour, then saves through the Life 2 record and survives a reload", async ({ game, page }) => {
+  await on(page);
+  await game.open();
+  expect(await game.eval(() => [__T.NEED_ORDER.join(","), Math.round(__T.NEEDS.hygiene), !!document.getElementById("nd_hygiene")]))
+    .toEqual(["energy,hunger,fun,social,hygiene", 80, true]);
+  // the starting value never reaches the disk: a save that never changed it keeps its bytes
+  await game.eval(() => { __T.needsCommit(); __T.persist(); });
+  let s = await disk(page);
+  expect(s.needs).not.toHaveProperty("hygiene");
+  expect(s).not.toHaveProperty("lifeReceipt");
+  expect(await mirror(page)).toBe(null);
+  await game.driveOut();
+  // 300 s of play is 10 game hours: 30 points
+  await game.eval(() => __T.needsTick(300));
+  expect(await game.eval(() => Math.round(__T.NEEDS.hygiene))).toBe(50);
+  await game.eval(() => { __T.needsCommit(); __T.persist(); });
+  s = await disk(page);
+  expect(s.needs.hygiene).toBe(50);
+  expect(s.lifeReceipt?.owner).toBe("guest");
+  expect(await mirror(page)).not.toBe(null);
+  expect(await game.eval(() => __T.lifeExtra?.needs?.hygiene)).toBe(50);
+  await game.reload();
+  expect(await game.eval(() => [Math.round(__T.NEEDS.hygiene), __T.lifeExtra?.needs?.hygiene, __T.SAVE.ok])).toEqual([50, 50, true]);
+  // once on the disk it stays there, even back at 80, so a guarded cloud copy keeps its proof
+  await load(game, { hygiene: 80 });
+  await game.eval(() => { __T.needsCommit(); __T.persist(); });
+  expect((await disk(page)).needs.hygiene).toBe(80);
+  expect(game.errors).toEqual([]);
+});
+
+test("on: a rest at home washes, even with full energy, and the button says so", async ({ game, page }) => {
+  await on(page);
+  await game.open();
+  await load(game, { energy: 100, hygiene: 40 });
+  await game.eval(() => __T.restSync());
+  await expect(page.locator("#gRest")).toBeEnabled();
+  expect(await game.eval(() => [__T.needsRest(), Math.round(__T.NEEDS.hygiene), Math.round(__T.NEEDS.energy)])).toEqual([true, 100, 100]);
+  await game.eval(() => __T.restSync());
+  await expect(page.locator("#gRest")).toBeDisabled();
+  expect(game.errors).toEqual([]);
+});
+
+test("on: grubby below 25 halves Social from company; Fresh above 80 grows skills like Content", async ({ game, page }) => {
+  await on(page);
+  await game.open();
+  await load(game, { energy: 90, hunger: 90, fun: 90, social: 50, hygiene: 20 });
+  expect(await game.eval(() => [__T.needsMood(), __T.needsAdd("social", 8)])).toEqual(["Grubby", 4]);
+  await load(game, { social: 10, hygiene: 30 });
+  expect(await game.eval(() => __T.needsAdd("social", 8))).toBe(8);
+  await load(game, { energy: 90, hunger: 90, fun: 90, social: 90, hygiene: 90 });
+  expect(await game.eval(() => [__T.needsMood(), __T.moodPercent("Fresh", "driving"), __T.moodEffect("Fresh")]))
+    .toEqual(["Fresh", 115, "Skills grow 15% faster"]);
+  await load(game, { energy: 90, hunger: 90, fun: 90, social: 90, hygiene: 80 });
+  expect(await game.eval(() => __T.needsMood())).toBe("Content");
+  expect(game.errors).toEqual([]);
+});
+
+test("the cloud's needs key keeps its old form until hygiene moves off 80", async ({ game, page }) => {
+  await on(page);
+  await game.open();
+  const key = (needs) => game.eval((needs) => __T.needsKey({ needs, homeWait: {} }), needs);
+  const base = { v: 1, energy: 80, hunger: 75, fun: 65, social: 65 };
+  expect(await key(base)).toBe("80,75,65,65");
+  expect(await key({ ...base, hygiene: 80 })).toBe("80,75,65,65");
+  expect(await key({ ...base, hygiene: 50 })).toBe("80,75,65,65/hy50");
+  expect(await key({ ...base, hygiene: "x" })).toBe("80,75,65,65");
+  expect(game.errors).toEqual([]);
+});
+
+// ---- Codex's review of #264: sign-in, reconcile and a full extension record ----
+// the fake Google account and cloud from tests/cloud.spec.js, kept in this browser's storage
+const FAKE_CLOUD = () => {
+  const K = "__fakeCloud",
+    st = () => JSON.parse(localStorage.getItem(K) || "null") || { docs: {}, user: null, puts: 0, acct: { uid: "u1", name: "Jo", email: "jo@example.com" } },
+    keep = (s) => localStorage.setItem(K, JSON.stringify(s));
+  window.__cloudGap = 0;
+  window.__cloudAdapter = {
+    init: () => Promise.resolve(st().user),
+    signIn() { const s = st(); s.user = s.acct; keep(s); return Promise.resolve(s.user); },
+    signOut() { const s = st(); s.user = null; keep(s); return Promise.resolve(); },
+    get: (uid) => Promise.resolve(st().docs[uid] || null),
+    put(uid, data, rev) {
+      const s = st(), cur = s.docs[uid] || null;
+      if (((cur && cur.rev) || 0) !== rev) return Promise.resolve({ ok: false, doc: cur });
+      s.docs[uid] = Object.assign({}, data, { rev: rev + 1, at: Date.now() });
+      s.puts++; keep(s);
+      return Promise.resolve({ ok: true, rev: rev + 1, doc: s.docs[uid] });
+    },
+  };
+};
+const cloudDoc = (game) => game.eval(() => (JSON.parse(localStorage.getItem("__fakeCloud") || "null") || { docs: {} }).docs.u1 || null);
+const cloudSave = async (game) => { const d = await cloudDoc(game); return d && JSON.parse(d.save); };
+const synced = (game) => expect.poll(() => game.eval(() => __T.CL.st), { timeout: 20000 }).toBe("synced");
+async function signIn(page, game) {
+  const options = page.locator("#gMore");
+  if (await options.isVisible() && await options.getAttribute("aria-expanded") !== "true") await options.click();
+  await page.locator("#gCloud").click();
+  await page.locator("#clIn").click();
+  await synced(game);
+  await game.eval(() => { if (!document.getElementById("cloud").classList.contains("hide")) document.getElementById("clClose")?.click(); });
+}
+
+test("a guest who signs in can change Hygiene straight away: saved, bound to the account, guarded upstream", async ({ game, page }) => {
+  await on(page);
+  await page.addInitScript(FAKE_CLOUD);
+  await game.open({ save: { v: 3, cr: 333333, owned: ["golf"] } });
+  await signIn(page, game);
+  expect(await cloudSave(game)).toMatchObject({ cr: 333333 });
+  await load(game, { hygiene: 79 });
+  await game.eval(() => { __T.save.cr += 5; __T.persist(); });
+  expect(await game.eval(() => [__T.SAVE.ok, __T.lifeDiskOwner, __T.lifeBlocked])).toEqual([true, "u1", false]);
+  const s = await disk(page);
+  expect([s.cr, s.needs.hygiene, s.lifeReceipt?.owner]).toEqual([333338, 79, "u1"]);
+  await game.reload();
+  expect(await game.eval(() => [Math.round(__T.NEEDS.hygiene), __T.SAVE.ok, __T.save.cr])).toEqual([79, true, 333338]);
+  await synced(game);
+  await game.eval(() => __T.clSync());
+  await expect.poll(async () => (await cloudSave(game))?.needs?.hygiene, { timeout: 20000 }).toBe(79);
+  const d = await cloudDoc(game);
+  expect([d.life2Guard, d.life2WriterRev]).toEqual([1, d.rev]);
+  expect(game.errors).toEqual([]);
+});
+
+// a newer revision of the same account's save, with only some needs changed: a needs merge, never "choose which progress"
+async function newerCloud(game, edit, guard = false) {
+  await game.eval(([edit, guard]) => {
+    const s = JSON.parse(localStorage.getItem("__fakeCloud")), d = s.docs.u1, sv = JSON.parse(d.save);
+    new Function("sv", edit)(sv);
+    d.save = JSON.stringify(sv); d.rev += 1; d.at = Date.now();
+    // a real Life 2 writer adds the guard with its first extension and advances it on every write
+    if (guard || "life2WriterRev" in d) { d.life2Guard = 1; d.life2WriterRev = d.rev; }
+    localStorage.setItem("__fakeCloud", JSON.stringify(s));
+  }, [edit, guard]);
+}
+for (const [name, start, local, edit, guard, want] of [
+  // the first Hygiene to reach this device comes from the cloud: a need to merge, not missing data to restore
+  ["a first incoming Hygiene from another device is merged as a need", null, null, "sv.needs.hygiene=42;sv.needs.fun=32", true, { hygiene: 42, fun: 32 }],
+  ["Hygiene changed on both devices keeps this device's whole set, without a progress choice", 65, 63, "sv.needs.hygiene=42;sv.needs.fun=32", false, { hygiene: 63 }],
+  // another device that never had Hygiene saved last; this one changed it since: its own set stays
+  ["a newer cloud copy without the field keeps this device's Hygiene", null, 50, "sv.needs.fun=32", false, { hygiene: 50 }],
+]) {
+  test(name, async ({ game, page }) => {
+    await on(page);
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await signIn(page, game);
+    if (start !== null) {
+      await load(game, { hygiene: start });
+      await game.eval(() => { __T.persist(); __T.clSync(); });
+      await expect.poll(async () => (await cloudSave(game))?.needs?.hygiene, { timeout: 20000 }).toBe(start);
+      await synced(game);
+    }
+    if (local !== null) await game.eval((h) => { __T.NEEDS.hygiene = h; __T.needsCommit(); __T.persist(); }, local);
+    await newerCloud(game, edit, guard);
+    await game.reload();
+    await synced(game);
+    await expect(page.locator("#cloudPick")).toBeHidden();
+    const got = await game.eval(() => ({ hygiene: Math.round(__T.NEEDS.hygiene), fun: Math.round(__T.NEEDS.fun) }));
+    expect(got).toMatchObject(want);
+    expect(game.errors).toEqual([]);
+  });
+}
+
+// The account's save became a Life 2 one on another device. This device has no Hygiene stored of its own, and must
+// still be able to back up (it used to stay "pending" for good)
+for (const [name, remote, fun, sw, want] of [
+  ["the starting 80", 80, null, true, 80],
+  ["42, while this device keeps its own changed needs", 42, 54, true, 80],
+  ["the starting 80, with Hygiene switched off here", 80, null, false, 80],
+]) {
+  test(`a device with no stored Hygiene still backs up to an account holding ${name}`, async ({ game, page }) => {
+    if (sw) await on(page);
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await signIn(page, game);
+    if (fun !== null) await game.eval((f) => { __T.NEEDS.fun = f; __T.needsCommit(); __T.persist(); }, fun);
+    await newerCloud(game, `sv.needs.hygiene=${remote}`, true);
+    await game.reload();
+    await synced(game);
+    const cr = await game.eval(() => { __T.save.cr += 5; __T.persist(); __T.clSync(); return __T.save.cr; });
+    await expect.poll(async () => (await cloudSave(game))?.cr, { timeout: 20000 }).toBe(cr);
+    await synced(game);
+    const doc = await cloudDoc(game);
+    expect([doc.life2Guard, doc.life2WriterRev]).toEqual([1, doc.rev]);
+    expect((await cloudSave(game)).needs.hygiene).toBe(want);
+    expect(game.errors).toEqual([]);
+  });
+}
+
+test("genuinely unknown data from the cloud is still protected, not merged away", async ({ game, page }) => {
+  await on(page);
+  await page.addInitScript(FAKE_CLOUD);
+  await game.open();
+  await signIn(page, game);
+  await newerCloud(game, 'sv.future="kept"');
+  await game.reload();
+  // wait for the outcome itself: a restore says "synced" and then reloads the page to load what it wrote, so the
+  // status alone is too early, and there is no __T for a moment during the reload
+  await page.waitForFunction(() => typeof __T !== "undefined" && (__T.lifeExtra?.future === "kept" || !document.getElementById("cloudPick").classList.contains("hide")), null, { timeout: 20000 });
+  const r = await game.eval(() => ({ kept: __T.lifeExtra?.future === "kept", asked: !document.getElementById("cloudPick").classList.contains("hide") }));
+  expect(r.kept || r.asked).toBe(true);
+  expect((await cloudSave(game)).future).toBe("kept");
+});
+
+// the extension record holds 32 KiB (js/core.js LIFE_LIMIT): {"future":"x…","needs":{"hygiene":99}} fills it exactly
+const FULL = 32768 - '{"future":"'.length - '","needs":{"hygiene":99}}'.length;
+for (const [name, seed, to] of [
+  ["a Hygiene change that no longer fits says NOT SAVED and keeps the stored data", { future: "x".repeat(32750) }, 79],
+  ["growing from 99 to 100 at the limit says NOT SAVED and keeps 99", { future: "x".repeat(FULL), hygiene: 99 }, 100],
+]) {
+  test(name, async ({ game, page }) => {
+    await on(page);
+    const needs = { v: 1, energy: 80, hunger: 75, fun: 65, social: 65, ...(seed.hygiene ? { hygiene: seed.hygiene } : {}) };
+    await game.open({ save: { v: 3, cr: 150000, owned: ["golf"], needs, future: seed.future } });
+    expect(await game.eval(() => [__T.SAVE.ok, __T.lifeBlocked])).toEqual([true, false]);
+    await load(game, { hygiene: to });
+    await game.eval(() => { __T.save.cr += 1; __T.persist(); });
+    expect(await game.eval(() => [__T.SAVE.ok, __T.hygieneUnsaved, __T.lifeBlocked])).toEqual([false, true, false]);
+    const s = await disk(page);
+    expect([s.cr, s.needs.hygiene, s.future.length]).toEqual([150001, seed.hygiene, seed.future.length]);
+    await expect(page.locator("#gSave")).toBeVisible();
+    await expect(page.locator("#gSave")).toHaveText("NOT SAVED");
+    await page.locator("#gSave").click();
+    await expect(page.locator("#toasts .toast").first()).toContainText("Hygiene can't be saved");
+    // back to the stored value, the warning goes
+    await load(game, { hygiene: seed.hygiene ?? 80 });
+    await game.eval(() => __T.persist());
+    expect(await game.eval(() => [__T.SAVE.ok, __T.hygieneUnsaved])).toEqual([true, false]);
+  });
+}
