@@ -2048,7 +2048,7 @@ function clApply(doc,cloud,selection=null){
 // starting 80 stores nothing, so its uploads were refused for good. When Hygiene is all the account's Life 2 data,
 // this device's own value is written out (switched off: the account's is kept). Anything else is still refused
 function clHygieneSeed(doc){
-  if(typeof hygieneOf!=="function"||lifeExtra||lifeBlocked||doc?.life2Guard!==1)return;
+  if(typeof hygieneOf!=="function"||typeof lifeExtra==="undefined"||lifeExtra||lifeBlocked||doc?.life2Guard!==1)return;
   try{
     const ext=lifeRead(JSON.parse(doc.save));
     if(!ext||Object.keys(ext).join()!=="needs"||Object.keys(ext.needs).join()!=="hygiene")return;
@@ -2061,7 +2061,7 @@ function clUpload(rev,onlyIfChanged){
   if(typeof lifeBlocked!=="undefined"&&lifeBlocked){CL.mustRead=true;clSet("error","Unrecognized save data. Both copies have been kept.");return Promise.resolve()}
   if(!CL.user||tabIdle||CL.busy||CL.applying||CL.signingOut||CL.transferBlocked||CL.pick||CL.holdGhosts||CL.mustRead)return Promise.resolve();
   const user=CL.user,session=CL.session,observed=CL.observed;
-  clHygieneSeed(observed);
+  if(typeof clHygieneSeed==="function")clHygieneSeed(observed);
   const pay=clPayload(save),full=clHash(clCanon(clPayload(pay,true))),prog=clProg(save),diskGen=SAVE.gen,disk=diskGen?"":clDisk();
   const life=typeof lifeExtra!=="undefined"&&!!lifeExtra;
   if(onlyIfChanged&&full===CL.meta.full&&(!life||observed?.life2Guard===1)){clSet("synced");return Promise.resolve()}
