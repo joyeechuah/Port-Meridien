@@ -694,7 +694,7 @@ function footClear(x,z,y){
     if(d>=r)return;let pen;
     if(d<1e-4){const px=hx-Math.abs(lx),pz=hz-Math.abs(lz);if(px<pz){ex=Math.sign(lx)||1;ez=0;pen=px+r}else{ex=0;ez=Math.sign(lz)||1;pen=pz+r}}else{ex/=d;ez/=d;pen=r-d}
     x+=(ex*cs+ez*sn)*pen;z+=(-ex*sn+ez*cs)*pen};
-  obstaclesNear(x,z,r+1,o=>{if(o===HOUSE_BOX)return;if(o.c){const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz),pen=r+o.r-d;if(pen>0&&d>1e-4){x+=dx/d*pen;z+=dz/d*pen}}else box(o.x,o.z,o.hx,o.hz,o.cs,o.sn)});
+  obstaclesNear(x,z,r+1,o=>{if(o===HOUSE_BOX||o.walk)return;if(o.c){const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz),pen=r+o.r-d;if(pen>0&&d>1e-4){x+=dx/d*pen;z+=dz/d*pen}}else box(o.x,o.z,o.hx,o.hz,o.cs,o.sn)});
   for(const t of TRAFFIC){if(Math.abs(t.wx-x)>7||Math.abs(t.wz-z)>7)continue;box(t.wx,t.wz,.95,t.c.len,Math.cos(t.yaw),Math.sin(t.yaw))}
   box(P.x,P.z,.95,2.3,Math.cos(P.h),Math.sin(P.h));
   for(const l of LEFT)box(l.x,l.z,.95,2.3,Math.cos(l.h),Math.sin(l.h));
@@ -1043,6 +1043,24 @@ function footCamWallSafe(px,pz,fx,fz,back){
   const dx=px-best.x,dz=pz-best.z;
   return{dist:best.dist,fx:dx/best.dist,fz:dz/best.dist};
 }
+// inside the Harbour Iron Gym (js/world.js buildIronGym), and on its doorstep
+const inGym=(x,z)=>{const g=QUAY.gym;return !!g&&x>g.x0&&x<g.x1&&z>g.z0&&z<g.z1};
+const atGymDoor=(x,z)=>{const g=QUAY.gym;return !!g&&x<=g.x0&&x>g.x0-5&&Math.abs(z-g.door.z)<g.door.half+.6};
+// keeps the lens on the walker's side of the gym's walls, unless the line between them passes through the open door
+function gymCam(eye,lens){
+  const g=QUAY.gym,dx=lens.x-eye.x,dz=lens.z-eye.z,L=Math.hypot(dx,dz),inside=eye.x>g.x0,m=.35;
+  if(L<1e-3)return;
+  let t=1;const stop=(wall,from,d)=>{if(d)t=Math.min(t,Math.max(0,(wall-from)/d))};
+  const door=dx&&Math.abs(eye.z+dz*(g.x0-eye.x)/dx-g.door.z)<g.door.half-.3;
+  if(inside){
+    if(lens.x<g.x0+m&&!door)stop(g.x0+m,eye.x,dx);
+    if(lens.x>g.x1-m)stop(g.x1-m,eye.x,dx);
+    if(lens.x>g.x0||!door){if(lens.z<g.z0+m)stop(g.z0+m,eye.z,dz);if(lens.z>g.z1-m)stop(g.z1-m,eye.z,dz)}
+  }else if(lens.x>g.x0-.5-m&&!door)stop(Math.max(eye.x,g.x0-.5-m),eye.x,dx);
+  if(t>=1)return;
+  // against a wall there's no room behind: look down from above instead, as at home
+  const reach=L*t;lens.x=eye.x+dx*t;lens.z=eye.z+dz*t;if(reach<1.6)lens.y+=2.2*(1-reach/1.6);
+}
 // behind and above the walker, coming in closer when a wall, tree or lamp post is in the way, and over a car standing
 // there
 const FOOT_FORWARD_CONE=4*Math.PI/180;
@@ -1068,12 +1086,13 @@ function footCam(dt,snap){
   // the touch stick keeps more room: a backwards walk into a post used to pull the boom to 1.2 m
   const stickCam=!!FOOT_TOUCH.stick;
   const thin=outside>0?(stickCam?footCamClearTouch(p.x,p.z,fx,fz,D):{dist:footCamClear(p.x,p.z,fx,fz,D),fx,fz}):{dist:D,fx,fz};
-  const want=Math.min(D+(boomClear(p.x,p.z,fx,fz,D)-D)*outside,thin.dist);
+  const gym=inGym(p.x,p.z)||atGymDoor(p.x,p.z);
+  const want=Math.min(D+((gym?D:boomClear(p.x,p.z,fx,fz,D))-D)*outside,thin.dist);
   const close=stickCam?5:30;
   if(snap||!(FOOT.boom>0))FOOT.boom=want;else FOOT.boom+=(want-FOOT.boom)*(1-Math.exp(-dt*(want<FOOT.boom?close:2.5)));
   let back=stickCam?Math.max(FOOT.boom,outside>0?2.2:FOOT.boom):FOOT.boom;
   let cx=stickCam&&outside>0?thin.fx:fx,cz=stickCam&&outside>0?thin.fz:fz;
-  if(stickCam&&outside>0){
+  if(stickCam&&outside>0&&!gym){
     const safe=footCamWallSafe(p.x,p.z,cx,cz,back);
     back=safe.dist;cx=safe.fx;cz=safe.fz;
   }
@@ -1088,11 +1107,12 @@ function footCam(dt,snap){
     const hx=FOOT.cp.x-p.x,hz=FOOT.cp.z-p.z,hd=Math.hypot(hx,hz);
     if(!snap&&hd<2&&hd>1e-4){
       const nx=p.x+hx/hd*2,nz=p.z+hz/hd*2;
-      if(!(outside>0&&footCamWallHit(nx,nz,p.x,p.z))){FOOT.cp.x=nx;FOOT.cp.z=nz}
+      if(gym||!(outside>0&&footCamWallHit(nx,nz,p.x,p.z))){FOOT.cp.x=nx;FOOT.cp.z=nz}
     }
     // the follow must not drag the camera through a wall on the way to a safe spot
-    if(outside>0&&footCamWallHit(FOOT.cp.x,FOOT.cp.z,p.x,p.z)){FOOT.cp.x=px;FOOT.cp.z=pz}
+    if(outside>0&&!gym&&footCamWallHit(FOOT.cp.x,FOOT.cp.z,p.x,p.z)){FOOT.cp.x=px;FOOT.cp.z=pz}
   }
+  if(gym)gymCam(eye,FOOT.cp);
   if(edge<5){
     // Preserve the chase lens's half-metre clearance along the side walls.
     // A fixed setback along an oblique ray leaves less room perpendicular to the wall.
