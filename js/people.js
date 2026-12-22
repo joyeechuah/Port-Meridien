@@ -887,6 +887,9 @@ const footTouchAllowed=()=>isTouch&&state==="DRIVE"&&FOOT.on&&!locked&&!TALK.p&&
 const footViewYaw=()=>Math.atan2(FOOT.cl.x-FOOT.cp.x,FOOT.cl.z-FOOT.cp.z);
 function footStickEnd(){
   const id=FOOT_TOUCH.stick?.id;FOOT_TOUCH.stick=null;
+  // A new press can arrive before footUpdate sees a neutral frame.
+  FOOT_TOUCH.latch=null;FOOT_TOUCH.holdTime=0;
+  if(FOOT_TOUCH.yaw===null)FOOT_TOUCH.walkTime=0;
   if(id!==undefined&&footStick.hasPointerCapture(id))footStick.releasePointerCapture(id);
   footStick.classList.remove("on");footStickThumb.style.transform="";
 }
