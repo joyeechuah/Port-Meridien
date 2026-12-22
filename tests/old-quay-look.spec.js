@@ -245,7 +245,8 @@ test("Olive Terrace Park jogging loop is closed, on the path, and supports the w
       if (i > 0) len += Math.hypot(p.x - lp[i - 1].x, p.z - lp[i - 1].z);
       rc.set(new THREE.Vector3(p.x, meshH(p.x, p.z) + 3, p.z), down);
       const hits = rc.intersectObject(paving, false);
-      if (!hits.length) offPath.push(p);
+      // the ground is one mesh, lawns and all: the loop has to run on its gravel or paving, clear of the edge
+      if (!hits.length || paving.userData.firm(p.x, p.z) < 1) offPath.push(p);
     }
     // Check walker standing on the loop surface across straights, corners, courtyard and north entrance walk.
     P.x = 845; P.z = 26; P.v = 0; P.vx = 0; P.vz = 0; P.y = surfH(845, 26);
