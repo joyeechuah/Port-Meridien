@@ -493,6 +493,19 @@ for (const [orientation, viewport] of Object.entries({
 test.describe("on-foot camera touch gestures", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
+  test("a touch just inside the bottom rim starts the stick even when hit testing rounds down the screen", async ({ game, page }) => {
+    await parked(game);
+    await page.locator("#chFoot").tap();
+    const cdp = await page.context().newCDPSession(page);
+    const b = await page.locator("#footStick").boundingBox();
+    const p = { id: 1, x: b.x + b.width / 2, y: b.y + b.height - 0.4 };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [p] });
+    const amount = await page.evaluate(() => FOOT_TOUCH.stick?.amount ?? 0);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    expect(amount).toBeGreaterThan(0.95);
+    expect(await page.evaluate(() => FOOT_TOUCH.stick)).toBeNull();
+  });
+
   test("a new stick press before the next frame uses the new screen heading", async ({ game, page }) => {
     await parked(game);
     await page.locator("#chFoot").tap();
