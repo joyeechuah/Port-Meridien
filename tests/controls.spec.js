@@ -417,7 +417,7 @@ test.describe("On-foot phone joystick", () => {
     await session.detach();
   });
 
-  test("held oblique stick stays within five degrees of the current camera", async ({ page, game }) => {
+  test("held oblique stick walks straight, then the camera swings behind it", async ({ page, game }) => {
     const { session, touch } = await openStick(page, game);
     const angles = [0, 3.9, 60, 135, 180, 225, 305, 356.1];
     for (const [width, height] of [[390, 844], [844, 390]]) {
@@ -433,32 +433,26 @@ test.describe("On-foot phone joystick", () => {
         });
         // Compare each step to the rendered view. A press-time basis hides auto-rotation.
         const result = await page.evaluate(a => {
-          const { FOOT: f, camera } = __T;
-          const forward = new THREE.Vector3();
+          const { FOOT: f } = __T;
           let max = 0, turn = 0;
           const delta = r => Math.abs(Math.atan2(Math.sin(r), Math.cos(r)));
-          const start = f.cy;
+          const start = f.cy, course = start - a;
           for (let frame = 0; frame < 180; frame++) {
             const { x, z, cy } = f;
             footUpdate(1 / 60);
             if (x === f.x && z === f.z) throw Error("Walker stopped during a held push");
-            camera.getWorldDirection(forward);
-            const bearing = Math.atan2(forward.x, forward.z) - Math.atan2(f.x - x, f.z - z);
-            const error = bearing - a;
-            max = Math.max(max, delta(error));
+            // The walk stays on the heading fixed at the press. The camera may swing, so it is not the reference.
+            if (frame > 8) max = Math.max(max, delta(Math.atan2(f.x - x, f.z - z) - course));
             turn = Math.max(turn, delta(f.cy - cy));
           }
-          return { error: max * 180 / Math.PI, behind: delta(f.h - f.cy), yaw: delta(f.cy - start), turn, limit: FOOT_CAM.maxRate / 60 };
+          return { error: max * 180 / Math.PI, behind: delta(f.cy - course), yaw: delta(f.cy - start), turn, limit: FOOT_CAM.maxRate / 60 };
         }, a);
         await touch("touchEnd");
         const label = [width, yaw, power, angle].join("/");
         expect(result.error, label).toBeLessThanOrEqual(5);
         expect(result.turn, label).toBeLessThanOrEqual(result.limit + 1e-6);
-        if (angle <= 4 || angle >= 356) {
-          expect(result.behind, label).toBeLessThan(.1);
-          if (angle !== 0) expect(result.yaw, label).toBeGreaterThan(.06);
-        }
-        if (angle === 180) expect(result.yaw, label).toBeLessThan(.01);
+        expect(result.behind, label).toBeLessThan(.15);
+        if (angle >= 45 && angle <= 315) expect(result.yaw, label).toBeGreaterThan(.3);
       }
     }
     await session.detach();
