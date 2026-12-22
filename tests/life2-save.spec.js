@@ -216,3 +216,23 @@ test("SPEED ASSIST is a known setting: it loads, changes and survives a reload, 
   fresh.run("persistFull()");
   expect("speedAssist" in fresh.read()).toBe(false);
 });
+
+test("Auto time pins the durable Life 2 clock while other edits still invalidate the upload", async () => {
+  const open = () => boot({ ...initial, todMode: 0, tod: 8.5 }, new Map([[META, JSON.stringify({ owner: "u1", uid: "u1" })]]), "u1");
+  const b = open();
+  b.run("persistFull();save.tod=9");
+  const writing = b.run("clUpload(0)");
+  b.run("save.tod=10");
+  await writing;
+  expect(b.ctx.status).toBe("synced");
+  expect(b.sent[0]).toMatchObject({ life2Guard: 1, life2WriterRev: 1 });
+  expect(JSON.parse(b.sent[0].save)).toMatchObject({ todMode: 0, tod: 8.5, ...extra });
+  expect(b.run("save.tod")).toBe(10);
+  for (const edit of ["save.cr++", "save.todMode=1"]) {
+    const other = open();
+    other.run("persistFull();save.tod=9;" + edit);
+    await other.run("clUpload(0)");
+    expect(other.ctx.status).toBe("pending");
+    expect(other.sent).toHaveLength(0);
+  }
+});

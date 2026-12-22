@@ -1535,7 +1535,14 @@ const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="
   if(o.rel&&typeof o.rel==="object"&&!Object.keys(o.rel).length)delete o.rel;
   // (nobody given a gift yet, the same: js/life.js)
   if(Array.isArray(o.gifted)&&!o.gifted.length)delete o.gifted;return clHash(clCanon(o))};
-const clPayload=sv=>{const o=Object.assign({},typeof lifePack==="function"&&sv===save?lifePack(sv):sv);delete o.ghost;delete o.gen;delete o.char2Receipt;delete o.lifeReceipt;return o};
+// The moving Auto clock travels with a backup, but cannot make a backup dirty.
+// Keep the mode and fixed times in comparisons. Never change the stored payload.
+const clPayload=(sv,compare=false)=>{
+  const o=Object.assign({},typeof lifePack==="function"&&sv===save?lifePack(sv):sv);
+  delete o.ghost;delete o.gen;delete o.char2Receipt;delete o.lifeReceipt;
+  if(compare&&o.todMode===0)delete o.tod;
+  return o;
+};
 // a save with nothing earned yet (the starting credits and cars, no records, landmarks, contracts, cups or customisation)
 function clFresh(sv){if(!sv)return true;if(typeof lifeComparison==="function"&&lifeComparison(sv))return false;const e=o=>!o||!Object.keys(o).length;
   // Even an otherwise fresh save can carry another account's appearance.
@@ -1655,7 +1662,7 @@ function clBoot(){
   // (unless today's allowances differ from the account's, or the restore didn't note them: then it goes up once)
   if(typeof lastGoodStart==="function")lastGoodStart();
   if(CL.meta.rehash&&(typeof damagedSave==="undefined"||damagedSave===null)){const got=CL.meta.claims;delete CL.meta.claims;CL.meta.rehash=false;CL.meta.prog=clProg(save);CL.meta.diskGen=SAVE.gen;CL.meta.disk=SAVE.gen?"":CL.meta.prog;
-    CL.meta.full=typeof got==="string"&&got===clClaims(save)?clHash(clCanon(clPayload(save))):"";CL.meta.needs=needsKey(save);clSaveMeta()}
+    CL.meta.full=typeof got==="string"&&got===clClaims(save)?clHash(clCanon(clPayload(save,true))):"";CL.meta.needs=needsKey(save);clSaveMeta()}
   if(CL.meta.uid&&CL.ad)clConnect(false);else clRender();
   addEventListener("online",clRetry);
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&CL.user)clSync()});
@@ -1797,8 +1804,8 @@ function clReconcile(doc,choice={}){
     }
     if(upload||resume)return clUpload(rev);
     if(!clConfirmPair(pair,rev,protectedBackup))return clStorageError();
-    if(clCanon(clPayload(save))===clCanon(cloud)){
-      CL.meta.full=clHash(clCanon(cloud));CL.meta.diskGen=SAVE.gen;
+    if(clCanon(clPayload(save,true))===clCanon(clPayload(cloud,true))){
+      CL.meta.full=clHash(clCanon(clPayload(cloud,true)));CL.meta.diskGen=SAVE.gen;
       delete CL.meta.pendingPair;
     }
   }
@@ -2041,7 +2048,7 @@ function clUpload(rev,onlyIfChanged){
   if(typeof lifeBlocked!=="undefined"&&lifeBlocked){CL.mustRead=true;clSet("error","Unrecognized save data. Both copies have been kept.");return Promise.resolve()}
   if(!CL.user||tabIdle||CL.busy||CL.applying||CL.signingOut||CL.transferBlocked||CL.pick||CL.holdGhosts||CL.mustRead)return Promise.resolve();
   const user=CL.user,session=CL.session,observed=CL.observed;
-  const pay=clPayload(save),full=clHash(clCanon(pay)),prog=clProg(save),diskGen=SAVE.gen,disk=diskGen?"":clDisk();
+  const pay=clPayload(save),full=clHash(clCanon(clPayload(pay,true))),prog=clProg(save),diskGen=SAVE.gen,disk=diskGen?"":clDisk();
   const life=typeof lifeExtra!=="undefined"&&!!lifeExtra;
   if(onlyIfChanged&&full===CL.meta.full&&(!life||observed?.life2Guard===1)){clSet("synced");return Promise.resolve()}
   const appearance="char2" in pay;
@@ -2051,17 +2058,22 @@ function clUpload(rev,onlyIfChanged){
   if(observed&&("life2Guard" in observed||"life2WriterRev" in observed)&&
       (!life||observed.life2Guard!==1||observed.life2WriterRev!==rev))
     return pending("Your account progress is protected. Both saves have been kept.");
+  // Protected writes must still match the durable snapshot. If Auto
+  // advanced since persist(), send the time from that snapshot and pin every other field.
+  const pinDiskTimeAndCompare=saved=>{
+    if(pay.todMode===0&&saved?.todMode===0&&Number.isFinite(saved.tod))pay.tod=saved.tod;
+    return clCanon(clPayload(saved))===clCanon(pay);
+  };
   if(life){
     try{
       const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
       const copy=lifeMirror(lifeDiskOwner)?.committed;
       if(!SAVE.ok||!copy?.extra||saved?.gen!==diskGen||saved?.lifeReceipt?.id!==copy.id||
-          clCanon(copy.extra)!==clCanon(lifeExtra)||clCanon(clPayload(saved))!==clCanon(pay))
+          clCanon(copy.extra)!==clCanon(lifeExtra)||!pinDiskTimeAndCompare(saved))
         return pending("Waiting for a complete local save before backing up.");
     }catch{return pending("Could not verify this device’s saved progress.")}
   }
   if(protectedDoc&&!protect)return pending("Your account look is protected. This version keeps changes on this device.");
-  const json=JSON.stringify(pay);
   if(appearance){
     const pair=clAppearancePair(pay,true);
     if(pair.kind==="invalid"||!SAVE.ok||CL.retryFull||user.uid!==CL.meta.owner||CL.other||!clHasMirror(pair))
@@ -2071,13 +2083,15 @@ function clUpload(rev,onlyIfChanged){
       return pending("Your look is saved on this device. Appearance backup is not enabled yet.");
     try{
       const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");
-      if(saved?.gen!==diskGen||clCanon(clPayload(saved))!==clCanon(pay))
+      if(saved?.gen!==diskGen||!pinDiskTimeAndCompare(saved))
         return pending("Waiting for a complete local save before backing up.");
     }catch{return pending("Could not verify the saved look on this device.")}
   }
+  const json=JSON.stringify(pay);
   if(json.length>=225000&&new TextEncoder().encode(json).length>=900000)return pending("Your save is too large for cloud backup.");
   const pin=clPin(),expected=clVersion(observed);
-  const current=()=>pin()&&(!(appearance||life)||SAVE.ok&&JSON.stringify(clPayload(save))===json)&&!CL.pick&&!CL.applying&&!CL.holdGhosts&&!CL.mustRead&&CL.observed===observed;
+  const pinned=appearance||life?JSON.stringify(clPayload(pay,true)):null;
+  const current=()=>pin()&&(pinned===null||SAVE.ok&&JSON.stringify(clPayload(save,true))===pinned)&&!CL.pick&&!CL.applying&&!CL.holdGhosts&&!CL.mustRead&&CL.observed===observed;
   if(!current()||observed&&observed.rev!==rev)return pending("Checking the latest save before backing up.");
   const seq=(CL.reqSeq=(CL.reqSeq||0)+1);
   CL.inFlight=(CL.inFlight||0)+1;CL.busy=true;CL.lastPut=Date.now();clRender();
@@ -2108,7 +2122,7 @@ function clUpload(rev,onlyIfChanged){
     if(appearance){
       if(!clConfirmPair(clAppearancePair(pay),r.rev,protect))return clStorageError();
     }else clSaveMeta();
-    if(clHash(clCanon(clPayload(save)))!==full){clSet("pending");clChanged()}
+    if(clHash(clCanon(clPayload(save,true)))!==full){clSet("pending");clChanged()}
     else clSet("synced");
   }),e=>finish(()=>{CL.mustRead=true;clSet(clOff(e)?"offline":"pending",clErr(e))}))
 }
@@ -2127,7 +2141,7 @@ function clSync(){if(CL.transferBlocked)return Promise.resolve();if(CL.holdGhost
   clearTimeout(CL.timer);CL.timer=0;if(!CL.user||CL.busy||CL.applying||CL.signingOut||tabIdle||CL.st==="conflict"||CL.st==="connecting")return Promise.resolve();
   // If the new account could not be read, retry the comparison before writing another player's local progress.
   if(CL.other||CL.mustRead||CL.observed===undefined||'char2' in save){clSet("connecting");return clReadAccount().catch(clAccountError)}
-  const full=clHash(clCanon(clPayload(save)));if(full===CL.meta.full&&CL.st==="synced")return Promise.resolve();
+  const full=clHash(clCanon(clPayload(save,true)));if(full===CL.meta.full&&CL.st==="synced")return Promise.resolve();
   return clUpload(CL.meta.rev)}
 // If the service isn't loaded yet (loading it failed when the panel opened), the tap only loads it and the button
 // comes back for a fresh tap: phones block a window opened after a wait, so it never opens one late
@@ -2294,7 +2308,7 @@ function clLine(){const m=CL.meta;
 // NOT SAVED (js/core.js persist) shows on the drive HUD and in the garage until a save goes in. Signed in, with the
 // account holding all of the progress so far, it says IN YOUR ACCOUNT ONLY: the next start brings it back from there
 function saveMark(){
-  const acct=!SAVE.ok&&!!CL&&!CL.transferBlocked&&!!CL.user&&!!CL.meta.full&&clHash(clCanon(clPayload(save)))===CL.meta.full;
+  const acct=!SAVE.ok&&!!CL&&!CL.transferBlocked&&!!CL.user&&!!CL.meta.full&&clHash(clCanon(clPayload(save,true)))===CL.meta.full;
   for(const id of ["saveHud","gSave"]){const b=$(id);if(!b)continue;
     b.textContent=acct?"IN YOUR ACCOUNT ONLY":"NOT SAVED";b.classList.toggle("acct",acct);show(id,!SAVE.ok)}}
 // A parse failure is distinct from an unsupported extension or an interrupted transfer.

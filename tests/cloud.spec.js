@@ -465,6 +465,51 @@ test.describe("cloud save", () => {
     expect(await game.eval(() => __T.CL.ad.opened)).toBe(1);
   });
 
+  test("Auto time alone cannot keep scheduling backups after an acknowledged write", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open({ save: { v: 3, todMode: 1, tod: 8.5 } });
+    await signIn(page, game);
+    await expect.poll(() => status(game).then(s => s.st)).toBe("synced");
+    const result = await game.eval(async () => {
+      // Run an hour of the real backup scheduler without waiting an hour. Only the
+      // clock advances during each commit. The server returns a revision without a doc.
+      const T = __T, c = T.CL, now = Date.now, schedule = window.setTimeout, put = c.ad.put;
+      const start = c.lastPut, gap = window.__cloudGap;
+      let time = start, due = 0, writes = 0;
+      try {
+        delete window.__cloudGap;
+        Date.now = () => time;
+        window.setTimeout = (fn, delay, ...args) => {
+          const id = schedule(fn, delay, ...args);
+          if (c.timer === 0 && delay === 30000) due = time + delay;
+          return id;
+        };
+        c.ad.put = async (...args) => {
+          const r = await put(...args);
+          writes++;
+          T.save.tod = (T.save.tod + 0.01) % 24;
+          return { ok: r.ok, rev: r.rev };
+        };
+        T.save.todMode = 0;
+        T.persist();
+        while (c.timer && time < start + 3600000) {
+          if (due <= time) throw Error("Expected the next scheduled backup");
+          time = due;
+          T.save.tod = (T.save.tod + 1) % 24;
+          await T.clSync();
+        }
+        const sent = JSON.parse(JSON.parse(localStorage.__fakeCloud).docs.u1.save);
+        return { writes, state: c.st, mode: sent.todMode, tod: sent.tod, queued: !!c.timer };
+      } finally {
+        Date.now = now;
+        window.setTimeout = schedule;
+        window.__cloudGap = gap;
+        c.ad.put = put;
+      }
+    });
+    expect(result).toEqual({ writes: 1, state: "synced", mode: 0, tod: 9.5, queued: false });
+  });
+
   test("progress made while a backup is on its way is backed up next", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await game.open();
