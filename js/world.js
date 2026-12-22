@@ -881,7 +881,7 @@ function quayPaving(slabs){
   const g=merge(slabs),{position,uv}=g.attributes;
   for(let i=0;i<position.count;i++)uv.setXY(i,(position.getX(i)-656)/8,(position.getZ(i)-136)/8);
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:tex}));
-  m.receiveShadow=true;scene.add(m);
+  m.name="HarbourSquarePaving";m.receiveShadow=true;scene.add(m);
 }
 
 // Only Enhanced World has a separate classic batch to swap out. Never change
@@ -1487,9 +1487,9 @@ function parkBuilder(gy){
     for(let i=0;i<p.count;i++){
       v.fromBufferAttribute(p,i);q.copy(v).multiply(s);v.applyMatrix4(m);n.fromBufferAttribute(no,i);
       let u,w;
-      if(kind==="wood"){const big=s.x>=s.y&&s.x>=s.z?0:s.y>=s.z?1:2;w=(big===0?q.x:big===1?q.y:q.z)*.7+o*.13;u=(big===0?q.y+q.z:big===1?q.x+q.z:q.x+q.y)*1.9+o*.37}
+      if(kind==="wood"){const big=s.x>=s.y&&s.x>=s.z?0:s.y>=s.z?1:2;w=(big===0?q.x:big===1?q.y:q.z)*.7+o*.13%5;u=(big===0?q.y+q.z:big===1?q.x+q.z:q.x+q.y)*1.9+o*.37%7}
       else{const ax=Math.abs(n.x)*1,ay=Math.abs(n.y),az=Math.abs(n.z),f=kind==="rubble"?.56:.42;
-        if(ay>ax&&ay>az){u=v.x*f;w=v.z*f}else{const along=ax>az?q.z:q.x;u=(along+t.x+t.z)*f;w=-v.y*f}}
+        if(ay>ax&&ay>az){u=(v.x-850)*f;w=(v.z-76)*f}else{const along=ax>az?q.z:q.x;u=(along+t.x+t.z-926)*f;w=-v.y*f}}   // from the park's middle: big coordinates go blocky on a phone
       n.applyMatrix3(nm).normalize();vert(v.x,v.y,v.z,n.x,n.y,n.z,u,w,kind,col);
     }
     if(g.index)for(const i of g.index.array)I.push(i+o);else for(let i=0;i<p.count;i++)I.push(i+o);
@@ -1714,18 +1714,19 @@ function buildIronGym(cx,cz,w,d,h,rh,y){
   const P=[],N=[],C=[],U=[],K=[],B=[],I=[],col=new THREE.Color(),v=new V3(),n=new V3(),nm=new THREE.Matrix3();
   const BRICK=0x4a2c22,TRIM=0x7f7768,STEEL=0x141a1b,CLAY=0x5a3426,OAK=0x4a3222;
   const vert=(x,py,z,nx,ny,nz,u,t,kind,part)=>{P.push(x,py,z);N.push(nx,ny,nz);C.push(col.r,col.g,col.b);U.push(u,t);const q=GYM_KIND[kind];K.push(q[0],q[1],q[2],q[3]);B.push(part);return P.length/3-1};
-  // any shape, its picture laid on flat from the side it faces. part: 0 plain, 1 carries the sign, 2 glass
+  // any shape, its picture laid on flat from the side it faces. part: 0 plain, 1 carries the sign, 2 glass. (Measured from
+  // the gym's own middle, and every offset kept small: big texture coordinates go blocky on a phone)
   const big=new V3(),turned=new THREE.Quaternion(),at=new V3();
   const add=(g,m,hex,kind,part=0,tint=1)=>{
     const p=g.attributes.position,no=g.attributes.normal,o=P.length/3,f=GYM_SIZE[kind];nm.getNormalMatrix(m);col.setHex(hex).multiplyScalar(tint);m.decompose(at,turned,big);
-    const axis=big.x>=big.y&&big.x>=big.z?0:big.y>=big.z?1:2,off=o*.137;
+    const axis=big.x>=big.y&&big.x>=big.z?0:big.y>=big.z?1:2,off=o*.137%5;
     for(let i=0;i<p.count;i++){
       v.fromBufferAttribute(p,i);let wu=0,wt=0;
       if(part===5){const q=[v.x*big.x,v.y*big.y,v.z*big.z];wt=q[axis]+off;wu=q[(axis+1)%3]+q[(axis+2)%3]+off}
       v.applyMatrix4(m);n.fromBufferAttribute(no,i).applyMatrix3(nm).normalize();
       const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z);
       if(part===5)vert(v.x,v.y,v.z,n.x,n.y,n.z,wu,wt,kind,part);
-      else vert(v.x,v.y,v.z,n.x,n.y,n.z,(ax>ay&&ax>=az?v.z:v.x)*f,(ay>ax&&ay>az?v.z:-(v.y-y))*f,kind,part);
+      else vert(v.x,v.y,v.z,n.x,n.y,n.z,(ax>ay&&ax>=az?v.z-cz:v.x-cx)*f,(ay>ax&&ay>az?v.z-cz:-(v.y-y))*f,kind,part);
     }
     if(g.index)for(const i of g.index.array)I.push(i+o);else for(let i=0;i<p.count;i++)I.push(i+o);
   };
@@ -1750,7 +1751,7 @@ function buildIronGym(cx,cz,w,d,h,rh,y){
     };
     // glass filling an opening, in panes of about pw by ph
     const glass=(s,a,y0,top,pw,ph,o=-.33,inner=false)=>{
-      const nx=Math.max(1,Math.round(a*2/pw)),ny=Math.max(1,Math.round((top-y0)/ph)),p=(q,py)=>{e.set(q,py,o).applyMatrix4(F);return[e.x,e.y,e.z]},k=salt++*7;
+      const nx=Math.max(1,Math.round(a*2/pw)),ny=Math.max(1,Math.round((top-y0)/ph)),p=(q,py)=>{e.set(q,py,o).applyMatrix4(F);return[e.x,e.y,e.z]},k=salt++*7%9;
       n.set(0,0,1).transformDirection(F);quad([p(s-a,y0),p(s+a,y0),p(s+a,top),p(s-a,top)],n.x,n.y,n.z,[[k,0],[k+nx,0],[k+nx,ny],[k,ny]],0xffffff,"worn",2);
       if(inner)quad([p(s+a,y0),p(s-a,y0),p(s-a,top),p(s+a,top)],-n.x,-n.y,-n.z,[[k,0],[k+nx,0],[k+nx,ny],[k,ny]],0xffffff,"worn",4);
     };
@@ -1818,7 +1819,7 @@ function buildIronGym(cx,cz,w,d,h,rh,y){
   }
   // the roof: two slopes of clay tiles, a ridge, and the glazed lantern along it
   const x0=cx-w/2+.4,x1=cx+w/2-.4,ry0=h+.2,ridge=ry0+rh,E=d/2+.42,f=GYM_SIZE.tile;
-  const pitch=(xa,xb,yr,half,drop,k,hex)=>{const l=Math.hypot(half,drop),a=[xa,y+yr-drop,cz+k*half],b=[xb,y+yr-drop,cz+k*half],c=[xb,y+yr,cz],q=[xa,y+yr,cz],nz=k*drop/l,ny=half/l,uv=[[xa*f,l*f],[xb*f,l*f],[xb*f,0],[xa*f,0]];
+  const pitch=(xa,xb,yr,half,drop,k,hex)=>{const l=Math.hypot(half,drop),a=[xa,y+yr-drop,cz+k*half],b=[xb,y+yr-drop,cz+k*half],c=[xb,y+yr,cz],q=[xa,y+yr,cz],nz=k*drop/l,ny=half/l,uv=[[(xa-cx)*f,l*f],[(xb-cx)*f,l*f],[(xb-cx)*f,0],[(xa-cx)*f,0]];
     k>0?quad([a,b,c,q],0,ny,nz,uv,hex,"tile"):quad([b,a,q,c],0,ny,nz,[uv[1],uv[0],uv[3],uv[2]],hex,"tile")};
   for(const k of[-1,1])pitch(x0,x1,ridge,E,E*slope,k,CLAY);
   const lx=14,lz=1.75,ly=ridge+.85;
