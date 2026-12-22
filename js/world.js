@@ -2091,7 +2091,7 @@ function buildOldQuay(){
     QUAY.floors.push({x,z,hx:w/2,hz:d/2,top:y+h/2});
   };
   // a second sequence for the string lights; and the street fronts, for the lights strung across to the front facing them
-  let sd2=9101;const RD2=k=>rnd(sd2++,k);const FRONTS=[],shopBoards=[];
+  let sd2=9138;const RD2=k=>rnd(sd2++,k);const FRONTS=[],shopBoards=[];
   const FN={n:[0,-1],s:[0,1],w:[-1,0],e:[1,0]};
   const IRON=0x33383c;
   // a house (js/quay.js): its look, and the street fronts it gives the string lights. roof 0 is a terrace behind a parapet;
@@ -2461,7 +2461,8 @@ function buildLampPools(){
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-40,visible:false});
   const N=6,tiles=new Map();
   // Decals only. The standards never enter the real-time lamp selection.
-  // QUAY.pools are kiosk/fountain-lantern only (town street lamps already push to LAMPS via lamp())
+  // QUAY.pools are the kiosk's, the fountain lanterns', the shops' and the warehouses' own (town street lamps already push
+  // to LAMPS via lamp())
   const pools=[...LAMPS,...QUAY.pools,{x:655,z:135,r:4.05,water:true}];
   for(const L of pools){
     const key=Math.floor(L.x/640)+","+Math.floor(L.z/640);let b=tiles.get(key);if(!b){b={P:[],U:[],I:[]};tiles.set(key,b)}
