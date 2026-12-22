@@ -887,6 +887,9 @@ const footTouchAllowed=()=>isTouch&&state==="DRIVE"&&FOOT.on&&!locked&&!TALK.p&&
 const footViewYaw=()=>Math.atan2(FOOT.cl.x-FOOT.cp.x,FOOT.cl.z-FOOT.cp.z);
 function footStickEnd(){
   const id=FOOT_TOUCH.stick?.id;FOOT_TOUCH.stick=null;
+  // A new press can arrive before footUpdate sees a neutral frame.
+  FOOT_TOUCH.latch=null;FOOT_TOUCH.holdTime=0;
+  if(FOOT_TOUCH.yaw===null)FOOT_TOUCH.walkTime=0;
   if(id!==undefined&&footStick.hasPointerCapture(id))footStick.releasePointerCapture(id);
   footStick.classList.remove("on");footStickThumb.style.transform="";
 }
@@ -908,12 +911,21 @@ function footStickMove(e){
   stick.angle=Math.atan2(x,-y);stick.x=x/Math.max(1,distance);stick.y=-y/Math.max(1,distance);
   stick.amount=Math.min(1,distance);
 }
-footStick.addEventListener("pointerdown",e=>{
+function footStickStart(e){
   if(e.pointerType!=="touch"||FOOT_TOUCH.stick||!footTouchAllowed())return;
+  if(e.currentTarget===footLookSurface){
+    // Touch hit testing can round the last half pixel of the ring onto
+    // the canvas. Only reclaim presses inside the visible stick.
+    if(e.clientX>=innerWidth/2)return;
+    const r=footStick.getBoundingClientRect();
+    if(!r.width||Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)>r.width/2)return;
+  }
   e.preventDefault();try{footStick.setPointerCapture(e.pointerId)}catch(_){}
   FOOT_TOUCH.stick={id:e.pointerId,angle:0,amount:0,x:0,y:0};
   footStick.classList.add("on");footStickMove(e);
-});
+}
+footStick.addEventListener("pointerdown",footStickStart);
+footLookSurface.addEventListener("pointerdown",footStickStart);
 footStick.addEventListener("pointermove",footStickMove);
 footStick.addEventListener("contextmenu",e=>e.preventDefault());
 footLookSurface.addEventListener("pointerdown",e=>{

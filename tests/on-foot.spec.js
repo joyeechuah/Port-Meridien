@@ -493,6 +493,53 @@ for (const [orientation, viewport] of Object.entries({
 test.describe("on-foot camera touch gestures", () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
+  test("a touch just inside the bottom rim starts the stick even when hit testing rounds down the screen", async ({ game, page }) => {
+    await parked(game);
+    await page.locator("#chFoot").tap();
+    const cdp = await page.context().newCDPSession(page);
+    const b = await page.locator("#footStick").boundingBox();
+    const p = { id: 1, x: b.x + b.width / 2, y: b.y + b.height - 0.4 };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [p] });
+    const amount = await page.evaluate(() => FOOT_TOUCH.stick?.amount ?? 0);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    expect(amount).toBeGreaterThan(0.95);
+    expect(await page.evaluate(() => FOOT_TOUCH.stick)).toBeNull();
+  });
+
+  test("a new stick press before the next frame uses the new screen heading", async ({ game, page }) => {
+    await parked(game);
+    await page.locator("#chFoot").tap();
+    // Model two pointer events between simulation frames on a slow phone.
+    await page.evaluate(() => new Promise(resolve => {
+      requestAnimationFrame(resolve);
+      window.requestAnimationFrame = () => 0;
+    }));
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints = []) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const b = await page.locator("#footStick").boundingBox();
+    const press = { id: 1, x: b.x + b.width * 0.85, y: b.y + b.height / 2 };
+    await page.evaluate(() => {
+      FOOT.x = HOUSE.x - 22; FOOT.z = HOUSE.z; FOOT.y = footGround(FOOT.x, FOOT.z);
+      FOOT.h = FOOT.cy = 0; FOOT.v = 0; footCam(0, true);
+    });
+    await touch("touchStart", [press]);
+    const turn = await page.evaluate(() => {
+      const start = footViewYaw();
+      for (let i = 0; i < 45; i++) footUpdate(1 / 30);
+      return Math.abs(wrapA(footViewYaw() - start));
+    });
+    expect(turn).toBeGreaterThan(0.8);
+    await touch("touchEnd");
+    await touch("touchStart", [{ ...press, id: 2, x: b.x + b.width / 2, y: b.y + b.height * 0.15 }]);
+    const headingError = await page.evaluate(() => {
+      const { x, z } = FOOT, yaw = footViewYaw();
+      footUpdate(1 / 30);
+      return Math.abs(wrapA(Math.atan2(FOOT.x - x, FOOT.z - z) - yaw));
+    });
+    await touch("touchEnd");
+    expect(headingError).toBeLessThan(0.04);
+  });
+
   test("holding the stick swings the camera behind the walk after half a second, and the walk stays straight", async ({ game, page }) => {
     await parked(game);
     await page.locator("#chFoot").tap();
