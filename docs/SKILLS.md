@@ -6,7 +6,7 @@ Open SKILLS from Pause. Each bar shows progress to the next level. Level L needs
 | Driving | 30 per completed race and 1 per 250 clean road metres | +2% to the race prize | +20% |
 | Cooking | 25 per completed kitchen shift and 5 per successful home snack | +3% shift pay | +30% |
 | Charisma | First use of each line per conversation: hello or tip 2, chat or compliment 4, joke 5, rude 1 | +4% to positive conversation friendship gains | +40% |
-| Fitness | 1 per 50 m walked; accepted forward running distance counts twice | 3% slower energy loss on foot | 30% slower |
+| Fitness | 1 per 50 m walked; accepted forward running distance counts twice. A workout at home, once a minute: yoga mat 5, dumbbells 8, bike 9, treadmill 10, weights 12 (Life 2 step 2, switched off) | 3% slower energy loss on foot | 30% slower |
 | Photography | 10 per completed capture, first five per UTC day | +2% first-discovery landmark credits | +20% |
 | Handiness | 15 per confirmed roadside repair or return-home repair of actual damage | 3% off a roadside repair | 30% off |
 

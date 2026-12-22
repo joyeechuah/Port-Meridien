@@ -185,8 +185,9 @@ body.touch #howto dl div.tc{display:grid}
 /* on a phone BUY has a row of its own above TURN, SELL and DONE (four in a row ran off the screen) */
 @media(max-width:640px){.hda{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#hdBuy{grid-column:1/-1}.hda .btn{min-width:0}}
 #hdDone{background:var(--acc);color:#171108}
-#gSnack,#gPlay{pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
-#gSnack:hover:not(:disabled),#gPlay:hover:not(:disabled){border-color:#fff}#gSnack:disabled,#gPlay:disabled{opacity:.55;cursor:default}
+#gBodyActions{display:flex;align-items:center;gap:6px}#gBodyActions:not(:has(.pill:not(.hide))){display:none}
+#gSnack,#gPlay,#gWash,#gWorkout{pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink)}
+#gSnack:hover:not(:disabled),#gPlay:hover:not(:disabled),#gWash:hover:not(:disabled),#gWorkout:hover:not(:disabled){border-color:#fff}#gSnack:disabled,#gPlay:disabled,#gWash:disabled,#gWorkout:disabled{opacity:.55;cursor:default}
 #gGuest,#gParty{pointer-events:auto;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.16em;border-color:var(--acc);color:var(--acc)}
 #gParty:disabled{opacity:.55;cursor:default;border-color:var(--line);color:var(--ink)}
 #sleepNotice{position:fixed;z-index:95;top:50%;left:50%;transform:translate(-50%,-50%);max-width:85vw;width:max-content;padding:10px 16px;background:var(--panel);color:var(--ink);border-radius:8px;pointer-events:none;text-align:center}
@@ -985,6 +986,10 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     </div>
     <button id="gSnack" class="pill hide">SNACK</button>
     <button id="gPlay" class="pill hide">PLAY</button>
+    <div id="gBodyActions">
+      <button id="gWash" class="pill hide">WASH</button>
+      <button id="gWorkout" class="pill hide">WORK OUT</button>
+    </div>
     <button id="gGuest" class="pill hide">HANG OUT</button>
     <button id="gParty" class="pill hide">THROW A PARTY</button>
   </div>

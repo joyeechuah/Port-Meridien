@@ -31,7 +31,7 @@ Ordered so each step is playable on its own. Step 0 (save preservation, above) c
 | --- | --- | --- | --- |
 | 0 | **Save preservation** | Codex | Carry existing extensions through local and cloud saves. Require the independent cloud writer guard before enabling any Life 2 writer. |
 | 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80 |
-| 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook |
+| 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook. **Built, switched off:** see "Step 2 as built" |
 | 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone |
 | 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). `QUAY.gym` holds the room, the door and a standing spot at each machine for the actions, which are still to come: the day pass, workouts, costs and the mood |
 | 5 | **Olive Terrace Park** | Antigravity, Claude Code | A jogging loop, benches, picnics, residents passing through. It must not overlap #243's villas and gardens or the country walkers' verges; the clearance test in `tests/old-quay-look.spec.js` covers it. **The place is built** (look and layout, `buildOliveTerracePark`, `js/world.js`; pictures in `docs/images/olive-terrace-park/`): `QUAY.park` holds the loop, benches and picnic tables for the actions, which are still to come |
@@ -78,3 +78,23 @@ Codex reviewed these on #248 ([comment](https://github.com/joyeechuah/Port-Merid
 ## Tests
 
 Each step adds tests that fail before it: needs pacing over a simulated day; wall placement on touch at 390 × 844; save round trips with and without the new fields; shift windows and promotions; clearance and draw calls for new places.
+
+## Step 2 as built
+
+Behind `LIFE2_PIECES` (`window.__life2Pieces`, `js/life.js`), off in every shipped build. The five bathroom pieces need `LIFE2_HYGIENE` as well, since Hygiene is what they're for.
+
+| Piece (saved ID) | Price | What it does |
+|---|---|---|
+| Walk-in shower (`shower`) | 1,800 | Hygiene to 100 |
+| Soaking tub (`tub`) | 2,600 | Hygiene to 100; the most comfort of the ten |
+| Washbasin and mirror (`washbasin`) | 900 | Hygiene to 75 at most |
+| Toilet (`toilet`), towel ladder (`towels`) | 480, 240 | Comfort only |
+| Treadmill (`treadmill`) | 2,200 | Fitness +10 for 15 energy |
+| Exercise bike (`bike`) | 1,500 | Fitness +9 for 13 energy |
+| Weight bench (`weights`) | 1,800 | Fitness +12 for 18 energy |
+| Dumbbell rack (`dumbbells`) | 720 | Fitness +8 for 12 energy |
+| Yoga mat (`yoga-mat`) | 200 | Fitness +5 and fun +5 for 6 energy |
+
+- A workout also costs 6 hunger and, with Hygiene on, 12 hygiene. There's a minute between workouts, kept for the visit and not saved.
+- With both switches on, a rest at home washes you to 50 rather than 100, so a shower is worth buying.
+- **Saves:** the format doesn't change. The ten IDs are always in the catalogue, because `homeClean` drops a piece it doesn't know. A build from before step 2 would still drop them, so this should be live for a while before the switch goes on.

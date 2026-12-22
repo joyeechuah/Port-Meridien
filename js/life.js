@@ -412,6 +412,18 @@ function lifeUpdate(dt){
 // the scripts load. Off, it doesn't show, tick or reach the save. It drops 3 an hour: from a wash (100) to Low (25)
 // in 25 hours, about one wash a 12-minute day
 const LIFE2_HYGIENE=window.__life2Hygiene===true,HYGIENE_START=80;
+// Life 2 step 2, off until it's released: the bathroom and fitness pieces are sold and used (js/home.js homeSold)
+const LIFE2_PIECES=window.__life2Pieces===true;
+// what each piece does for you. wash: Hygiene comes up to that much, never past it, so a basin is a stopgap for a
+// shower. xp: Fitness, for its cost in energy (Hunger and Hygiene fall too: WORKOUT)
+const HOME_BODY={
+  shower:{wash:100,verb:"Shower"},tub:{wash:100,verb:"Take a bath"},washbasin:{wash:75,verb:"Freshen up"},
+  treadmill:{xp:10,energy:15,verb:"Run"},bike:{xp:9,energy:13,verb:"Ride"},weights:{xp:12,energy:18,verb:"Lift weights"},
+  dumbbells:{xp:8,energy:12,verb:"Lift dumbbells"},"yoga-mat":{xp:5,energy:6,fun:5,verb:"Stretch"},
+};
+const WORKOUT={hunger:6,hygiene:12,wait:60};
+// a rest at home washes you too: all the way while there's no bathroom to buy, a quick wash at most once there is
+const REST_WASH=LIFE2_PIECES?50:100;
 const NEED_LOSS={energy:3,hunger:2,fun:3,social:2,hygiene:3},NEED_HOUR=30,NEED_BASE=["energy","hunger","fun","social"],
   NEED_ORDER=LIFE2_HYGIENE?[...NEED_BASE,"hygiene"]:NEED_BASE;
 const NEED_LABEL={energy:"Energy",hunger:"Hunger",fun:"Fun",social:"Social",hygiene:"Hygiene"},
@@ -573,9 +585,8 @@ const homeOnFoot=()=>typeof FOOT!=="undefined"&&FOOT.on&&!BOAT.on&&state==="DRIV
 // Rest at home: the garage's REST, +40 energy, then not again for 30 s of play. Going home because you were knocked
 // out or chose GO HOME is no rest in itself
 function needsRest(){
-  if(!(homeEditable()||typeof homeOnFoot==="function"&&homeOnFoot())||document.hidden||WANTED.lvl||NS.t<NS.restAt||needOf("energy")>=100&&!(LIFE2_HYGIENE&&needOf("hygiene")<100))return false;
-  // (with Hygiene on, a rest at home is also a wash, until step 2's bathroom pieces bring a shower)
-  needsAdd("energy",homeGain("rest"));if(LIFE2_HYGIENE)NEEDS.hygiene=100;if(homeHas(save.home,"rest")&&typeof feel==="function")feel("energised","A rest in your own bed");
+  if(!(homeEditable()||typeof homeOnFoot==="function"&&homeOnFoot())||document.hidden||WANTED.lvl||NS.t<NS.restAt||needOf("energy")>=100&&!(LIFE2_HYGIENE&&needOf("hygiene")<REST_WASH))return false;
+  needsAdd("energy",homeGain("rest"));if(LIFE2_HYGIENE)NEEDS.hygiene=Math.max(NEEDS.hygiene,REST_WASH);if(homeHas(save.home,"rest")&&typeof feel==="function")feel("energised","A rest in your own bed");
   NS.restAt=NS.t+30;persist();restSync();return true;
 }
 // Sleep advances the local island clock only. Active-play timers keep their remaining waits.
@@ -622,14 +633,59 @@ function homeUse(action){
   if(!(homeEditable()||typeof homeOnFoot==="function"&&homeOnFoot())||document.hidden||WANTED.lvl||!homeHas(save.home,action)||NS.t<homeUntil[action]||needOf(need)>=100)return false;
   needsAdd(need,homeGain(action));homeUntil[action]=NS.t+180;wantEvent("home");persist();restSync();return true;
 }
+// The bathroom and fitness pieces. Washing needs no wait: once you're clean there's nothing more to gain. A workout has a
+// minute between sessions, kept for this visit only, and always costs energy
+let workoutAt=0;
+const homeBodyOn=body=>!!body&&LIFE2_PIECES&&(!body.wash||LIFE2_HYGIENE);
+function homeBodyText(id){
+  const body=HOME_BODY[id];
+  return !homeBodyOn(body)?"":body.wash?(body.wash<100?"FRESHEN UP to "+body.wash:"WASH at home"):"WORK OUT · Fitness +"+body.xp;
+}
+// the best placed piece for the garage's button: the one that washes you cleanest, or trains you most for the energy left
+function homeBodyBest(key){
+  let best=null;
+  for(const p of save.home.items){const body=HOME_BODY[p.id];
+    if(!homeBodyOn(body)||!body[key])continue;
+    const fits=q=>key==="wash"||needOf("energy")>=HOME_BODY[q].energy;
+    if(!best||(fits(p.id)===fits(best)?body[key]>HOME_BODY[best][key]:fits(p.id)))best=p.id;
+  }
+  return best;
+}
+// why a piece can't be used now ("" when it can), short enough for its button
+function homeBodyWhy(id){
+  const body=HOME_BODY[id];
+  if(WANTED.lvl)return"Lose the police first";
+  if(body.wash)return needOf("hygiene")>=body.wash?(body.wash<100&&needOf("hygiene")<100?"A shower would do more":"Already clean"):"";
+  return skillLevel("fitness")>=10?"Fitness is at its best":needOf("energy")<body.energy?"Too tired to work out":NS.t<workoutAt?"Catch your breath first":"";
+}
+function homeBodyUse(id){
+  const body=HOME_BODY[id];
+  if(!homeBodyOn(body)||!(homeEditable()||typeof homeOnFoot==="function"&&homeOnFoot())||document.hidden||WANTED.lvl||
+    !save.home.items.some(p=>p.id===id)||homeBodyWhy(id))return false;
+  if(body.wash)NEEDS.hygiene=Math.max(NEEDS.hygiene,body.wash);
+  else{
+    skillAward("fitness",body.xp);needsAdd("energy",-body.energy);needsAdd("hunger",-WORKOUT.hunger);
+    if(LIFE2_HYGIENE)needsAdd("hygiene",-WORKOUT.hygiene);if(body.fun)needsAdd("fun",body.fun);
+    workoutAt=NS.t+WORKOUT.wait;
+  }
+  persist();restSync();return true;
+}
+function homeBodySync(){
+  for(const [id,key] of [["gWash","wash"],["gWorkout","xp"]]){
+    const best=homeBodyBest(key);show(id,!!best);if(!best)continue;
+    const button=$(id),why=homeBodyWhy(best);button.disabled=!!why;
+    button.textContent=(key==="wash"?"WASH · HYGIENE "+needOf("hygiene"):"WORK OUT · FITNESS "+skillLevel("fitness"));
+    button.setAttribute("aria-label",why||(key==="wash"?HOME_BODY[best].verb+". Hygiene "+needOf("hygiene")+" of 100":HOME_BODY[best].verb+". Costs "+HOME_BODY[best].energy+" energy. Fitness level "+skillLevel("fitness")));
+  }
+}
 function homeChanged(){persist();updateMoney();restSync()}
 function restSync(){
-  sleepSync();
+  sleepSync();homeBodySync();
   for(const [action,id,k] of [["snack","gSnack","hunger"],["play","gPlay","fun"]]){
     const button=$(id);show(id,homeHas(save.home,action));button.disabled=needOf(k)>=100||NS.t<homeUntil[action];
     button.textContent=action.toUpperCase()+" · "+k.toUpperCase()+" "+needOf(k);
   }
-  const b=$("gRest"),e=needOf("energy"),wait=NS.t<NS.restAt,full=e>=100&&!(LIFE2_HYGIENE&&needOf("hygiene")<100);
+  const b=$("gRest"),e=needOf("energy"),wait=NS.t<NS.restAt,full=e>=100&&!(LIFE2_HYGIENE&&needOf("hygiene")<REST_WASH);
   b.textContent=full?"ENERGY FULL":(wait?"RESTED":"REST")+" · ENERGY "+e;b.disabled=full||wait;
   b.setAttribute("aria-label",full?"Your energy is full":wait?"Rested. Energy "+e+" of 100. Go out for a while before resting again":"Rest: energy +"+Math.round(homeGain("rest"))+". Energy "+e+" of 100")}
 // The Market Kitchen (js/world.js): a free meal, +35 hunger, at any balance, even none; then not again for 30 s of play
@@ -714,7 +770,9 @@ function needsClose(){show("needs",false);$("pause").inert=false;try{$("pNeeds")
     r.innerHTML='<span class="ndl">'+NEED_LABEL[k]+'</span><div class="ndb" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="'+NEED_LABEL[k]+'"><i></i></div><b class="num"></b><em></em>';
     list.appendChild(r)}
   $("ndReroll").onclick=()=>{if(wantsReroll())needsRender()};
-  $("pNeeds").onclick=needsOpen;$("ndClose").onclick=needsClose;$("gSnack").onclick=()=>homeUse("snack");$("gPlay").onclick=()=>homeUse("play");$("gRest").onclick=()=>needsRest();$("gSleep").onclick=()=>needsSleep()}
+  $("pNeeds").onclick=needsOpen;$("ndClose").onclick=needsClose;$("gSnack").onclick=()=>homeUse("snack");$("gPlay").onclick=()=>homeUse("play");
+  for(const [id,key] of [["gWash","wash"],["gWorkout","xp"]])$(id).onclick=()=>{const best=homeBodyBest(key);if(best)homeBodyUse(best)};
+  $("gRest").onclick=()=>needsRest();$("gSleep").onclick=()=>needsSleep()}
 needsLoad(needsOfSave(save));
 
 /* ================================================================ RIDES: a friend comes along in your car */

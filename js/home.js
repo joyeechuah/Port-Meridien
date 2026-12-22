@@ -36,7 +36,19 @@ const HOME_ITEMS=[
   homeItem("lamp","Floor lamp","decor",200,1,1,1.6,3),
   homeItem("vase","Stoneware vase","decor",120,1,1,.6,2),
   homeItem("screen","Folding screen","decor",480,3,1,1.7,4),
-  homeItem("postcard-board","Postcard board","decor",440,2,1,1.45,3)
+  homeItem("postcard-board","Postcard board","decor",440,2,1,1.45,3),
+  // Life 2 step 2: bathroom and fitness. Always in the catalogue, whatever the switches say, because homeClean drops a
+  // piece it doesn't know: a build that didn't list them would lose what a save has placed. homeSold decides what's sold
+  homeItem("shower","Walk-in shower","bath",1800,2,2,2.1,4,"wash"),
+  homeItem("tub","Soaking tub","bath",2600,2,4,.65,10,"wash"),
+  homeItem("washbasin","Washbasin and mirror","bath",900,2,1,1.85,3,"wash"),
+  homeItem("toilet","Toilet","bath",480,1,2,.85,2),
+  homeItem("towels","Towel ladder","bath",240,1,1,1.6,3),
+  homeItem("treadmill","Treadmill","fitness",2200,2,4,1.35,0,"workout"),
+  homeItem("bike","Exercise bike","fitness",1500,1,3,1.2,0,"workout"),
+  homeItem("weights","Weight bench","fitness",1800,3,3,1.15,0,"workout"),
+  homeItem("dumbbells","Dumbbell rack","fitness",720,3,1,.9,1,"workout"),
+  homeItem("yoga-mat","Yoga mat","fitness",200,2,4,.3,2,"workout")
 ];
 const homeById=new Map(HOME_ITEMS.map(item=>[item.id,item]));
 function homeRect(id,x,z,r){
@@ -86,7 +98,13 @@ const homeRefund=lost=>lost.reduce((sum,id)=>sum+homeById.get(id).price,0);
 function homeHas(plan,effect){return plan.items.some(p=>homeById.get(p.id).effect===effect)}
 // Use the same validation and order as the album, even when cards were picked up out of order.
 function postcardBoardCards(){return typeof postcardsClean==="function"?postcardsClean(save.postcards):[]}
-function homeItemUnlocked(id){return id!=="postcard-board"||postcardBoardCards().length>0}
+// the bathroom is for Hygiene, so it needs that switch as well as its own. Off, a piece already placed stays, and can be
+// moved or sold, but does nothing (js/life.js)
+function homeSold(item){
+  if(item.group!=="bath"&&item.group!=="fitness")return true;
+  return typeof LIFE2_PIECES!=="undefined"&&LIFE2_PIECES&&(item.group==="fitness"||LIFE2_HYGIENE);
+}
+function homeItemUnlocked(id){const it=homeById.get(id);return !!it&&homeSold(it)&&(id!=="postcard-board"||postcardBoardCards().length>0)}
 function homeComfort(plan){
   let total=0,boards=0;
   for(const p of plan.items){
