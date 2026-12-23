@@ -315,6 +315,13 @@ const CASES = (home, lamp, sofa, wall, door) => [
   ["other walls and more in storage", home({ walls: [wall], stored: [] }), home({ walls: [wall, door], stored: [{ id: "sofa" }] }), []],
   ["walls, where this device knows of none", home({}), home({ walls: [wall] }), ["home.walls"]],
   ["furniture with a detail this build doesn't know", home({ items: [lamp] }), home({ items: [{ ...lamp, tint: "red" }] }), ["home.items[].tint"]],
+  // each of theirs needs one here with its details, whichever way round the two lists are
+  ["two lamps in storage, the one with more details last", home({ stored: [{ id: "lamp", tint: 1, glow: 1 }, { id: "lamp", tint: 2 }] }),
+    home({ stored: [{ id: "lamp", tint: 3 }, { id: "lamp", tint: 4, glow: 4 }] }), []],
+  ["three lamps whose details overlap", home({ stored: [{ id: "lamp", tint: 1, glow: 1 }, { id: "lamp", tint: 2 }, { id: "lamp", glow: 3 }] }),
+    home({ stored: [{ id: "lamp", tint: 4 }, { id: "lamp", glow: 5 }, { id: "lamp", tint: 6, glow: 6 }] }), []],
+  ["two lamps in storage, neither here with both details", home({ stored: [{ id: "lamp", tint: 1 }, { id: "lamp", glow: 2 }] }),
+    home({ stored: [{ id: "lamp", tint: 3 }, { id: "lamp", tint: 4, glow: 4 }] }), ["home.stored[].tint", "home.stored[].glow"]],
   // an entry here stands for one entry there, so equal ones are counted
   ["an entry twice in an unknown list, once here", { future: [{ k: 1 }] }, { future: [{ k: 1 }, { k: 1 }] }, ['future[]={"k":1}']],
   ["an entry twice in both", { future: [{ k: 1 }, { k: 1 }] }, { future: [{ k: 1 }, { k: 1 }] }, []],

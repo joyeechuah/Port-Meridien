@@ -2068,13 +2068,20 @@ function clLifeLost(theirs,mine,at=""){
   const more=x=>Object.fromEntries(Object.entries(x).filter(([k])=>!known.includes(k))),same=(a,b)=>known.every(k=>a[k]===b[k]);
   // equal entries pair off first, so that one with fewer details can't take the entry another needs
   const have=left.map(m=>clCanon(m)),rest=theirs.filter(e=>{const i=have.indexOf(clCanon(e));if(i<0)return true;have.splice(i,1);left.splice(i,1);return false});
-  for(const e of rest){
-    const own=more(e);if(!Object.keys(own).length)continue;
-    // its own entry here; or, if that isn't here, one of its kind that they don't have: the same one, moved
-    const there=left.filter(m=>same(m,e)),like=there.length?there:left.filter(m=>m[known[0]]===e[known[0]]&&!theirs.some(t=>same(t,m)));
-    const keeps=like.find(m=>!clLifeLost(own,more(m),at+"[]").length);
-    if(keeps)left.splice(left.indexOf(keeps),1);else lost.push(...clLifeLost(own,{},at+"[]"));
+  // each one left with details needs one here that has them too: its own entry; or, if that isn't here, one of its kind
+  // that they don't have (the same one, moved)
+  const fits=new Map();
+  for(const e of rest)if(Object.keys(more(e)).length){
+    const there=left.filter(m=>same(m,e)),moved=there.length<rest.filter(t=>same(t,e)).length?left.filter(m=>m[known[0]]===e[known[0]]&&!theirs.some(t=>same(t,m))):[];
+    fits.set(e,[...there,...moved].filter(m=>!clLifeLost(more(e),more(m),at+"[]").length));
   }
+  // one here stands for one of theirs. If another already has it, that one tries for a different one: taken in order, a
+  // lamp with few details could leave none for the lamp with more (Codex's recheck)
+  const taken=new Map(),place=(e,asked)=>fits.get(e).some(m=>{
+    if(asked.has(m))return false;asked.add(m);
+    if(taken.has(m)&&!place(taken.get(m),asked))return false;
+    taken.set(m,e);return true});
+  for(const e of fits.keys())if(!place(e,new Set()))lost.push(...clLifeLost(more(e),{},at+"[]"));
   return lost;
 }
 // The Life 2 data an account's save holds and this device's doesn't. An upload would wipe it
