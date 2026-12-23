@@ -6,7 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { ROOT, TAG, stampOf, scriptFiles } = require("./support/source");
-const { SITE, WARDROBE_RUNTIME, stageSite } = require("./support/stage-site");
+const { SITE, SOCIAL_PREVIEW, WARDROBE_RUNTIME, stageSite } = require("./support/stage-site");
 
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), "pm-" + name + "-"));
 const stamped = (dir) => [...fs.readFileSync(path.join(dir, "index.html"), "utf8").matchAll(TAG)].map((m) => ({ rel: m[1], v: m[2] }));
@@ -15,13 +15,15 @@ const foundations = ["masc", "fem"].map(body => `assets/models/characters/body-$
 const fixture = () => {
   const src = tmp("src");
   for (const f of [...SITE, ...WARDROBE_RUNTIME]) fs.cpSync(path.join(ROOT, f), path.join(src, f), { recursive: true });
+  fs.mkdirSync(path.join(src, path.dirname(SOCIAL_PREVIEW)), { recursive: true });
+  fs.cpSync(path.join(ROOT, SOCIAL_PREVIEW), path.join(src, SOCIAL_PREVIEW));
   return src;
 };
 
 test("the published site includes only the game and its dependencies, with scripts stamped from their own bytes", () => {
   const out = tmp("site");
   const scripts = stageSite(ROOT, out);
-  expect(fs.readdirSync(out).sort()).toEqual([...SITE, "tools"].sort());
+  expect(fs.readdirSync(out).sort()).toEqual([...SITE, "docs", "tools"].sort());
   for (const file of WARDROBE_RUNTIME.filter(f => !f.endsWith("/appearance.js"))) expect(read(out, file)).toEqual(read(ROOT, file));
   expect(fs.readdirSync(path.join(out, "tools/character-preview")).sort()).toEqual(["appearance.js", "packs", "wardrobe.js"]);
   expect(scripts).toEqual(scriptFiles().map((f) => f.rel));
@@ -29,6 +31,25 @@ test("the published site includes only the game and its dependencies, with scrip
   // The other classic scripts are copied unchanged. The Wardrobe entry's stamp covers its rewritten import URLs.
   for (const f of scriptFiles().filter(f => f.rel !== "js/wardrobe.js"))
     expect(stamped(out).find((s) => s.rel === f.rel).v).toBe(stampOf(f.text));
+});
+
+test("the staged site publishes the social preview named in index.html, and nothing else from docs", () => {
+  const out = tmp("preview");
+  stageSite(ROOT, out);
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const image = /property="og:image" content="https:\/\/joyeechuah\.github\.io\/Port-Meridien\/([^"]+)"/.exec(html);
+  const twitter = /name="twitter:image" content="https:\/\/joyeechuah\.github\.io\/Port-Meridien\/([^"]+)"/.exec(html);
+  expect(image, "og:image").toBeTruthy();
+  expect(twitter, "twitter:image").toBeTruthy();
+  expect(twitter[1]).toBe(image[1]);
+  expect(image[1]).toBe(SOCIAL_PREVIEW);
+  expect(fs.existsSync(path.join(out, image[1])), image[1]).toBe(true);
+  expect(read(out, image[1])).toEqual(read(ROOT, image[1]));
+  expect(fs.readdirSync(path.join(out, "docs")).sort()).toEqual(["images"]);
+  expect(fs.readdirSync(path.join(out, "docs/images")).sort()).toEqual(["social-preview.jpg"]);
+  expect(html).toContain('property="og:image:width" content="1280"');
+  expect(html).toContain('property="og:image:height" content="640"');
+  expect(html).toMatch(/property="og:image:alt" content="[^"]+"/);
 });
 
 test("staging stamps the Wardrobe dependency graph from models through the index tag", () => {

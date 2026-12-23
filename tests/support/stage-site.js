@@ -1,7 +1,8 @@
 // `node tests/support/stage-site.js <dir>`: the files GitHub Pages publishes, copied into <dir> (default _site), with
 // each script tag in index.html stamped from the copied file's own bytes. The Pages workflow
 // (.github/workflows/pages.yml) runs it and publishes <dir>. The site is index.html, 404.html, js/, audio/, fonts/,
-// vendor/ (three.js and its GLTFLoader), assets/, and the shared Wardrobe modules and packs. The Studio page stays local.
+// vendor/ (three.js and its GLTFLoader), assets/, the shared Wardrobe modules and packs, and the social preview
+// picture. The rest of docs/ and the Studio page stay local.
 // Decided 24 Nov 2026 (docs/SCRIPT_RELEASES.md, option A): the stamps are
 // written here, on the published copy, so feature branches stop conflicting over them.
 const fs = require("fs");
@@ -9,12 +10,13 @@ const path = require("path");
 const { ROOT, TAG, stampOf } = require("./source");
 
 const SITE = ["index.html", "404.html", "js", "audio", "fonts", "vendor", "assets"];
+const SOCIAL_PREVIEW = "docs/images/social-preview.jpg";
 const WARDROBE_DIR = "tools/character-preview";
 const WARDROBE_PACKS = { masc: "packs/wardrobe-masc-1.glb", fem: "packs/wardrobe-fem-1.glb" };
 const WARDROBE_BODIES = ["masc", "fem"].map(body => `assets/models/characters/body-${body}-1.glb`);
 const WARDROBE_RUNTIME = ["appearance.js", "wardrobe.js", ...Object.values(WARDROBE_PACKS)]
   .map(file => WARDROBE_DIR + "/" + file);
-const PUBLISHED = [...SITE, ...WARDROBE_RUNTIME];
+const PUBLISHED = [...SITE, ...WARDROBE_RUNTIME, SOCIAL_PREVIEW];
 
 // copies src's site into out and stamps it; returns the scripts in load order, or throws on anything wrong
 // It builds in a sibling directory and only then replaces out, so a run that fails (a missing file, a bad tag) leaves
@@ -41,7 +43,11 @@ function stageSite(src = ROOT, out = path.resolve("_site")) {
   }
 }
 function stageInto(src, out) {
-  for (const f of PUBLISHED) fs.cpSync(path.join(src, f), path.join(out, f), { recursive: true });
+  for (const f of PUBLISHED) {
+    const dest = path.join(out, f);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.cpSync(path.join(src, f), dest, { recursive: true });
+  }
   stampWardrobe(out);
   const page = path.join(out, "index.html"),
     scripts = [];
@@ -100,7 +106,7 @@ function rewriteWardrobeReferences(out, relative, replacements) {
   fs.writeFileSync(file, text);
 }
 
-module.exports = { SITE, WARDROBE_BODIES, WARDROBE_RUNTIME, stageSite };
+module.exports = { SITE, SOCIAL_PREVIEW, WARDROBE_BODIES, WARDROBE_RUNTIME, stageSite };
 
 if (require.main === module) {
   const out = path.resolve(process.argv[2] || "_site");
