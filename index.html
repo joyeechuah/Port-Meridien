@@ -701,9 +701,10 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
    brought the name up under them, and kept above the name they reached HANG OUT; Codex's audits. --gpick-mid is set by
    js/screens.js gpickPlace) */
 @media (max-width:560px) and (min-height:521px){#gpick{top:var(--gpick-mid,max(45%,calc(356px + var(--st))))}}
-/* a low screen held sideways: the left arrow sat on the car's name, so the two go side by side at the right, level with
-   the colours. At the dealer's the price stays beside the name: under it, it pushed the name up into the list of cars */
-@media (max-height:372px) and (orientation:landscape){#gpick{top:auto;bottom:calc(64px + var(--sb));transform:none;justify-content:flex-end;gap:10px}}
+/* a low screen held sideways: the left arrow sat on the car's name, so it goes above the right one, in the strip at the
+   edge that the pills leave free (side by side, it ran into the lowest of them, HANG OUT). At the dealer's the price
+   stays beside the name: under it, it pushed the name up into the list of cars */
+@media (max-height:372px) and (orientation:landscape){#gpick{top:auto;bottom:calc(64px + var(--sb));transform:none;flex-direction:column;align-items:flex-end;gap:8px}}
 @media (max-height:520px) and (orientation:landscape){#dBar{flex-wrap:nowrap}#dBar>:last-child{flex:none;max-width:56%}}
 /* Short landscape screens put the equipment row above the car-selection arrows. */
 @media (min-width:561px) and (max-height:520px){

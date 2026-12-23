@@ -27,7 +27,7 @@ const tap = async (page, sel) => { const p = await middle(page, sel); await page
 
 // The bar with the car's name and colours lay over the arrows, its see-through top part included. Cars with an eleventh
 // colour have a second row of them, which makes the bar taller
-for (const [w, h] of [[750, 342], [800, 360], [740, 300], [568, 320]]) {
+for (const [w, h] of [[750, 342], [800, 360], [740, 300], [640, 360], [640, 280], [568, 320]]) {
   test.describe(`phone held sideways, ${w}x${h}`, () => {
     test.use(phone(w, h));
 
@@ -43,6 +43,23 @@ for (const [w, h] of [[750, 342], [800, 360], [740, 300], [568, 320]]) {
         await game.eval(() => $("gnext").click());
       }
       expect(dead).toEqual([]);
+      // nor do they lie over the pills, with all of those on that can be: HANG OUT, the lowest, is there with a friend
+      // over (as SEE THEM OFF with a party), and the rows above it with a fridge and a games console at home, and with the
+      // bathroom and fitness pieces of Life 2
+      for (const mode of ["friend", "party"]) {
+        await game.eval((mode) => {
+          const i = PEOPLE.reduce((a, q, k) => (q.name.length > PEOPLE[a].name.length ? k : a), 0);
+          for (const k of [0, 1, 2, i]) save.rel[k] = { f: 95, n: 3 };
+          GUEST.who = mode === "friend" ? PEOPLE[i] : null; GUEST.done = false;
+          PARTY.ids = mode === "party" ? [0, 1, 2] : []; PARTY.active = mode === "party";
+          guestSync("GARAGE");
+          for (const id of ["gSnack", "gPlay", "gCloud", "gWash", "gWorkout"]) $(id).classList.remove("hide");
+          $("gWash").textContent = "WASH · HYGIENE 100"; $("gWorkout").textContent = "WORK OUT · FITNESS 10";
+        }, mode);
+        await expect(page.locator(mode === "friend" ? "#gGuest" : "#gParty")).toBeVisible();
+        expect(await overlaps(game, "#gprev, #gnext", "#gui .pill"), mode).toEqual([]);
+        expect(await unreachable(game, ["gprev", "gnext"]), mode).toEqual([]);
+      }
       const first = await name();
       await tap(page, "#gnext");
       await expect.poll(name).not.toBe(first);
