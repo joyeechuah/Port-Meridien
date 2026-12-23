@@ -229,10 +229,16 @@ test("genuinely unknown data from the cloud is still protected, not merged away"
 });
 
 // Codex's second review of #264: this device has Life 2 data of its own, so its upload carried the guard's proof, and an
-// account field it had never seen was wiped. Only Hygiene may be filled in; anything else missing here stops the upload
+// account field it had never seen was wiped. Only Hygiene may be filled in; anything else missing here stops the upload.
+// Its review of #271: the same loss one level further down, inside a record both saves have
+const HOME = { v: 1, wall: "plaster", floor: "oak", items: [] };
 for (const [name, sw, local, edit, kept] of [
   ["a field this device has never seen", false, { needs: { hygiene: 65 } }, 'sv.needs.hygiene=42;sv.future="must survive"', true],
   ["the same, with Hygiene switched on", true, { needs: { hygiene: 65 } }, 'sv.needs.hygiene=42;sv.future="must survive"', true],
+  ["a detail this device has never seen, inside a need both have", false, { needs: { hygiene: 65, future: { shared: 1 } } },
+    'sv.needs.hygiene=42;sv.needs.future={shared:1,accountOnly:"must survive"}', true],
+  ["a detail this device has never seen, inside a home record both have", false, { needs: { hygiene: 65 }, home: { ...HOME, future: { shared: 1 } } },
+    `sv.needs.hygiene=42;sv.home=${JSON.stringify({ ...HOME, future: { shared: 1, accountOnly: "must survive" } })}`, true],
   ["only a Hygiene this device doesn't store, beside a field both have", true, { future: "both" }, 'sv.needs.hygiene=42;sv.future="both"', false],
 ]) {
   test(`keeping this device's progress over an account that holds ${name} ${kept ? "leaves the account alone" : "fills it in and backs up"}`, async ({ game, page }) => {
@@ -273,6 +279,36 @@ for (const [name, sw, local, edit, kept] of [
     expect(game.errors).toEqual([]);
   });
 }
+
+test("what an account holds and this device doesn't is found at any depth; what the player may choose between is not", async ({ game }) => {
+  await game.open();
+  const lamp = { id: "lamp", x: 3, z: 4, r: 0 }, sofa = { id: "sofa", x: 9, z: 9, r: 1 };
+  const wall = { kind: "wall", dir: "x", x: 2, z: 5, len: 4 }, door = { kind: "door", dir: "z", x: 8, z: 1, len: 2 };
+  const home = (more) => ({ home: { ...HOME, future: 1, ...more } });
+  const missing = await game.eval((cases) => {
+    const was = lifeExtra;
+    try { return cases.map(([, mine, theirs]) => { lifeExtra = lifeRead(mine); return clLifeMissing({ life2Guard: 1, save: JSON.stringify(theirs) }); }); } finally { lifeExtra = was; }
+  }, CASES(home, lamp, sofa, wall, door));
+  expect(Object.fromEntries(CASES(home, lamp, sofa, wall, door).map(([name], i) => [name, missing[i]])))
+    .toEqual(Object.fromEntries(CASES(home, lamp, sofa, wall, door).map(([name, , , want]) => [name, want])));
+  expect(game.errors).toEqual([]);
+});
+// name, this device's save, the account's, what is missing here
+const CASES = (home, lamp, sofa, wall, door) => [
+  ["the same data", { future: { a: { b: 1 } } }, { future: { a: { b: 1 } } }, []],
+  ["another value", { future: { a: { b: 1 } } }, { future: { a: { b: 2 } } }, []],
+  ["less than here", { future: { a: { b: 1, c: 1 } } }, { future: { a: { b: 1 } } }, []],
+  ["a deeper child", { future: { a: { b: 1 } } }, { future: { a: { b: 1, c: { d: 2 } } } }, ["future.a.c.d"]],
+  ["a record where this device has a value", { future: 5 }, { future: { a: 1 } }, ["future.a"]],
+  ["an empty record", { future: { a: 1 } }, { future: {} }, []],
+  ["a name with a dot in it", { future: { a: { b: 1 } } }, { future: { "a.b": 1 } }, ["future.a\\.b"]],
+  ["another entry in an unknown list", { future: ["x"] }, { future: ["x", { k: 1 }] }, ['future[]={"k":1}']],
+  ["the same entries in another order", { future: ["y", "x"] }, { future: ["x", "y"] }, []],
+  ["other furniture", home({ items: [lamp] }), home({ items: [sofa] }), []],
+  ["other walls and more in storage", home({ walls: [wall], stored: [] }), home({ walls: [wall, door], stored: [{ id: "sofa" }] }), []],
+  ["walls, where this device knows of none", home({}), home({ walls: [wall] }), ["home.walls"]],
+  ["furniture with a detail this build doesn't know", home({ items: [lamp] }), home({ items: [{ ...lamp, tint: "red" }] }), ["home.items[].tint"]],
+];
 
 // the extension record holds 32 KiB (js/core.js LIFE_LIMIT): {"future":"x…","needs":{"hygiene":99}} fills it exactly
 const FULL = 32768 - '{"future":"'.length - '","needs":{"hygiene":99}}'.length;

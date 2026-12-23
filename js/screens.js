@@ -2046,12 +2046,26 @@ function clApply(doc,cloud,selection=null){
     CL.meta.rev=doc.rev||0;CL.meta.version=null;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
   }
   clSet("synced",transfer?"Appearance restored from cloud":"Restoring your progress…");if(window.__cloudNoReload){window.__cloudApplied=sv;return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
-// The Life 2 data an account's save holds and this device's doesn't, by name ("needs.hygiene", "future"). An upload would
-// wipe it, whatever the values
+// The home's own lists, with the details this build knows of an entry. Which entries are in them is the player's to
+// choose between; a detail it doesn't know is not
+const CL_LIFE_LISTS=new Map([["home.items",["id","x","z","r"]],["home.walls",["kind","dir","x","z","len"]],["home.stored",["id"]]]);
+// Every place in a piece of Life 2 data, by name: "needs.hygiene", "future.a.b". A list this build doesn't know is named
+// by what each entry holds, because nothing tells it which entry is which. ends: only where the data ends, not the
+// records on the way there
+function clLifeNames(x,ends,at="",out=/** @type {string[]} */([])){
+  const list=CL_LIFE_LISTS.get(at),keys=x&&typeof x==="object"?Object.keys(x):[],part=k=>k.replace(/[.[\]\\]/g,"\\$&");
+  if(at&&(!ends||!keys.length||Array.isArray(x)))out.push(at);
+  if(Array.isArray(x))for(const e of x){
+    if(list)for(const k of Object.keys(e)){if(!list.includes(k))clLifeNames(e[k],ends,at+"[]."+part(k),out)}
+    else out.push(at+"[]="+clCanon(e))}
+  else for(const k of keys)clLifeNames(x[k],ends,(at?at+".":"")+part(k),out);
+  return out;
+}
+// The Life 2 data an account's save holds and this device's doesn't, however deep. An upload would wipe it, whatever the
+// values
 function clLifeMissing(doc){
   if(doc?.life2Guard!==1||typeof lifeRead!=="function")return [];
-  const names=x=>Object.keys(x||{}).flatMap(k=>k in lifeFields?Object.keys(x[k]).map(f=>k+"."+f):[k]);
-  try{const here=new Set(names(lifeExtra));return names(lifeRead(JSON.parse(doc.save))).filter(n=>!here.has(n))}catch(e){return ["unreadable"]}
+  try{const here=new Set(clLifeNames(lifeExtra,false));return clLifeNames(lifeRead(JSON.parse(doc.save)),true).filter(n=>!here.has(n))}catch(e){return ["unreadable"]}
 }
 // Once the account holds Life 2 data every upload must carry it too. A device that never moved Hygiene off its
 // starting 80 doesn't store it, so its uploads were refused for good. When Hygiene is all that's missing here,
