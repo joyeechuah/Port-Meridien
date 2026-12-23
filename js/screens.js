@@ -166,15 +166,7 @@ function copDrop(t){
   return false}
 function resetToRoad(fade){
   const go=()=>{const nr=nearestRoadGlobal(P.x,P.z,true);if(!nr)return;const f=fwdOf(P.h);placeOnRoad(nr,f.x*nr.dx+f.z*nr.dz>=0?1:-1);
-    // a traffic car where you are set down goes elsewhere: you used to land on top of one now and then, and the
-    // collision shot you off at up to 8,000 km/h (a test caught it about one time in three)
-    // (a police car chasing you only drops back 25 m along its road: sending it far off would be a way to lose it)
-    for(const t of TRAFFIC)if(t.e&&Math.abs(t.wx-P.x)<14&&Math.abs(t.wz-P.z)<14){
-      // (one off the road first rejoins the nearest: its road and place were still where it had left the road, so it was
-      // put back there, which could be 160 m away or more)
-      if(t.chase){if(t.free&&typeof copRejoin==="function")copRejoin(t);copDrop(t);continue}
-      t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.lost=!spawnTraffic(t,220,560,true)}
-    snapCam()};
+    clearTrafficAt(P.x,P.z,14);snapCam()};
   if(!fade){go();return}
   fadeThen(420,go);
 }
@@ -749,7 +741,8 @@ $("dSell").onclick=()=>{const c=CARS[dSel];if(!save.owned.includes(c.id)||c.id==
 $("dTest").onclick=()=>startTestDrive(CARS[dSel].id);
 $("dExit").onclick=closeDealer;
 function leaveDealerOnRoad(){
-  const nr=nearestRoadGlobal(DEALER_MARK.x,DEALER_MARK.z,true);placeOnRoad(nr,1);
+  // (clear of traffic, as after a road reset: a car there pushed you aside, or ran into the back of you)
+  const nr=nearestRoadGlobal(DEALER_MARK.x,DEALER_MARK.z,true);placeOnRoad(nr,1);clearTrafficAt(P.x,P.z,14);
 }
 function closeDealer(){
   show("dealer",false);leaveDealerOnRoad();
