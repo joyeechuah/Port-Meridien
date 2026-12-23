@@ -111,6 +111,29 @@ test("each message is small and says only where you are and what you look like",
   expect(Object.keys(await game.eval(() => __T.netState())).sort()).toEqual(["h", "m", "n", "o", "v", "x", "y", "z"]);
 });
 
+test("a friend still joins when the host is busy for longer than the first look", async ({ game, page, browser }) => {
+  test.setTimeout(240000);
+  const ctx2 = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1280, height: 720 } });
+  const page2 = await ctx2.newPage();
+  const friend = new Game(page2);
+  await game.open({ path: PATH });
+  await friend.open({ path: PATH });
+  await game.driveOut();
+  await friend.driveOut();
+  await panel(game);
+  await page.locator("#plStart").click();
+  await expect(page.locator("#plRoom")).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/, { timeout: 10000 });
+  const code = await page.locator("#plRoom").textContent();
+  await panel(friend);
+  await page2.locator("#plCode").fill(code);
+  await page2.locator("#plJoin").click();
+  // the host cannot answer "who" while this runs, which is longer than the first 400 ms look
+  await page.evaluate(() => { const end = performance.now() + 700; while (performance.now() < end); });
+  await expect(page2.locator("#plRoom")).toHaveText(code, { timeout: 10000 });
+  await expect(page.locator("#plCount")).toHaveText("2 of 4 players", { timeout: 10000 });
+  await ctx2.close();
+});
+
 test("without the address switch or a project, the panel says playing together isn't set up here", async ({ game, page }) => {
   await game.open();
   await game.driveOut();

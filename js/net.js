@@ -105,16 +105,22 @@ function netRelay(){
       // here: the players answering; ahead: others still joining with me, so two of them can't both take the last place
       // (whoever has the lower id goes first; Codex's audit)
       url="/__play/"+code;const here=new Set(),ahead=new Set();let wait=true;
-      return new Promise((res,rej)=>{es=new EventSource(url);es.onopen=()=>res();es.onerror=()=>{if(es.readyState!==1)rej(new Error("no relay at "+url))}})
-        .then(()=>{
-          es.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(!m||m.uid===uid)return;
-            if(m.k==="who"){if(last)post({k:"st",uid,d:last});else if(wait){if(m.uid<uid)ahead.add(m.uid);post({k:"pend",uid})}}
-            else if(m.k==="pend"){if(wait&&m.uid<uid)ahead.add(m.uid)}
-            else if(m.k==="st"){here.add(m.uid);ahead.delete(m.uid);on.state(m.uid,m.d)}
-            // (someone leaving while I look no longer counts as being here: the last host leaving made an empty room joinable)
-            else if(m.k==="bye"){here.delete(m.uid);ahead.delete(m.uid);on.leave(m.uid)}};
-          post({k:"who",uid});return new Promise(r=>setTimeout(r,400))})
-        .then(()=>{
+      const pause=ms=>new Promise(r=>setTimeout(r,ms));
+      es=new EventSource(url);
+      // listen from the first moment: a message that arrived before onopen used to be dropped, and a joiner who
+      // heard nobody in the first 400 ms decided the room did not exist even though the host had already answered
+      es.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(!m||m.uid===uid)return;
+        if(m.k==="who"){if(last)post({k:"st",uid,d:last});else if(wait){if(m.uid<uid)ahead.add(m.uid);post({k:"pend",uid})}}
+        else if(m.k==="pend"){if(wait&&m.uid<uid)ahead.add(m.uid)}
+        else if(m.k==="st"){here.add(m.uid);ahead.delete(m.uid);on.state(m.uid,m.d)}
+        // (someone leaving while I look no longer counts as being here: the last host leaving made an empty room joinable)
+        else if(m.k==="bye"){here.delete(m.uid);ahead.delete(m.uid);on.leave(m.uid)}};
+      return new Promise((res,rej)=>{es.onopen=()=>res();es.onerror=()=>{if(es.readyState!==1)rej(new Error("no relay at "+url))}})
+        .then(async()=>{
+          const look=async()=>{post({k:"who",uid});await pause(400);await pause(0)};
+          await look();
+          // a busy host can answer after the first look; ask again before deciding the room is empty
+          if(!create)for(let i=0;i<7&&!here.size;i++)await look();
           if(create&&here.size)throw new Error("taken");
           if(!create&&!here.size)throw new Error("There's no room with that code. Check it with your friend.");
           if(here.size+(create?0:ahead.size)>=NET.MAX)throw new Error("That room is full: four players already.");wait=false})

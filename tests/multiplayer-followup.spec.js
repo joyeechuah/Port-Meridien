@@ -20,7 +20,7 @@ function room(){
     setTimeout:fn=>timers.push(fn)});
   vm.runInContext(part("net","function netRelay(","/* ---------- joining"),g);
   const transport=()=>vm.runInContext("netRelay()",g);
-  const flush=async()=>{await new Promise(setImmediate);timers.splice(0).forEach(f=>f());await new Promise(setImmediate)};
+  const flush=async()=>{await new Promise(setImmediate);while(timers.length){timers.splice(0).forEach(f=>f());await new Promise(setImmediate)}};
   async function member(create=false){
     const tx=transport(),joined=tx.open("ABCD",create,{state(){},leave(){}});
     await flush();await joined;tx.put({m:0});return tx;
