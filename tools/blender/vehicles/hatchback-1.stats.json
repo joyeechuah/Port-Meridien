@@ -1,16 +1,16 @@
 {
   "asset": "hatchback-1.glb",
   "blender_version": "5.3.1",
-  "bytes": 140660,
-  "sha256": "4b3a5d73ac9103508ddd272315215a150c776a0c91c00e0e217c02bee0737669",
+  "bytes": 145368,
+  "sha256": "8a494b020d7b07981ac880cdcdf4e3abb7618dfd2141a809711a4664480a90e5",
   "meshes": 3,
-  "triangles": 4578,
+  "triangles": 4638,
   "triangles_by_mesh": {
-    "Body": 2248,
-    "Trim": 2170,
+    "Body": 2320,
+    "Trim": 2158,
     "Glass": 160
   },
-  "vertices": 3097,
+  "vertices": 3193,
   "bounds_gltf_m": {
     "x": [
       -1.007,
@@ -21,8 +21,8 @@
       1.454
     ],
     "z": [
-      -2.051,
-      2.008
+      -2.037,
+      2.01
     ]
   },
   "budgets": {
