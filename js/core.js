@@ -1050,14 +1050,17 @@ function lifeComparison(sv) {
       });
       else if (key !== "items") delete h[key];
     }
-    if (Object.keys(h).every(k => lifeFields.home.includes(k))) delete copy.home;
+    // Only hand the layout to the ordinary home comparison if it can represent
+    // every piece. An unfamiliar piece would otherwise look like empty space.
+    if (Object.keys(h).every(k => lifeFields.home.includes(k)) &&
+        (!h.items?.length || clCanon(homeClean(h).items) === clCanon(h.items))) delete copy.home;
   }
   const c = copy.careers;
   if (c && c.active === "kitchen" && !Object.keys(c.jobs).length && Object.keys(c).length === 3) delete copy.careers;
   return Object.keys(copy).length ? copy : null;
 }
 // Each owner has a separate last committed copy. Its pending successor is
-// authoritative only when the main save names that exact attempt.
+// promoted on recovery by receipt, or by the matching bare save for a removal.
 const LIFE_PREFIX = "port-meridien-life2:";
 function lifeOwner() {
   const m = JSON.parse(localStorage.getItem(CHAR2_CLOUD_META_KEY) || "null");
@@ -1112,7 +1115,11 @@ function lifeRecover(raw, extra) {
   }
   let entry = m.committed;
   if (m.pending) {
-    const accepted = receipt?.id === m.pending.id && raw.gen === m.pending.gen;
+    // Clearing the last extension also removes its receipt. A fresh start can stop
+    // between writing that main save and promoting the staged removal.
+    const accepted = raw.gen === m.pending.gen && (m.pending.extra === null
+      ? !receipt && !extra && lifeBase(raw) === m.pending.base
+      : receipt?.id === m.pending.id);
     if (accepted) entry = m.pending;
     lifeFinish(owner,m,accepted);
   }
