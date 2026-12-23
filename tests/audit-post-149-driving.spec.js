@@ -142,12 +142,13 @@ test("the first frame of a race countdown applies the grid lock before controls"
 
 test("a new damage chip appears after a roadside repair even at the same damage percentage", async ({ game }) => {
   await game.open(); await game.driveOut(); await game.park();
-  const result = await game.eval(() => {
+  const result = await game.eval(async () => {
     P.damage = 40;
     updateHUD(0);
     const shownFirst = !$("damageHud").classList.contains("hide");
     openRepair();
     $("repairNow").click();
+    await new Promise((done) => setTimeout(done, 650)); // (the second tap of a double click isn't a yes)
     $("repairNow").click();
     const repaired = P.damage === 0;
     P.damage = 40;

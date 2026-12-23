@@ -106,6 +106,20 @@ test.describe("dealership", () => {
     await expect(page.locator("#tdPill")).toBeHidden();
   });
 
+  test("the colour chosen at the dealer is still chosen after a test drive", async ({ game, page }) => {
+    await toDealer(game, 100000);
+    await pick(game, "chiron");
+    await page.locator('#dSw button[aria-pressed="false"]').nth(3).click();
+    const chosen = await game.eval(() => dPaint);
+    expect(chosen).not.toBe(await game.eval(() => CARS.find((c) => c.id === "chiron").body));
+    await page.locator("#dTest").click();
+    await game.waitState("DRIVE");
+    await game.eval(() => __T.endTestDrive());
+    await game.waitState("DEALER");
+    expect(await game.eval(() => [CARS[dSel].id, dPaint])).toEqual(["chiron", chosen]);
+    await expect(page.locator('#dSw button[aria-pressed="true"]')).toHaveCount(1);
+  });
+
   test("dealership paint swatches have names and show which one is selected", async ({ game, page }) => {
     await toDealer(game, 100000);
     await pick(game, "m3");

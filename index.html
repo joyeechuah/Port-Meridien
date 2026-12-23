@@ -509,7 +509,7 @@ a.mbtn{color:inherit;text-decoration:none;box-sizing:border-box}
 /* dealer */
 #dealer{position:fixed;inset:0;z-index:50;pointer-events:none}
 #dTitle{position:absolute;top:calc(18px + var(--st));left:calc(22px + var(--sl))}
-#dList{position:absolute;top:calc(84px + var(--st));left:calc(16px + var(--sl));width:300px;max-height:calc(100% - 360px);overflow:auto;display:flex;flex-direction:column;gap:4px;pointer-events:auto}
+#dList{position:absolute;top:calc(84px + var(--st));left:calc(16px + var(--sl));width:300px;max-height:calc(100% - 360px);overflow:auto;display:flex;flex-direction:column;gap:4px;pointer-events:auto;z-index:1}   /* above the bar with the price, which lay over it on a small phone */
 .di{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid transparent;border-radius:4px;padding:8px 10px;cursor:pointer;font-size:12px;text-align:left}
 .di:hover{border-color:var(--line)} .di.on{border-color:#fff;background:var(--panel2)}
 .di .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
@@ -627,7 +627,6 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 #cuViews{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#cuViews .co{background:transparent;border:1px solid var(--line);padding:6px 9px;font-size:10.5px;letter-spacing:.12em;border-radius:3px;cursor:pointer;font-weight:700;color:inherit}
 #cuViews .co.on{background:#fff;color:#0b0c0e;border-color:#fff}
 #cuMin{position:absolute;right:12px;top:10px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:inherit;font-size:14px;cursor:pointer;display:none}
-#cust.mini #cuList,#cust.mini #cuHint{display:none}#cust.mini{height:auto}
 #cuList{overflow:auto;flex:1;min-height:80px;margin-top:10px;padding-bottom:18px;padding-right:4px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.38) transparent;box-shadow:inset 0 -20px 18px -14px rgba(0,0,0,.92)}
 .cus{padding:10px 0;border-top:1px solid var(--line)}
 .cus .cl{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.2em;color:var(--mute);margin-bottom:8px;font-weight:700}.cus .cl b{color:var(--acc);letter-spacing:.06em}
@@ -638,8 +637,17 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 .cuf{border-top:1px solid var(--line);padding-top:10px}.cut{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;letter-spacing:.2em;color:var(--mute)}
 .cut b{font-size:20px;color:#fff;letter-spacing:.02em}#cuMsg{font-size:12px;color:var(--acc);margin-top:4px}#cuMsg:empty{display:none}
 .cub{display:flex;gap:8px}.cub .mbtn{flex:1}.cub .mbtn:disabled{opacity:.4;cursor:default}
-@media (max-width:640px){#cust{left:8px;right:8px;width:auto;top:auto;bottom:8px;height:48%;padding:12px 14px}#cust h2{font-size:20px}#cuMin{display:block}#cust.mini{height:auto}}
-@media (max-height:520px) and (min-width:641px){#cust{top:8px;bottom:8px;width:min(340px,48%)}}
+/* (at least as tall as its fixed rows and a little of the list: at 48% of a short phone CANCEL and APPLY were below the
+   edge of the screen, out of reach) */
+@media (max-width:640px){#cust{left:8px;right:8px;width:auto;top:auto;bottom:8px;height:max(48%,min(324px,100% - 16px));padding:12px 14px}#cust h2{font-size:20px}#cuMin{display:block}
+  #cuViews{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}#cuViews .co{flex:none;padding:6px 7px;letter-spacing:.06em}}
+/* a phone held sideways, however narrow: down the side, the views on one row, and without the small heading and the hint
+   on a very low screen */
+@media (max-height:520px) and (orientation:landscape){#cust{left:auto;right:8px;top:8px;bottom:8px;height:auto;width:min(340px,48%)}#cuMin{display:none}
+  #cuViews{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}#cuViews .co{flex:none;padding:6px 7px;letter-spacing:.06em}}
+/* made smaller, only where the button that undoes it shows: turned sideways, the phone hid the list for good */
+@media (max-width:640px) and (orientation:portrait),(max-width:640px) and (min-height:521px){#cust.mini #cuList,#cust.mini #cuHint{display:none}#cust.mini{height:auto}}
+@media (max-height:350px) and (orientation:landscape){#cust{padding:10px 14px}#cust h3,#cuHint{display:none}#cuList{min-height:56px;margin-top:6px}}
 .swb{width:19px;height:19px;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;padding:0;flex:none}
 /* larger on touch screens, the ten colours still on one row (at 30 px they took two, and on a phone the car's name rose
    into the garage's arrows) */
@@ -681,7 +689,9 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
   #hd{padding:8px 10px;gap:6px}.hdt{min-height:30px;padding:0 10px}.hdc{min-height:48px;padding:6px 8px}.hda .btn{min-height:36px;padding:6px 14px}
 }
 @media (max-width:900px),(max-height:520px){
-  #gpick{top:45%;left:0;right:0;transform:translateY(-50%);background:none;border:0;backdrop-filter:none;justify-content:space-between;padding:0 max(12px,var(--sr)) 0 max(12px,var(--sl));pointer-events:none}
+  /* (above the bar with the car's name: with a second row of colours, or on a low screen, its see-through top part lay
+     over the arrows and took their taps) */
+  #gpick{z-index:1;top:45%;left:0;right:0;transform:translateY(-50%);background:none;border:0;backdrop-filter:none;justify-content:space-between;padding:0 max(12px,var(--sr)) 0 max(12px,var(--sl));pointer-events:none}
   #gdots{display:none}
   #gpick .gnav{pointer-events:auto;width:44px;height:44px;background:var(--panel);border:1px solid var(--line)}
 }
@@ -691,6 +701,10 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
    brought the name up under them, and kept above the name they reached HANG OUT; Codex's audits. --gpick-mid is set by
    js/screens.js gpickPlace) */
 @media (max-width:560px) and (min-height:521px){#gpick{top:var(--gpick-mid,max(45%,calc(356px + var(--st))))}}
+/* a low screen held sideways: the left arrow sat on the car's name, so the two go side by side at the right, level with
+   the colours. At the dealer's the price stays beside the name: under it, it pushed the name up into the list of cars */
+@media (max-height:372px) and (orientation:landscape){#gpick{top:auto;bottom:calc(64px + var(--sb));transform:none;justify-content:flex-end;gap:10px}}
+@media (max-height:520px) and (orientation:landscape){#dBar{flex-wrap:nowrap}#dBar>:last-child{flex:none;max-width:56%}}
 /* Short landscape screens put the equipment row above the car-selection arrows. */
 @media (min-width:561px) and (max-height:520px){
   /* REST (your needs, js/life.js) goes on a second line when the row would reach the garage's name */

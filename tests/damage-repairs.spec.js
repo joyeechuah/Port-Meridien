@@ -27,11 +27,21 @@ test("repair screen explains damage, charges credits only after a second confirm
   await expect(pay).toContainText("CONFIRM SPEND 2,500 CR");
   expect(await game.eval(() => __T.save.cr)).toBe(before);
   expect(await game.eval(() => __T.P.damage)).toBe(75);
+  await page.waitForTimeout(650); // (the second tap of a double click isn't a yes)
   await pay.click();
   await expect(page.locator("#repair")).toBeHidden();
   await expect(hud).toBeHidden();
   expect(await game.eval(() => ({ cr: __T.save.cr, damage: __T.P.damage, smoke: __T.pc.damageSmoke.visible, state: __T.state })))
     .toEqual({ cr: before - 2500, damage: 0, smoke: false, state: "DRIVE" });
+});
+
+test("a double click on roadside repair only asks; it doesn't pay", async ({ game, page }) => {
+  await damagedDrive(game, 75);
+  const before = await game.eval(() => __T.save.cr);
+  await page.locator("#damageHud").click();
+  await page.locator("#repairNow").dblclick();
+  await expect(page.locator("#repairNow")).toContainText("CONFIRM SPEND 2,500 CR");
+  expect(await game.eval(() => [__T.save.cr, __T.P.damage])).toEqual([before, 75]);
 });
 
 test("free garage repair leaves credits unchanged and works from the paused menu", async ({ game, page }) => {

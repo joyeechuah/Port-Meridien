@@ -510,6 +510,63 @@ test.describe("cloud save", () => {
     expect(result).toEqual({ writes: 1, state: "synced", mode: 0, tod: 9.5, queued: false });
   });
 
+  test("a device clock put back doesn't hold the next backup off for that long", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    // how long the next change waits for its backup, just after one, with the clock then put back an hour
+    const waits = await game.eval(() => {
+      const c = __T.CL, now = Date.now, schedule = window.setTimeout, gap = window.__cloudGap, waits = [];
+      try {
+        delete window.__cloudGap;
+        window.setTimeout = (fn, delay, ...args) => { waits.push(delay); return schedule(fn, delay, ...args); };
+        const t = now();
+        for (const at of [t, t - 3600000]) {
+          clearTimeout(c.timer);
+          c.timer = 0;
+          c.lastPut = t;
+          Date.now = () => at;
+          clChanged();
+        }
+        return waits;
+      } finally {
+        clearTimeout(c.timer);
+        c.timer = 0;
+        Date.now = now;
+        window.setTimeout = schedule;
+        window.__cloudGap = gap;
+      }
+    });
+    expect(waits).toEqual([30000, 30000]);
+  });
+
+  test("after the browser refused to store the account's progress, one tap on KEEP THE ACCOUNT'S tries again", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await page.addInitScript(() => { window.__cloudNoReload = true; });
+    await game.open();
+    await setCloud(game, `const sv=JSON.parse(JSON.stringify(__T.save));sv.cr=500000;delete sv.ghost;s.docs.u1={save:JSON.stringify(sv),rev:3,at:Date.now()};`);
+    await progress(game, 300000);
+    await signIn(page, game);
+    await expect(page.locator("#cloudPick")).toBeVisible();
+    await game.eval(() => {
+      const set = Storage.prototype.setItem;
+      window.__full = true;
+      Storage.prototype.setItem = function (k, v) {
+        if (window.__full && k === __T.SAVE_KEY) throw new DOMException("Full", "QuotaExceededError");
+        return set.call(this, k, v);
+      };
+    });
+    await page.locator("#cpkKeepAcc").click();
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("error");
+    await expect(page.locator("#clStat")).toContainText("won't store the restored progress");
+    // the player makes room and opens the cloud panel again: it asks the same, and the answer now goes through
+    await game.eval(() => { window.__full = false; clOpen(); });
+    await expect(page.locator("#cloudPick")).toBeVisible();
+    await page.locator("#cpkKeepAcc").click();
+    await expect.poll(() => game.eval(() => window.__cloudApplied && window.__cloudApplied.cr)).toBe(500000);
+  });
+
   test("progress made while a backup is on its way is backed up next", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await game.open();
