@@ -3,7 +3,7 @@
 // "webgl" project with genuine WebGL rendering via SwiftShader.
 const { test, expect } = require("./support/game");
 
-const GT = "/assets/models/vehicles/sports-coupe-1.glb";
+const GT = "/assets/models/vehicles/sports-coupe-2.glb";
 
 test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
   test("boot warm-up covers GT body, trim, glass and lamp replacement materials on first real draw @webgl", async ({ game, page }) => {

@@ -1,16 +1,16 @@
 {
-  "asset": "suv-1.glb",
+  "asset": "suv-2.glb",
   "blender_version": "5.3.1",
-  "bytes": 134464,
-  "sha256": "2ebae8bfb9f5d2ba82cbc50737a538a8c982103cb7658e706d385a781094f8e3",
+  "bytes": 154080,
+  "sha256": "cf8f562344340afa16e07e8cd2fd2b952ceae80103524ce83a205f5dc3e7ac84",
   "meshes": 3,
-  "triangles": 4576,
+  "triangles": 4910,
   "triangles_by_mesh": {
     "Body": 1992,
-    "Trim": 2424,
+    "Trim": 2758,
     "Glass": 160
   },
-  "vertices": 2942,
+  "vertices": 3171,
   "bounds_gltf_m": {
     "x": [
       -1.13,
@@ -21,8 +21,8 @@
       1.799
     ],
     "z": [
-      -2.494,
-      2.454
+      -2.506,
+      2.446
     ]
   },
   "budgets": {
@@ -40,35 +40,35 @@
       "front_plate": [
         0.0,
         0.49,
-        2.452
+        2.454
       ],
       "rear_plate": [
         0.0,
         0.74,
-        -2.478
+        -2.468
       ],
       "headlights": [
         [
           0.7,
           0.85,
-          2.38
+          2.45
         ],
         [
           -0.7,
           0.85,
-          2.38
+          2.45
         ]
       ],
       "taillights": [
         [
           0.68,
           1.05,
-          -2.478
+          -2.49
         ],
         [
           -0.68,
           1.05,
-          -2.478
+          -2.49
         ]
       ]
     }

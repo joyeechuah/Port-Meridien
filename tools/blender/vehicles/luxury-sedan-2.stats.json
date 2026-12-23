@@ -1,16 +1,16 @@
 {
-  "asset": "luxury-sedan-1.glb",
+  "asset": "luxury-sedan-2.glb",
   "blender_version": "5.3.1",
-  "bytes": 127020,
-  "sha256": "1df6f5c852274490af36c1226cbb0556fbf3b87a4f753cc0bf5829e7ce7adebc",
+  "bytes": 150532,
+  "sha256": "e978221fe13a47e13d8bdc952c5f05296fd5515efb7640905d9efe762d25d2e4",
   "meshes": 3,
-  "triangles": 4468,
+  "triangles": 4868,
   "triangles_by_mesh": {
     "Body": 2344,
-    "Trim": 1964,
+    "Trim": 2364,
     "Glass": 160
   },
-  "vertices": 2898,
+  "vertices": 3174,
   "bounds_gltf_m": {
     "x": [
       -1.032,
@@ -21,8 +21,8 @@
       1.425
     ],
     "z": [
-      -2.394,
-      2.371
+      -2.405,
+      2.369
     ]
   },
   "budgets": {
@@ -40,35 +40,35 @@
       "front_plate": [
         0.0,
         0.33,
-        2.362
+        2.368
       ],
       "rear_plate": [
         0.0,
         0.62,
-        -2.378
+        -2.368
       ],
       "headlights": [
         [
           0.6,
           0.65,
-          2.28
+          2.37
         ],
         [
           -0.6,
           0.65,
-          2.28
+          2.37
         ]
       ],
       "taillights": [
         [
           0.58,
           0.81,
-          -2.375
+          -2.39
         ],
         [
           -0.58,
           0.81,
-          -2.375
+          -2.39
         ]
       ]
     }

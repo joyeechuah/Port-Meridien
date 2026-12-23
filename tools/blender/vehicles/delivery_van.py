@@ -13,7 +13,6 @@ from vehicle_kit import (
     build_adaptive_zs,
     wheel_arch_height,
     fender_flare_amount,
-    surface_z_for_fascia,
     clamp,
     lerp,
     smoothstep,
@@ -131,6 +130,8 @@ def build():
         cab_zs.insert(0, 0.92)
     body.add_symmetric_loft(cab_zs, _van_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_van_body_ao)
 
+    trim.wrap_onto(body)
+
     # 2. Forward cab roof extension (z = 0.90 -> 1.32) smoothly merging into the cargo roof
     cab_roof_zs = [0.88, 1.02, 1.18, 1.32]
 
@@ -211,37 +212,33 @@ def build():
     # 4. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.86, inner_x=0.48, arch_pad=ARCH_PAD, segs=10)
     trim.add_coachwork(_van_body_section, WB, WR, (-0.84, 0.82), 0.53, 1.81, cladding=True)
-    trim.add_rear_apron(Z_REAR, 0.76, 0.32, 0.392)
 
     # 5. Commercial front fascia: rugged dark grille, matte bumper, headlamps
-    z_nose = lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.012)
+    pad_nose = 0.012
     g_xs = [lerp(-0.48, 0.48, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_xs, lambda x: 0.62, lambda x: 0.96, z_nose, 0.06, SLOT_TRIM_BLK, 0x15181C, forward_sign=1.0, ao=0.82)
+    trim.add_fascia_band(g_xs, lambda x: 0.62, lambda x: 0.96, pad_nose, 0.06, SLOT_TRIM_BLK, 0x15181C, forward_sign=1.0, ao=0.82)
     for gy in (0.68, 0.75, 0.82, 0.89):
-        trim.add_fascia_band(g_xs, lambda x, y=gy: y - 0.010, lambda x, y=gy: y + 0.010, lambda x: z_nose(x) + 0.010, 0.02, SLOT_GRILLE, 0x2A3038, forward_sign=1.0, ao=0.88)
+        trim.add_fascia_band(g_xs, lambda x, y=gy: y - 0.010, lambda x, y=gy: y + 0.010, pad_nose + 0.010, 0.02, SLOT_GRILLE, 0x2A3038, forward_sign=1.0, ao=0.88)
     # Rugged matte-black full-width front bumper
-    b_xs = [lerp(-0.78, 0.78, i / 10.0) for i in range(11)]
-    # Recess the middle of the bumper behind the fixed front plate.
-    def bumper(x):
-        nose = surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.016)
-        return nose - 0.022 * (1 - smoothstep(0.30, 0.55, abs(x)))
-
-    trim.add_fascia_band(b_xs, lambda x: 0.34, lambda x: 0.56, bumper, 0.08, SLOT_RUBBER, 0x16191E, ao=0.80)
+    ARCH = WB + WR + ARCH_PAD
+    trim.add_bumper(1, ARCH, 0.60, [(0.570, 0.003), (0.545, 0.016), (0.365, 0.016), (0.315, -0.012)], SLOT_RUBBER, 0x1A1D22)
+    trim.add_bumper(-1, ARCH, 0.46, [(0.432, 0.003), (0.415, 0.030), (0.330, 0.030), (0.290, -0.010)], SLOT_RUBBER, 0x1A1D22,
+                    strips=[(-59, -47, 0.352, 0.384, SLOT_TAIL, 0xB51512), (47, 59, 0.352, 0.384, SLOT_TAIL, 0xB51512)])
     trim.add_box(0.0, 1.03, 2.28, 0.080, 0.028, 0.022, SLOT_CHROME, 0xD8DFE6, rot_x=0.25, ao=0.96)
 
     # Tall commercial rectangular LED headlamps
     for s in (-1.0, 1.0):
         h_xs = sorted([s * lerp(0.50, 0.82, i / 5.0) for i in range(6)])
-        z_hl = lambda x: surface_z_for_fascia(_body_bounds, x, 1.98, Z_FRONT, out_pad=0.014)
-        trim.add_fascia_band(h_xs, lambda x: 0.72, lambda x: 0.96, z_hl, 0.10, SLOT_LAMP_DARK, 0x141A22, forward_sign=1.0, ao=0.88)
+        pad_hl = 0.014
+        trim.add_fascia_band(h_xs, lambda x: 0.72, lambda x: 0.96, pad_hl, 0.10, SLOT_LAMP_DARK, 0x141A22, forward_sign=1.0, ao=0.88)
         drl_xs = sorted([s * lerp(0.52, 0.79, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(drl_xs, lambda x: 0.74, lambda x: 0.78, lambda x: z_hl(x) + 0.008, 0.024, SLOT_DRL, 0xFFF4E0, forward_sign=1.0, ao=1.0)
-        trim.add_fascia_band(drl_xs, lambda x: 0.82, lambda x: 0.92, lambda x: z_hl(x) + 0.007, 0.024, SLOT_DRL, 0xEEF5FF, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: 0.74, lambda x: 0.78, pad_hl + 0.008, 0.024, SLOT_DRL, 0xFFF4E0, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: 0.82, lambda x: 0.92, pad_hl + 0.007, 0.024, SLOT_DRL, 0xEEF5FF, forward_sign=1.0, ao=1.0)
         axs = sorted([s * 0.78, s * 0.82])
-        trim.add_fascia_band(axs, lambda x: 0.74, lambda x: 0.94, lambda x: z_hl(x) + 0.007, 0.024, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(axs, lambda x: 0.74, lambda x: 0.94, pad_hl + 0.007, 0.024, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
     # 6. Rear twin cargo doors (vertical seam, vertical stacked ruby taillights, high 3rd brake light, rear step bumper)
-    z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -2.05, Z_REAR, out_pad=0.012)
+    pad_tail = 0.012
     # Center twin cargo door seam + handle
     trim.add_box(0.0, 1.25, Z_REAR - 0.012, 0.018, 1.32, 0.022, SLOT_TRIM_BLK, 0x14171C, ao=0.82)
     trim.add_box(0.09, 1.08, Z_REAR - 0.018, 0.045, 0.14, 0.028, SLOT_TRIM_BLK, 0x16191E, ao=0.86)
@@ -250,18 +247,9 @@ def build():
     # Vertical stacked commercial rear taillights
     for s in (-1.0, 1.0):
         t_xs = sorted([s * lerp(0.72, 0.86, i / 3.0) for i in range(4)])
-        trim.add_fascia_band(t_xs, lambda x: 0.78, lambda x: 1.42, z_tail, 0.08, SLOT_LAMP_DARK, 0x14161B, forward_sign=-1.0, ao=0.84)
-        trim.add_fascia_band(t_xs, lambda x: 0.96, lambda x: 1.38, lambda x: z_tail(x) - 0.008, 0.024, SLOT_TAIL, 0xE21C14, forward_sign=-1.0, ao=1.0)
-        trim.add_fascia_band(t_xs, lambda x: 0.82, lambda x: 0.93, lambda x: z_tail(x) - 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
-    # Rugged rear step bumper
-    rb_xs = [lerp(-0.84, 0.84, i / 10.0) for i in range(11)]
-    trim.add_fascia_band(rb_xs, lambda x: 0.31, lambda x: 0.394, lambda x: surface_z_for_fascia(_body_bounds, x, -2.05, Z_REAR, out_pad=0.035), 0.12, SLOT_RUBBER, 0x16191E, forward_sign=-1.0, ao=0.80)
-
-    objs = [
-        body.to_object(mat_body),
-        trim.to_object(mat_trim),
-        glass.to_object(mat_glass),
-    ]
+        trim.add_fascia_band(t_xs, lambda x: 0.78, lambda x: 1.42, pad_tail, 0.08, SLOT_LAMP_DARK, 0x14161B, forward_sign=-1.0, ao=0.84)
+        trim.add_fascia_band(t_xs, lambda x: 0.96, lambda x: 1.38, pad_tail + 0.008, 0.024, SLOT_TAIL, 0xE21C14, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(t_xs, lambda x: 0.82, lambda x: 0.93, pad_tail + 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
     meta = {
         "archetype": "delivery-van",
         "game_shape": "van",
@@ -269,7 +257,15 @@ def build():
         "wheel_radius": WR,
         "track_half": TR,
         "anchors": {
+            "front_plate": trim.plate(0.43, 1),
+            "rear_plate": trim.plate(0.48, -1),
             "rear_step": [0.0, 0.40, -2.40],
         },
     }
+
+    objs = [
+        body.to_object(mat_body),
+        trim.to_object(mat_trim),
+        glass.to_object(mat_glass),
+    ]
     return objs, meta

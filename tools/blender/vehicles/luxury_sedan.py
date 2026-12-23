@@ -14,7 +14,6 @@ from vehicle_kit import (
     build_adaptive_zs,
     wheel_arch_height,
     fender_flare_amount,
-    surface_z_for_fascia,
     clamp,
     lerp,
     smoothstep,
@@ -119,6 +118,8 @@ def build():
     body.add_symmetric_loft(body_zs, _sedan_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_sedan_body_ao,
                             round_ends=True, bonnet=(0.75, 2.17))
 
+    trim.wrap_onto(body)
+
     # 2. Arched roof with a long backlight and a short boot
     def belt_y(z):
         _, top, _ = _body_bounds(z)
@@ -155,55 +156,51 @@ def build():
     # 4. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.85, inner_x=0.48, arch_pad=ARCH_PAD, segs=10)
     trim.add_coachwork(_sedan_body_section, WB, WR, (-0.99, -0.36, 0.58), 0.30, 0.90)
-    trim.add_rear_apron(Z_REAR, 0.75, 0.30, 0.45, bright=True)
 
     # 5. Contoured executive front fascia: tapered upper intake and lower air dam
-    z_nose = lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.012)
+    pad_nose = 0.012
     g_xs = [lerp(-0.43, 0.43, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_xs, lambda x: 0.414 + 0.49 * x*x, lambda x: 0.630 + 0.12 * x*x, z_nose, 0.06, SLOT_CHROME, 0xD8DFE8, forward_sign=1.0, ao=0.96)
+    trim.add_fascia_band(g_xs, lambda x: 0.414 + 0.49 * x*x, lambda x: 0.630 + 0.12 * x*x, pad_nose, 0.06, SLOT_CHROME, 0xD8DFE8, forward_sign=1.0, ao=0.96)
     g_in = [lerp(-0.41, 0.41, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_in, lambda x: 0.429 + 0.49 * x*x, lambda x: 0.614 + 0.12 * x*x, lambda x: z_nose(x) + 0.008, 0.05, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
+    trim.add_fascia_band(g_in, lambda x: 0.429 + 0.49 * x*x, lambda x: 0.614 + 0.12 * x*x, pad_nose + 0.008, 0.05, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
     for gy in (0.485, 0.555):
-        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.009 + 0.29 * x*x, lambda x, y=gy: y + 0.009 + 0.29 * x*x, lambda x: z_nose(x) + 0.014, 0.02, SLOT_CHROME, 0xC6CED8, forward_sign=1.0, ao=0.94)
-    lo_xs = [lerp(-0.62, 0.62, i / 10.0) for i in range(11)]
-    trim.add_fascia_band(lo_xs, lambda x: 0.335, lambda x: 0.389 + 0.194 * x*x, lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.006), 0.055, SLOT_GRILLE, 0x121519, forward_sign=1.0, ao=0.78)
-    trim.add_fascia_band(lo_xs, lambda x: 0.328, lambda x: 0.346, lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.010), 0.03, SLOT_CHROME, 0xD4DCE4, forward_sign=1.0, ao=0.94)
+        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.009 + 0.29 * x*x, lambda x, y=gy: y + 0.009 + 0.29 * x*x, pad_nose + 0.014, 0.02, SLOT_CHROME, 0xC6CED8, forward_sign=1.0, ao=0.94)
+
+    # Lower bumpers with a bright line, round to the wheel arches
+    ARCH = WB + WR + ARCH_PAD
+    trim.add_bumper(1, ARCH, 0.43, [(0.402, 0.003), (0.376, 0.013), (0.292, 0.011), (0.262, -0.012)], SLOT_CARBON, 0x16191E,
+                    strips=[(-62, 62, 0.316, 0.332, SLOT_CHROME, 0xD4DCE4)])
+    trim.add_bumper(-1, ARCH, 0.48, [(0.455, 0.003), (0.430, 0.013), (0.300, 0.011), (0.240, -0.020)], SLOT_CARBON, 0x1B1F24,
+                    strips=[(-62, 62, 0.322, 0.338, SLOT_CHROME, 0xCFD6DE), (-59, -47, 0.392, 0.416, SLOT_TAIL, 0xB51512), (47, 59, 0.392, 0.416, SLOT_TAIL, 0xB51512)])
 
     # 6. Flush executive swept LED headlamps with L-shaped DRL signatures (wrapping cleanly around front fenders!)
     for s in (-1.0, 1.0):
         h_xs = sorted([s * lerp(0.45, 0.79, i / 6.0) for i in range(7)])
-        z_hl = lambda x: surface_z_for_fascia(_body_bounds, x, 1.88, Z_FRONT, out_pad=0.012)
+        pad_hl = 0.012
         y_hl_lo = lambda x: lerp(0.560, 0.605, clamp((abs(x) - 0.45) / 0.34, 0.0, 1.0))
         y_hl_hi = lambda x: lerp(0.655, 0.705, clamp((abs(x) - 0.45) / 0.34, 0.0, 1.0))
-        trim.add_fascia_band(h_xs, y_hl_lo, y_hl_hi, z_hl, 0.11, SLOT_LAMP_DARK, 0x151B24, forward_sign=1.0, ao=0.88)
+        trim.add_fascia_band(h_xs, y_hl_lo, y_hl_hi, pad_hl, 0.11, SLOT_LAMP_DARK, 0x151B24, forward_sign=1.0, ao=0.88)
         drl_xs = sorted([s * lerp(0.46, 0.79, i / 6.0) for i in range(7)])
-        trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.030, lambda x: z_hl(x) + 0.008, 0.028, SLOT_DRL, 0xFFF4E0, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.030, pad_hl + 0.008, 0.028, SLOT_DRL, 0xFFF4E0, forward_sign=1.0, ao=1.0)
         for px in (0.54, 0.66):
             pxs = sorted([s * (px - 0.040), s * (px + 0.040)])
-            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.038, lambda x: y_hl_hi(x) - 0.014, lambda x: z_hl(x) + 0.007, 0.024, SLOT_DRL, 0xEEF5FF, forward_sign=1.0, ao=1.0)
+            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.038, lambda x: y_hl_hi(x) - 0.014, pad_hl + 0.007, 0.024, SLOT_DRL, 0xEEF5FF, forward_sign=1.0, ao=1.0)
         axs = sorted([s * 0.77, s * 0.81])
-        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.015, lambda x: z_hl(x) + 0.007, 0.024, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.015, pad_hl + 0.007, 0.024, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
     # 7. Flush executive rear deck: chrome garnish + split wrap-around ruby LED taillights + curved rear valance
-    z_tail = lambda x: surface_z_for_fascia(_body_bounds, x, -1.85, Z_REAR, out_pad=0.014)
+    pad_tail = 0.014
     ch_xs = [lerp(-0.62, 0.62, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(ch_xs, lambda x: 0.856 + 0.046 * x*x, lambda x: 0.874 + 0.046 * x*x, z_tail, 0.03, SLOT_CHROME, 0xD8DFE6, forward_sign=-1.0, ao=0.96)
+    trim.add_fascia_band(ch_xs, lambda x: 0.856 + 0.046 * x*x, lambda x: 0.874 + 0.046 * x*x, pad_tail, 0.03, SLOT_CHROME, 0xD8DFE6, forward_sign=-1.0, ao=0.96)
     for s in (-1.0, 1.0):
         t_xs = sorted([s * lerp(0.38, 0.82, i / 6.0) for i in range(7)])
-        trim.add_fascia_band(t_xs, lambda x: 0.715 + 0.051 * x*x, lambda x: 0.846 + 0.045 * x*x, z_tail, 0.10, SLOT_LAMP_DARK, 0x14161B, forward_sign=-1.0, ao=0.85)
-        trim.add_fascia_band(t_xs, lambda x: 0.800 + 0.045 * x*x, lambda x: 0.833 + 0.045 * x*x, lambda x: z_tail(x) - 0.008, 0.028, SLOT_TAIL, 0xDF1C14, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(t_xs, lambda x: 0.715 + 0.051 * x*x, lambda x: 0.846 + 0.045 * x*x, pad_tail, 0.10, SLOT_LAMP_DARK, 0x14161B, forward_sign=-1.0, ao=0.85)
+        trim.add_fascia_band(t_xs, lambda x: 0.800 + 0.045 * x*x, lambda x: 0.833 + 0.045 * x*x, pad_tail + 0.008, 0.028, SLOT_TAIL, 0xDF1C14, forward_sign=-1.0, ao=1.0)
         lo_t = sorted([s * lerp(0.52, 0.80, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(lo_t, lambda x: 0.739 + 0.051 * x*x, lambda x: 0.767 + 0.051 * x*x, lambda x: z_tail(x) - 0.008, 0.025, SLOT_TAIL, 0xC8140E, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(lo_t, lambda x: 0.739 + 0.051 * x*x, lambda x: 0.767 + 0.051 * x*x, pad_tail + 0.008, 0.025, SLOT_TAIL, 0xC8140E, forward_sign=-1.0, ao=1.0)
         rv_t = sorted([s * 0.40, s * 0.50])
-        trim.add_fascia_band(rv_t, lambda x: 0.748, lambda x: 0.772, lambda x: z_tail(x) - 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
-    trim.add_curved_splitter(_body_bounds, -2.33, -2.00, 0.235, 0.345, 0.85, SLOT_CARBON, 0x16191E, ao=0.80)
-    trim.add_fascia_band(ch_xs, lambda x: 0.345, lambda x: 0.365, lambda x: z_tail(x) - 0.004, 0.03, SLOT_CHROME, 0xCFD6DE, forward_sign=-1.0, ao=0.92)
+        trim.add_fascia_band(rv_t, lambda x: 0.748, lambda x: 0.772, pad_tail + 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
 
-    objs = [
-        body.to_object(mat_body),
-        trim.to_object(mat_trim),
-        glass.to_object(mat_glass),
-    ]
     meta = {
         "archetype": "luxury-sedan",
         "game_shape": "sedan",
@@ -211,10 +208,16 @@ def build():
         "wheel_radius": WR,
         "track_half": TR,
         "anchors": {
-            "front_plate": [0.0, 0.33, 2.362],
-            "rear_plate": [0.0, 0.62, -2.378],
-            "headlights": [[0.60, 0.65, 2.28], [-0.60, 0.65, 2.28]],
-            "taillights": [[0.58, 0.81, -2.375], [-0.58, 0.81, -2.375]],
+            "front_plate": trim.plate(0.33, 1),
+            "rear_plate": trim.plate(0.62, -1),
+            "headlights": trim.glow(0.60, 0.65, 1),
+            "taillights": trim.glow(0.58, 0.81, -1),
         },
     }
+
+    objs = [
+        body.to_object(mat_body),
+        trim.to_object(mat_trim),
+        glass.to_object(mat_glass),
+    ]
     return objs, meta
