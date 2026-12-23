@@ -1694,12 +1694,13 @@ function exitsAt(t,node){
   const free=opts.filter(a=>{const d2=a.end==="a"?1:-1,s0=d2>0?0:a.e.len;return !TRAFFIC.some(o=>o!==t&&!o.free&&o.e===a.e&&o.dir===d2&&(o.s-s0)*d2<9)});
   return{opts,free};
 }
-// would car t, turning off into road a at a junction, cross in front of somebody overtaking it? A race rival, or you in
+// would car t, turning off into road a at a junction, get in the way of somebody overtaking it? A race rival, or you in
 // your car, coming up from behind faster than it on the other side of the road (or still behind it), and there within
-// about two seconds
+// about two seconds. A turning to its own side counts too: it swings round on the spot, its tail over the middle of the
+// road
 function cutsAcross(t,a){
   const p=edgePos(t.e,t.s),tx=p.dx*t.dir,tz=p.dz*t.dir,d=a.end==="a"?1:-1,q=edgePos(a.e,a.end==="a"?6:a.e.len-6);
-  const S=SIDE();if((q.dz*d*tx-q.dx*d*tz)*-S<.5)return false;   // its own side of the road, or straight on
+  const S=SIDE();if(Math.abs(q.dz*d*tx-q.dx*d*tz)<.5)return false;   // straight on
   const passing=(x,z,vx,vz)=>{const ox=x-t.wx,oz=z-t.wz,al=ox*tx+oz*tz,lat=(oz*tx-ox*tz)*-S,v=vx*tx+vz*tz;
     return v>t.v+1&&al<8&&al>-8-(v-t.v)*2.2&&lat>-1.5&&lat<8};
   return activePlayer()===P&&passing(P.x,P.z,P.vx,P.vz)||!!ev&&ev.ai.some(r=>passing(r.x,r.z,r.v*Math.sin(r.yaw),r.v*Math.cos(r.yaw)));

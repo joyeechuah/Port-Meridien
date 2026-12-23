@@ -73,26 +73,28 @@ test.describe("races", () => {
     expect(short).toEqual([]);
   });
 
-  test("a car doesn't turn off across somebody overtaking it, and goes on another way instead", async ({ game }) => {
+  test("a car doesn't turn off, to either side, while somebody overtakes it, and goes on another way instead", async ({ game }) => {
     await game.open();
     await game.driveOut();
     await game.eval(LANE);
     const r = await game.eval(() => {
       quiet();
       const out = { across: [], ways: new Set() };
-      // junctions with a road straight on and one off to the overtaking side
+      // junctions with a road straight on and one off to a side: across the overtaker, or to the car's own side (it swings
+      // round on the spot, its tail over the middle of the road, into a rival passing it)
       const S = SIDE(), t = TRAFFIC.find((t) => !t.cop);
       const nodes = [...new Set(EDGES.flatMap((e) => [e.a, e.b]))].filter((n) => n.adj.length > 2);
-      let tried = 0;
+      const tried = [0, 0];
       for (const jn of nodes) for (const A of jn.adj) {
         if (A.e.type === "drive" || A.e.len < 90) continue;
         const dir = A.end === "a" ? -1 : 1, s = A.end === "a" ? 30 : A.e.len - 30, q = edgePos(A.e, s), tx = q.dx * dir, tz = q.dz * dir;
         const way = (a) => { const k = edgePos(a.e, a.end === "a" ? 6 : a.e.len - 6), d = a.end === "a" ? 1 : -1; return { on: k.dx * d * tx + k.dz * d * tz, right: k.dx * d * -tz + k.dz * d * tx }; };
         const exits = jn.adj.filter((a) => a !== A && a.e.type !== "drive").map((a) => ({ a, ...way(a) }));
-        // the side you overtake on is the far side of the road from the lane it drives in
-        const across = exits.filter((x) => x.right * -S > 0.6), ahead = exits.filter((x) => x.on > 0.8);
-        if (!across.length || !ahead.length || tried >= 8) continue;
-        tried++;
+        const across = exits.filter((x) => Math.abs(x.right) > 0.6), ahead = exits.filter((x) => x.on > 0.8);
+        // as many junctions with a turning to its own side as with one to yours
+        const own = across.some((x) => x.right * S > 0) ? 0 : 1;
+        if (!across.length || !ahead.length || tried[own] >= 5) continue;
+        tried[own]++;
         for (let k = 0; k < 5; k++) {
           clearTraffic();
           for (const n of nodes) n.res = null;
@@ -109,7 +111,7 @@ test.describe("races", () => {
       }
       return { across: out.across.length, tried, drove: out.ways.has("other") };
     });
-    expect(r.tried, "junctions to try").toBeGreaterThan(3);
+    expect(r.tried, "junctions to try, to its own side and across").toEqual([5, 5]);
     expect(r).toEqual({ across: 0, tried: r.tried, drove: true });
   });
 
