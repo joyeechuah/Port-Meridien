@@ -236,3 +236,63 @@ test("Auto time pins the durable Life 2 clock while other edits still invalidate
     expect(other.sent).toHaveLength(0);
   }
 });
+
+test("a fresh start survives interruption after the main write, before mirror promotion", () => {
+  const b = boot(sample);
+  const key = mirror("guest");
+  b.ctx.deny = (k, v) => k === key && !JSON.parse(v).pending;
+  b.run('lifeStore({ ...clNewProgress(), v: 3 }, true, "guest")');
+  expect(JSON.parse(b.disk.get(key)).pending.extra).toBeNull();
+  expect(b.read()).not.toHaveProperty("lifeReceipt");
+
+  const next = boot(null, b.disk);
+  expect(next.run("lifeBlocked")).toBe(false);
+  expect(next.run("save.cr++; persistFull()")).toBe(2);
+  expect(next.read().cr).toBe(120001);
+  expect(next.read().skills).not.toHaveProperty("creativity");
+  expect(JSON.parse(b.disk.get(key)).pending).toBeNull();
+});
+
+test("an uncommitted removal cannot erase the previous extension", () => {
+  for (const edit of ["", "target.cr++", "target.gen++"]) {
+    const b = boot(sample);
+    b.run('const target = JSON.parse(localStorage.getItem(SAVE_KEY)); delete target.skills.creativity');
+    if (edit) {
+      // A legacy rewrite without the extension or a receipt can still match the previous baseline.
+      b.disk.set(MAIN, JSON.stringify(b.run("target")));
+      b.run(edit);
+    }
+    b.run('lifeStage(target, "guest", null)');
+    const next = boot(null, b.disk);
+    expect(next.run("persistFull()")).toBe(2);
+    expect(next.read().skills.creativity).toBe(90);
+  }
+});
+
+test("default home extensions keep a locked layout in the progress comparison", async () => {
+  const start = boot(null).run("clPayload(save)");
+  const lamp = { id: "lamp", x: 5, z: 5, r: 0 };
+  for (const defaults of [{ homeId: "mezzanine" }, { stored: [] }, { walls: [] }]) {
+    const home = { ...start.home, ...defaults, items: [lamp] };
+    const b = boot({ ...start, home }, new Map(), "u1");
+    expect(b.run("homeEditable()")).toBe(false);
+    expect(b.run("clFresh(save)")).toBe(false);
+    expect(b.run("clProg(save) === clProg(clPayload(save))")).toBe(true);
+    b.ctx.doc = { rev: 2, life2Guard: 1, life2WriterRev: 2,
+      save: JSON.stringify({ ...start, home: { ...home, items: [{ ...lamp, x: 6 }] } }) };
+    await b.run("clReconcile(doc)");
+    expect(b.run("CL.pick?.stage")).toBe("game");
+    expect(b.sent).toHaveLength(0);
+    expect(b.read().home).toEqual(home);
+    expect(boot({ ...start, home: { ...home, items: [] } }).run("clFresh(save)")).toBe(true);
+  }
+});
+
+test("a locked home with an unfamiliar piece is still progress after removing defaults", () => {
+  const start = boot(null).run("clPayload(save)");
+  const home = { ...start.home, stored: [], items: [{ id: "future-chair", x: 5, z: 5, r: 0 }] };
+  const b = boot({ ...start, home });
+  expect(b.run("clFresh(save)")).toBe(false);
+  expect(b.run("clProg(save) === clProg(clPayload(save))")).toBe(true);
+  expect(b.run("clProg(save) === clProg({...clPayload(save),home:save.home})")).toBe(false);
+});
