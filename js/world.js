@@ -558,15 +558,20 @@ function edgeFree(e,s,extra){return s>=trimA(e,extra)&&s<=e.len-trimB(e,extra)}
 // road pieces are queued by 640 m area and material, then merged: a few hundred
 // meshes instead of several thousand separate draw calls
 const RQ=new Map();
+// Paint and signs that change with DRIVE ON: each is [the mesh's attribute, where its values start, those for the left,
+// those for the right]. They stayed where driving on the right has them, and the game starts on the left
+const SIDED=[];
+function roadSides(){for(const [a,at,left,right] of SIDED){a.array.set(SIDE()<0?left:right,at);a.needsUpdate=true}}
 function rq(g,m,recv){if(!g.attributes.normal)g.computeVertexNormals();g.computeBoundingBox();const b=g.boundingBox,k=Math.floor((b.min.x+b.max.x)/1280)+","+Math.floor((b.min.z+b.max.z)/1280)+"|"+m.uuid;
   let q=RQ.get(k);if(!q)RQ.set(k,q={m,recv,g:[]});q.g.push(g)}
 function mergeGeos(list){
   let nv=0,ni=0;for(const g of list){nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
-  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),I=new Uint32Array(ni);let ov=0,oi=0;
+  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),I=new Uint32Array(ni),pos=new THREE.BufferAttribute(P,3);let ov=0,oi=0;
   for(const g of list){const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;P.set(p.array,ov*3);if(n)N.set(n.array,ov*3);if(u)U.set(u.array,ov*2);
     if(g.index){const a=g.index.array;for(let i=0;i<a.length;i++)I[oi+i]=a[i]+ov;oi+=a.length}else{for(let i=0;i<p.count;i++)I[oi+i]=ov+i;oi+=p.count}
+    for(const [at,left,right] of g.userData.sided||[])SIDED.push([pos,ov*3+at,left,right]);
     ov+=p.count;g.dispose()}
-  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(P,3));g.setAttribute("normal",new THREE.BufferAttribute(N,3));g.setAttribute("uv",new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(I,1));return g;
+  const g=new THREE.BufferGeometry();g.setAttribute("position",pos);g.setAttribute("normal",new THREE.BufferAttribute(N,3));g.setAttribute("uv",new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(I,1));return g;
 }
 function flushRQ(){for(const q of RQ.values()){const m=new THREE.Mesh(mergeGeos(q.g),q.m);m.receiveShadow=q.recv;scene.add(m)}RQ.clear()}
 function buildRoadMeshes(){
@@ -637,18 +642,20 @@ function buildRoadMeshes(){
     if(e.type==="coast"||e.type==="country"||e.type==="highway"){mark(-e.half+.35,-e.half+.55,free(2.5));mark(e.half-.55,e.half-.35,free(2.5))}
     // zebra crossings and stop lines just outside town junctions
     if(e.type==="town"){
-      const Q=[];
+      const Q=[],sided=[];
       const quad=(s,len,o0,o1)=>{const p=edgePos(e,s),rx=-p.dz,rz=p.dx,y=edgeY(e,s)+ly;
         for(const[a,o] of [[0,o0],[0,o1],[len,o0],[len,o1]])Q.push(p.x+p.dx*a+rx*o,y,p.z+p.dz*a+rz*o)};
       for(const end of ["a","b"]){
         const nd=e[end];if(!nd.r)continue;
         const s0=end==="a"?nd.r+.8:e.len-nd.r-.8-3;if(s0<0||s0+3>e.len)continue;
         for(let o=-e.half+.6;o<e.half-.5;o+=1.1)quad(s0,3,o,o+.55);
-        if(end==="a")quad(s0+3.6,.35,-e.half+.3,-.15);else quad(s0-.95,.35,.15,e.half-.3);
+        // the stop line is across the half you come up to the junction in
+        const stop=right=>{const k=Q.length;if(right===(end==="a"))quad(s0+(end==="a"?3.6:-.95),.35,-e.half+.3,-.15);else quad(s0+(end==="a"?3.6:-.95),.35,.15,e.half-.3);return Q.splice(k)};
+        const left=stop(false),right=stop(true);sided.push([Q.length,left,right]);Q.push(...right);
       }
       if(Q.length){const I=[];for(let k=0;k<Q.length/3;k+=4)I.push(k,k+1,k+2,k+1,k+3,k+2);
         const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(Q,3));g.setIndex(I);g.computeVertexNormals();
-        rq(g,zebraM,false)}
+        g.userData.sided=sided;rq(g,zebraM,false)}
     }
     if(e.type==="town"){
       const keep=free(3);
@@ -740,16 +747,33 @@ function lamp(x,z,y,ax,az,r){const t=tileOf(x,z);LAMPS.push({x:x+ax*2.1,z:z+az*2
   t.glow.push({g:GEO.ball,m:mat(x+ax*2.1,y+6.95,z+az*2.1,0,.32,.14,.32),c:0xffffff});
   addCircle(x,z,.3);}
 
+// the hillside houses: where each stands, the way it faces, the height of its floor, and the parts it covers (the house,
+// its terrace, sometimes a side room) as [x0,x1,z0,z1] in its own axes
+const VILLAS=[];
+// is (x,z) in or within m metres of one of them, or its terrace? Nothing is planted there
+function inVilla(x,z,m){
+  return VILLAS.some(v=>{const dx=x-v.x,dz=z-v.z;if(dx*dx+dz*dz>500)return false;
+    const lx=dx*v.cs-dz*v.sn,lz=dx*v.sn+dz*v.cs;return v.parts.some(([x0,x1,z0,z1])=>lx>x0-m&&lx<x1+m&&lz>z0-m&&lz<z1+m)});
+}
 function ibizaHouse(x,z,h,yaw){
   const t=tileOf(x,z).solid,cs=Math.cos(yaw),sn=Math.sin(yaw),r=k=>rnd(x+k*7.3,z-k*3.1);
   const B=(lx,ly,lz,w,hh,dd,c,g)=>t.push({g:g||GEO.box,m:mat(x+lx*cs+lz*sn,h+ly,z-lx*sn+lz*cs,yaw,w,hh,dd),c});
   const WH=[0xf6f3ec,0xf2eee4,0xf8f6f1][Math.floor(r(1)*3)],WH2=0xeae5da,STONE=0xbfb29a,SH=[0x2f6b4f,0x2b5d87,0x7a5232,0x3d7f8a][Math.floor(r(2)*4)],GL=0x1b2228,WOOD=0x7d5c3e;
   const W=10+r(3)*6,D=8+r(4)*3,H1=3.6,W2=W*(.4+r(5)*.2),D2=D*(.55+r(6)*.2),x2=(r(7)<.5?-1:1)*(W-W2)/2,z2=-(D-D2)/2,H2=3;
+  // a side room on some, on the side away from the upper floor
+  const W3=3.4,D3=3.8,H3=2.9,x3=r(8)>.35?-Math.sign(x2||1)*(W/2+W3/2-.15):null,z3=D/2-D3/2-.6;
+  const parts=[[-W/2,W/2,-D/2,D/2],[-W*.525,W*.525,D/2,D/2+7.2]];if(x3!==null)parts.push([x3-W3/2,x3+W3/2,z3-D3/2,z3+D3/2]);
+  // its floor is level with the highest ground under it, and stone goes down to the lowest: at the height of the ground in
+  // its middle, a slope came up through the terrace on one side, and left the terrace or a corner in the air on the other
+  const under=parts.map(([x0,x1,z0,z1])=>{let lo=1e9,hi=-1e9;
+    for(let i=0;i<=8;i++)for(let j=0;j<=6;j++){const lx=x0+(x1-x0)*i/8,lz=z0+(z1-z0)*j/6,y=meshH(x+lx*cs+lz*sn,z-lx*sn+lz*cs);lo=Math.min(lo,y);hi=Math.max(hi,y)}
+    return{lo,hi}});
+  h=Math.max(h,Math.max(...under.map(u=>u.hi))-.05);
+  const stone=(k,lx,lz,w,d,top)=>{const foot=Math.min(-.3,under[k].lo-h-.3);B(lx,(top+foot)/2,lz,w,top-foot,d,STONE)};
   // volumes
-  B(0,H1/2-.3,0,W,H1+.6,D,WH);B(0,H1+.12,0,W+.24,.3,D+.24,WH2);B(0,.12,0,W+.08,.85,D+.08,STONE);
+  B(0,H1/2-.3,0,W,H1+.6,D,WH);B(0,H1+.12,0,W+.24,.3,D+.24,WH2);stone(0,0,0,W+.08,D+.08,.545);
   B(x2,H1+H2/2,z2,W2,H2,D2,WH);B(x2,H1+H2+.12,z2,W2+.2,.28,D2+.2,WH2);
-  let x3=null;
-  if(r(8)>.35){const W3=3.4,D3=3.8,H3=2.9;x3=-Math.sign(x2||1)*(W/2+W3/2-.15);B(x3,H3/2-.3,D/2-D3/2-.6,W3,H3+.6,D3,WH);B(x3,H3+.12,D/2-D3/2-.6,W3+.2,.26,D3+.2,WH2);B(x3,.12,D/2-D3/2-.6,W3+.06,.85,D3+.06,STONE)}
+  if(x3!==null){B(x3,H3/2-.3,z3,W3,H3+.6,D3,WH);B(x3,H3+.12,z3,W3+.2,.26,D3+.2,WH2);stone(2,x3,z3,W3+.06,D3+.06,.545)}
   // door and shuttered windows on the front
   const n=Math.max(2,Math.floor(W/2.9)),door=Math.floor(r(9)*n);
   for(let k=0;k<n;k++){const wx=-W/2+1.4+k*(W-2.8)/(n-1);
@@ -760,9 +784,9 @@ function ibizaHouse(x,z,h,yaw){
   for(const sd of [-1,1]){if(x3!==null&&Math.sign(x3)===sd)continue;const zz=(r(10+sd)-.5)*D*.4;
     B(sd*(W/2+.03),1.8,zz,.08,1.05,.85,GL);B(sd*(W/2+.06),1.8,zz-.68,.06,1.12,.46,SH);B(sd*(W/2+.06),1.8,zz+.68,.06,1.12,.46,SH)}
   // terrace, pool and a pergola with bougainvillea
-  B(0,.08,D/2+3.6,W*1.05,.16,7.2,0xe4dac6);
+  B(0,.08,D/2+3.6,W*1.05,.16,7.2,0xe4dac6);stone(1,0,D/2+3.6,W*1.05-.1,7.1,.02);
   const px=(r(12)<.5?-1:1)*(W/2-2.4),pw=4.4;
-  B(-px*.55,.12,D/2+4.4,W*.42,.06,3.4,0x2fb3cc);B(-px*.55,.1,D/2+4.4,W*.42+.5,.05,3.9,0xf2efe8);
+  B(-px*.55,.2,D/2+4.4,W*.42,.06,3.4,0x2fb3cc);B(-px*.55,.18,D/2+4.4,W*.42+.5,.05,3.9,0xf2efe8);   // (just above the paving: under it, no pool showed)
   for(const [ox,oz] of [[-pw/2,.3],[pw/2,.3],[-pw/2,3.2],[pw/2,3.2]])B(px+ox,1.45,D/2+oz,.2,2.9,.2,WOOD);
   for(let k=0;k<6;k++)B(px-pw/2+k*pw/5,2.95,D/2+1.75,.12,.12,3.4,WOOD);
   B(px,2.85,D/2+3.2,pw+.3,.16,.16,WOOD);
@@ -770,8 +794,12 @@ function ibizaHouse(x,z,h,yaw){
   for(let k=0;k<3;k++)t.push({g:GEO.ico,m:mat(x+(px-pw/2+.3+k*.5)*cs+(D/2+.35+k*.1)*sn,h+1.6+k*.55,z-(px-pw/2+.3+k*.5)*sn+(D/2+.35+k*.1)*cs,r(13+k)*3,.75,.95,.55),c:BG[k]});
   t.push({g:GEO.ico,m:mat(x+(px+pw/2-.2)*cs+(D/2+1.2)*sn,h+3.05,z-(px+pw/2-.2)*sn+(D/2+1.2)*cs,r(17),1.2,.35,1.5),c:0xc81d63});
   for(const ox of [-1.1,1.1])B(ox*(r(18)<.5?1:-1)+ (door/(n-1||1)-.5)*(W-2.8),.35,D/2+.7,.5,.7,.5,0xb5562e,GEO.trunk);
-  if(r(19)>.45)palm(x+(-W/2-2.2)*cs+(D/2+2.6)*sn,z-(-W/2-2.2)*sn+(D/2+2.6)*cs,h,1);
-  addBox(x,z,W/2,D/2,yaw);if(x3!==null)addBox(x+x3*cs,z-x3*sn,1.8,2,yaw);
+  if(r(19)>.45){const px2=x+(-W/2-2.2)*cs+(D/2+2.6)*sn,pz2=z-(-W/2-2.2)*sn+(D/2+2.6)*cs;palm(px2,pz2,meshH(px2,pz2),1)}
+  // solid where it's drawn (the side room's box was 2 m or so behind it: you walked through the room, into nothing), and
+  // the terrace too where it stands above the ground
+  const solid=(lx,lz,hx,hz)=>addBox(x+lx*cs+lz*sn,z-lx*sn+lz*cs,hx,hz,yaw);
+  solid(0,0,W/2,D/2);if(x3!==null)solid(x3,z3,1.8,2);if(h-under[1].lo>.5)solid(0,D/2+3.6,W*.525,3.6);
+  VILLAS.push({x,z,cs,sn,floor:h,parts});
 }
 /* ---------- OLD QUAY: the port town on the east side ----------
    Six blocks between the town's streets (the streets themselves are untouched): terraces with shops, a market
@@ -2402,26 +2430,9 @@ function buildScenery(){
       }else{const o=e.half+1.4,lx=p.x-rx*o,lz=p.z-rz*o;lamp(lx,lz,ry,rx,rz)}
     }
   }
-  // vegetation scan
-  const step=isTouch?19:15;
-  for(let gx=-1350;gx<1350;gx+=step)for(let gz=-1350;gz<1350;gz+=step){
-    const x=gx+(rnd(gx,gz)-.5)*step*.8,z=gz+(rnd(gz,gx)-.5)*step*.8;
-    const h=meshH(x,z);if(h<1.3)continue;
-    if(inTown(x,z)||inPark(x,z,3)||QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+3&&Math.abs(z-p.z)<p.hz+3))continue;
-    if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<42||Math.hypot(x-DEALER.x,z-DEALER.z)<40)continue;
-    const nr=nearestRoad(x,z,16);if(nr&&nr.d<nr.e.half+3.5)continue;
-    const r=rnd(x*.37,z*.53);
-    if(h<3.4){if(r<.07)palm(x,z,h,1+rnd(x,1)*.3);continue}
-    const n=vegN(x,z);
-    if(n>.55){if(r<.62)pine(x,z,h,.9+rnd(x,2)*.6)}
-    else if(n>.32){if(r<.2)pine(x,z,h,.8+rnd(x,2)*.5);else if(r<.3)olive(x,z,h,.8+rnd(x,3)*.6)}
-    else if(n>.05){if(r<.16)olive(x,z,h,.8+rnd(x,3)*.6)}
-    else if(r<.035)olive(x,z,h,.7+rnd(x,4)*.4);
-    if(r>.985)vegRock(x,z,h,1+rnd(z,5)*2.2);
-  }
   // whitewashed Ibiza houses on the hills: stacked cubic volumes with flat roofs,
   // small shuttered windows, a stone base, a timber pergola with bougainvillea,
-  // and a terrace with a pool
+  // and a terrace with a pool (before the plants, which keep off them)
   let villas=0;
   for(let gx=-1200;gx<1200&&villas<100;gx+=62)for(let gz=-1200;gz<1200&&villas<100;gz+=62){
     const x=gx+(rnd(gx,7)-.5)*40,z=gz+(rnd(gz,9)-.5)*40;
@@ -2430,6 +2441,23 @@ function buildScenery(){
     const nr=nearestRoad(x,z,120);if(!nr||nr.d<24)continue;
     if(Math.abs(Hf(x+10,z)-Hf(x-10,z))+Math.abs(Hf(x,z+10)-Hf(x,z-10))>5)continue;
     ibizaHouse(x,z,h,Math.atan2(nr.x-x,nr.z-z));villas++;
+  }
+  // vegetation scan
+  const step=isTouch?19:15;
+  for(let gx=-1350;gx<1350;gx+=step)for(let gz=-1350;gz<1350;gz+=step){
+    const x=gx+(rnd(gx,gz)-.5)*step*.8,z=gz+(rnd(gz,gx)-.5)*step*.8;
+    const h=meshH(x,z);if(h<1.3)continue;
+    if(inTown(x,z)||inPark(x,z,3)||QUAY.outskirts.some(p=>Math.abs(x-p.x)<p.hx+3&&Math.abs(z-p.z)<p.hz+3))continue;
+    if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<42||Math.hypot(x-DEALER.x,z-DEALER.z)<40)continue;
+    const nr=nearestRoad(x,z,16);if(nr&&nr.d<nr.e.half+3.5)continue;if(inVilla(x,z,3))continue;
+    const r=rnd(x*.37,z*.53);
+    if(h<3.4){if(r<.07)palm(x,z,h,1+rnd(x,1)*.3);continue}
+    const n=vegN(x,z);
+    if(n>.55){if(r<.62)pine(x,z,h,.9+rnd(x,2)*.6)}
+    else if(n>.32){if(r<.2)pine(x,z,h,.8+rnd(x,2)*.5);else if(r<.3)olive(x,z,h,.8+rnd(x,3)*.6)}
+    else if(n>.05){if(r<.16)olive(x,z,h,.8+rnd(x,3)*.6)}
+    else if(r<.035)olive(x,z,h,.7+rnd(x,4)*.4);
+    if(r>.985)vegRock(x,z,h,1+rnd(z,5)*2.2);
   }
   // merge each tile into a few meshes
   const solidM=new THREE.MeshLambertMaterial({vertexColors:true});
@@ -2861,7 +2889,7 @@ function buildVegetation(){
     const x=gx+(rnd(gx,gz+.5)-.5)*st,z=gz+(rnd(gz,gx+.5)-.5)*st,h=meshH(x,z);if(h<2.6||inTown(x,z)||inPark(x,z,2))continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<44||Math.hypot(x-DEALER.x,z-DEALER.z)<42)continue;
     const r=rnd(x*.71,z*.29),n=vegN(x,z),p=n>.55?.14:n>-.15?.34:.07;if(r>p)continue;if(junctionAt(x,z))continue;
-    const nr=nearestRoad(x,z,12);if(nr&&nr.d<nr.e.half+2.4)continue;
+    const nr=nearestRoad(x,z,12);if(nr&&nr.d<nr.e.half+2.4)continue;if(inVilla(x,z,.8))continue;
     const sl=Math.abs(meshH(x+2,z)-meshH(x-2,z))+Math.abs(meshH(x,z+2)-meshH(x,z-2));
     if(sl>2.6&&r<.06){vegRock(x,z,h,.6+rnd(x,3)*1.4);continue}
     vegShrub(x,z,h,.55+rnd(x,z+4)*.9*(n>-.15?1.2:.8),SHRUB_C[Math.floor(rnd(z,x+6)*SHRUB_C.length)]);
@@ -2870,7 +2898,7 @@ function buildVegetation(){
   for(let gx=-1300;gx<1300;gx+=ost)for(let gz=-1300;gz<1300;gz+=ost){
     const f=fbm(gx*.011,gz*.011);if(f<.62||vegN(gx,gz)>-.05)continue;
     const x=gx+(rnd(gx,3)-.5)*.8,z=gz+(rnd(gz,3)-.5)*.8,h=meshH(x,z);if(h<4||inTown(x,z)||inPark(x,z,2)||rnd(x,z)>.82)continue;
-    const nr=nearestRoad(x,z,14);if(nr&&nr.d<nr.e.half+4)continue;
+    const nr=nearestRoad(x,z,14);if(nr&&nr.d<nr.e.half+4)continue;if(inVilla(x,z,2.5))continue;
     if(Math.abs(meshH(x+3,z)-meshH(x-3,z))+Math.abs(meshH(x,z+3)-meshH(x,z-3))>2)continue;
     if(Math.hypot(x-HOUSE.x-15,z-HOUSE.z)<60||Math.hypot(x-DEALER.x,z-DEALER.z)<50)continue;
     vegAlmond(x,z,h,.85+rnd(x,z)*.3);
@@ -3126,7 +3154,7 @@ function updateSea(dt){
    wires, red-and-white chevron boards on sharp bends and speed-limit signs.
    Built per 640 m tile into a few merged meshes. */
 const RTL=new Map();
-function rtl(x,z){const i=Math.floor(x/VT),j=Math.floor(z/VT),k=i+","+j;let t=RTL.get(k);if(!t)RTL.set(k,t={wall:gcol(),rail:gcol(),sign:gcol(),solid:[],wire:[],glow:[]});return t}
+function rtl(x,z){const i=Math.floor(x/VT),j=Math.floor(z/VT),k=i+","+j;let t=RTL.get(k);if(!t)RTL.set(k,t={wall:gcol(),rail:gcol(),sign:gcol(),sided:[],solid:[],wire:[],glow:[]});return t}
 function gcol(){return{P:[],N:[],U:[],I:[],n:0}}
 // a quad a-b-c-d (any winding); turned so its face points along `out`
 function gquad(c,a,b,cc,d,out,uv){
@@ -3167,15 +3195,22 @@ function signAtlas(){
   const t=new THREE.CanvasTexture(c);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
 }
 const SLOT=i=>[(i%4)/4,1-Math.floor(i/4)/2];
-function signBoard(x,y,z,yaw,w,h,slot,back,mirror,backMirror){
+// (sided: a post on one side of the road for both ways of driving: slot is on its front where you drive on the right, and
+// on its back, for those coming the other way, where you drive on the left)
+function signBoard(x,y,z,yaw,w,h,slot,back,mirror,backMirror,sided=false){
   const t=rtl(x,z),cs=Math.cos(yaw),sn=Math.sin(yaw),ax=cs*w/2,az=-sn*w/2,nx=sn,nz=cs;
   const a=[x-ax,y,z-az],b=[x+ax,y,z+az],cc=[x+ax,y+h,z+az],d=[x-ax,y+h,z-az];
+  const faces=(to,slot,back)=>{
   const [u0,v1]=SLOT(slot),u1=u0+.25,v0=v1-.5,uv=mirror?[[u1,v0],[u0,v0],[u0,v1],[u1,v1]]:[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
-  gquad(t.sign,a,b,cc,d,[nx,0,nz],uv);
+  gquad(to,a,b,cc,d,[nx,0,nz],uv);
   const off=.03,[bu0,bv1]=SLOT(back),bu1=bu0+.25,bv0=bv1-.5;
-  gquad(t.sign,[a[0]-nx*off,a[1],a[2]-nz*off],[b[0]-nx*off,b[1],b[2]-nz*off],[cc[0]-nx*off,cc[1],cc[2]-nz*off],[d[0]-nx*off,d[1],d[2]-nz*off],[-nx,0,-nz],backMirror?[[bu0,bv0],[bu1,bv0],[bu1,bv1],[bu0,bv1]]:[[bu1,bv0],[bu0,bv0],[bu0,bv1],[bu1,bv1]]);
-  // thin sign posts give way, so they are not solid
-  t.solid.push({g:GEO.pole,m:mat(x-nx*.08,y-1.1+h/2,z-nz*.08,0,.55,2.2+h,.55),c:0x9aa0a6});
+  gquad(to,[a[0]-nx*off,a[1],a[2]-nz*off],[b[0]-nx*off,b[1],b[2]-nz*off],[cc[0]-nx*off,cc[1],cc[2]-nz*off],[d[0]-nx*off,d[1],d[2]-nz*off],[-nx,0,-nz],backMirror?[[bu0,bv0],[bu1,bv0],[bu1,bv1],[bu0,bv1]]:[[bu1,bv0],[bu0,bv0],[bu0,bv1],[bu1,bv1]]);
+  };
+  const at=t.sign.U.length;faces(t.sign,slot,back);
+  if(sided){const other=gcol();faces(other,back,slot);t.sided.push([at,other.U,t.sign.U.slice(at)])}
+  // thin sign posts give way, so they are not solid (one that's read from both sides ends under the board)
+  if(sided)t.solid.push({g:GEO.pole,m:mat(x-nx*.015,y-1.07,z-nz*.015,0,.55,2.26,.55),c:0x9aa0a6});
+  else t.solid.push({g:GEO.pole,m:mat(x-nx*.08,y-1.1+h/2,z-nz*.08,0,.55,2.2+h,.55),c:0x9aa0a6});
 }
 
 const clearOfPlaces=(x,z)=>!inTown(x,z)&&!inPark(x,z,4)&&Math.hypot(x-HOUSE.x-15,z-HOUSE.z)>70&&Math.hypot(x-DEALER.x,z-DEALER.z)>60;
@@ -3280,7 +3315,7 @@ function buildRoadside(){
       const sq=s+(dir>0?0:30);if(!edgeFree(e,sq,15))continue;
       const p=edgePos(e,sq),rx=-p.dz*dir,rz=p.dx*dir,o=e.half+1.6,x=p.x+rx*o,z=p.z+rz*o;
       if(nearOther(x,z,e,1)||!clearOfPlaces(x,z))continue;
-      signBoard(x,edgeY(e,sq)+YO+1.5,z,Math.atan2(-p.dx*dir,-p.dz*dir),.9,.9,lim,4,false);
+      signBoard(x,edgeY(e,sq)+YO+1.5,z,Math.atan2(-p.dx*dir,-p.dz*dir),.9,.9,lim,4,false,false,true);
     }
   }
   // ---- merge per tile
@@ -3289,12 +3324,13 @@ function buildRoadside(){
   const signM=new THREE.MeshLambertMaterial({map:signAtlas(),alphaTest:.5});
   const solidM=new THREE.MeshLambertMaterial({vertexColors:true}),wireM=new THREE.LineBasicMaterial({color:0x2b2b2b});
   for(const t of RTL.values()){
-    for(const [k,m,cast] of [["wall",wallM,true],["rail",railM,true],["sign",signM,true]])if(t[k].n){const q=new THREE.Mesh(gbuild(t[k]),m);q.castShadow=cast;q.receiveShadow=true;scene.add(q)}
+    for(const [k,m,cast] of [["wall",wallM,true],["rail",railM,true],["sign",signM,true]])if(t[k].n){const q=new THREE.Mesh(gbuild(t[k]),m);q.castShadow=cast;q.receiveShadow=true;scene.add(q);
+      if(k==="sign")for(const [at,left,right] of t.sided)SIDED.push([q.geometry.attributes.uv,at,left,right])}
     if(t.solid.length){const q=new THREE.Mesh(merge(t.solid),solidM);q.castShadow=true;q.receiveShadow=true;scene.add(q)}
     if(t.wire.length){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(t.wire,3));scene.add(new THREE.LineSegments(g,wireM))}
     if(t.glow.length)scene.add(new THREE.Mesh(merge(t.glow),lampMat));
   }
-  RTL.clear();
+  RTL.clear();roadSides();
   buildLampPools();   // every street lamp is placed by now: town, highway and coast lamps, and the pole lights
 }
 function wallRun(pts,H){

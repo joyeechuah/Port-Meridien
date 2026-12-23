@@ -782,8 +782,8 @@ needsLoad(needsOfSave(save));
 // get out, or go indoors, and they go on their way. A ride isn't saved: the friendship it earns is
 const RIDE_AT=40,RIDE_V={follow:1.6,hurry:3.6,door:1.35,board:1.8,wait:90,social:6,friend:20,friendMax:10,chat:[26,40],fast:130,
   tip:250,lift:.5,near:[300,1500]};
-/** @type {{p:any,who:any,st:string,t:number,stuck:number,gain:number,soc:number,fr:number,chat:number,fastAt:number,hitAt:number,dmg:number,dest:any,cops:boolean,car:string|null}} */
-const RIDE={p:null,who:null,st:"",t:0,stuck:0,gain:0,soc:0,fr:0,chat:30,fastAt:-99,hitAt:-99,dmg:0,dest:null,cops:false,car:null};
+/** @type {{p:any,who:any,st:string,t:number,stuck:number,gain:number,soc:number,fr:number,chat:number,fastAt:number,hitAt:number,dmg:number,mine:any,dest:any,cops:boolean,car:string|null}} */
+const RIDE={p:null,who:null,st:"",t:0,stuck:0,gain:0,soc:0,fr:0,chat:30,fastAt:-99,hitAt:-99,dmg:0,mine:null,dest:null,cops:false,car:null};
 // what each kind of person says: yes, a word on the way, at speed, after a crash, with the police behind
 const RIDE_LINES={
   cheerful:{yes:"I'd love to!",chat:["I love this road.","Put the radio on, go on!"],fast:"Whee! Faster!",crash:"Oops! Everyone all right?",cops:"Oh no, oh no. Drive!"},
@@ -837,6 +837,8 @@ function rideBoard(){
     const all=[...LANDMARKS.map(L=>({name:L.name,x:L.x,z:L.z})),{name:"the harbour pier",x:PIER.x0-14,z:0},{name:"the Auto Gallery",x:DEALER_MARK.x,z:DEALER_MARK.z}],
       far=all.filter(d=>{const k=Math.hypot(d.x-P.x,d.z-P.z);return k>RIDE_V.near[0]&&k<RIDE_V.near[1]});
     if(far.length){const d=far[Math.floor(Math.random()*far.length)],nr=nearestRoadGlobal(d.x,d.z,true)||d;
+      // (a marker of your own comes back once they're out: the lift took its place for good)
+      RIDE.mine=gps.t&&!gps.job?{x:gps.t.x,z:gps.t.z,label:gps.label}:null;
       RIDE.dest={name:d.name,x:nr.x,z:nr.z};setGPS(nr.x,nr.z,d.name);rideSay("Could you drop me at "+d.name+"?")}
   }
   if(!RIDE.dest)rideSay(RIDE_LINES[RIDE.who.trait].chat[0]);
@@ -857,8 +859,9 @@ function rideEnd(why,noSave){
   if(best){p.e=best.e;p.from=best.e.a;p.s=best.s;p.o=0;if(bd<40*40&&why!=="hurt"&&why!=="stay"){const[sx,sz]=pedSpot(p);p.x=sx;p.z=sz}}
   if(why!=="hurt"){p.st="idle";p.t=1.5;p.v=0}
   p.y=footGround(p.x,p.z);G.position.set(p.x,p.y,p.z);G.visible=true;
-  const dest=RIDE.dest;Object.assign(RIDE,{p:null,who:null,st:"",dest:null,car:null});
-  if(dest&&gps.t&&gps.label===dest.name&&!job)clearGPS();
+  const dest=RIDE.dest,mine=RIDE.mine;Object.assign(RIDE,{p:null,who:null,st:"",dest:null,car:null,mine:null});
+  // (not if you've set another meanwhile, or taken the lift's off yourself)
+  if(dest&&gps.t&&gps.label===dest.name&&!job){if(mine)setGPS(mine.x,mine.z,mine.label);else clearGPS()}
   rideHud();
   // the friendship the ride earned goes into the save now, however it ends (a drop-off you chose left it unsaved
   // until the next write, and a reload lost it; Codex's audit)

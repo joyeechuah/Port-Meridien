@@ -157,6 +157,8 @@ const wantOpen=id=>{
   if(id==="promote")return typeof workRank!=="function"||workRank()<WORK_RANKS.length-1;
   if(id==="contractPromotion")return typeof contractRank!=="function"||contractRank()<CONTRACT_RANKS.length-1;
   if(id==="meet")return typeof PEOPLE==="undefined"||PEOPLE.some(p=>!(save.rel&&save.rel[p.id]&&save.rel[p.id].n>0));
+  // (it's earned as somebody becomes Friendly, so not once all sixteen are)
+  if(id==="friendly")return typeof PEOPLE==="undefined"||PEOPLE.some(p=>!(save.rel&&save.rel[p.id]&&save.rel[p.id].f>=15));
   if(id==="landmark")return typeof foundCount!=="function"||typeof LANDMARKS==="undefined"||!LANDMARKS.length||foundCount()<LANDMARKS.length;
   if(id==="level")return typeof skillLevel!=="function"||!save.skills||Object.keys(save.skills).filter(k=>k!=="v").some(k=>skillLevel(k)<10);
   return true;
