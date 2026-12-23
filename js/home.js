@@ -115,6 +115,9 @@ function homeComfort(plan){
   return Math.min(100,total);
 }
 function homeProgress(raw){
+  // A locked home has an empty gameplay plan. Even when lifeComparison removes
+  // default extension fields, compare the actual layout held for this device.
+  if(typeof lifeExtra!=="undefined"&&lifeExtra?.home&&raw===save.home)raw=lifeExtra.home;
   const plan=homeClean(raw);
   if(!plan.items.length&&plan.wall===HOME_WALLS[0]&&plan.floor===HOME_FLOORS[0])return null;
   // Selection indices are local to the editor. Placement order has no bearing on the layout.

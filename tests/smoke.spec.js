@@ -132,6 +132,7 @@ test.describe("site files", () => {
       ["/audio/showroom.mp3", "audio/mpeg"],
       ["/audio/reveal.mp3", "audio/mpeg"],
       ["/audio/chase.mp3", "audio/mpeg"],
+      ["/docs/images/social-preview.jpg", "image/jpeg"],
     ]) {
       const r = await request.get(path);
       expect(r.status(), path).toBe(200);
