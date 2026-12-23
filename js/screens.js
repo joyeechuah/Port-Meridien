@@ -401,7 +401,10 @@ function custRender(){
     else if(k==="plate"){const i=document.createElement("input");i.id="cuPlate";i.maxLength=8;i.value=d.plate;i.setAttribute("aria-label","Number plate text");i.autocomplete="off";i.spellcheck=false;
       // committed without drawing the list again: the field loses focus because another option was clicked, and
       // rebuilding the list then removed that button before its click arrived (the first click did nothing)
-      i.onchange=()=>{if(cuPlateCommit()){custFooter();rebuildCar(cuId,cuDraft)}};row.appendChild(i)}
+      i.onchange=()=>{cuPlateCommit();custFooter();rebuildCar(cuId,cuDraft)};
+      // the total follows the typing: it said NO CHANGES until the field was left, and pressing DONE then charged for the
+      // plate (Codex's audit). The car is drawn again once the field is left
+      i.oninput=()=>{if(cuPlateCommit())custFooter()};row.appendChild(i)}
     else O.o.forEach((name,i)=>{const b=document.createElement("button"),on=d[k]===i,sw=CU_SW[k];
       if(sw&&sw[i]!==null){b.className="swb"+(on?" on":"");b.style.background="#"+sw[i].toString(16).padStart(6,"0")}else{b.className="co"+(on?" on":"");b.textContent=name}
       b.setAttribute("aria-label",O.n.toLowerCase()+": "+name.toLowerCase());b.setAttribute("aria-pressed",on?"true":"false");
@@ -1508,11 +1511,12 @@ function fbLoad(f){
 const CL_PREFS=["outfit","nick","auto","assist","speedAssist","sound","music","gfx","cam","todMode","tod","steer","tilt","side","diff","cur","jobActive","ghost","ghostOn","needs","homeWait","flash","violence","armed"];
 function clCanon(v){if(Array.isArray(v))return "["+v.map(clCanon).join(",")+"]";if(v&&typeof v==="object")return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+clCanon(v[k])).join(",")+"}";return JSON.stringify(v===undefined?null:v)}
 function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)+":"+str.length}
-// today's allowances in a save (who has had a gift, how many photos counted): a restore from the same account adds
+// today's allowances in a save (who has had a gift, how many photos counted, the rerolls): a restore from the same account adds
 // this device's to the account's (clApply), and then the save that loads isn't the account's, though it would count as
 // backed up (clBoot); the merged claims never reached the account, and another device offered the same gift again
 // (Codex's review)
-function clClaims(sv){return clCanon([typeof giftClean==="function"?giftClean(sv.gift):sv.gift??null,typeof photoDayClean==="function"?photoDayClean(sv.photoDay):sv.photoDay??null])}
+function clClaims(sv){return clCanon([typeof giftClean==="function"?giftClean(sv.gift):sv.gift??null,typeof photoDayClean==="function"?photoDayClean(sv.photoDay):sv.photoDay??null,
+  typeof wantsClean==="function"?[wantsClean(sv.wants).day,wantsClean(sv.wants).extra]:null])}
 // (the save's number, gen, is this device's own: neither progress nor sent to the account)
 // (the receipt of an appearance commit is this browser's own note, not progress: js/core.js commitChar2Appearance)
 const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="work"&&k!=="gen"&&k!=="char2Receipt"&&k!=="lifeReceipt"&&!CL_PREFS.includes(k))o[k]=sv[k];
@@ -1765,8 +1769,8 @@ function clReconcile(doc,choice={}){
       const pair=clAppearancePair("char2" in save||!cloud?save:cloud);
       return clApply(doc||{rev:0},cloud||save,{pair,game:"dev",upload:true});
     }
-    if(!cloud||clProg(save)!==clProg(cloud))return clUpload(doc?.rev||0);
-    // Equal progress still needs the account's own daily limits, after consent.
+    // the account's own daily limits stay, whichever progress it takes (with equal progress, below)
+    if(!cloud||clProg(save)!==clProg(cloud)){if(cloud&&clUsedToday(save,cloud,true))clSave();return clUpload(doc?.rev||0)}
   }
   if(!doc){
     if(hasLook&&CL.user&&(CL.meta.owner!==CL.user.uid||!clHasMirror(clAppearancePair(save))))
@@ -1834,7 +1838,19 @@ function clReconcile(doc,choice={}){
   const game=choice.game||clProgressChoice(L,rev,sameVersion);
   if(!game)return clAsk(doc,cloud,"game");
   if(game==="acc")return clApply(doc,cloud);
+  if(cloud&&clUsedToday(save,cloud,CL.other))clSave();
   return clUpload(rev);
+}
+// what the account has used up today (gifts, paid photos, rerolls) stays used when this device's progress is kept instead
+// of its own: that choice gave all of them back (Codex's audit). Another account's limits don't come along (other). True
+// if anything in sv changed
+function clUsedToday(sv,dropped,other){
+  let changed=false;const set=(k,v)=>{if(JSON.stringify(v)!==JSON.stringify(sv[k])){sv[k]=v;changed=true}};
+  if(sv.gift||dropped.gift)set("gift",giftSync(sv.gift,dropped.gift,other));
+  const a=photoDayClean(dropped.photoDay),b=photoDayClean(sv.photoDay);
+  if(other||a.day>b.day||a.day===b.day&&a.count>b.count)set("photoDay",a);
+  if(sv.wants||dropped.wants)set("wants",wantsUsed(sv.wants,dropped.wants,other));
+  return changed;
 }
 function clProgressChoice(L,rev,sameVersion=CL.meta.rev===rev){
   if(clFresh(save))return "acc";                                      // a new device: bring the account's progress here
@@ -2001,6 +2017,8 @@ function clApply(doc,cloud,selection=null){
   if(CL.other&&localGame)sv.photoDay=photoDayClean(cloud.photoDay);
   if(!CL.other){const a=photoDayClean(localGame?cloud.photoDay:save.photoDay),b=photoDayClean(sv.photoDay);if(a.day>b.day||a.day===b.day&&a.count>b.count)sv.photoDay=a}
   if(save.gift||cloud.gift)sv.gift=giftSync(save.gift,cloud.gift,CL.other);
+  // and the day's rerolls, as the photos above
+  if(typeof wantsUsed==="function"&&(save.wants||cloud.wants)&&(localGame||!CL.other))sv.wants=wantsUsed(sv.wants,(localGame?cloud:save).wants,CL.other);
   // the same account's party wait: for the same party, the shorter of the two (a restore brought back the longer, which
   // sync would have kept short: Codex's audit); a newer party's, its own; an older one's, this device's
   if(!localGame&&!CL.other&&typeof homeUntil!=="undefined"){const w=cloud.homeWait&&typeof cloud.homeWait==="object"?cloud.homeWait:{},
