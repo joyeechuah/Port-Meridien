@@ -819,7 +819,7 @@ function char2TransferRestore(candidate, nextMeta, options = { protected: false,
     if (lifePending) try {
       if (!localStorage.getItem(CHAR2_TRANSFER_KEY)) {
         const disk = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
-        lifeFinish(owner,lifePending,disk?.lifeReceipt?.id === lifePending.pending.id);
+        lifeFinish(owner,lifePending,lifeTook(disk,lifePending.pending));
       }
     } catch {}
   }
@@ -1062,11 +1062,29 @@ function lifeComparison(sv) {
 // Each owner has a separate last committed copy. Its pending successor is
 // promoted on recovery by receipt, or by the matching bare save for a removal.
 const LIFE_PREFIX = "port-meridien-life2:";
-function lifeOwner() {
+// Whose progress the disk holds. The cloud metadata names the owner, but it is written last: where a save (raw) belongs to
+// an account by its own record, the metadata is behind. A tab was closed in between, or the browser wouldn't store it
+function lifeOwner(raw = null) {
   const m = JSON.parse(localStorage.getItem(CHAR2_CLOUD_META_KEY) || "null");
   const owner = m && "owner" in m ? m.owner : m?.uid;
   lifeRequire(owner == null || (owner !== "guest" && char2OwnerOk(owner)));
-  return owner || "guest";
+  return lifeHolder(raw, owner) || owner || "guest";
+}
+// The account whose record bears out that this save is its own: by the receipt they share or, for a save whose Life 2 data
+// went and which has none, by the generation and the progress it went at. Null when no account's does
+function lifeHolder(raw, named) {
+  if (!char2Object(raw)) return null;
+  const receipt = raw.lifeReceipt, owners = [receipt ? receipt.owner : named];
+  if (!receipt) for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(LIFE_PREFIX)) owners.push(key.slice(LIFE_PREFIX.length));
+  }
+  return owners.find(owner => {
+    if (owner === "guest" || !char2OwnerOk(owner)) return false;
+    const m = lifeMirror(owner);
+    return [m?.pending, m?.committed].some(e => e && e.base === lifeBase(raw) &&
+      (e.extra === null ? lifeTook(raw, e) : receipt?.id === e.id && raw.gen >= e.gen));
+  }) || null;
 }
 // Compare the actual dependent records, not an untrusted generation alone.
 // Never guess whether a changed balance or a different layout is compatible.
@@ -1094,13 +1112,20 @@ function lifeMirror(owner) {
   }
   return m;
 }
+// Is this the save an entry was staged for? Clearing the last extension also removes the receipt, so then the generation
+// and the progress it was staged with must match
+function lifeTook(raw, entry) {
+  return raw?.gen === entry.gen && (entry.extra === null
+    ? !raw.lifeReceipt && !lifeRead(raw) && lifeBase(raw) === entry.base
+    : raw.lifeReceipt?.id === entry.id);
+}
 function lifeFinish(owner, m, accept) {
   const committed = accept ? m.pending : m.committed;
   if (committed) localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify({v:1,owner,committed,pending:null}));
   else localStorage.removeItem(LIFE_PREFIX + owner);
 }
 function lifeRecover(raw, extra) {
-  const owner = lifeOwner(), receipt = raw?.lifeReceipt;
+  const owner = lifeOwner(raw), receipt = raw?.lifeReceipt;
   lifeDiskOwner = owner;
   if (receipt) lifeRequire(receipt.owner === owner);
   const m = lifeMirror(owner);
@@ -1115,11 +1140,8 @@ function lifeRecover(raw, extra) {
   }
   let entry = m.committed;
   if (m.pending) {
-    // Clearing the last extension also removes its receipt. A fresh start can stop
-    // between writing that main save and promoting the staged removal.
-    const accepted = raw.gen === m.pending.gen && (m.pending.extra === null
-      ? !receipt && !extra && lifeBase(raw) === m.pending.base
-      : receipt?.id === m.pending.id);
+    // A write, or a fresh start, can stop between the main save and promoting what was staged for it.
+    const accepted = lifeTook(raw, m.pending);
     if (accepted) entry = m.pending;
     lifeFinish(owner,m,accepted);
   }
@@ -1134,9 +1156,15 @@ function lifeRecover(raw, extra) {
   return entry.extra;
 }
 function lifeStage(stored, owner, extra) {
-  const old = lifeMirror(owner);
-  if (!extra && !old) return null;
-  lifeRequire(!old?.pending);
+  let old = lifeMirror(owner);
+  // (progress without Life 2 data that replaces some with it is recorded too: nothing in the save itself says whose it is)
+  if (!extra && !old && !lifeExtra) return null;
+  if (old?.pending) {
+    // Left by a write that was cut off. The save on the disk says whether it got there; an appearance transfer settles its own
+    lifeRequire(localStorage.getItem(CHAR2_TRANSFER_KEY) === null);
+    lifeFinish(owner,old,lifeTook(JSON.parse(localStorage.getItem(SAVE_KEY) || "null"),old.pending));
+    old = lifeMirror(owner);
+  }
   const id = char2MirrorUuid();
   lifeRequire(id);
   if (extra) stored.lifeReceipt = { owner, id };
@@ -1227,6 +1255,7 @@ function lifeStore(stored, restoring, owner = restoring && CL?.user ? CL.user.ui
   const previous = localStorage.getItem(SAVE_KEY);
   if (!restoring) {
     const prior = JSON.parse(previous || "null");
+    owner = lifeOwner(prior);
     lifeRequire(!lifeDiskOwner || lifeDiskOwner === owner);
     lifeRequire(!prior?.lifeReceipt || prior.lifeReceipt.owner === owner);
     lifeRequire(!prior?.gen || prior.gen <= SAVE.gen);
@@ -1251,12 +1280,12 @@ function lifeAdopt(uid) {
   if (!lifeExtra) {
     // Nothing to move yet, but the first extension written this session (a Hygiene change, say) belongs to the
     // confirmed owner: bind it now, with the same receipt and owner checks (Codex's review of #264)
-    lifeRequire(!raw?.lifeReceipt && (!lifeDiskOwner || lifeDiskOwner === lifeOwner()) &&
+    lifeRequire(!raw?.lifeReceipt && (!lifeDiskOwner || lifeDiskOwner === lifeOwner(raw)) &&
       !lifeMirror(lifeDiskOwner || "guest")?.committed?.extra);
     lifeDiskOwner = uid;
     return;
   }
-  lifeRequire(raw && raw.gen === SAVE.gen && lifeDiskOwner === lifeOwner());
+  lifeRequire(raw && raw.gen === SAVE.gen && lifeDiskOwner === lifeOwner(raw));
   lifeStore(lifePack(raw),true);
 }
 function lifeReset(owner) {
@@ -1426,7 +1455,10 @@ function saveWrite(snapshot=save, restoring=false){
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
     if(typeof lifeStore==='function')lifeStore(stored,restoring);else localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;
   };
-  if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
+  if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){
+    // (anything but a full storage may be over already: the whole save is tried once more before the ghost laps go)
+    if(!restoring&&e?.code!==22&&!/quota/i.test(e?.name+" "+e?.message))try{put(snapshot);SAVE.liteUntil=0;return 2}catch{}
+    if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
   return 0}
 const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined?save.paint[id]:carById(id).body;

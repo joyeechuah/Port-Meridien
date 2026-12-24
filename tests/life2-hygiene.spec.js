@@ -147,6 +147,55 @@ test("a guest who signs in can change Hygiene straight away: saved, bound to the
   expect(game.errors).toEqual([]);
 });
 
+// a guest with Hygiene signs in to an account without a save, and the answer to the first backup is held back
+async function firstBackupHeld(page, game, refused = false) {
+  await on(page);
+  await page.addInitScript(FAKE_CLOUD);
+  await game.open({ save: { v: 3, cr: 223344, owned: ["golf"] } });
+  await load(game, { hygiene: 55 });
+  await game.eval((refused) => {
+    __T.persist();
+    const ad = window.__cloudAdapter, put = ad.put;
+    ad.put = (...a) => {
+      const sent = refused ? null : put(...a);
+      ad.put = put;
+      return new Promise((resolve, reject) => { window.__answer = () => { sent ? sent.then(resolve) : reject(Object.assign(new Error("denied"), { code: "permission-denied" })); }; });
+    };
+    clConnect(true);
+  }, refused);
+  await expect.poll(() => game.eval(() => typeof window.__answer), { timeout: 20000 }).toBe("function");
+}
+const earn = (game) => game.eval(() => { __T.save.cr += 5; __T.persist(); return [__T.SAVE.ok, __T.lifeBlocked, JSON.parse(localStorage.getItem("port-meridien-v1")).cr]; });
+// The account may hold that backup, so the progress is its from then on; the Life 2 data must go with it
+for (const refused of [false, true]) test(`signing out before the first backup is ${refused ? "refused" : "confirmed"} leaves this device saving`, async ({ game, page }) => {
+  await firstBackupHeld(page, game, refused);
+  await game.eval(async () => { clSignOut(); await CL.signingOut; });
+  expect(await earn(game)).toEqual([true, false, 223349]);
+  await game.eval(async () => { window.__answer(); await new Promise((r) => setTimeout(r, 50)); });
+  expect(await earn(game)).toEqual([true, false, 223354]);
+  await game.reload();
+  expect(await game.eval(() => [__T.save.cr, Math.round(__T.NEEDS.hygiene), CL.user, CL.meta.owner])).toEqual([223354, 55, null, "u1"]);
+  expect(await earn(game)).toEqual([true, false, 223359]);
+  // another account that signs in here is asked before it gets this progress
+  await game.eval(() => { const s = JSON.parse(localStorage.getItem("__fakeCloud")); s.acct = { uid: "u2", name: "Al", email: "al@example.com" }; localStorage.setItem("__fakeCloud", JSON.stringify(s)); clConnect(true); });
+  await expect(page.locator("#cloudPick")).toBeVisible();
+  expect(game.errors).toEqual([]);
+});
+test("a browser that won't store whose the progress is after the first backup still saves it, then and after a reload", async ({ game, page }) => {
+  await firstBackupHeld(page, game);
+  await game.eval(() => {
+    const store = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === "port-meridien-cloud") throw new DOMException("full", "QuotaExceededError"); return store.call(this, k, v); };
+    window.__answer();
+  });
+  await synced(game);
+  expect(await earn(game)).toEqual([true, false, 223349]);
+  await game.reload();
+  expect(await game.eval(() => [__T.save.cr, Math.round(__T.NEEDS.hygiene), CL.meta.owner])).toEqual([223349, 55, "u1"]);
+  expect(await earn(game)).toEqual([true, false, 223354]);
+  expect(game.errors).toEqual([]);
+});
+
 // a newer revision of the same account's save, with only some needs changed: a needs merge, never "choose which progress"
 async function newerCloud(game, edit, guard = false) {
   await game.eval(([edit, guard]) => {
