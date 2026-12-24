@@ -349,6 +349,59 @@ test.describe("cloud save", () => {
     expect(JSON.parse((await cloud(game)).docs.u1.save).cr).toBe(900000);
   });
 
+  // gifts, paid photos and rerolls have a daily limit per account: choosing between two saves of the same account reopened
+  // the ones used on the side that wasn't kept (Codex's audit of 24 Dec, its A09 and A10)
+  for (const keep of ["device", "account"]) {
+    test(`whichever progress is kept (${keep}), what the same account has used up today stays used`, async ({ game, page }) => {
+      await page.addInitScript(FAKE_CLOUD);
+      await game.open();
+      await progress(game, 100000);
+      await signIn(page, game);
+      await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+      // the same account played on another device: a gift to person 1, all five paid photos and today's reroll there; or,
+      // when that side is kept, all of them used here instead
+      const used = `const today=Math.floor(Date.now()/86400000);sv.gift={v:1,day:today,ids:[1]};sv.photoDay={day:today,count:5};sv.wants=Object.assign({},sv.wants,{day:today,extra:false});`;
+      await setCloud(game, `const sv=JSON.parse(s.docs.u1.save);sv.cr+=15000;${keep === "device" ? used : ""}s.docs.u1.save=JSON.stringify(sv);s.docs.u1.rev++;`);
+      await game.eval(([used, here]) => { if (here) new Function("sv", used)(__T.save); __T.earn(100); }, [used, keep === "account"]);
+      await expect(page.locator("#cloudPick")).toBeVisible({ timeout: 20000 });
+      if (keep === "device") await page.locator("#cpkKeepDev").click();
+      else {
+        await page.locator("#cpkKeepAcc").click();
+        await page.waitForEvent("load");
+        await game.boot();
+      }
+      await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+      const left = () => game.eval(() => ({ gift: !giftGiven(1), photos: 5 - photoDayClean(save.photoDay).count, reroll: rerollAvailable(save.wants, Math.floor(Date.now() / 86400000)) }));
+      expect(await left()).toEqual({ gift: false, photos: 0, reroll: false });
+      expect(await game.eval(() => save.cr)).toBe(keep === "device" ? 100100 : 115000);
+      // and the account knows, so the next device doesn't offer them again
+      await expect.poll(async () => { const sv = JSON.parse((await cloud(game)).docs.u1.save); return [sv.gift?.ids, sv.photoDay.count, sv.wants.day === Math.floor(Date.now() / 86400000)]; }, { timeout: 20000 }).toEqual([[1], 5, true]);
+    });
+  }
+
+  test("keeping this device's progress over another account's leaves that account's own limits for today", async ({ game, page }) => {
+    await page.addInitScript(FAKE_CLOUD);
+    await game.open();
+    await progress(game, 100000);
+    await signIn(page, game);
+    await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
+    // the first account has used everything up today; the second, with progress of its own, used its reroll yesterday
+    await game.eval(() => { const today = Math.floor(Date.now() / 86400000); Object.assign(save, { gift: { v: 1, day: today, ids: [1] }, photoDay: { day: today, count: 5 } }); Object.assign(save.wants, { day: today, extra: false }); persist(); return clSync(); });
+    await expect.poll(async () => JSON.parse((await cloud(game)).docs.u1.save).photoDay.count).toBe(5);
+    await game.eval(() => clSignOut());
+    await expect.poll(() => game.eval(() => !CL.user)).toBe(true);
+    await setCloud(game, `const sv=JSON.parse(s.docs.u1.save),y=Math.floor(Date.now()/86400000)-1;sv.cr=500000;sv.gift={v:1,day:y,ids:[1]};sv.photoDay={day:y,count:5};sv.wants=Object.assign({},sv.wants,{day:y,extra:false});s.docs.u2={save:JSON.stringify(sv),rev:3,at:Date.now()-3600e3};s.acct={uid:"u2",name:"Al",email:"al@example.com"};`);
+    // (the panel is still open from signing out)
+    await page.locator("#clIn").click();
+    await expect(page.locator("#cloudPick")).toBeVisible({ timeout: 20000 });
+    await page.locator("#cpkKeepDev").click();
+    await expect.poll(() => status(game).then((s) => [s.st, s.uid])).toEqual(["synced", "u2"]);
+    expect(await game.eval(() => ({ cr: save.cr, gift: !giftGiven(1), photos: (skillDay => skillDay.day < Math.floor(Date.now() / 86400000) ? 5 : 5 - skillDay.count)(photoDayClean(save.photoDay)), reroll: rerollAvailable(save.wants, Math.floor(Date.now() / 86400000)) })))
+      .toEqual({ cr: 100000, gift: true, photos: 5, reroll: true });
+    // the first account's are as they were
+    expect(JSON.parse((await cloud(game)).docs.u1.save).photoDay.count).toBe(5);
+  });
+
   test("a remembered account reconnects on coming online after an offline boot", async ({ game, page }) => {
     await page.addInitScript(FAKE_CLOUD);
     await game.open();
