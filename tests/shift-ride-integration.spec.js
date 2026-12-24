@@ -19,7 +19,7 @@ test("automatic GET OUT ends the passenger ride and keeps the walking prompt on 
     RIDE, FOOT, FOOT_V:{exitMax:6}, BOAT:{}, P:{x:0,z:0,h:0,hitT:0}, state:"DRIVE", save:{armed:true}, GUN,
     pc:{inside:part,glass:part,shell:part}, autoHold:false, ev:null, testDrive:null,
     kphNow:()=>0, SIDE:()=>1, footClear:(x,z)=>[x,z], footGround:()=>1, footModel:()=>m,
-    footPlace:noop, placeCarMesh:noop, footCam:noop, footHud:noop,
+    footPlace:noop, placeCarMesh:noop, footCam:noop, footHud:noop, assistCue:noop,
     rideEnd:why=>{log.push(why);RIDE.st="";}, footPrompt:()=>log.push("walk prompt"),
     skillMetres:{driving:0},skillDistance:noop,updatePrompt:()=>log.push("drive prompt"), rideTick:noop, needsTick:noop,
     tickDamage:noop, stepPlayer:noop, collidePlayer:noop, updateTraffic:noop, updateStreak:noop,

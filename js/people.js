@@ -9,6 +9,7 @@ let hudT=0,waterT=0;
 let padRevShown=false;
 // how long the ASSIST: SLOWING cue stays up after the assist lets go, so it doesn't flicker as the limit comes and goes
 let assistCueT=0;
+function assistCue(on){if($("assistCue").classList.contains("hide")===on){show("assistCue",on);$("bG").classList.toggle("held",on)}}
 function updateHUD(dt){
   const damage=$("damageHud"),amount=damagePct(),label="DAMAGE "+amount+"% · REPAIR";
   // (shown or hidden every time, not only when the label changes: repaired and hit back to the same percentage before
@@ -23,7 +24,7 @@ function updateHUD(dt){
   drawSpeedo(kph,gi.rpm*8,gi.g);
   // the assist cutting the throttle or braking with GAS held: the car isn't broken, so the HUD says who is slowing it
   assistCueT=P.aCut?.6:Math.max(0,assistCueT-dt);
-  const cue=assistCueT>0;if($("assistCue").classList.contains("hide")===cue){show("assistCue",cue);$("bG").classList.toggle("held",cue)}
+  assistCue(assistCueT>0);
   if(camMode===3)drawGauges(kph,gi.rpm*8,gi.g);
   const fr=$("streak");fr.classList.toggle("off",!(FR.pts>0&&!ev));
   if(FR.pts>0){$("frLab").textContent=FR.label;$("frPts").textContent=fmtCr(FR.pts);$("frMul").textContent="x"+FR.mult.toFixed(2).replace(/0$/,"");$("frBar").style.width=clamp(FR.timer/4,0,1)*100+"%"}
@@ -838,6 +839,7 @@ function footExit(){
   if(!spot){toast("CAN'T GET OUT","No room to open the door here","bad");return false}
   const m=footModel();
   P.vx=P.vz=0;P.r=0;P.steer=P.steerS=0;P.thr=0;P.brkHold=false;autoHold=true;
+  P.aCut=false;assistCueT=0;assistCue(false);   // (nothing updates the driving HUD on foot: ASSIST: SLOWING stayed up)
   FOOT.on=true;FOOT.x=spot[0];FOOT.z=spot[1];FOOT.y=footGround(FOOT.x,FOOT.z);FOOT.h=P.h;FOOT.v=0;FOOT.ph=0;FOOT.cy=P.h;FOOT.car=[P.x,P.z];
   if(RIDE.st==="ride")rideEnd("out");
   m.G.visible=true;footPlace(0);
