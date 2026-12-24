@@ -1,6 +1,6 @@
 # Port Meridien city design
 
-**Status: proposal awaiting Jo Yee's approval. No map implementation is authorised by this document.**
+**Status: the original proposal, kept for its reasoning. Its first district is built: Old Quay, on `main`.** The [roadmap](../ROADMAP.md) has what is built and what comes next.
 
 ## Player experience and scope
 

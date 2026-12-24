@@ -38,7 +38,7 @@ At a T-junction you have to turn one way or the other, so it slows for the turn.
 | --- | --- | --- | --- |
 | Gas / brake, reverse | `W` / `S` (or arrows) | GAS / BRAKE pads | Right / left trigger |
 | Steer | `A` / `D` (or arrows) | Steering pads, or tilt | Left stick |
-| Run on foot | Hold `Shift` or `Space` | Hold RUN | Hold A |
+| Run on foot | Hold `Shift` or `Space` | Push the stick right out | Hold A |
 | Handbrake | `Space` | HANDBRAKE pad | `A` |
 | Get out | `F` | GET OUT | `B` |
 | Use the nearby interaction prompt | `E` or `Enter` (also `F` on foot or aboard) | Tap the prompt | `X` |
@@ -54,11 +54,11 @@ At a T-junction you have to turn one way or the other, so it slows for the turn.
 | In the garage: GO UPSTAIRS, into your room on foot | `U` | Tap it | Left shoulder |
 | DESIGN HOME: move the chosen piece, then BUY | Arrow keys, then BUY (or click the floor) | Tap the floor, then BUY | Left stick, then BUY with the D-pad and `A` |
 
-On smaller screens, **Map Key** opens the legend and Explorer Passport. Open the map and select **ME** to centre it on your current position. The arrow follows your position and heading while driving, walking or sailing. GPS routes follow the road network. On touchscreens, you can hold RUN or HANDBRAKE while tapping FIRE with another finger.
+On smaller screens, **Map Key** opens the legend and Explorer Passport. Open the map and select **ME** to centre it on your current position. The arrow follows your position and heading while driving, walking or sailing. GPS routes follow the road network. On touchscreens, you can hold the walking stick or HANDBRAKE while tapping FIRE with another finger.
 
 ## On foot
 
-Select **Get out** to walk. If the car is still rolling, up to 60 km/h, it brakes to a stop first and then you get out; faster than that, slow down first. Gas walks forward, brake steps back, steering turns, and holding `Shift`, `Space`, the RUN pad or controller `A` makes you run forward. Walk back to the car and get in. Traffic stops for you if you stand in the road. The car you got out of falls silent while you're away from it.
+Select **Get out** to walk. If the car is still rolling, up to 60 km/h, it brakes to a stop first and then you get out; faster than that, slow down first. Gas walks forward, brake steps back, steering turns, and holding `Shift`, `Space` or controller `A` makes you run forward. On a touchscreen, push the stick the way you want to walk, and right out to run. Walk back to the car and get in. Traffic stops for you if you stand in the road. The car you got out of falls silent while you're away from it.
 
 On foot you can also take any traffic car that has stopped: stand in its lane so it stops, walk to it and get in. The car you came from stays where you left it, and you can walk back and drive it again. Up to three taken cars stay where you left them. A taken car isn't yours: it is not saved, and it's gone when you go home.
 
@@ -216,7 +216,7 @@ npm run test:physics                          # the driving assist scenarios in 
 npm run test:node                             # those and the handover regressions, as CI runs them
 ```
 
-GitHub Actions runs lint and both test projects on every pull request, in six shards at once, balanced by each test's measured time (`tests/support/ci-shards.js`; refresh the times with `tests/support/ci-weights.js`). The game is published to GitHub Pages by the **Pages** workflow, which copies `index.html`, `404.html`, `js/`, `audio/`, `fonts/`, `vendor/` and `assets/` via `tests/support/stage-site.js` and stamps each script tag from its file (see [docs/SCRIPT_RELEASES.md](docs/SCRIPT_RELEASES.md)). The drawn tests can also be run on their own: Actions → **Drawn browser tests (WebGL)** → Run workflow.
+GitHub Actions runs lint and both test projects on every pull request, in six shards at once, balanced by each test's measured time (`tests/support/ci-shards.js`; refresh the times with `tests/support/ci-weights.js`). The game is published to GitHub Pages by the **Pages** workflow, which copies `index.html`, `404.html`, `js/`, `audio/`, `fonts/`, `vendor/`, `assets/`, the parts of `tools/character-preview/` the Wardrobe loads and the picture for shared links, via `tests/support/stage-site.js` and stamps each script tag from its file (see [docs/SCRIPT_RELEASES.md](docs/SCRIPT_RELEASES.md)). The drawn tests can also be run on their own: Actions → **Drawn browser tests (WebGL)** → Run workflow.
 
 Run one Playwright instance at a time: the test server uses port 4173 and reads `index.html` and `js/` from disk on each page load, so don't edit them during a run.
 
@@ -233,7 +233,7 @@ Run one Playwright instance at a time: the test server uses port 4173 and reads 
 | --- | --- |
 | [ROADMAP.md](ROADMAP.md) | Steps, decisions, and the list of things to check before selling the game |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is laid out: game states, movement modes, the frame loop, tests |
-| [docs/CODE_LAYOUT.md](docs/CODE_LAYOUT.md) | Where each system lives across the 14 classic scripts in `js/` |
+| [docs/CODE_LAYOUT.md](docs/CODE_LAYOUT.md) | Where each system lives across the classic scripts in `js/` |
 | [tools/blender/README.md](tools/blender/README.md) | Deterministic Blender GLB pipeline, budgets and `MODEL DETAIL` / `?models=glb` usage |
 | [docs/CHARACTER_GLB_ARCHITECTURE.md](docs/CHARACTER_GLB_ARCHITECTURE.md) | Experimental 19-bone rigged humanoid GLB architecture and runtime integration |
 | [docs/CHARACTER_WARDROBE_2_PROPOSAL.md](docs/CHARACTER_WARDROBE_2_PROPOSAL.md) | Technical proposal for Character & Wardrobe 2.0 (architecture & rollout sequence) |
