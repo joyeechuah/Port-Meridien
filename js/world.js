@@ -1720,12 +1720,12 @@ function buildIronGym(cx,cz,w,d,h,rh,y){
       f.glass(0,2.6,2.75,4.5,.65,.75,-.36,true);for(const k of[-1,1]){f.glass(k*1.96,.64,.0,2.75,.64,.75,-.36,true);f.box(k*1.96,.24,-.29,1.28,.5,.08,STEEL);f.box(k*1.32,2.25,-.28,.13,4.5,.12,STEEL)}
       f.box(0,2.72,-.28,5.2,.14,.12,STEEL);
       for(const k of[-1,1]){
-        // each leaf folded back at a right angle, glazed on both faces
-        const lx=cx-w/2+.36,lz=cz+k*1.27;for(const[a,b,c,q]of[[.05,1.33,.09,2.62],[1.17,1.33,.09,2.62]])add(GEO.box,mat(lx+a,y+b,lz,0,c,q,.06),STEEL,"worn");
-        for(const[b,q]of[[.27,.5],[2.6,.1],[1.35,.06]])add(GEO.box,mat(lx+.61,y+b,lz,0,1.2,q,.06),STEEL,"worn");
-        for(const z of[-1,1]){const p=[[lx+.05,y+.5,lz+z*.012],[lx+1.17,y+.5,lz+z*.012],[lx+1.17,y+2.56,lz+z*.012],[lx+.05,y+2.56,lz+z*.012]],uv=[[0,0],[2,0],[2,3],[0,3]];
-          z>0?quad(p,0,0,1,uv,0xffffff,"worn",2):quad([p[1],p[0],p[3],p[2]],0,0,-1,uv,0xffffff,"worn",2)}
-        for(const z of[-.06,.06])add(GEO.box,mat(lx+1.02,y+1.2,lz+z,0,.04,.6,.05),0x9a7a3c,"worn");
+        // each leaf folded right back beside the doorway, glazed on both faces (sticking into the hall, they stood between
+        // you and the camera)
+        const lx=cx-w/2+.43,lz=cz+k*1.24,at=a=>lz+k*a;for(const a of[.05,1.17])add(GEO.box,mat(lx,y+1.33,at(a),0,.06,2.62,.09),STEEL,"worn");
+        for(const[b,q]of[[.27,.5],[2.6,.1],[1.35,.06]])add(GEO.box,mat(lx,y+b,at(.61),0,.06,q,1.2),STEEL,"worn");
+        for(const t of[-1,1]){const x=lx+t*.012,a=at(t*k>0?1.17:.05),b=at(t*k>0?.05:1.17);quad([[x,y+.5,a],[x,y+.5,b],[x,y+2.56,b],[x,y+2.56,a]],t,0,0,[[0,0],[2,0],[2,3],[0,3]],0xffffff,"worn",2)}
+        add(GEO.box,mat(lx+.06,y+1.2,at(1.02),0,.05,.6,.04),0x9a7a3c,"worn");
       }
       f.box(0,.02,1.35,6.4,.08,2.7,TRIM,"block",0,.95);
       // lamps on swan necks over the name, lanterns beside the door
@@ -1791,6 +1791,8 @@ function gymInside(cx,cz,w,h,rh,y,add,quad){
   const put=(u,py,q,a,b,c,hex,part=3,ry=0,g=GEO.box,rx=0,rz=0,tint=1)=>add(g,mat(X+u,F+py,cz+q,ry,a,b,c,rx,rz),hex,"worn",part,tint);
   const dark=(u,q,a,c,k=.6)=>shade.push([u,q,a,c,k]);
   const solid=(u,q,a,c)=>addBox(X+u,cz+q,a/2,c/2,0),post=(u,q,r)=>addCircle(X+u,cz+q,r);
+  // fittings as tall as the camera, which keeps out of them (gymCam, js/people.js)
+  const tall=[],high=(u,q,a,c)=>tall.push({x0:X+u-a/2,x1:X+u+a/2,z0:cz+q-c/2,z1:cz+q+c/2});
   // a bar between two points
   const A=new V3(),B=new V3(),mid=new V3(),up=new V3(0,1,0),rot=new THREE.Quaternion(),m4=new THREE.Matrix4(),sc=new V3();
   const bar=(a,b,d,hex,part=3)=>{A.set(X+a[0],F+a[1],cz+a[2]);B.set(X+b[0],F+b[1],cz+b[2]);mid.addVectors(A,B).multiplyScalar(.5);const l=A.distanceTo(B);rot.setFromUnitVectors(up,B.sub(A).normalize());add(ROD,m4.compose(mid,rot,sc.set(d,l,d)),hex,"worn",part)};
@@ -1827,7 +1829,7 @@ function gymInside(cx,cz,w,h,rh,y,add,quad){
     [.4,.72,1.04,1.36].forEach((t,i)=>{const e=R-.32,c=[RED,CREAM,BLUE,CREAM][i];for(const k of[-1,1]){bar([U-e,H+t,k*e],[U+e,H+t,k*e],.045,c);bar([U+k*e,H+t,-e],[U+k*e,H+t,e],.045,c)}});
     for(let i=0;i<3;i++){put(U-R-.98+i*.32,.16+i*.27,1.1,.34,.06,1.05,OAK,5);for(const k of[-.46,.46])put(U-R-.98+i*.32,.08+i*.135,1.1+k,.3,.12+i*.27,.06,OAK,5)}
     put(U-R-.3,.6,-1.6,.42,.05,.42,OAK,5);for(const[a,b]of[[-.16,-.16],[.16,-.16],[-.16,.16],[.16,.16]])put(U-R-.3+a,.3,-1.6+b,.04,.6,.04,OAK,5);put(U-R-.3,.72,-1.6,.26,.22,.26,CHROME,3,0,DRUM_GEO);
-    dark(U,0,R*2+.5,R*2+.5,.75);dark(U-R-.65,1.1,1.1,1.1);solid(U,0,R*2+.1,R*2+.1);solid(U-R-.65,1.1,.95,1.05);solid(U-R-.3,-1.6,.4,.4)}
+    dark(U,0,R*2+.5,R*2+.5,.75);dark(U-R-.65,1.1,1.1,1.1);solid(U,0,R*2+.1,R*2+.1);high(U,0,R*2,R*2);solid(U-R-.65,1.1,.95,1.05);solid(U-R-.3,-1.6,.4,.4)}
   // ---- left: racks on lifting platforms, plate trees between them
   const plate=(u,py,q,r,t,c,ry=0)=>put(u,py,q,r*2,t,r*2,c,3,ry,DRUM_GEO,0,Math.PI/2);
   const disc=(u,py,q,r,t,c)=>put(u,py,q,r*2,t,r*2,c,3,0,DRUM_GEO,Math.PI/2);
@@ -1838,7 +1840,7 @@ function gymInside(cx,cz,w,h,rh,y,add,quad){
     for(const a of[-.58,.58])for(const b of[-.62,.55]){put(u+a,1.25,q+b,.08,2.5,.08,STEEL)}
     for(const b of[-.62,.55])put(u,2.46,q+b,1.24,.08,.08,STEEL);for(const a of[-.58,.58]){put(u+a,2.46,q,.08,.08,1.2,STEEL);put(u+a,.12,q,.08,.1,1.2,STEEL);put(u+a,.95,q,.05,.05,1.2,0x5a4a22)}
     bar([u-.6,2.5,q+.62],[u+.6,2.5,q+.62],.035,CHROME);barbell(u,1.48,q+.66,PL[i]);for(const a of[-.58,.58])put(u+a,1.44,q+.64,.06,.05,.14,CHROME);
-    put(u,.47,q-.05,.32,.09,1.15,HIDE);put(u,.24,q-.05,.08,.38,.9,STEEL);dark(u,q+.1,1.5,1.8,.5);solid(u,q-.02,1.35,1.35);
+    put(u,.47,q-.05,.32,.09,1.15,HIDE);put(u,.24,q-.05,.08,.38,.9,STEEL);dark(u,q+.1,1.5,1.8,.5);solid(u,q-.02,1.35,1.35);high(u,q,1.24,1.3);
   });
   for(const u of[6.65,13,19.4]){const q=-12.4;put(u,.7,q,.08,1.4,.08,STEEL);put(u,.05,q,.7,.08,.5,STEEL);[[.35,.21,BLACK],[.78,.18,RED],[1.2,.13,BLUE]].forEach(([t,r,c])=>{for(const k of[-1,1])for(let i=0;i<3;i++)disc(u,t,q+k*(.07+i*.07),r,.05,i===1?c:BLACK)});dark(u,q,.8,.8);solid(u,q,.5,.6)}
   // ---- right: flat benches, a long dumbbell rack under the mirrors
@@ -1854,14 +1856,14 @@ function gymInside(cx,cz,w,h,rh,y,add,quad){
     [[-4.15,1.25,HIDE,.36],[-2.6,1.5,0x2a2422,.34],[-1.1,1.1,0x4c2a1f,.4],[1.35,1.4,HIDE,.36],[3.1,1.2,0x2f2a20,.38]].forEach(([q,l,c,d],i)=>{const t=2.75-i%2*.12,lean=(i%3-1)*.012;
       put(u,t-l/2,q,d,l,d,c,3,i,DRUM_GEO,lean);put(u,t-l*.62,q,d+.012,l*.26,d+.012,i%2?CREAM:0x4a4640,3,i,DRUM_GEO,lean);put(u,t+.02,q,d*.98,.05,d*.98,BLACK,3,0,DRUM_GEO);
       for(let k=0;k<4;k++){const a=k*Math.PI/2+.4;bar([u+Math.cos(a)*d*.45,t+.03,q+Math.sin(a)*d*.45],[u,t+.36,q],.018,CHROME)}bar([u,t+.34,q],[u,3.42,q],.03,CHROME);dark(u,q,d+.1,d+.1,.45);post(u,q,d/2)});
-    for(const q of[-8.4,8.4]){put(long-.35,2.25,q,.7,.06,.8,OAK,5);put(long-.05,2.1,q,.1,.6,.7,OAK,5);put(long-.42,2,q,.2,.32,.2,HIDE,3,0,BALL)}
+    for(const q of[-8.4,8.4]){put(long-.35,2.25,q,.7,.06,.8,OAK,5);put(long-.05,2.1,q,.1,.6,.7,OAK,5);put(long-.42,2,q,.2,.32,.2,HIDE,3,0,BALL);high(long-.35,q,.7,.8)}
     for(const k of[-.52,.52]){put(long-.06,1.15,k,.1,2.3,1,0x23383a);put(long-.12,1.15,k,.03,2.1,.06,0x16282a);put(long-.13,1.1,k*.2,.05,.24,.04,CHROME)}put(long-.05,2.38,0,.16,.14,2.3,OAK,5);for(const k of[-1.1,1.1])put(long-.05,1.2,k,.16,2.4,.12,OAK,5)}
   // ---- by the door: the desk on the right, a bench and lockers on the left
   {put(3.2,.52,4.6,.7,1.04,3.2,0x2a4442);put(3.2,1.08,4.6,.86,.07,3.36,OAK,5);put(4.35,.52,6.05,1.7,1.04,.6,0x2a4442);put(4.35,1.08,6.05,1.76,.07,.76,OAK,5);for(let i=-3;i<=3;i++)put(2.84,.52,4.6+i*.45,.03,.96,.04,OAK,5);
     put(3.3,1.22,3.6,.3,.2,.34,0x16181a);put(3.22,1.36,3.6,.05,.24,.34,0x16181a,3,0,GEO.box,0,.25);[0,1,2,3].forEach(i=>put(3.25,1.15+i*.07,5.3,.36,.065,.5,i%2?CREAM:0x3f6a68));put(3.1,1.17,4.4,.2,.1,.2,0x9a7a3c,3,0,BALL);put(4.7,1.2,6.05,.5,.18,.34,HIDE);
     dark(3.2,4.6,.9,3.4,.7);dark(4.35,6.05,1.8,.8,.7);solid(3.2,4.6,.8,3.3);solid(4.35,6.05,1.7,.7);
     pic(3,.03,2.55,3.9,1.1,1.1,0);[[4,-3.9],[5,-5.3]].forEach(([i,q])=>pic(i,.03,2.5,q,.8,.8,0));pic(6,.03,2.55,5.3,.8,.8,0);
-    for(let i=0;i<8;i++){const q=-6.5-i*.62;put(.3,.98,q,.5,1.9,.58,i%3===1?0x2d4b49:0x263f3e);for(const t of[1.62,1.68,1.74])put(.565,t,q,.02,.02,.32,0x101a1a);put(.57,1.05,q+.2,.03,.12,.03,CHROME)}dark(.35,-8.7,.8,5.2,.7);solid(.3,-8.67,.6,5);
+    for(let i=0;i<8;i++){const q=-6.5-i*.62;put(.3,.98,q,.5,1.9,.58,i%3===1?0x2d4b49:0x263f3e);for(const t of[1.62,1.68,1.74])put(.565,t,q,.02,.02,.32,0x101a1a);put(.57,1.05,q+.2,.03,.12,.03,CHROME)}dark(.35,-8.7,.8,5.2,.7);solid(.3,-8.67,.6,5);high(.3,-8.67,.56,5);
     put(1.6,.44,-8.7,.36,.07,3.4,OAK,5);for(const k of[-1.4,1.4])put(1.6,.21,-8.7+k,.3,.42,.06,STEEL);put(1.6,.6,-9.6,.34,.26,.5,0x1f3a52);dark(1.6,-8.7,.45,3.4,.45);solid(1.6,-8.7,.36,3.4)}
   // ---- corners: kettlebells, medicine balls, boxes to jump on, two rowers and a mat
   for(let i=0;i<7;i++){const q=9+i*.42,r=.13+i*.012;put(25.2,r,q,r*2,r*2,r*2,[BLACK,RED,BLACK,BLUE][i%4],3,0,BALL);for(const k of[-1,1])put(25.2,r*2+.05,q+k*r*.55,.03,.14,.03,CHROME);put(25.2,r*2+.12,q,.03,.03,r*1.2,CHROME)}dark(25.2,10.3,.5,3,.5);solid(25.2,10.25,.4,2.9);
@@ -1887,7 +1889,7 @@ function gymInside(cx,cz,w,h,rh,y,add,quad){
   QUAY.floors.push({x:X+long/2-.25,z:cz,hx:long/2+.25,hz:half,top:F},{x:cx-w/2-1.35,z:cz,hx:1.4,hz:3.2,top:y+.06});
   // where things are, for the workouts to come: x, z and the way to face
   const spot=(u,q,a)=>({x:X+u,z:cz+q,h:a});
-  QUAY.gym={x0:X,x1:X+long,z0:cz-half,z1:cz+half,y:F,door:{x:X,z:cz,half:gap},lamps:lamps.map(([u,q])=>({x:X+u,y:F+5.3,z:cz+q})),
+  QUAY.gym={x0:X,x1:X+long,z0:cz-half,z1:cz+half,y:F,tall,door:{x:X,z:cz,half:gap},lamps:lamps.map(([u,q])=>({x:X+u,y:F+5.3,z:cz+q})),
     spots:{desk:spot(2.3,3.6,Math.PI/2),ring:spot(8.1,1.1,Math.PI/2),rack:spot(9.65,-9.6,Math.PI),bench:spot(12.6,7.6,0),bag:spot(20.7,-1.1,Math.PI/2),dumbbells:spot(14.6,12.1,0),rower:spot(21.8,9.2,Math.PI/2)}};
   return gymFloorLight(lamps,shade);
 }
