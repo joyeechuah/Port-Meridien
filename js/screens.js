@@ -1631,8 +1631,11 @@ function clLoadMeta(holdWrites=false){let m=null;try{m=JSON.parse(localStorage.g
   // diskGen: the number of the save stored here then (js/core.js saveWrite); disk, for a save from before the numbers
   const o=Object.assign({uid:null,name:"",email:"",rev:0,prog:"",disk:"",diskGen:0,full:"",needs:"",at:0,rehash:false,owner:null,ownerName:""},m&&typeof m==="object"?m:{});
   if(o.uid&&!Object.prototype.hasOwnProperty.call(m||{},"owner"))o.owner=o.uid;
+  // the save's own record can be ahead of this one, which is written last (lifeOwner, js/core.js)
+  const behind=typeof lifeDiskOwner==="string"&&lifeDiskOwner!=="guest"&&!lifeBlocked&&o.owner!==lifeDiskOwner;
+  if(behind)o.owner=lifeDiskOwner;
   // Migrate even when the remembered session has expired or Firebase is offline.
-  if(o.name||o.email||o.ownerName){
+  if(o.name||o.email||o.ownerName||behind){
     o.name="";o.email="";o.ownerName="";
     if(!holdWrites)try{localStorage.setItem(CLOUD_KEY,JSON.stringify(o))}catch(e){}
   }
@@ -2172,8 +2175,10 @@ function clSignIn(){if(CL.busy||CL.signingOut)return;
   clConnect(true)}
 function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying||CL.transferBlocked)return;
   CL.signingOut=CL.ad.signOut().then(()=>{
-    // An already submitted first backup may succeed even if its reply arrives after sign-out.
-    const owner=CL.meta.owner||(CL.busy&&CL.user?CL.user.uid:null);
+    // An already submitted first backup may succeed even if its reply arrives after sign-out, so the progress is that
+    // account's from now on, with its Life 2 data. If the browser won't store that, it all stays this device's own.
+    let owner=CL.meta.owner||(CL.busy&&CL.user?CL.user.uid:null);
+    if(owner&&!CL.meta.owner&&typeof lifeAdopt==="function")try{lifeAdopt(owner)}catch{owner=null}
     const choosing=!$("cloudPick").classList.contains("hide");
     clearTimeout(CL.timer);CL.timer=0;CL.user=null;CL.pick=null;CL.busy=false;CL.other=false;CL.signingOut=null;CL.retryFull=false;
     CL.session=null;CL.observed=undefined;CL.sent=null;CL.inFlight=0;CL.deferredDoc=null;CL.mustRead=false;CL.protectSeq=0;
