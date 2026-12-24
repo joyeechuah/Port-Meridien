@@ -86,6 +86,16 @@ test("B09 · under Pause the driving HUD can't be reached with Tab", async ({ ga
   expect(await game.eval(() => $("chips").inert)).toBe(false);
 });
 
+test("B09 · nor after Model Detail has been opened and closed under Pause", async ({ game, page }) => {
+  await game.open();await game.driveOut();
+  await page.keyboard.press("p");await game.waitState("PAUSE");
+  await game.eval(() => modelsOpen());await expect(page.locator("#models")).toBeVisible();
+  await game.eval(() => modelsClose());
+  expect(await game.eval(() => ["hud", "chips", "pads", "pause"].map((id) => $(id).inert))).toEqual([true, true, true, false]);
+  await page.keyboard.press("p");
+  expect(await game.eval(() => ["hud", "chips", "pads", "pause"].map((id) => $(id).inert))).toEqual([false, false, false, false]);
+});
+
 test("B14 · Space on a focused Rear button is still the handbrake", async ({ game, page }) => {
   await game.open();await game.driveOut();
   await game.eval(() => $("chRear").focus());
