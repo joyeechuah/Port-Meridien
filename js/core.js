@@ -1168,7 +1168,7 @@ function lastGoodValid(data, owner) {
 }
 function lastGoodRefresh() {
   if (tabIdle || lifeBlocked || !SAVE.ok || !CL || CL.transferBlocked || CL.applying || CL.pick || CL.other ||
-      CL.st === "connecting" || CL.busy || CL.mustRead || Date.now() < nextCheckpoint) return;
+      CL.st === "connecting" || CL.busy || CL.mustRead || clockWaits(nextCheckpoint, LAST_GOOD_INTERVAL)) return;
   try {
     const owner = lastGoodOwner();
     if (!owner || localStorage.getItem(CHAR2_TRANSFER_KEY) !== null) return;
@@ -1426,9 +1426,11 @@ function saveWrite(snapshot=save, restoring=false){
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
     if(typeof lifeStore==='function')lifeStore(stored,restoring);else localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;
   };
-  if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
+  if(restoring||!clockWaits(SAVE.liteUntil,300000))try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
   return 0}
+// still waiting for `until`, at most `span` ahead? Further off than that the device's clock was put back: don't wait
+function clockWaits(until,span){const left=until-Date.now();return until===Infinity||left>0&&left<=span}
 const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined?save.paint[id]:carById(id).body;
 // Full-only save helpers (kept outside the function persist()..const paintOf VM slice): never strip on-disk ghosts or schedule cloud sync on failure.
 /**
