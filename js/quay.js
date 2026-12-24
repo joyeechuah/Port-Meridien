@@ -18,7 +18,7 @@ function quaySignMap(){
   const FACE=["700 44px Georgia,'Times New Roman',serif","700 42px 'Trebuchet MS',Arial,sans-serif","italic 700 46px Georgia,'Times New Roman',serif","700 44px 'Arial Narrow',Arial,sans-serif"];
   QUAY_SIGNS.forEach((t,i)=>{x.save();x.font=FACE[i%4];const w=Math.min(480,x.measureText(t).width*(i%4===3?1.25:1.12));x.translate(i%4*256+128,(i>>2)*64+34);x.scale(w/x.measureText(t).width*.5,1);x.fillText(t,0,0);x.restore()});
   // the clock's dial, in the bottom left corner
-  x.save();x.translate(64,448);x.font="700 15px Georgia,'Times New Roman',serif";"XII I II III IIII V VI VII VIII IX X XI".split(" ").forEach((t,i)=>{x.save();x.rotate(i*Math.PI/6);x.fillText(t,0,-44);x.restore()});
+  x.save();x.translate(64,448);x.font="700 15px Georgia,'Times New Roman',serif";"XII I II III IIII V VI VII VIII IX X XI".split(" ").forEach((t,i)=>{x.save();x.rotate(i*Math.PI/6);x.scale(.58,1);x.fillText(t,0,-44);x.restore()});
   for(let i=0;i<60;i++){x.save();x.rotate(i*Math.PI/30);x.fillRect(i%5?-.5:-1.2,-60,i%5?1:2.4,i%5?4:6);x.restore()}x.restore();
   const t=new THREE.CanvasTexture(c);t.anisotropy=isTouch?2:4;return t;
 }
@@ -252,7 +252,7 @@ function quayHouse(K,o,last){
         // (no top to an arch's sides)
         if(i===way){f.box(s-a,s+a,1.93,2.03,-.33,-.2,paint);f.box(s-.05,s+.05,0,1.96,-.33,-.22,paint);for(const k of[-1,1]){const g=s+k*a/2;f.box(g-a/2+.05,g+a/2-.05,0,.75,-.33,-.27,paint,0,.95);f.box(s+k*(a-.05)-.05,s+k*(a-.05)+.05,0,1.96,-.33,-.23,paint);f.box(s+k*.12-.02,s+k*.12+.02,.95,1.35,-.26,-.18,0x6d5524)}f.glass(s-a,s+a,.75,1.93,-.31,true);f.glass(s-a,s+a,2.03,1.86+a,-.31,false,4)}
         else{f.box(s-a,s+a,0,.55,-.34,-.2,paint);f.box(s-a,s+a,.55,.62,-.34,-.14,paint,0,1.2);f.glass(s-a,s+a,.62,1.93,-.3,true);f.box(s-a,s+a,1.93,2,-.33,-.24,paint);f.glass(s-a,s+a,2,1.86+a,-.3,false,4)}}
-      const sw=Math.min(l-1,4.4),u=quaySignUV(name,sw/.46);f.box(l/2-sw/2,l/2+sw/2,3.03,3.47,0,.09,paint,0,.8);f.put([[l/2-sw/2+.04,3.06,.095],[l/2+sw/2-.04,3.06,.095],[l/2+sw/2-.04,3.44,.095],[l/2-sw/2+.04,3.44,.095]],[0,0,1],u,paint,9,.8);
+      const sw=Math.min(l-1,4.4);f.box(l/2-sw/2,l/2+sw/2,3.03,3.47,0,.09,paint,0,.8);quaySign(f,name,l/2-sw/2+.04,l/2+sw/2-.04,3.06,3.44,.095,paint,.8);
       for(let i=0;i<=m;i++){const s=clamp(.2+pt*i,.24,l-.24);if(i%2===0)lamp(s,2.35)}
     }else if(shop){
       // a timber shopfront; a wide house has its own door beside it
@@ -265,7 +265,7 @@ function quayHouse(K,o,last){
       f.box(a,b,0,.62,-.3,-.26,paint,0,.9);f.glass(a+.08,b-.08,.62,2.3,-.27,true);for(const s of[a+.05,b-.05])f.box(s-.05,s+.05,0,2.4,-.3,-.2,paint);f.box(a,b,2.27,2.4,-.3,-.22,paint);f.box(dl?b-.19:a+.15,dl?b-.15:a+.19,.95,1.4,-.25,-.16,0x6d5524);f.box(a-.05,b+.05,0,.1,-.3,.06,L.STONE2,2);
       for(const s of[x0,x1]){f.box(s-.13,s+.09,0,H,0,.09,paint);f.box(s-.16,s+.12,0,.3,0,.13,paint,0,.9);f.box(s-.16,s+.12,H-.14,H,0,.14,paint,0,1.15)}
       f.box(x0-.16,x1+.12,H,H+.48,0,.12,paint,0,.85);f.box(x0-.22,x1+.18,H+.48,H+.58,0,.26,paint,0,1.15);
-      const u=quaySignUV(name,(x1-x0)/.42);f.put([[x0,H+.03,.125],[x1,H+.03,.125],[x1,H+.45,.125],[x0,H+.45,.125]],[0,0,1],u,paint,9,.85);
+      quaySign(f,name,x0,x1,H+.03,H+.45,.125,paint,.85);
       if(rr(13)<.62){
         // the awning, let down over the pavement
         const c=pick(L.CLOTH,14),a0=x0-.05,a1=x1+.05,p=1.25,h0=H-.03,h1=2.36,k=Math.hypot(p,h0-h1),n1=(h0-h1)/k,n2=p/k,uv=[[a0,0],[a1,0],[a1,k],[a0,k]];
@@ -335,6 +335,13 @@ function quayHouse(K,o,last){
   for(const e of"nswe")if(e!==o.street&&e!==o.inner&&!o.ends.includes(e)){const{l,f}=side(e);f.wall(0,l,-.6,top,wash,1)}
   quayRoof(K,o,top,wash,style==="brick"?upper:null,R);
   return boards;
+}
+// name i along a board from s0 to s1 and h0 to h1. The letters keep their proportions: a board more than 8 times as wide as
+// it is high has the name in its middle and stays plain at both ends (it used to stretch the letters, by 3.4 at most)
+function quaySign(f,i,s0,s1,h0,h1,o,paint,k){
+  const m=(s0+s1)/2,w=Math.min((s1-s0)/2,(h1-h0)*4),put=(a,b,uv)=>f.put([[a,h0,o],[b,h0,o],[b,h1,o],[a,h1,o]],[0,0,1],uv,paint,9,k);
+  put(m-w,m+w,quaySignUV(i,2*w/(h1-h0)));
+  if(m-w-s0>.01){const bare=[0,1,2,3].map(()=>[.0005,.999]);put(s0,m-w,bare);put(m+w,s1,bare)}
 }
 // the part of the lettering for a board `ratio` times as wide as it is high
 function quaySignUV(i,ratio){const u=i%4/4,v=1-((i>>2)+1)/8,w=Math.min(1,ratio/8)/8;return[[u+.125-w,v],[u+.125+w,v],[u+.125+w,v+.125],[u+.125-w,v+.125]]}
@@ -450,7 +457,7 @@ function quayWarehouse(K,i,cx,cz,w,d,h,rh,y){
     // stone at the foot, corners, the name over the door and its lamps
     for(const[a,b]of[[0,way.a-(boards?.24:.55)],[way.b+(boards?.24:.55),d]]){f.box(a,b,-.4,.95,0,.09,L.STONE2,2);f.box(a,b,.95,1.05,0,.14,trim)}
     if(boards)for(const s of[0,d-.3])f.box(s,s+.3,1.05,h,0,.07,trim);else for(const k of[0,1])for(let j=0,v=1.08;v<h-.5;v+=.5,j++){const t=j%2?.95:.62;f.box(k?d-t:0,k?d:t,v,v+.47,0,.07,works?0x6a3a22:L.STONE,works?3:2,.85+.25*rnd(j,i*3+k))}
-    if(street){const s=boards?5:works?5.2:4.6,b=boards?5.1:works?4.85:7.36,t=boards?.95:works?.85:.68;{f.box(M-s/2-.1,M+s/2+.1,b-.1,b+t+.1,0,.12,paint,0,.7);f.put([[M-s/2,b,.125],[M+s/2,b,.125],[M+s/2,b+t,.125],[M-s/2,b+t,.125]],[0,0,1],quaySignUV(16+i,s/t),paint,9,.7);for(const k of[-1,1])quayLamp(f,M+k*(s/2-.5),b+t+.28,1.3)}
+    if(street){const s=boards?5:works?5.2:4.6,b=boards?5.1:works?4.85:7.36,t=boards?.95:works?.85:.68;{f.box(M-s/2-.1,M+s/2+.1,b-.1,b+t+.1,0,.12,paint,0,.7);quaySign(f,16+i,M-s/2,M+s/2,b,b+t,.125,paint,.7);for(const k of[-1,1])quayLamp(f,M+k*(s/2-.5),b+t+.28,1.3)}
       for(const k of[-1,1])quayLamp(f,M+k*(boards?3.8:2.95),3.35,1.4);const p=f.at([M,0,2]);QUAY.pools.push({x:p[0],z:p[2],r:4})}
   }
   // the long sides
