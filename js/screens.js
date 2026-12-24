@@ -2046,12 +2046,48 @@ function clApply(doc,cloud,selection=null){
     CL.meta.rev=doc.rev||0;CL.meta.version=null;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
   }
   clSet("synced",transfer?"Appearance restored from cloud":"Restoring your progress…");if(window.__cloudNoReload){window.__cloudApplied=sv;return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
-// The Life 2 data an account's save holds and this device's doesn't, by name ("needs.hygiene", "future"). An upload would
-// wipe it, whatever the values
+// The home's own lists, with the details this build knows of an entry, what it is first. Which entries are in them is the
+// player's to choose between; a detail it doesn't know is not
+const CL_LIFE_LISTS=new Map([["home.items",["id","x","z","r"]],["home.walls",["kind","dir","x","z","len"]],["home.stored",["id"]]]);
+// What one save's Life 2 data (theirs) holds and another's (mine) doesn't, by name ("needs.hygiene", "future.a.b"), however
+// deep and whatever the values. An entry in a list stands for one in the other, so equal ones are counted
+/** @returns {string[]} */
+function clLifeLost(theirs,mine,at=""){
+  const keys=theirs&&typeof theirs==="object"?Object.keys(theirs):[];
+  if(mine===undefined&&(!keys.length||Array.isArray(theirs)))return [at];
+  if(!Array.isArray(theirs)){
+    const here=mine&&typeof mine==="object"&&!Array.isArray(mine)?mine:{};
+    return keys.flatMap(k=>clLifeLost(theirs[k],Object.prototype.hasOwnProperty.call(here,k)?here[k]:undefined,(at?at+".":"")+k.replace(/[.[\]\\]/g,"\\$&")));
+  }
+  const left=Array.isArray(mine)?[...mine]:[],known=CL_LIFE_LISTS.get(at),lost=/** @type {string[]} */([]);
+  if(!known){   // nothing says which entry is which, so each must be here as it is
+    const have=new Map();for(const m of left){const k=clCanon(m);have.set(k,(have.get(k)||0)+1)}
+    for(const e of theirs){const k=clCanon(e),n=have.get(k);if(n)have.set(k,n-1);else lost.push(at+"[]="+k)}
+    return lost;
+  }
+  const more=x=>Object.fromEntries(Object.entries(x).filter(([k])=>!known.includes(k))),same=(a,b)=>known.every(k=>a[k]===b[k]);
+  // equal entries pair off first, so that one with fewer details can't take the entry another needs
+  const have=left.map(m=>clCanon(m)),rest=theirs.filter(e=>{const i=have.indexOf(clCanon(e));if(i<0)return true;have.splice(i,1);left.splice(i,1);return false});
+  // each one left with details needs one here that has them too: its own entry; or, if that isn't here, one of its kind
+  // that they don't have (the same one, moved)
+  const fits=new Map();
+  for(const e of rest)if(Object.keys(more(e)).length){
+    const there=left.filter(m=>same(m,e)),moved=there.length<rest.filter(t=>same(t,e)).length?left.filter(m=>m[known[0]]===e[known[0]]&&!theirs.some(t=>same(t,m))):[];
+    fits.set(e,[...there,...moved].filter(m=>!clLifeLost(more(e),more(m),at+"[]").length));
+  }
+  // one here stands for one of theirs. If another already has it, that one tries for a different one: taken in order, a
+  // lamp with few details could leave none for the lamp with more (Codex's recheck)
+  const taken=new Map(),place=(e,asked)=>fits.get(e).some(m=>{
+    if(asked.has(m))return false;asked.add(m);
+    if(taken.has(m)&&!place(taken.get(m),asked))return false;
+    taken.set(m,e);return true});
+  for(const e of fits.keys())if(!place(e,new Set()))lost.push(...clLifeLost(more(e),{},at+"[]"));
+  return lost;
+}
+// The Life 2 data an account's save holds and this device's doesn't. An upload would wipe it
 function clLifeMissing(doc){
   if(doc?.life2Guard!==1||typeof lifeRead!=="function")return [];
-  const names=x=>Object.keys(x||{}).flatMap(k=>k in lifeFields?Object.keys(x[k]).map(f=>k+"."+f):[k]);
-  try{const here=new Set(names(lifeExtra));return names(lifeRead(JSON.parse(doc.save))).filter(n=>!here.has(n))}catch(e){return ["unreadable"]}
+  try{return clLifeLost(lifeRead(JSON.parse(doc.save))||{},lifeExtra||{})}catch(e){return ["unreadable"]}
 }
 // Once the account holds Life 2 data every upload must carry it too. A device that never moved Hygiene off its
 // starting 80 doesn't store it, so its uploads were refused for good. When Hygiene is all that's missing here,
