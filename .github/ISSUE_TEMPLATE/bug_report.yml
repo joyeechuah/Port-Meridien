@@ -21,7 +21,7 @@ body:
       label: How can I make it happen again?
       description: The steps that lead to the problem, if you know them.
       placeholder: |
-        1. Open the map and travel to Sant Antoni Loop
+        1. Open the map and travel to Coastal Highway
         2. Start the race
         3. ...
   - type: dropdown
