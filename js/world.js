@@ -795,7 +795,7 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],gym:/** @type {any} */ (null),houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
   gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null,
   park:/** @type {QuayPark} */ ({loop:[],benches:[],picnic:[],bounds:{x0:0,x1:0,z0:0,z1:0,pts:[]}})};
-const inPark=(x,z,pad=0)=>{const b=QUAY.park.bounds;return b.x1>b.x0&&x>=b.x0-pad&&x<=b.x1+pad&&z>=b.z0-pad&&z<=b.z1+pad};
+const inPark=(x,z,pad=0)=>{const b=QUAY.park.bounds;return b.x1>b.x0&&(x>=b.x0-pad&&x<=b.x1+pad&&z>=b.z0-pad&&z<=b.z1+pad||Math.abs(x-852)<2.5+pad&&z>32-pad&&z<46||x>788.6-pad&&x<796&&Math.abs(z-83)<2+pad)};   // with the paths in from its two gates
 // The square keeps the same six walkable slabs. World-space UVs line the joints up
 // through the differently coloured borders. The 8 m repeat is local to this square.
 function quayPaving(slabs){
@@ -1744,7 +1744,7 @@ function buildIronGym(cx,cz,w,d,h,rh,y){
     const f=side(cx,cz+(ry?-1:1)*d/2,ry),e=w/2-.4,bays=[-17.5,-10.5,-3.5,3.5,10.5,17.5];
     f.wall([[-e,-.5],[e,-.5],[e,h+.1],[-e,h+.1]],bays.map(s=>f.hole(s,1.5,4.3,5.65,.5)));
     for(const s of bays){f.trim(s,1.5,4.3,5.65,.5,RED,.34);f.glass(s,1.5,4.3,6.15,.6,.62,-.33,ry?s>3:s<-3)}
-    f.lining(ry?[[-2.4,0],[e,0],[e,h+.3],[-2.4,h+.3]]:[[-e,0],[2.4,0],[2.4,h+.3],[-e,h+.3]],bays.filter(s=>ry?s>3:s<-3).map(s=>f.hole(s,1.5,4.3,5.65,.5)));
+    f.lining(ry?[[-2.52,0],[e,0],[e,h+.3],[-2.52,h+.3]]:[[-e,0],[2.52,0],[2.52,h+.3],[-e,h+.3]],bays.filter(s=>ry?s>3:s<-3).map(s=>f.hole(s,1.5,4.3,5.65,.5)));
     f.box(0,.45,.04,e*2,.9,.14,TRIM,"block",0,.86);f.box(0,.94,.06,e*2,.1,.2,TRIM);
     for(let s=-21;s<=21;s+=7){f.box(s,4,.06,.7,6.2,.16,BRICK,"brick",0,.94);f.box(s,.5,.08,.82,1,.22,TRIM,"block")}
     for(let s=-23.4;s<=23.41;s+=.6)f.box(s,7.36,.06,.28,.26,.18,BRICK,"worn",0,jit(.3)*1.15);f.box(0,7.6,.08,e*2,.2,.26,BRICK,"brick",0,1.05);
@@ -1996,7 +1996,7 @@ function buildOliveTerracePark(box,board,solid,glow){
   // four facing the basin, two at the lookout to the sea, and along the loop where there's shade or a view in
   for(const a of [.25,.75,1.25,1.75]){const t=a*Math.PI;bench(+(cx+Math.sin(t)*8.8).toFixed(2),+(cz+Math.cos(t)*8.8).toFixed(2),t+Math.PI>TAU?t-Math.PI:t+Math.PI)}
   bench(906.4,73.2,Math.PI/2);bench(906.4,78.8,Math.PI/2);
-  bench(820.5,55.2,0);bench(885.5,55.3,0);bench(873.5,95.4,Math.PI);bench(828.5,97.6,Math.PI);bench(805.6,64.6,Math.PI/2);
+  bench(820.5,55.2,0);bench(885.5,55.3,0);bench(873.5,95.4,Math.PI);bench(828.5,97.6,Math.PI);bench(806.1,64.6,Math.PI/2);
   const table=(x,z)=>{
     for(let i=0;i<6;i++)K.box(x,py+.745,z+(i-2.5)*.135,1.9,.045,.122,OAK,"wood");
     for(const s of [-1,1]){
@@ -2008,7 +2008,7 @@ function buildOliveTerracePark(box,board,solid,glow){
   table(886.2,64.4);table(882,85.6);
 
   // ---- lanterns on slim posts: glass that glows, and the pool of light every town lamp has
-  for(const[x,z]of[[849.3,47.2],[854.7,57.4],[849.3,64.2],[845.2,82.8],[858.8,69.2],[829,83],[814.6,76.6],[804.2,57.6],[822,49.9],[870,46.9],[894,55.2],[905.4,66],[876,75.4],[892,79.4],[899.3,93],[879,103.3],[854.3,97],[836,98.4],[811.4,100.6]]){
+  for(const[x,z]of[[849.3,47.2],[854.7,57.4],[849.3,64.2],[845.2,82.8],[858.8,69.2],[829,83],[814.6,76.6],[805.3,59.1],[822,49.9],[870,46.9],[894,55.2],[905.4,66],[876,75.4],[892,79.4],[898.3,91.4],[879,103.3],[855.2,96],[836,98.4],[811.4,100.6]]){
     K.turn(x,py,z,[[.17,0],[.17,.12],[.11,.2],[.09,.5],[.05,.62],[.042,2.9],[.075,2.95],[.075,3.02],[.03,3.06]],10,IRON,"plain");
     K.box(x,py+3.1,z,.24,.04,.24,IRON,"plain");for(const a of [-1,1])for(const b of [-1,1])K.box(x+a*.125,py+3.28,z+b*.125,.022,.34,.022,IRON,"plain");
     K.turn(x,py+3.45,z,[[.23,0],[.2,.05],[.07,.17],[.035,.2],[.03,.27],[0,.29]],8,IRON,"plain");
