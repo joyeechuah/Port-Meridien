@@ -45,8 +45,11 @@ const raceRewards=(E,d)=>E.rewards.map(r=>Math.round(r*DIFFS[d].pay/100)*100);
 // a rival g metres behind car b (another rival, traffic b.tc, or you) closes on it no faster than lets it come down to
 // b's speed at 8 m/s2 (it can brake at 11) by a gap of 9 m behind traffic, 7 m behind a rival or you; AHEAD_D is how far
 // ahead it has to look to do that, at least the 30 m (traffic) and 16 m (rivals) it always looked
-const AHEAD_V=(b,g)=>b.v+Math.sqrt(16*Math.max(0,g-(b.tc?9:7)));
-const AHEAD_D=(a,b)=>Math.max(b.tc?30:16,(b.tc?9:7)+4+Math.max(0,a.v-b.v)**2/16);
+// (b.soon is what a traffic car's speed will be shortly, where it's about to slow for a junction: a rival that counted
+// on its speed now found it braking harder than the rival could)
+const SOON=b=>b.soon??b.v;
+const AHEAD_V=(b,g)=>SOON(b)+Math.sqrt(16*Math.max(0,g-(b.tc?9:7)));
+const AHEAD_D=(a,b)=>Math.max(b.tc?30:16,(b.tc?9:7)+4+Math.max(0,a.v-SOON(b))**2/16);
 // ---- time trial ghost: your record run replayed as a see-through car, with the live gap to it
 const GH={m:null,id:null,o:{}};
 function ghostModel(id){
@@ -230,7 +233,8 @@ function startEvent(E,cup){
       ev.ai.push({m,s:grid[i][0],lat:grid[i][1],lane:grid[i][1],v:0,sk:[.95,.91,.98][i],vmax:pick.top/3.6*[.91,.88,.94][i],acc:HD.pBase+pick.acc*HD.pAcc,fin:0,x:0,z:0,yaw:0,name:pick.mk+" "+pick.md});
     }
   }
-  evDirs=routeDirs(R);clearOncoming();
+  // (and none waiting on the grid or arriving at it: traffic drove through the rivals at the start of half the races)
+  evDirs=routeDirs(R);clearOncoming();clearTrafficAt(p.x,p.z,60);
   // a confirmed event start is free of the Auto Gas hold a road reset left on: the countdown locks the car, then GO
   // uses Auto Gas like a start after the player had already touched the pedals (Codex's bug hunt)
   autoHold=false;
@@ -250,6 +254,9 @@ function rivalsClearView(dt){
     a.m.G.visible=!(a.hideT>0);
   }
 }
+// have you gone more than m metres past the next checkpoint without driving through it? (The finish is the route's end, so
+// progress can't run past it: there it's how far beyond the line you are)
+const pastGate=m=>{const c=ev.E.cps,i=ev.cp;return i<c.length&&(ev.sNow>c[i]+m||(i===c.length-1&&ev.sNow>=c[i]-5&&(P.x-ev.gate.x)*ev.gate.dx+(P.z-ev.gate.z)*ev.gate.dz>m))};
 function updateEvent(dt){
   const R=ev.R,E=ev.E;
   ev.t+=dt;
@@ -273,7 +280,8 @@ function updateEvent(dt){
   if(tr.d<40){ev.hint=tr.i;ev.s=Math.max(ev.s,Math.min(tr.s,E.cps[Math.min(ev.cp,E.cps.length-1)]+2));P.lat=tr.side}
   // wrong way
   const dir=edgePos(R,ev.s),along=(P.vx*dir.dx+P.vz*dir.dz);
-  ev.wrongT=along<-2?ev.wrongT+dt:0;$("wrong").classList.toggle("hide",ev.wrongT<1.2);
+  // (not while you drive back to a checkpoint you missed, as the game asks you to)
+  ev.wrongT=along<-2&&!pastGate(2)?ev.wrongT+dt:0;$("wrong").classList.toggle("hide",ev.wrongT<1.2);
   // AI rivals. What they keep clear of, in route terms (metres along it, metres right of its centre, speed along it):
   // each other, and traffic cars on the route (found once a frame, near a rival)
   const obs=ev.obs;obs.length=0;
@@ -283,7 +291,10 @@ function updateEvent(dt){
       if(!near)continue;
       // (a rival that has rolled on past the finish is beyond the route's last point: search from the end)
       const tr=trackRoute(R,t.wx,t.wz,clamp(Math.floor(near.s/4),0,R.pts.length-1));if(tr.d>4.5)continue;
-      const q=edgePos(R,tr.s);obs.push({s:tr.s,lat:tr.side,v:Math.max(0,t.v*(Math.sin(t.yaw)*q.dx+Math.cos(t.yaw)*q.dz)),tc:t})}}
+      const q=edgePos(R,tr.s),v=Math.max(0,t.v*(Math.sin(t.yaw)*q.dx+Math.cos(t.yaw)*q.dz));
+      // (one near a junction that it doesn't hold yet slows to 11 m/s for it: js/cars.js updateTraffic)
+      const jn=t.dir>0?t.e.b:t.e.a,out=t.dir>0?t.e.len-t.s:t.s;
+      obs.push({s:tr.s,lat:tr.side,v,soon:jn.adj.length>2&&jn.res!==t&&out<60?Math.min(v,11):v,tc:t})}}
   const pace=DIFFS[ev.diff].pace;
   for(const a of ev.ai){
     tickDamage(a,dt);
@@ -299,12 +310,14 @@ function updateEvent(dt){
       // It sees a car ahead as far out as it needs to slow to its speed (AHEAD_D), and slows on a curve it can follow
       // (AHEAD_V): it used to see traffic only 30 m ahead and another rival 16 m ahead, too late to stop from race speed,
       // and drove into the back of them
-      let ahead=null,ag=1e9;
-      for(const b of obs){const g=b.s-a.s;if(b!==a&&g>0&&g<AHEAD_D(a,b)&&Math.abs(b.lat-a.lat)<2.2&&g<ag){ag=g;ahead=b}}
+      // It counts every car ahead in its lane and in the one it's moving to, not only the nearest: the rival in front of
+      // it hid a slow car beyond, which it ran into once that rival had moved over
+      let ahead=null,ag=1e9,slower=false;
+      for(const b of obs){const g=b.s-a.s;if(b===a||g<=0||g>=AHEAD_D(a,b)||Math.min(Math.abs(b.lat-a.lat),Math.abs(b.lat-a.lane))>=2.2)continue;
+        vt=Math.min(vt,AHEAD_V(b,g));if(SOON(b)<a.v+1)slower=true;if(g<ag){ag=g;ahead=b}}
       if(ahead){const other=Math.abs(a.lane-ev.lanes[0])<.1?ev.lanes[1]:ev.lanes[0];
-        if(ahead.v<a.v+1&&obs.every(b=>b===a||Math.abs(b.lat-other)>2.2||b.s-a.s<-7||b.s-a.s>AHEAD_D(a,b)))a.lane=other;
-        vt=Math.min(vt,AHEAD_V(ahead,ag));
-        if(ag<(ahead.tc?22:10))vt=Math.min(vt,Math.max(0,ahead.v-(ag<6.5?1.5:0))+(ahead.tc?Math.max(0,ag-8)*.6:0))}
+        if(slower&&obs.every(b=>b===a||Math.abs(b.lat-other)>2.2||b.s-a.s<-7||b.s-a.s>AHEAD_D(a,b)))a.lane=other;
+        if(ag<(ahead.tc?22:10))vt=Math.min(vt,Math.max(0,SOON(ahead)-(ag<6.5?1.5:0))+(ahead.tc?Math.max(0,ag-8)*.6:0))}
       // and you, ahead in its lane: it slows behind you while it moves out to pass (it only moved aside, so a rival
       // with another rival beside it drove into the back of you; js/cars.js does the same for traffic)
       const pAhead=ev.s-a.s,pv=Math.max(0,P.vx*dir.dx+P.vz*dir.dz);
@@ -355,9 +368,7 @@ function updateEvent(dt){
     // your time is when you reached the line within this frame, as the rivals' are
     if(ev.cp>=cps.length){finishEvent(ev.t-dt*(1-crossAt(ev.gate,ev.px,ev.pz,P.x,P.z)));return}
     ev.gate=gateOf(R,cps[ev.cp]);beep(700);
-  }else if(ev.phase==="run"&&ev.cp<cps.length&&(ev.sNow>cps[ev.cp]+25||
-      // the finish is the route's end, so progress can't run past it: there, being 25 m beyond the line counts
-      (ev.cp===cps.length-1&&ev.sNow>=cps[ev.cp]-5&&(P.x-ev.gate.x)*ev.gate.dx+(P.z-ev.gate.z)*ev.gate.dz>25))){
+  }else if(ev.phase==="run"&&pastGate(25)){
     // went past a gate without driving through it: say so, once every few seconds
     ev.missT-=dt;if(ev.missT<=0){ev.missT=5;toast("MISSED CHECKPOINT","Drive back through "+(ev.cp===cps.length-1?"the finish line":"gate "+(ev.cp+1))+" to continue","bad")}
   }
@@ -550,9 +561,10 @@ function toast(t,sub,kind){
   box.prepend(d);while(box.children.length>4)box.lastChild.remove();toastFit();
   // the pause menu hides the messages (they covered its buttons; bug hunt B24): one that comes up while it's open
   // starts its time only once play resumes, so it isn't over before it's seen
-  // (likewise one held through an event's countdown on a phone held sideways: its time runs only while it can be seen)
+  // (likewise one held through an event's countdown on a phone held sideways, or waiting for room on an upright one:
+  // its time runs only while it can be seen. Of four together, three were over before they ever showed)
   let left=2800,last=performance.now();const tick=()=>{if(!d.isConnected)return;const now=performance.now();
-    if($("pause").classList.contains("hide")&&!box.classList.contains("hold"))left-=now-last;last=now;
+    if($("pause").classList.contains("hide")&&!box.classList.contains("hold")&&d.style.display!=="none")left-=now-last;last=now;
     if(left>0){setTimeout(tick,Math.min(200,left));return}d.classList.add("out");setTimeout(()=>d.remove(),400)};setTimeout(tick,200);
 }
 // On a phone held upright the messages sit in the column under the speedometer. They start below the free-ride score,
@@ -826,7 +838,7 @@ function drawMap(){
   c.save();c.translate(MV.ox,MV.oy);c.scale(s,s);c.translate(-MV.cx,-MV.cz);
   c.imageSmoothingEnabled=true;c.drawImage(mapImg,-MAPX,-MAPX,MAPX*2,MAPX*2);
   strokeRoads(c,s,MV.z>3?3:2);
-  if(gps.route)drawRoute(c,gps.route,s,"#f2b33d",5);
+  const route=ev?ev.R:gps.route;if(route)drawRoute(c,route,s,"#f2b33d",5);
   c.font=`700 ${12/s}px Barlow,Arial`;c.textAlign="center";c.textBaseline="middle";
   for(const Z of ZONES){const lx=Z.lx??Z.x,lz=Z.lz??Z.z;c.fillStyle="rgba(13,26,34,.6)";const tw=c.measureText(Z.n).width;c.fillRect(lx-tw/2-5/s,lz-26/s,tw+10/s,16/s);c.fillStyle="#fff";c.fillText(Z.n,lx,lz-18/s)}
   for(const m of mapMarkers())icon(c,m.kind,m.x,m.z,s,true);
