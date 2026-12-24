@@ -1072,6 +1072,16 @@ function gymCam(eye,lens){
     if(lens.x>g.x1-m)stop(g.x1-m,eye.x,dx);
     if(lens.x>g.x0||!door){if(lens.z<g.z0+m)stop(g.z0+m,eye.z,dz);if(lens.z>g.z1-m)stop(g.z1-m,eye.z,dz)}
   }else if(lens.x>g.x0-.5-m&&!door)stop(Math.max(eye.x,g.x0-.5-m),eye.x,dx);
+  // the ring, the racks and the lockers are as tall as the lens: it stays on the walker's side of them
+  if(inside)for(const f of g.tall){
+    const room=Math.max(f.x0-eye.x,eye.x-f.x1,f.z0-eye.z,eye.z-f.z1);if(room<=0)continue;
+    const e=Math.min(.3,room*.9);let a=0,b=1;
+    for(const[from,d,lo,hi]of[[eye.x,dx,f.x0-e,f.x1+e],[eye.z,dz,f.z0-e,f.z1+e]]){
+      if(Math.abs(d)<1e-6){if(from<lo||from>hi)a=2}
+      else{const p=(lo-from)/d,q=(hi-from)/d;a=Math.max(a,Math.min(p,q));b=Math.min(b,Math.max(p,q))}
+    }
+    if(a<b)t=Math.min(t,a);
+  }
   if(t>=1)return;
   // against a wall there's no room behind: look down from above instead, as at home
   const reach=L*t;lens.x=eye.x+dx*t;lens.z=eye.z+dz*t;if(reach<1.6)lens.y+=2.2*(1-reach/1.6);
@@ -1140,7 +1150,12 @@ function footCam(dt,snap){
   const lp=FOOT_CAM.pitch-FOOT_TOUCH.pitch,lc=Math.cos(lp)*FOOT_CAM.ahead,ly=FOOT.cp.y+Math.sin(lp)*FOOT_CAM.ahead;
   // a wall has stood the camera beside or in front of the walker: look at them, or they leave the screen
   const wallSide=stickCam&&outside>0&&(FOOT.cp.x-p.x)*fx+(FOOT.cp.z-p.z)*fz>-.4;
-  FOOT.cl.lerp(wallSide?eye:new V3(lerp(p.x,FOOT.cp.x+fx*lc,outside),lerp(eye.y,ly,outside),lerp(p.z,FOOT.cp.z+fz*lc,outside)),wallSide?1:k);
+  // Two more ways to lose them: round a post the lens stands to one side, and a phone held upright shows only 15 degrees each
+  // way, so the view turns towards them as far as it takes; and close up it passes over their head, so it tips down
+  const tx=p.x-FOOT.cp.x,tz=p.z-FOOT.cp.z,away=Math.hypot(tx,tz),aside=away>.4?wrapA(Math.atan2(tx,tz)-FOOT.cy):0;
+  const half=.8*Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),look=FOOT.cy+aside-clamp(aside,-half,half);
+  const to=new V3(FOOT.cp.x+Math.sin(look)*lc,ly,FOOT.cp.z+Math.cos(look)*lc).lerp(eye,1-Math.pow(Math.min(1,away/1.6),4));
+  FOOT.cl.lerp(wallSide?eye:new V3(lerp(p.x,to.x,outside),lerp(eye.y,to.y,outside),lerp(p.z,to.z,outside)),wallSide?1:k);
   camera.position.copy(FOOT.cp);camera.lookAt(FOOT.cl);
   camera.near=.25;camera.fov+=(60-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
 }
