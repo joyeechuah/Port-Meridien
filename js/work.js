@@ -92,6 +92,8 @@ function workRender(){
 function workButtons(){return Array.from($("work").querySelectorAll("button")).filter(b=>b.offsetParent&&!b.disabled)}
 function workKey(e,k){
   if(!WORK.panel)return false;
+  // the browser's own keys stay the browser's: F5, F11, F12, Ctrl+R and Alt+Left did nothing with the kitchen open
+  if(e.ctrlKey||e.altKey||e.metaKey||/^f\d+$/.test(k))return true;
   if(k==="tab"||k==="enter"||k===" "){
     if(k==="tab"){
       const bs=workButtons();if(bs.length)bs[(bs.indexOf(document.activeElement)+(e.shiftKey?-1:1)+bs.length)%bs.length].focus();
