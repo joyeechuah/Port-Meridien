@@ -92,7 +92,7 @@ Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `
 | `luxury-sedan-2.glb` | `sedan` (hero & traffic) | `150,532 B` (`147.0 KiB`) | `4,868` (`Body` 2,344, `Trim` 2,364, `Glass` 160) | `3` | `e978221fe13a47e13d8bdc952c5f05296fd5515efb7640905d9efe762d25d2e4` |
 | `suv-2.glb` | `suv` (hero SUV) | `154,080 B` (`150.5 KiB`) | `4,910` (`Body` 1,992, `Trim` 2,758, `Glass` 160) | `3` | `cf8f562344340afa16e07e8cd2fd2b952ceae80103524ce83a205f5dc3e7ac84` |
 | `supercar-2.glb` | `super` (hero supercar) | `149,308 B` (`145.8 KiB`) | `4,724` (`Body` 2,072, `Trim` 2,492, `Glass` 160) | `3` | `3fb5bdb47e9b974c0f52a335864baf48566ecc024137d4893f6ac5240ed6bafc` |
-| `hatchback-1.glb` | `hatch` (hero hatchback) | `140,660 B` (`137.4 KiB`) | `4,578` (`Body` 2,248, `Trim` 2,170, `Glass` 160) | `3` | `4b3a5d73ac9103508ddd272315215a150c776a0c91c00e0e217c02bee0737669` |
+| `hatchback-1.glb` | `hatch` (hero hatchback) | `145,368 B` (`142.0 KiB`) | `4,638` (`Body` 2,320, `Trim` 2,158, `Glass` 160) | `3` | `8a494b020d7b07981ac880cdcdf4e3abb7618dfd2141a809711a4664480a90e5` |
 | `muscle-coupe-1.glb` | `muscle` (hero muscle coupé) | `141,828 B` (`138.5 KiB`) | `4,600` (`Body` 2,264, `Trim` 2,176, `Glass` 160) | `3` | `55e4f901d05d139eac6f1409de4029eed955a100c468422d582b60c6f5fbd44f` |
 | `roadster-1.glb` | `roadster` (hero open roadster) | `134,296 B` (`131.1 KiB`) | `3,960` (`Body` 1,880, `Trim` 2,040, `Glass` 40) | `3` | `90b98537f8ae590b282a2c8ca669edeabea75c06a7ef4accfa8a1a972476065a` |
 | `police-cruiser-2.glb` | `police` (patrol cruiser) | `173,420 B` (`169.4 KiB`) | `4,968` (`Body` 1,904, `Trim` 2,904, `Glass` 160) | `3` | `af792d96f5fc7b095dd7716c66abd709274f1fa347a9498d35d7939917c9ad54` |

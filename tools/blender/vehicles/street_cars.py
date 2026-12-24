@@ -15,6 +15,7 @@ from vehicle_kit import (
     clamp,
     lerp,
     smoothstep,
+    to_bl,
     SLOT_PAINT,
     SLOT_TRIM_BLK,
     SLOT_CARBON,
@@ -121,33 +122,64 @@ def build_hatch():
     def bounds(z):
         if z > 1.52:
             t = smoothstep(1.52, front, z)
-            return 0.23 + 0.11 * t ** 1.8, 0.875 - 0.085 * t ** 1.7, 0.880 - 0.150 * t ** 2.0
+            return 0.23 + 0.11 * t ** 1.8, 0.885 - 0.073 * t ** 2.4, 0.880 - 0.150 * t ** 2.0
         if z > 0.80:
             t = (z - 0.80) / 0.72
-            return 0.22 + 0.01 * t, 0.965 - 0.090 * t ** 1.1, 0.890 - 0.010 * t
+            return 0.22 + 0.01 * t, 0.965 - 0.080 * t ** 1.2, 0.890 - 0.010 * t
         if z > -1.10:
-            k = smoothstep(-0.10, -1.10, z)
-            return 0.22, 0.965 + 0.025 * k, 0.890 + 0.010 * k
+            k = smoothstep(0.30, -1.10, z)
+            return 0.22, 0.965 + 0.040 * k, 0.890 + 0.010 * k
         t = smoothstep(-1.10, rear, z)
-        return 0.22 + 0.14 * t ** 1.7, 0.990 - 0.020 * t, 0.900 - 0.095 * t ** 2.4
+        return 0.22 + 0.10 * t ** 1.7, 1.005 - 0.015 * t, 0.900 - 0.095 * t ** 2.4
 
-    full, section = _shell(bounds, wb, wr, (0.016, 0.022), rise=0.022, widest=0.920)
+    def roof(z):
+        # highest over the front seats, falling to the tailgate
+        return 1.432 - (0.078 if z > -0.40 else 0.035) * (z + 0.40) ** 2
+
+    def roof_hw(z):
+        return 0.668 - 0.026 * ((z + 0.68) / 0.88) ** 2
+
+    def belt(z):
+        return full(z)[1] - 0.014
+
+    def belt_hw(z):
+        return full(z)[2] * 0.868
+
+    full, section = _shell(bounds, wb, wr, (0.016, 0.022), rise=0.032, widest=0.920)
     mats, body, trim, glass = _start("Hatchback", section, rear, front, wb, wr, (-0.80, -0.30, 0.36, 0.80), (0.86, 1.84))
     build_watertight_greenhouse(
         body, trim, glass,
-        z_rear_base=-1.93, z_roof_rear=-1.56, z_roof_front=0.20, z_front_base=0.94,
-        belt_y_fn=lambda z: full(z)[1] - 0.014, belt_hw_fn=lambda z: full(z)[2] * 0.868,
-        roof_y_fn=lambda z: 1.432 - 0.030 * ((z + 0.68) / 0.88) ** 2, roof_hw_fn=lambda z: 0.668 - 0.026 * ((z + 0.68) / 0.88) ** 2,
-        b_pillar_z=-0.34, c_pillar_w_top=0.17, c_pillar_w_bot=0.24, a_pillar_w=0.054,
+        z_rear_base=-1.90, z_roof_rear=-1.56, z_roof_front=0.20, z_front_base=0.94,
+        belt_y_fn=belt, belt_hw_fn=belt_hw,
+        roof_y_fn=roof, roof_hw_fn=roof_hw,
+        b_pillar_z=-0.34, c_pillar_w_top=0.08, c_pillar_w_bot=0.11, a_pillar_w=0.054,
     )
+
+    # A solid quarter closes the side glass ahead of the rear pillar. It stands upright past the end of the
+    # window strip, then leans in with the glass. Rows: height up the glass, lean from belt to roof, how far out
+    rows = ((0.0, 0.0, 0.036), (0.19, 0.0, 0.029), (0.56, 0.50, 0.026), (1.0, 1.0, 0.018))
+    for s in (-1.0, 1.0):
+        def column(t, sink=0.0):
+            points = []
+            for v, lean, out in rows:
+                z = lerp(lerp(-1.42, -1.30, v), lerp(-1.875, -1.555, v), t)
+                points.append((s * (lerp(belt_hw(z), roof_hw(z), lean) + out - sink), lerp(belt(z) - (0.0 if v else 0.045), roof(z) - 0.014, v), z))
+            return points
+
+        body._faced_loft([column(t) for t in (0.0, 0.5, 1.0)], (s, 0, 0), SLOT_PAINT, 0xFFFFFF, 0.96)
+        for t, way in ((0.0, 1), (1.0, -1)):
+            body._faced_loft([column(t), column(t, 0.060)], (0, 0, way), SLOT_PAINT, 0xFFFFFF, 0.80, smooth=False)
+        # The rear pillar stops short of the deck: carry its foot down into the body
+        body.add_tapered_box((s * (belt_hw(-1.855) - 0.022), belt(-1.855) + 0.060, -1.855), (s * (belt_hw(-1.940) - 0.012), belt(-1.940) - 0.040, -1.940),
+                             0.040, 0.084, 0.044, 0.084, SLOT_PAINT, 0xFFFFFF, ao=0.96)
 
     def visor(z):
         t = (z + 1.52) / -0.24
-        w, y, d = lerp(0.655, 0.585, t * t), lerp(1.422, 1.398, t), lerp(0.045, 0.016, t)
+        w, y, d = lerp(0.655, 0.585, t * t), lerp(1.406, 1.384, t), lerp(0.045, 0.016, t)
         return [(0.0, y - d), (w * 0.95, y - d), (w, y - d * 0.5), (w * 0.93, y), (0.0, y + 0.012)]
 
     body.add_symmetric_loft([-1.76, -1.70, -1.62, -1.52], visor, SLOT_PAINT, 0xFFFFFF, ao_fn=lambda x, y, z: 0.96)
-    trim.add_box(0, 1.374, -1.735, 0.30, 0.018, 0.020, SLOT_TAIL, 0xDF1C14)
+    trim.add_box(0, 1.360, -1.735, 0.30, 0.018, 0.020, SLOT_TAIL, 0xDF1C14)
     for s in (-1.0, 1.0):
         trim.add_mirror_pod(s, x_root=0.775, y_root=1.010, z_root=0.52, reach=0.160, cap_w=0.150, cap_h=0.094, cap_l=0.160, body_builder=body)
         trim.add_side_band(s, _spread(-0.86, 0.86, 4), lambda z: 0.262, lambda z: 0.300, 0.012, SLOT_RUBBER, 0x1A1D22, ao=0.82)
@@ -156,36 +188,50 @@ def build_hatch():
     trim.add_coachwork(section, wb, wr, (-0.80, -0.08, 0.68), 0.29, 0.915)
     arch = wb + wr + ARCH_PAD
     trim.add_bumper(1, arch, 0.42, [(0.350, 0.003), (0.325, 0.014), (0.255, 0.012), (0.228, -0.010)], SLOT_RUBBER, 0x1A1D22)
-    trim.add_bumper(-1, arch, 0.50, [(0.470, 0.003), (0.445, 0.014), (0.300, 0.012), (0.240, -0.020)], SLOT_RUBBER, 0x1A1D22,
-                    strips=REFLECTORS(0.398, 0.424))
-    # A wide lower mouth, a slim bar between the lamps
+    trim.add_bumper(-1, arch, 0.50, [(0.415, 0.003), (0.390, 0.014), (0.300, 0.012), (0.240, -0.020)], SLOT_RUBBER, 0x1A1D22,
+                    strips=REFLECTORS(0.330, 0.356))
+
+    # The bonnet's edge: back along both wings and round the nose
+    half = [(0.0, 1.905), (0.16, 1.903), (0.32, 1.895), (0.43, 1.882), (0.53, 1.860), (0.585, 1.800), (0.603, 1.730), (0.611, 1.700),
+            (0.618, 1.660), (0.625, 1.589), (0.630, 1.540), (0.637, 1.470), (0.650, 1.280), (0.660, 1.090), (0.664, 0.985)]
+    path = [(-x, z) for x, z in half[:0:-1]] + half
+    edge = []
+    for i, (x, z) in enumerate(path):
+        (x0, z0), (x1, z1) = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+        size = math.hypot(x1 - x0, z1 - z0)
+        nx, nz = (z1 - z0) / size * 0.007, (x0 - x1) / size * 0.007
+        edge.append([(x + d * nx, trim.hull.ray_cast(to_bl(x + d * nx, 2.0, z + d * nz), to_bl(0, -1, 0))[0].z + 0.005, z + d * nz)
+                     for d in (-1, 1)])
+    trim._faced_loft(edge, (0, 1, 0), SLOT_TRIM_BLK, 0x20262C, 1.0)
+
+    # A wide lower mouth, a slim dark bar between the lamps
     trim.add_fascia_band(_spread(-0.50, 0.50, 8), lambda x: 0.352, lambda x: 0.520 - 0.10 * x * x, 0.010, 0.06, SLOT_GRILLE, 0x12151A, ao=0.78)
-    for y in (0.412, 0.458):
-        trim.add_fascia_band(_spread(-0.47, 0.47, 6), lambda x, y=y: y - 0.006, lambda x, y=y: y + 0.006, 0.016, 0.02, SLOT_CARBON, 0x4A535D, ao=0.95)
-    trim.add_fascia_band(_spread(-0.46, 0.46, 8), lambda x: 0.634, lambda x: 0.676, 0.010, 0.05, SLOT_LAMP_DARK, 0x14181E, ao=0.82)
-    trim.add_fascia_band(_spread(-0.45, 0.45, 6), lambda x: 0.650, lambda x: 0.660, 0.016, 0.02, SLOT_CHROME, 0xC4CCD6, ao=0.95)
+    trim.add_fascia_band(_spread(-0.47, 0.47, 6), lambda x: 0.430, lambda x: 0.444, 0.016, 0.02, SLOT_CARBON, 0x4A535D, ao=0.95)
+    trim.add_fascia_band(_spread(-0.44, 0.44, 8), lambda x: 0.640, lambda x: 0.684, 0.010, 0.05, SLOT_LAMP_DARK, 0x14181E, ao=0.82)
 
     def low(x):
-        return lerp(0.590, 0.622, clamp((abs(x) - 0.44) / 0.36, 0, 1))
+        return 0.578 + 0.030 * clamp((abs(x) - 0.42) / 0.40, 0, 1)
 
     def high(x):
-        return lerp(0.712, 0.752, clamp((abs(x) - 0.44) / 0.36, 0, 1))
+        return 0.728 + 0.034 * clamp((abs(x) - 0.42) / 0.40, 0, 1)
 
-    for k, xs in enumerate(_both(0.44, 0.80, 6)):
-        s = (-1.0, 1.0)[k]
-        trim.add_fascia_band(xs, low, high, 0.012, 0.10, SLOT_LAMP_DARK, 0x141A22, ao=0.88)
-        trim.add_fascia_band(_both(0.455, 0.785, 6)[k], lambda x: high(x) - 0.026, lambda x: high(x) - 0.008, 0.020, 0.03, SLOT_DRL, 0xFFF4DF)
-        for x in (0.525, 0.645):
-            trim.add_fascia_band(sorted([s * (x - 0.044), s * (x + 0.044)]), lambda x: low(x) + 0.014, lambda x: high(x) - 0.036, 0.019, 0.025, SLOT_DRL, 0xEDF4FF)
-        trim.add_fascia_band(sorted([s * 0.735, s * 0.785]), lambda x: low(x) + 0.014, lambda x: high(x) - 0.036, 0.019, 0.025, SLOT_AMBER, 0xFF9C1A)
-        # Tall rear lamps beside the tailgate
-        tail = _both(0.535, 0.825, 5)[k]
-        trim.add_fascia_band(tail, lambda x: 0.705, lambda x: 0.885, 0.014, 0.09, SLOT_LAMP_DARK, 0x14161B, -1.0, ao=0.85)
-        trim.add_fascia_band(_both(0.550, 0.810, 5)[k], lambda x: 0.838, lambda x: 0.872, 0.022, 0.03, SLOT_TAIL, 0xE61E14, -1.0)
-        trim.add_fascia_band(_both(0.550, 0.810, 5)[k], lambda x: 0.718, lambda x: 0.746, 0.022, 0.03, SLOT_TAIL, 0xD4160E, -1.0)
-        trim.add_fascia_band(sorted([s * 0.550, s * 0.640]), lambda x: 0.768, lambda x: 0.816, 0.021, 0.025, SLOT_REVERSE, 0xE2EEFA, -1.0, ao=0.96)
-        trim.add_fascia_band(_both(0.665, 0.810, 3)[k], lambda x: 0.768, lambda x: 0.816, 0.021, 0.025, SLOT_AMBER, 0xE8861A, -1.0, ao=0.96)
-    trim.add_fascia_band(_spread(-0.30, 0.30, 4), lambda x: 0.728, lambda x: 0.746, 0.012, 0.03, SLOT_CHROME, 0xBCC4CE, -1.0, ao=0.94)
+    for k, s in enumerate((-1.0, 1.0)):
+        # One main lens under an L of daytime light, the indicator low on the corner
+        trim.add_fascia_band(_both(0.42, 0.82, 5)[k], low, high, 0.012, 0.10, SLOT_LAMP_DARK, 0x141A22, ao=0.88)
+        trim.add_fascia_band(_both(0.435, 0.805, 5)[k], lambda x: high(x) - 0.030, lambda x: high(x) - 0.010, 0.020, 0.03, SLOT_DRL, 0xFFF4DF)
+        trim.add_fascia_band(sorted([s * 0.435, s * 0.462]), lambda x: low(x) + 0.012, lambda x: high(x) - 0.034, 0.020, 0.03, SLOT_DRL, 0xFFF4DF)
+        trim.add_fascia_band(sorted([s * 0.510, s * 0.655]), lambda x: low(x) + 0.024, lambda x: high(x) - 0.050, 0.019, 0.025, SLOT_DRL, 0xEDF4FF)
+        trim.add_fascia_band(_both(0.690, 0.800, 2)[k], lambda x: low(x) + 0.012, lambda x: low(x) + 0.034, 0.019, 0.025, SLOT_AMBER, 0xFF9C1A)
+        # Tall rear lamps: a red hook over the top and down the corner
+        trim.add_fascia_band(_both(0.520, 0.830, 6)[k], lambda x: 0.690, lambda x: 0.905, 0.014, 0.09, SLOT_LAMP_DARK, 0x14161B, -1.0, ao=0.85)
+        trim.add_fascia_band(_both(0.535, 0.815, 4)[k], lambda x: 0.862, lambda x: 0.892, 0.022, 0.03, SLOT_TAIL, 0xE61E14, -1.0)
+        trim.add_fascia_band(_both(0.755, 0.812, 2)[k], lambda x: 0.704, lambda x: 0.856, 0.020, 0.03, SLOT_TAIL, 0xD4160E, -1.0)
+        trim.add_fascia_band(sorted([s * 0.535, s * 0.630]), lambda x: 0.706, lambda x: 0.746, 0.021, 0.025, SLOT_REVERSE, 0xE2EEFA, -1.0, ao=0.96)
+        trim.add_fascia_band(sorted([s * 0.645, s * 0.735]), lambda x: 0.706, lambda x: 0.746, 0.021, 0.025, SLOT_AMBER, 0xE8861A, -1.0, ao=0.96)
+        # The tailgate's opening line, with its handle over the plate
+        trim.add_fascia_band(sorted([s * 0.496, s * 0.508]), lambda x: 0.478, lambda x: 0.930, 0.004, 0.01, SLOT_TRIM_BLK, 0x20262C, -1.0)
+    trim.add_fascia_band(_spread(-0.496, 0.496, 4), lambda x: 0.470, lambda x: 0.482, 0.004, 0.01, SLOT_TRIM_BLK, 0x20262C, -1.0)
+    trim.add_fascia_band(_spread(-0.27, 0.27, 2), lambda x: 0.682, lambda x: 0.708, 0.014, 0.03, SLOT_TRIM_BLK, 0x16191E, -1.0)
     return _finish(mats, body, trim, glass, "hatchback", "hatch", wb, wr, tr,
                    (0.31, 0.61), ((0.60, 0.66), (0.68, 0.80)))
 
