@@ -719,8 +719,8 @@ function buildLook(cd,color,env,q,mods){
   const hwE=Math.min(.62,K.halfW(ez+.02)-.32);
   const ex=M.exh===1?[-hwE,hwE]:M.exh===2?[-hwE,-hwE+.13,hwE-.13,hwE]:M.exh===3?[-.11,.11]:cd.shape==="super"?[-.18,.18]:cd.shape==="hatch"?[.55]:[-.62,-.5,.5,.62];
   const tr=M.exh===3?.065:M.exh?.055:.045,tip=new THREE.CylinderGeometry(tr,tr+.005,.12,18,1,true),tipIn=new THREE.CircleGeometry(tr-.006,14);
-  const tipM=tipMat(M.exhC,env,Mt),tips=[];
-  for(const x of ex){const t=add(tip,tipM,x,ey,ez+.03);tips.push(t);t.rotation.x=Math.PI/2;const d=add(tipIn,Mt.black,x,ey,ez+.05);d.rotation.y=Math.PI}
+  const tipM=tipMat(M.exhC,env,Mt),tips=[],bores=[];
+  for(const x of ex){const t=add(tip,tipM,x,ey,ez+.03);tips.push(t);t.rotation.x=Math.PI/2;const d=add(tipIn,Mt.black,x,ey,ez+.05);d.rotation.y=Math.PI;bores.push(d)}
   // wings
   const R=K.z0,rt=K.bp.top(R+.25);
   if(wing==="big"){const w=add(aeroGeo(.42,.06,pr.w-.02),Mt.carbon,0,rt+.42,R+.48);w.rotation.x=.12;
@@ -745,7 +745,7 @@ function buildLook(cd,color,env,q,mods){
     const fixed=new THREE.Group();fixed.scale.set(sc*wSc,sc,sc);fixed.add(new THREE.Mesh(W.disc,Mt.disc),new THREE.Mesh(W.hub,Mt.rimIn));
     const cal=new THREE.Mesh(W.cal,calM);cal.position.x=.02;cal.rotation.x=z>0?0:Math.PI*.1;fixed.add(cal);
     st.add(fixed,spin);G.add(st);wheels.push(spin);if(f)front.push(st)});
-  return{G,shell,glass,body,bodyM,cabM,headM,tailM,wheels,front,K,mods:M,refs:{parts,env,hi,Mt,S,tintMesh,livMats,tips,rimMeshes,calM,plates:[pf,pb]},
+  return{G,shell,glass,body,bodyM,cabM,headM,tailM,wheels,front,K,mods:M,refs:{parts,env,hi,Mt,S,tintMesh,livMats,tips,bores,rimMeshes,calM,plates:[pf,pb]},
     paint(c){bodyM.color.setHex(c);if(MOD_ROOF[M.roof]===null&&!screen)cabM.color.setHex(c)}};
 }
 let shadowM=null;
@@ -770,7 +770,7 @@ function rebuildCar(id,mods){
   n.G.position.copy(o.G.position);n.G.quaternion.copy(o.G.quaternion);
   // A graphics change can rebuild the car while paused, when the drive loop cannot restore its pose.
   for(const part of ["inside","glass","shell"])n[part].visible=o[part].visible;
-  n.tailM.color.copy(o.tailM.color);n.steerWheel.rotation.z=o.steerWheel.rotation.z;n.blurOn=o.blurOn;
+  n.headM.color.copy(o.headM.color);n.tailM.color.copy(o.tailM.color);n.steerWheel.rotation.z=o.steerWheel.rotation.z;n.blurOn=o.blurOn;
   n.wheels.forEach((wheel,i)=>{
     const old=o.wheels[i];
     wheel.rotation.x=old.rotation.x;wheel.parent.position.y=old.parent.position.y;
@@ -793,7 +793,7 @@ const CAR_GLB_SPECS={
   gt:{url:"assets/models/vehicles/sports-coupe-2.glb",
     plates:[[0,.32,2.313],[0,.56,-2.328]],
     head:[[.62,.65,2.303],[-.62,.65,2.303]],headSize:[.30,.075],
-    tail:[[.6,.86,-2.35],[-.6,.86,-2.35]],tailSize:[.36,.065]},
+    tail:[[.6,.86,-2.35],[-.6,.86,-2.35]],tailSize:[.36,.065],tipY:.31},
   sedan:{url:"assets/models/vehicles/luxury-sedan-2.glb",
     plates:[[0,.33,2.368],[0,.62,-2.368]],
     head:[[.6,.65,2.37],[-.6,.65,2.37]],headSize:[.28,.08],
@@ -805,19 +805,19 @@ const CAR_GLB_SPECS={
   super:{url:"assets/models/vehicles/supercar-2.glb",
     plates:[[0,.31,2.342],[0,.54,-2.368]],
     head:[[.64,.58,2.306],[-.64,.58,2.306]],headSize:[.32,.07],
-    tail:[[.66,.84,-2.39],[-.66,.84,-2.39]],tailSize:[.38,.07]},
+    tail:[[.66,.84,-2.39],[-.66,.84,-2.39]],tailSize:[.38,.07],tipY:.31},
   hatch:{url:"assets/models/vehicles/hatchback-1.glb",
     plates:[[0,.31,2.002],[0,.61,-2.008]],
     head:[[.6,.66,2.01],[-.6,.66,2.01]],headSize:[.34,.12],
-    tail:[[.68,.8,-2.03],[-.68,.8,-2.03]],tailSize:[.3,.17]},
+    tail:[[.68,.8,-2.03],[-.68,.8,-2.03]],tailSize:[.3,.17],tipY:.282},
   muscle:{url:"assets/models/vehicles/muscle-coupe-1.glb",
     plates:[[0,.325,2.423],[0,.59,-2.448]],
     head:[[.62,.68,2.43],[-.62,.68,2.43]],headSize:[.32,.12],
-    tail:[[.585,.81,-2.47],[-.585,.81,-2.47]],tailSize:[.4,.13]},
+    tail:[[.585,.81,-2.47],[-.585,.81,-2.47]],tailSize:[.4,.13],tipY:.345},
   roadster:{url:"assets/models/vehicles/roadster-1.glb",
     plates:[[0,.295,2.151],[0,.575,-2.168]],
     head:[[.6,.61,2.16],[-.6,.61,2.16]],headSize:[.32,.09],
-    tail:[[.62,.77,-2.19],[-.62,.77,-2.19]],tailSize:[.38,.1]},
+    tail:[[.62,.77,-2.19],[-.62,.77,-2.19]],tailSize:[.38,.1],tipY:.315},
   police:{url:"assets/models/vehicles/police-cruiser-2.glb",
     beacons:[[-.28,1.48,-.30],[.28,1.48,-.30]],beaconScale:[.40,.068,.18]},
   van:{url:"assets/models/vehicles/delivery-van-2.glb",
@@ -891,6 +891,9 @@ function carGlbApply(car){
     R.plates[0].position.set(...P.spec.plates[0]);
     R.plates[1].position.set(...P.spec.plates[1]);
   }
+  // Exhaust tips below the bumper's reflectors, and the black inside each one in front of the bumper's skin (behind it, the
+  // reflectors showed through the tips)
+  if(R&&R.tips)R.tips.forEach((t,i)=>{if(P.spec.tipY)t.position.y=P.spec.tipY;R.bores[i].position.set(t.position.x,t.position.y,t.position.z-.048)});
   const paintMat=envMat(P.paintBase.clone());
   paintMat.color.copy(oldPaint);paintMat.envMap=curCarEnv();
   if(car.mods&&car.mods.fin)applyFinish(paintMat,car.mods.fin);
@@ -988,6 +991,7 @@ function carGlbInit(){
       for(const id in showMeshes)carGlbApply(showMeshes[id]);
       if(typeof netCarChanged==="function")netCarChanged(shape);
       if(shape==="police"){for(const t of TRAFFIC)if(t.cop)trafficGlbApply(t,"police")}
+      else if(shape==="hatch"){for(const t of TRAFFIC)if(!t.cop&&t.shape==="hatch")trafficGlbApply(t,"hatch")}
       else if(shape==="van"){TRAFFIC.forEach((t,i)=>{if(!t.cop&&t.shape==="sedan"&&i%4===1)trafficGlbApply(t,"van")})}
       else if(shape==="sedan"){TRAFFIC.forEach((t,i)=>{if(!t.cop&&t.shape==="sedan"&&i%4!==1)trafficGlbApply(t,"sedan")})}
     }catch(err){modelFree(g.scene);modelFailed(spec.url,err)}
@@ -1169,7 +1173,8 @@ function pollPad(){
   if(state==="DRIVE"&&typeof partyOpen==="function"&&partyOpen()){GP.steer=GP.gas=GP.brake=0;GP.fire=GP.hb=false;if(hit(1))partyPanelClose();else padIn($("party"),hit);return}
   const inputState=state;
   // (the pause menu's scroll clock starts again on each visit: it kept the last one's time, and the first move jumped)
-  if(state!=="PAUSE")GP.t=0;
+  // (nor while the passport is open over the map: started again every frame, it scrolled by the frame, not the second)
+  if(state!=="PAUSE"&&!(state==="MAP"&&!$("passport").classList.contains("hide")))GP.t=0;
   if(state==="ARRIVAL"){if(hit(0)||hit(1)||hit(9)){if(howOpen)leaveHowTo();else finishArrival()}return}
   else if(state==="WARDROBE"){
     if(hit(14)||hit(12))moveLook(-1);
@@ -1638,6 +1643,8 @@ function spawnTraffic(t,dmin,dmax,avoidView){
       if(behind.adj.length>2&&(dir>0?s:e.len-s)<12)continue}
     // never on top of another car
     if(TRAFFIC.some(o=>o!==t&&o.e&&Math.abs(o.wx-p.x)<14&&Math.abs(o.wz-p.z)<14))continue;
+    // nor on a race rival, or so close ahead of one that it couldn't slow down in time
+    if(ev&&ev.ai.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<AHEAD_D(a,{v:0,tc:t})))continue;
     if(t.cop)t.free=false;   // successful road placement also ends free driving after a wreck
     t.e=e;t.lost=false;t.s=s;t.dir=dir;t.lane=Math.floor(Math.random()*2);setLane(t);t.v=t.base;t.stopT=0;t.pa=null;
     t.damage=t.damageT=0;showDamageSmoke(t.c,0);
@@ -1648,6 +1655,17 @@ function spawnTraffic(t,dmin,dmax,avoidView){
   // A failed placement remains hidden and retries with the next traffic bubble.
   t.e=null;t.lost=true;t.c.G.visible=false;t.wx=t.wz=1e6;
   return false;
+}
+// the traffic within r metres of (x,z) goes elsewhere, out of sight: round where you are set down on the road (you used
+// to land on top of a car now and then, and the collision shot you off at up to 8,000 km/h; a test caught it about one
+// time in three), and round a race's grid
+// (a police car chasing you only drops back 25 m along its road: sending it far off would be a way to lose it)
+function clearTrafficAt(x,z,r){
+  for(const t of TRAFFIC)if(t.e&&Math.abs(t.wx-x)<r&&Math.abs(t.wz-z)<r){
+    // (one off the road first rejoins the nearest: its road and place were still where it had left the road, so it was
+    // put back there, which could be 160 m away or more)
+    if(t.chase){if(t.free&&typeof copRejoin==="function")copRejoin(t);copDrop(t);continue}
+    t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.lost=!spawnTraffic(t,220,560,true)}
 }
 // at the start of an event: every car driving against the race on its route goes somewhere else, out of sight
 // (a car with nowhere to go for now tries again every half second)
@@ -1680,6 +1698,17 @@ function exitsAt(t,node){
   const free=opts.filter(a=>{const d2=a.end==="a"?1:-1,s0=d2>0?0:a.e.len;return !TRAFFIC.some(o=>o!==t&&!o.free&&o.e===a.e&&o.dir===d2&&(o.s-s0)*d2<9)});
   return{opts,free};
 }
+// would car t, turning off into road a at a junction, get in the way of somebody overtaking it? A race rival, or you in
+// your car, coming up from behind faster than it on the other side of the road (or still behind it), and there within
+// about two seconds. A turning to its own side counts too: it swings round on the spot, its tail over the middle of the
+// road
+function cutsAcross(t,a){
+  const p=edgePos(t.e,t.s),tx=p.dx*t.dir,tz=p.dz*t.dir,d=a.end==="a"?1:-1,q=edgePos(a.e,a.end==="a"?6:a.e.len-6);
+  const S=SIDE();if(Math.abs(q.dz*d*tx-q.dx*d*tz)<.5)return false;   // straight on
+  const passing=(x,z,vx,vz)=>{const ox=x-t.wx,oz=z-t.wz,al=ox*tx+oz*tz,lat=(oz*tx-ox*tz)*-S,v=vx*tx+vz*tz;
+    return v>t.v+1&&al<8&&al>-8-(v-t.v)*2.2&&lat>-1.5&&lat<8};
+  return activePlayer()===P&&passing(P.x,P.z,P.vx,P.vz)||!!ev&&ev.ai.some(r=>passing(r.x,r.z,r.v*Math.sin(r.yaw),r.v*Math.cos(r.yaw)));
+}
 function junction(t,node,over){
   const{opts,free}=exitsAt(t,node);
   if(!opts.length){
@@ -1691,11 +1720,17 @@ function junction(t,node,over){
   // on into one anyway: it used to stop where it was, in the middle of the junction, across the road you were on
   const me=activePlayer();
   let pick=free.length?free:opts;if(free.length&&townN>=TOWN_CAP&&Math.abs(t.wx-me.x)<TOWN_R&&Math.abs(t.wz-me.z)<TOWN_R){const o=free.filter(a=>a.e.type!=="town");if(o.length)pick=o}
+  // and not across somebody overtaking it, when there's another way to go (stopping would only put it in front of them)
+  const clear=pick.filter(a=>!cutsAcross(t,a));if(clear.length)pick=clear;
   const a=pick[Math.floor(Math.random()*pick.length)];
   t.e=a.e;if(a.end==="a"){t.dir=1;t.s=Math.min(over,t.e.len)}else{t.dir=-1;t.s=Math.max(0,t.e.len-over)}
   setLane(t);
 }
+// the speed a traffic car may do gap metres behind one going its way at v: it stops a car length short of it
+const behind=(v,gap)=>gap<6.5?0:Math.min(v*(gap<9?.4:.95)+Math.sqrt(14*Math.max(0,gap-9)),Math.sqrt(v*v+14*(gap-6.5)));
+let standT=0;   // how long your car has stood still
 function updateTraffic(dt){
+  standT=Math.hypot(P.vx,P.vz)<.5?standT+dt:0;
   bubbleT-=dt;const bubble=bubbleT<=0;if(bubble)bubbleT=.5;
   if(bubble){townN=0;const me=activePlayer(),cf=new V3();camera.getWorldDirection(cf);
     for(const t of TRAFFIC){if(t.chase||!nearTown(t))continue;
@@ -1731,7 +1766,11 @@ function updateTraffic(dt){
       }
       // only cars going its way: one waiting to cross, or coming the other way, is not followed (that could lock both)
       if(alignment<.5)continue;
-      target=Math.min(target,gap<6.5?0:Math.min(o.v*(gap<9?.4:.95)+Math.sqrt(14*Math.max(0,gap-9)),Math.sqrt(o.v*o.v+14*(gap-6.5))));if(gap<9)close=true}
+      target=Math.min(target,behind(o.v,gap));if(gap<9)close=true}
+    // and behind a race rival, unless it's pulling away (traffic drove through the rivals waiting on the grid)
+    if(ev)for(const a of ev.ai){const ox=a.x-t.wx,oz=a.z-t.wz,gap=ox*tx+oz*tz;if(gap<=0||gap>=look||Math.abs(ox*-tz+oz*tx)>=2.2)continue;
+      const along=Math.sin(a.yaw)*tx+Math.cos(a.yaw)*tz;if(along<.5||a.v>t.v+2)continue;
+      target=Math.min(target,behind(a.v,gap));if(gap<9)close=true}
     // where roads meet, one car crosses at a time: it holds the junction from 12 m out until it is 14 m clear of it,
     // and the others wait 7.5 m short, clear of the road they cross (cars crossing a junction together used to drive
     // through each other)
@@ -1748,7 +1787,9 @@ function updateTraffic(dt){
       const over=dEnd<7.5,ex=exitsAt(t,jn),stuck=!over&&ex.opts.length&&!ex.free.length;
       // and it gives way to you: in the junction, or heading into it (givesWay; cars used to pull out across you). Not
       // when you're behind it on its own road, which would leave you both waiting
-      const you=!over&&jn.res!==t&&givesWay(t,jn,P.x,P.z,P.vx,P.vz,10);
+      // (only while you're in the car, and for 3 s once it stands still: left or waiting near a junction, it held every
+      // road into it for good)
+      const you=!over&&jn.res!==t&&activePlayer()===P&&standT<3&&givesWay(t,jn,P.x,P.z,P.vx,P.vz,10);
       if((jn.res&&jn.res!==t)||stuck||you){target=Math.min(target,Math.sqrt(14*Math.max(0,dEnd-7.5)),Math.max(0,(dEnd-7.5)*1.2+(dEnd>12?6:0)));if(dEnd<12)close=true;if(stuck&&jn.res===t)jn.res=null}
       else if(dEnd<12&&!(t.stopT>0))jn.res=t;
       t.jnWait=jn.res===t&&t.v<.2?(t.jnWait||0)+dt:0;

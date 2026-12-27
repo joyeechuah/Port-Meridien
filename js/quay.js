@@ -8,7 +8,8 @@ if(window.__gameOff)throw window.__gameOff;
    rain marks, louvres, glazing bars, the rooms behind the shop windows, the lettering over them. Windows and doors are real
    openings, set back in the wall. Colours here are linear, so they look darker written down than they do in the sun.
    buildOldQuay (js/world.js) decides where each house stands and how many floors it has; nothing here has a collider. */
-const QUAY_PART={plain:0,plaster:1,stone:2,brick:3,tile:4,wood:5,louvre:6,glass:7,shop:8,sign:9,cloth:10,leaf:11,fruit:12};
+// surfaces, by the number the shader knows them by: 0 plain, 1 plaster, 2 stone, 3 brick, 4 tile, 5 wood, 6 louvre, 7 glass,
+// 8 shop, 9 sign, 10 cloth, 11 leaf, 12 fruit
 const QUAY_SIGNS=["CAFÉ SOL","BAKERY","OLIVE OIL","GELATO","BOOKSHOP","LINEN","CERAMICS","FLORIST","SPICES","PASTRIES","TAILOR","ROASTERY","WINE & FIG","POSTCARDS","WATCHES","SOAPWORKS",
   "SAIL LOFT","TIDE WORKS","BLUE KEEL"];
 // the names over the shops, white on black: 4 across, 8 down, each squeezed to half its width
@@ -18,7 +19,7 @@ function quaySignMap(){
   const FACE=["700 44px Georgia,'Times New Roman',serif","700 42px 'Trebuchet MS',Arial,sans-serif","italic 700 46px Georgia,'Times New Roman',serif","700 44px 'Arial Narrow',Arial,sans-serif"];
   QUAY_SIGNS.forEach((t,i)=>{x.save();x.font=FACE[i%4];const w=Math.min(480,x.measureText(t).width*(i%4===3?1.25:1.12));x.translate(i%4*256+128,(i>>2)*64+34);x.scale(w/x.measureText(t).width*.5,1);x.fillText(t,0,0);x.restore()});
   // the clock's dial, in the bottom left corner
-  x.save();x.translate(64,448);x.font="700 15px Georgia,'Times New Roman',serif";"XII I II III IIII V VI VII VIII IX X XI".split(" ").forEach((t,i)=>{x.save();x.rotate(i*Math.PI/6);x.fillText(t,0,-44);x.restore()});
+  x.save();x.translate(64,448);x.font="700 15px Georgia,'Times New Roman',serif";"XII I II III IIII V VI VII VIII IX X XI".split(" ").forEach((t,i)=>{x.save();x.rotate(i*Math.PI/6);x.scale(.58,1);x.fillText(t,0,-44);x.restore()});
   for(let i=0;i<60;i++){x.save();x.rotate(i*Math.PI/30);x.fillRect(i%5?-.5:-1.2,-60,i%5?1:2.4,i%5?4:6);x.restore()}x.restore();
   const t=new THREE.CanvasTexture(c);t.anisotropy=isTouch?2:4;return t;
 }
@@ -128,22 +129,65 @@ function quayMaterial(){
   };
   return quayMatCache=m;
 }
+/* Three quarters of a town mesh is mouldings, glazing bars and shutter edges a few centimetres across. Its index holds the
+   pieces over 15 cm first, and the rest after them in 12 m cells, the ones seen furthest first within a cell. The shadow map
+   gets the first lot only (a square of it is 9 cm across, 19 on a phone). The picture gets the rest cell by cell, worked out
+   again when the camera has moved 4 m, or zoomed. The sides of shutters, sills and frames are drawn down to about a pixel; the
+   fronts of bars and mouldings to under half of one, as a row of bars is still a railing then. It costs no extra draw calls. */
+// [under this many metres across, a front?, how far off it is drawn, in metres for each pixel a metre takes up one metre away]
+const QUAY_FINE=[[.15,1],[.08,1],[.15,0],[.11,0],[.03,1],[.08,0],[.05,0],[.03,0]].map(([w,f])=>[w,f,w/(f?.4:1.25)]),QUAY_WIDE=.15,QUAY_CELL=12,QUAY_STEP=4;
+function quayDetail(m,count,fronts){
+  const p=m.geometry.attributes.position.array,N=QUAY_FINE.length,cells=new Map(),bin=new Int32Array(count),d=(a,b)=>Math.hypot(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2]);
+  let wide=0;
+  for(let q=0,i=0;q<count;q++,i+=12){
+    const short=Math.min(Math.max(d(i,i+3),d(i+9,i+6)),Math.max(d(i,i+9),d(i+3,i+6)));
+    if(short>=QUAY_WIDE){bin[q]=-1;wide++;continue}
+    let k=N-1;while(QUAY_FINE[k][1]!==fronts[q]||short>=QUAY_FINE[k][0])k--;
+    const key=Math.floor(p[i]/QUAY_CELL)+","+Math.floor(p[i+2]/QUAY_CELL);let c=cells.get(key);
+    if(!c)cells.set(key,c={n:cells.size,size:new Int32Array(N),at:0,x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9});
+    bin[q]=c.n*N+k;c.size[k]++;
+    for(let v=i;v<i+12;v+=3){c.x0=Math.min(c.x0,p[v]);c.x1=Math.max(c.x1,p[v]);c.y0=Math.min(c.y0,p[v+1]);c.y1=Math.max(c.y1,p[v+1]);c.z0=Math.min(c.z0,p[v+2]);c.z1=Math.max(c.z1,p[v+2])}
+  }
+  const I=new Uint32Array(count*6),next=new Int32Array(cells.size*N),list=[...cells.values()];
+  let at=wide;for(const c of list){c.at=(at-wide)*6;for(let k=0;k<N;k++){next[c.n*N+k]=at;at+=c.size[k]}}
+  for(let q=0,w=0;q<count;q++){let i=(bin[q]<0?w++:next[bin[q]]++)*6;const o=q*4;I[i++]=o;I[i++]=o+1;I[i++]=o+2;I[i++]=o;I[i++]=o+2;I[i]=o+3}
+  const g=m.geometry,index=new THREE.BufferAttribute(I,1),first=wide*6,fine=I.slice(first),was=new V3(),reach=new Float32Array(N);let scale=0,shown=I.length;
+  index.setUsage(THREE.DynamicDrawUsage);g.setIndex(index);g.setDrawRange(0,first);
+  // three.js calls this before the mesh is drawn in the picture, but not in the shadow map
+  m.onBeforeRender=(r,_scene,cam)=>{
+    // pixels across a metre one metre away
+    const px=r.domElement.height/2*cam.projectionMatrix.elements[5],e=cam.matrixWorld.elements,x=e[12],y=e[13],z=e[14];
+    if(px!==scale||Math.hypot(x-was.x,y-was.y,z-was.z)>QUAY_STEP){
+      scale=px;was.set(x,y,z);for(let k=0;k<N;k++)reach[k]=QUAY_FINE[k][2]*px+QUAY_STEP;
+      let n=first;
+      for(const c of list){
+        const away=Math.hypot(Math.max(c.x0-x,0,x-c.x1),Math.max(c.y0-y,0,y-c.y1),Math.max(c.z0-z,0,z-c.z1));
+        let q=0;for(let k=0;k<N&&away<reach[k];k++)q+=c.size[k];
+        if(q){I.set(fine.subarray(c.at,c.at+q*6),n);n+=q*6}
+      }
+      shown=n;if(n>first){index.updateRange.offset=first;index.updateRange.count=n-first;index.needsUpdate=true}
+    }
+    g.setDrawRange(0,shown);
+  };
+  m.onAfterRender=()=>g.setDrawRange(0,first);m.userData.fronts=fronts;
+}
 /* The kit. A face is one side of a building: s runs along it to the right as you look at it, h up from the ground, o out of
    it. Boxes have no back: they stand against a wall. */
 function quayKit(){
-  let room=8192,count=0,P=new Float32Array(room*12),N=new Int8Array(room*12),C=new Uint8Array(room*12),U=new Float32Array(room*8),B=new Uint8Array(room*4);
+  let room=8192,count=0,P=new Float32Array(room*12),N=new Int8Array(room*12),C=new Uint8Array(room*12),U=new Float32Array(room*8),B=new Uint8Array(room*4),F=new Uint8Array(room);
   const grow=(a,k)=>{const b=new a.constructor(room*k);b.set(a);return b};
-  const quad=(p,n,uv,c,part,k=1)=>{
-    if(count===room){room*=2;P=grow(P,12);N=grow(N,12);C=grow(C,12);U=grow(U,8);B=grow(B,4)}
+  // front: 0 for the thin sides of something
+  const quad=(p,n,uv,c,part,k=1,front=1)=>{
+    if(count===room){room*=2;P=grow(P,12);N=grow(N,12);C=grow(C,12);U=grow(U,8);B=grow(B,4);F=grow(F,1)}
     const hex=typeof c==="number",r=Math.min(255,hex?(c>>16&255)*k:c[0]*255),g=Math.min(255,hex?(c>>8&255)*k:c[1]*255),b=Math.min(255,hex?(c&255)*k:c[2]*255);
-    let i=count*12,j=count*8;B.fill(part,count*4,count*4+4);count++;
+    let i=count*12,j=count*8;B.fill(part,count*4,count*4+4);F[count++]=front;
     for(let q=0;q<4;q++,i+=3,j+=2){const e=p[q];P[i]=e[0];P[i+1]=e[1];P[i+2]=e[2];N[i]=n[0]*127;N[i+1]=n[1]*127;N[i+2]=n[2]*127;C[i]=r;C[i+1]=g;C[i+2]=b;U[j]=uv[q][0];U[j+1]=uv[q][1]}
   };
   // (salt shifts the texture so no two walls match; kept small, as big texture coordinates go blocky on a phone)
   const face=(ox,oz,y,nx,nz,salt=0)=>{
     salt=(salt%24+24)%24;
     const ux=nz,uz=-nx,at=e=>[ox+ux*e[0]+nx*e[2],y+e[1],oz+uz*e[0]+nz*e[2]];
-    const put=(p,n,uv,c,part,k)=>quad(p.map(at),[ux*n[0]+nx*n[2],n[1],uz*n[0]+nz*n[2]],uv,c,part,k);
+    const put=(p,n,uv,c,part,k)=>quad(p.map(at),[ux*n[0]+nx*n[2],n[1],uz*n[0]+nz*n[2]],uv,c,part,k,n[2]>.5?1:0);
     const wall=(s0,s1,h0,h1,c,part,o=0,k=1)=>put([[s0,h0,o],[s1,h0,o],[s1,h1,o],[s0,h1,o]],[0,0,1],[[s0+salt,h0],[s1+salt,h0],[s1+salt,h1],[s0+salt,h1]],c,part,k);
     // turn: a beam, its grain running along s
     const box=(s0,s1,h0,h1,o0,o1,c,part=0,k=1,turn=false,top=h0<2.4||o1-o0>.3,ends=true)=>{
@@ -184,10 +228,10 @@ function quayKit(){
   };
   const mesh=name=>{
     const g=new THREE.BufferGeometry();
-    const v=count*4,I=new Uint32Array(count*6);for(let q=0,i=0,o=0;q<count;q++,o+=4){I[i++]=o;I[i++]=o+1;I[i++]=o+2;I[i++]=o;I[i++]=o+2;I[i++]=o+3}
+    const v=count*4;
     const set=(k,a,n,norm=false)=>g.setAttribute(k,new THREE.BufferAttribute(a.slice(0,v*n),n,norm));
-    set("position",P,3);set("normal",N,3,true);set("color",C,3,true);set("uv",U,2);set("quayPart",B,1);g.setIndex(new THREE.BufferAttribute(I,1));
-    const m=new THREE.Mesh(g,quayMaterial());m.name=name;g.computeBoundingSphere();m.castShadow=m.receiveShadow=true;scene.add(m);return m;
+    set("position",P,3);set("normal",N,3,true);set("color",C,3,true);set("uv",U,2);set("quayPart",B,1);
+    const m=new THREE.Mesh(g,quayMaterial());m.name=name;g.computeBoundingSphere();m.castShadow=m.receiveShadow=true;quayDetail(m,count,F.slice(0,count));scene.add(m);return m;
   };
   return{quad,face,mesh};
 }
@@ -252,7 +296,7 @@ function quayHouse(K,o,last){
         // (no top to an arch's sides)
         if(i===way){f.box(s-a,s+a,1.93,2.03,-.33,-.2,paint);f.box(s-.05,s+.05,0,1.96,-.33,-.22,paint);for(const k of[-1,1]){const g=s+k*a/2;f.box(g-a/2+.05,g+a/2-.05,0,.75,-.33,-.27,paint,0,.95);f.box(s+k*(a-.05)-.05,s+k*(a-.05)+.05,0,1.96,-.33,-.23,paint);f.box(s+k*.12-.02,s+k*.12+.02,.95,1.35,-.26,-.18,0x6d5524)}f.glass(s-a,s+a,.75,1.93,-.31,true);f.glass(s-a,s+a,2.03,1.86+a,-.31,false,4)}
         else{f.box(s-a,s+a,0,.55,-.34,-.2,paint);f.box(s-a,s+a,.55,.62,-.34,-.14,paint,0,1.2);f.glass(s-a,s+a,.62,1.93,-.3,true);f.box(s-a,s+a,1.93,2,-.33,-.24,paint);f.glass(s-a,s+a,2,1.86+a,-.3,false,4)}}
-      const sw=Math.min(l-1,4.4),u=quaySignUV(name,sw/.46);f.box(l/2-sw/2,l/2+sw/2,3.03,3.47,0,.09,paint,0,.8);f.put([[l/2-sw/2+.04,3.06,.095],[l/2+sw/2-.04,3.06,.095],[l/2+sw/2-.04,3.44,.095],[l/2-sw/2+.04,3.44,.095]],[0,0,1],u,paint,9,.8);
+      const sw=Math.min(l-1,4.4);f.box(l/2-sw/2,l/2+sw/2,3.03,3.47,0,.09,paint,0,.8);quaySign(f,name,l/2-sw/2+.04,l/2+sw/2-.04,3.06,3.44,.095,paint,.8);
       for(let i=0;i<=m;i++){const s=clamp(.2+pt*i,.24,l-.24);if(i%2===0)lamp(s,2.35)}
     }else if(shop){
       // a timber shopfront; a wide house has its own door beside it
@@ -265,7 +309,7 @@ function quayHouse(K,o,last){
       f.box(a,b,0,.62,-.3,-.26,paint,0,.9);f.glass(a+.08,b-.08,.62,2.3,-.27,true);for(const s of[a+.05,b-.05])f.box(s-.05,s+.05,0,2.4,-.3,-.2,paint);f.box(a,b,2.27,2.4,-.3,-.22,paint);f.box(dl?b-.19:a+.15,dl?b-.15:a+.19,.95,1.4,-.25,-.16,0x6d5524);f.box(a-.05,b+.05,0,.1,-.3,.06,L.STONE2,2);
       for(const s of[x0,x1]){f.box(s-.13,s+.09,0,H,0,.09,paint);f.box(s-.16,s+.12,0,.3,0,.13,paint,0,.9);f.box(s-.16,s+.12,H-.14,H,0,.14,paint,0,1.15)}
       f.box(x0-.16,x1+.12,H,H+.48,0,.12,paint,0,.85);f.box(x0-.22,x1+.18,H+.48,H+.58,0,.26,paint,0,1.15);
-      const u=quaySignUV(name,(x1-x0)/.42);f.put([[x0,H+.03,.125],[x1,H+.03,.125],[x1,H+.45,.125],[x0,H+.45,.125]],[0,0,1],u,paint,9,.85);
+      quaySign(f,name,x0,x1,H+.03,H+.45,.125,paint,.85);
       if(rr(13)<.62){
         // the awning, let down over the pavement
         const c=pick(L.CLOTH,14),a0=x0-.05,a1=x1+.05,p=1.25,h0=H-.03,h1=2.36,k=Math.hypot(p,h0-h1),n1=(h0-h1)/k,n2=p/k,uv=[[a0,0],[a1,0],[a1,k],[a0,k]];
@@ -335,6 +379,13 @@ function quayHouse(K,o,last){
   for(const e of"nswe")if(e!==o.street&&e!==o.inner&&!o.ends.includes(e)){const{l,f}=side(e);f.wall(0,l,-.6,top,wash,1)}
   quayRoof(K,o,top,wash,style==="brick"?upper:null,R);
   return boards;
+}
+// name i along a board from s0 to s1 and h0 to h1. The letters keep their proportions: a board more than 8 times as wide as
+// it is high has the name in its middle and stays plain at both ends (it used to stretch the letters, by 3.4 at most)
+function quaySign(f,i,s0,s1,h0,h1,o,paint,k){
+  const m=(s0+s1)/2,w=Math.min((s1-s0)/2,(h1-h0)*4),put=(a,b,uv)=>f.put([[a,h0,o],[b,h0,o],[b,h1,o],[a,h1,o]],[0,0,1],uv,paint,9,k);
+  put(m-w,m+w,quaySignUV(i,2*w/(h1-h0)));
+  if(m-w-s0>.01){const bare=[0,1,2,3].map(()=>[.0005,.999]);put(s0,m-w,bare);put(m+w,s1,bare)}
 }
 // the part of the lettering for a board `ratio` times as wide as it is high
 function quaySignUV(i,ratio){const u=i%4/4,v=1-((i>>2)+1)/8,w=Math.min(1,ratio/8)/8;return[[u+.125-w,v],[u+.125+w,v],[u+.125+w,v+.125],[u+.125-w,v+.125]]}
@@ -450,7 +501,7 @@ function quayWarehouse(K,i,cx,cz,w,d,h,rh,y){
     // stone at the foot, corners, the name over the door and its lamps
     for(const[a,b]of[[0,way.a-(boards?.24:.55)],[way.b+(boards?.24:.55),d]]){f.box(a,b,-.4,.95,0,.09,L.STONE2,2);f.box(a,b,.95,1.05,0,.14,trim)}
     if(boards)for(const s of[0,d-.3])f.box(s,s+.3,1.05,h,0,.07,trim);else for(const k of[0,1])for(let j=0,v=1.08;v<h-.5;v+=.5,j++){const t=j%2?.95:.62;f.box(k?d-t:0,k?d:t,v,v+.47,0,.07,works?0x6a3a22:L.STONE,works?3:2,.85+.25*rnd(j,i*3+k))}
-    if(street){const s=boards?5:works?5.2:4.6,b=boards?5.1:works?4.85:7.36,t=boards?.95:works?.85:.68;{f.box(M-s/2-.1,M+s/2+.1,b-.1,b+t+.1,0,.12,paint,0,.7);f.put([[M-s/2,b,.125],[M+s/2,b,.125],[M+s/2,b+t,.125],[M-s/2,b+t,.125]],[0,0,1],quaySignUV(16+i,s/t),paint,9,.7);for(const k of[-1,1])quayLamp(f,M+k*(s/2-.5),b+t+.28,1.3)}
+    if(street){const s=boards?5:works?5.2:4.6,b=boards?5.1:works?4.85:7.36,t=boards?.95:works?.85:.68;{f.box(M-s/2-.1,M+s/2+.1,b-.1,b+t+.1,0,.12,paint,0,.7);quaySign(f,16+i,M-s/2,M+s/2,b,b+t,.125,paint,.7);for(const k of[-1,1])quayLamp(f,M+k*(s/2-.5),b+t+.28,1.3)}
       for(const k of[-1,1])quayLamp(f,M+k*(boards?3.8:2.95),3.35,1.4);const p=f.at([M,0,2]);QUAY.pools.push({x:p[0],z:p[2],r:4})}
   }
   // the long sides

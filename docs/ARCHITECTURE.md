@@ -17,7 +17,7 @@ Return to [README](../README.md) · Set up [Cloud Save](../CLOUD_SETUP.md).
 | Optional cloud backup | Firebase Auth + Firestore (disabled until configured) | `js/screens.js`, `firestore.rules`, `CLOUD_SETUP.md` |
 | Automation | Playwright / ESLint / GitHub Actions, including manual rendered-only runs | `tests/`, `playwright.config.js`, `.github/workflows/test.yml`, `.github/workflows/drawn-webgl.yml` |
 
-The production game is `index.html` (markup and styles) and the classic scripts in `js/` (fifteen; `index.html` lists them), loaded in order and sharing one global scope: no framework, modules or bundler. [CODE_LAYOUT.md](CODE_LAYOUT.md) says what's in each file and the one rule the split brings. Search the section comments and functions listed below.
+The production game is `index.html` (markup and styles) and the classic scripts in `js/` (`index.html` lists them), loaded in order and sharing one global scope: no framework, modules or bundler. [CODE_LAYOUT.md](CODE_LAYOUT.md) says what's in each file and the one rule the split brings. Search the section comments and functions listed below.
 
 ## Boot and the main loop
 
@@ -76,7 +76,7 @@ For Firebase provisioning, rules and supported domains, use [CLOUD_SETUP.md](../
 
 ## Sound and external resources
 
-The game uses one Web Audio oscillator/filter/noise graph for engine, tyres and scrape effects. Walking mutes the parked car's synthesized engine and tyres; the boat uses adjusted engine pitch/throttle and noise wash tied to hull speed. No new boat sample file or footstep recording is referenced. Three soundtrack MP3s remain in `audio/`, alongside procedural fallback music. Sound effects and music have separate settings. The page fetches three.js and Google Fonts on startup; Firebase authentication/downloads are disabled until a separate project is configured, and then occur only on cloud use. There is no analytics beacon or Cloudflare analytics token. cdnjs remains the renderer/library CDN; it is not an analytics integration. See [README Privacy](../README.md#privacy) for the user-facing explanation and `index.html`'s Content Security Policy for permitted network origins.
+The game uses one Web Audio oscillator/filter/noise graph for engine, tyres and scrape effects. Walking mutes the parked car's synthesized engine and tyres; the boat uses adjusted engine pitch/throttle and noise wash tied to hull speed. No new boat sample file or footstep recording is referenced. Three soundtrack MP3s remain in `audio/`, alongside procedural fallback music. Sound effects and music have separate settings. three.js and the fonts come with the game (`vendor/`, `fonts/`); Firebase authentication/downloads are disabled until a separate project is configured, and then occur only on cloud use. On the game's own site only, `index.html` loads Cloudflare Web Analytics to count visits, without cookies or storage, and not for a browser that asks not to be tracked. See [README Privacy](../README.md#privacy) for the user-facing explanation and `index.html`'s Content Security Policy for permitted network origins.
 
 ## Tests and continuous integration
 

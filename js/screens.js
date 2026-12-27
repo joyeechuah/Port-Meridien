@@ -166,15 +166,7 @@ function copDrop(t){
   return false}
 function resetToRoad(fade){
   const go=()=>{const nr=nearestRoadGlobal(P.x,P.z,true);if(!nr)return;const f=fwdOf(P.h);placeOnRoad(nr,f.x*nr.dx+f.z*nr.dz>=0?1:-1);
-    // a traffic car where you are set down goes elsewhere: you used to land on top of one now and then, and the
-    // collision shot you off at up to 8,000 km/h (a test caught it about one time in three)
-    // (a police car chasing you only drops back 25 m along its road: sending it far off would be a way to lose it)
-    for(const t of TRAFFIC)if(t.e&&Math.abs(t.wx-P.x)<14&&Math.abs(t.wz-P.z)<14){
-      // (one off the road first rejoins the nearest: its road and place were still where it had left the road, so it was
-      // put back there, which could be 160 m away or more)
-      if(t.chase){if(t.free&&typeof copRejoin==="function")copRejoin(t);copDrop(t);continue}
-      t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.lost=!spawnTraffic(t,220,560,true)}
-    snapCam()};
+    clearTrafficAt(P.x,P.z,14);snapCam()};
   if(!fade){go();return}
   fadeThen(420,go);
 }
@@ -401,7 +393,10 @@ function custRender(){
     else if(k==="plate"){const i=document.createElement("input");i.id="cuPlate";i.maxLength=8;i.value=d.plate;i.setAttribute("aria-label","Number plate text");i.autocomplete="off";i.spellcheck=false;
       // committed without drawing the list again: the field loses focus because another option was clicked, and
       // rebuilding the list then removed that button before its click arrived (the first click did nothing)
-      i.onchange=()=>{if(cuPlateCommit()){custFooter();rebuildCar(cuId,cuDraft)}};row.appendChild(i)}
+      i.onchange=()=>{cuPlateCommit();custFooter();rebuildCar(cuId,cuDraft)};
+      // the total follows the typing: it said NO CHANGES until the field was left, and pressing DONE then charged for the
+      // plate (Codex's audit). The car is drawn again once the field is left
+      i.oninput=()=>{if(cuPlateCommit())custFooter()};row.appendChild(i)}
     else O.o.forEach((name,i)=>{const b=document.createElement("button"),on=d[k]===i,sw=CU_SW[k];
       if(sw&&sw[i]!==null){b.className="swb"+(on?" on":"");b.style.background="#"+sw[i].toString(16).padStart(6,"0")}else{b.className="co"+(on?" on":"");b.textContent=name}
       b.setAttribute("aria-label",O.n.toLowerCase()+": "+name.toLowerCase());b.setAttribute("aria-pressed",on?"true":"false");
@@ -694,7 +689,8 @@ for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))/** @type {HTMLBut
 
 /* ================================================================ DEALERSHIP */
 let dSel=0,dAng=0,dPaint=0,dPitch=0,dZoom=1,dDragId=null,dDragX=0,dDragY=0,dIdle=0;
-function openDealer(selId){
+// `paint`: the colour chosen before a test drive, still chosen after it
+function openDealer(selId,paint=null){
   if(WANTED.lvl){wantedBlock();return}
   setState("DEALER");hudOn(false);show("dealer",true);audioOn(false);
   dPitch=0;dZoom=1;dDragId=null;dIdle=0;
@@ -702,13 +698,13 @@ function openDealer(selId){
   const list=$("dList");list.innerHTML="";
   CARS.forEach((c,i)=>{const b=document.createElement("button");b.className="di";b.innerHTML=`<span class="cls">${c.cls}</span><span class="nm"></span><span class="pr num"></span>`;
     b.querySelector(".nm").textContent=c.mk+" "+c.md;b.onclick=()=>dPick(i);list.appendChild(b)});
-  dPick(dSel);updateMoney();
+  dPick(dSel,paint);updateMoney();
 }
-function dPick(i){
+function dPick(i,paint=null){
   dSel=(i+CARS.length)%CARS.length;const c=CARS[dSel],own=save.owned.includes(c.id),full=save.owned.length>=GARAGE_CAP;
   [...$("dList").children].forEach((b,k)=>{b.classList.toggle("on",k===dSel);const pr=b.querySelector(".pr"),cc=CARS[k];const o=save.owned.includes(cc.id);pr.textContent=o?"OWNED":fmtCr(cc.price);pr.classList.toggle("own",o)});
   for(const id in showMeshes)showMeshes[id].G.visible=false;
-  const m=getShowCar(c.id);m.G.visible=true;dPaint=paintOf(c.id);m.paint(dPaint);
+  const m=getShowCar(c.id);m.G.visible=true;dPaint=paint===null?paintOf(c.id):paint;m.paint(dPaint);
   carText(c,"d");
   $("dv1").textContent=c.top+" km/h";$("dv2").textContent=Math.round(c.acc*10)+" / 10";$("dv3").textContent=Math.round(c.grip*10)+" / 10";statBars(c,"df");
   swatches($("dSw"),dPaint,c.body,col=>{dPaint=col;m.paint(col);if(own){save.paint[c.id]=col;getCar(c.id).paint(col);persist()}});
@@ -749,7 +745,8 @@ $("dSell").onclick=()=>{const c=CARS[dSel];if(!save.owned.includes(c.id)||c.id==
 $("dTest").onclick=()=>startTestDrive(CARS[dSel].id);
 $("dExit").onclick=closeDealer;
 function leaveDealerOnRoad(){
-  const nr=nearestRoadGlobal(DEALER_MARK.x,DEALER_MARK.z,true);placeOnRoad(nr,1);
+  // (clear of traffic, as after a road reset: a car there pushed you aside, or ran into the back of you)
+  const nr=nearestRoadGlobal(DEALER_MARK.x,DEALER_MARK.z,true);placeOnRoad(nr,1);clearTrafficAt(P.x,P.z,14);
 }
 function closeDealer(){
   show("dealer",false);leaveDealerOnRoad();
@@ -773,7 +770,7 @@ function finishTestDrive(backToDealer){
   if(!save.owned.includes(td.id))getCar(td.id).G.visible=false;
   attachCar(td.prev);
   P.damage=td.damage||0;repairWarnLevel=damageWarnTier(P.damage);showDamageSmoke(pc,P.damage);
-  if(backToDealer)openDealer(td.id);
+  if(backToDealer)openDealer(td.id,td.paint);
 }
 function endTestDrive(){
   if(!testDrive)return;
@@ -831,7 +828,7 @@ function hint(id){
 function hintHome(){setTimeout(()=>{const g=$("gui").classList;
   // (nor during a party: it showed over the guests' arrival, and was used up)
   if(state==="GARAGE"&&!document.querySelector(".ov:not(.hide)")&&!g.contains("cust-on")&&!g.contains("designing")&&!(typeof PARTY!=="undefined"&&PARTY.active))hint("home")},1500)}
-let repairConfirm=false,repairReturnPause=false;
+let repairConfirm=false,repairAskedAt=0,repairReturnPause=false;
 const damagePct=()=>Math.ceil(Math.max(0,P.damage||0));
 const repairPrice=()=>Math.round((1000+20*damagePct())*skillFactor("handiness")*(hasTrait("gearhead")?.9:1));
 function repairBlocked(){
@@ -884,7 +881,9 @@ $("repairHome").onclick=()=>{
 $("repairNow").onclick=()=>{
   if(tabIdle||state!=="PAUSE"||$("repair").classList.contains("hide"))return;
   if(repairBlocked()){repairPanel();return}
-  if(!repairConfirm){repairConfirm=true;repairPanel();return}
+  if(!repairConfirm){repairConfirm=true;repairAskedAt=performance.now();repairPanel();return}
+  // (the second half of a double click isn't the answer)
+  if(performance.now()-repairAskedAt<600)return;
   const price=repairPrice();
   if(price>save.cr||repairBlocked()){repairPanel();return}
   wantEvent("repair");skillAward("handiness",15);save.cr-=price;P.damage=P.damageT=0;repairWarnLevel=0;
@@ -1061,9 +1060,10 @@ function modelsRender(){
   $("mdNote").textContent=notes.join(" ");
 }
 function modelsSetBackgroundInert(on){
+  // (closed again, it is Pause that shows: the driving buttons behind it stay out of the keyboard's reach, setState)
   for(const id of ["pause","hud","chips"]){
     const el=$(id);
-    if(el)el.inert=on;
+    if(el)el.inert=on||id!=="pause"&&state==="PAUSE";
   }
 }
 function modelsOpen(){
@@ -1225,8 +1225,8 @@ $("pGfx").onclick=()=>{save.gfx=(save.gfx+1)%3;applyGfx();rebuildCarModels();syn
 $("pAssist").onclick=()=>{save.assist=!save.assist;syncPause();persist()};
 // SPEED ASSIST: the assist slowing for bends and junctions, which keeps lane keeping when it is off (slowdown report, Dec 2026)
 $("pSpeed").onclick=()=>{if(!save.assist)return;save.speedAssist=save.speedAssist===false;syncPause();persist()};
-// which side traffic keeps to; the cars on the road move over to it straight away
-$("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";for(const t of TRAFFIC)if(t.e){const ln=RT[t.e.type].lanes;t.off=ln[Math.min(t.lane,ln.length-1)]*SIDE();t.offCur=t.off;t.passT=0}
+// which side traffic keeps to; the cars on the road move over to it straight away, and the stop lines and signs with them
+$("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";roadSides();for(const t of TRAFFIC)if(t.e){const ln=RT[t.e.type].lanes;t.off=ln[Math.min(t.lane,ln.length-1)]*SIDE();t.offCur=t.off;t.passT=0}
   syncPause();persist();toast("DRIVE ON THE "+(save.side==="R"?"RIGHT":"LEFT"),"Traffic keeps to the "+(save.side==="R"?"right":"left")+(ev?" · the race's grid changes from the next start":""))};
 $("pSteer").onclick=()=>{save.steer=(save.steer+1)%3;syncPause();persist()};
 // iPhones only send tilt after the player allows it, which must be asked from a tap
@@ -1284,9 +1284,25 @@ document.addEventListener("touchmove",e=>{if(!pageZoomed&&e.touches.length>1&&e.
 // (not when the two "taps" are the two fingers of a pinch lifting one after the other: that pressed a paint colour
 // under the second finger)
 let lastTapEnd=0,twoDown=false;
-document.addEventListener("touchstart",e=>{twoDown=e.touches.length>1},{passive:true});
-document.addEventListener("touchend",e=>{const now=performance.now();
-  if(!pageZoomed&&e.cancelable&&now-lastTapEnd<300&&e.changedTouches.length===1&&!e.target.closest("#pzList,#jbList,#cpList,#dList,#cuList")){e.preventDefault();const b=e.target.closest("button,a");if(b&&!twoDown)b.click()}
+// While one finger is down the browser makes no click for another one's tap: with a thumb on GAS or on the walking stick,
+// PAUSE, MAP, GET OUT and every other button did nothing. A tap made while a finger drives, walks or looks round is
+// pressed here instead. (With no such finger down a second one still presses nothing: it's a pinch)
+const fingers=new Map();   // by touch id: is it holding a driving control, and if not, the button it landed on
+document.addEventListener("touchstart",e=>{twoDown=e.touches.length>1;
+  // (the lift of a finger whose button has left the page never arrives here)
+  const down=[...e.touches].map(t=>t.identifier);for(const id of fingers.keys())if(!down.includes(id))fingers.delete(id);
+  for(const t of e.changedTouches){const el=/** @type {Element} */ (t.target),hold=!!el.closest("#pads,#chRear")||state==="DRIVE"&&el.id==="c";
+    fingers.set(t.identifier,{hold,button:hold?null:el.closest("button,a"),x:t.clientX,y:t.clientY,beside:false})}
+  if([...fingers.values()].some(f=>f.hold))for(const f of fingers.values())f.beside=true;
+},{passive:true});
+document.addEventListener("touchcancel",e=>{for(const t of e.changedTouches)fingers.delete(t.identifier)},{passive:true});
+document.addEventListener("touchend",e=>{const now=performance.now();let ours=false;
+  for(const t of e.changedTouches){const f=fingers.get(t.identifier);fingers.delete(t.identifier);
+    if(!f||!f.button||!f.beside)continue;
+    ours=true;if(e.cancelable)e.preventDefault();
+    // slid along or off the button, it isn't a tap
+    if(Math.hypot(t.clientX-f.x,t.clientY-f.y)<20&&f.button.contains(document.elementFromPoint(t.clientX,t.clientY)))f.button.click()}
+  if(!ours&&!pageZoomed&&e.cancelable&&now-lastTapEnd<300&&e.changedTouches.length===1&&!e.target.closest("#pzList,#jbList,#cpList,#dList,#cuList")){e.preventDefault();const b=e.target.closest("button,a");if(b&&!twoDown)b.click()}
   lastTapEnd=now},{passive:false});
 // if the page is zoomed in anyway, a button at the top left of what's on screen zooms back out, and pinching works too.
 // A page can't set the browser's zoom directly: writing the viewport tag again with its scale fixed at 1 makes Safari
@@ -1508,11 +1524,12 @@ function fbLoad(f){
 const CL_PREFS=["outfit","nick","auto","assist","speedAssist","sound","music","gfx","cam","todMode","tod","steer","tilt","side","diff","cur","jobActive","ghost","ghostOn","needs","homeWait","flash","violence","armed"];
 function clCanon(v){if(Array.isArray(v))return "["+v.map(clCanon).join(",")+"]";if(v&&typeof v==="object")return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+clCanon(v[k])).join(",")+"}";return JSON.stringify(v===undefined?null:v)}
 function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)+":"+str.length}
-// today's allowances in a save (who has had a gift, how many photos counted): a restore from the same account adds
+// today's allowances in a save (who has had a gift, how many photos counted, the rerolls): a restore from the same account adds
 // this device's to the account's (clApply), and then the save that loads isn't the account's, though it would count as
 // backed up (clBoot); the merged claims never reached the account, and another device offered the same gift again
 // (Codex's review)
-function clClaims(sv){return clCanon([typeof giftClean==="function"?giftClean(sv.gift):sv.gift??null,typeof photoDayClean==="function"?photoDayClean(sv.photoDay):sv.photoDay??null])}
+function clClaims(sv){return clCanon([typeof giftClean==="function"?giftClean(sv.gift):sv.gift??null,typeof photoDayClean==="function"?photoDayClean(sv.photoDay):sv.photoDay??null,
+  typeof wantsClean==="function"?[wantsClean(sv.wants).day,wantsClean(sv.wants).extra]:null])}
 // (the save's number, gen, is this device's own: neither progress nor sent to the account)
 // (the receipt of an appearance commit is this browser's own note, not progress: js/core.js commitChar2Appearance)
 const clProg=sv=>{const o={};for(const k in sv)if(k!=="char2"&&k!=="home"&&k!=="work"&&k!=="gen"&&k!=="char2Receipt"&&k!=="lifeReceipt"&&!CL_PREFS.includes(k))o[k]=sv[k];
@@ -1631,8 +1648,11 @@ function clLoadMeta(holdWrites=false){let m=null;try{m=JSON.parse(localStorage.g
   // diskGen: the number of the save stored here then (js/core.js saveWrite); disk, for a save from before the numbers
   const o=Object.assign({uid:null,name:"",email:"",rev:0,prog:"",disk:"",diskGen:0,full:"",needs:"",at:0,rehash:false,owner:null,ownerName:""},m&&typeof m==="object"?m:{});
   if(o.uid&&!Object.prototype.hasOwnProperty.call(m||{},"owner"))o.owner=o.uid;
+  // the save's own record can be ahead of this one, which is written last (lifeOwner, js/core.js)
+  const behind=typeof lifeDiskOwner==="string"&&lifeDiskOwner!=="guest"&&!lifeBlocked&&o.owner!==lifeDiskOwner;
+  if(behind)o.owner=lifeDiskOwner;
   // Migrate even when the remembered session has expired or Firebase is offline.
-  if(o.name||o.email||o.ownerName){
+  if(o.name||o.email||o.ownerName||behind){
     o.name="";o.email="";o.ownerName="";
     if(!holdWrites)try{localStorage.setItem(CLOUD_KEY,JSON.stringify(o))}catch(e){}
   }
@@ -1647,9 +1667,10 @@ if(damagedSave===null)char2MirrorRecover();
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
 // a backup a few seconds after a change, and at most every 30 s (the free Firebase plan allows 20,000 writes a day)
 // Later changes don't push a backup already waiting further back (steady progress would otherwise postpone it for good)
+// (with the device's clock put back an hour, the next one waited that hour too)
 function clChanged(){if(!CL.user||CL.st==="conflict"||CL.timer)return;
   const session=CL.session;
-  CL.timer=setTimeout(()=>{if(CL.session===session)clSync()},Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-(Date.now()-CL.lastPut)))}
+  CL.timer=setTimeout(()=>{if(CL.session===session)clSync()},Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-Math.max(0,Date.now()-CL.lastPut)))}
 function clSet(st,msg){CL.st=st;CL.msg=msg||"";clRender();saveMark();
   if(st==="synced"&&typeof lastGoodRefresh==="function")lastGoodRefresh()}
 function clRetry(){
@@ -1765,8 +1786,8 @@ function clReconcile(doc,choice={}){
       const pair=clAppearancePair("char2" in save||!cloud?save:cloud);
       return clApply(doc||{rev:0},cloud||save,{pair,game:"dev",upload:true});
     }
-    if(!cloud||clProg(save)!==clProg(cloud))return clUpload(doc?.rev||0);
-    // Equal progress still needs the account's own daily limits, after consent.
+    // the account's own daily limits stay, whichever progress it takes (with equal progress, below)
+    if(!cloud||clProg(save)!==clProg(cloud)){if(cloud&&clUsedToday(save,cloud,true))clSave();return clUpload(doc?.rev||0)}
   }
   if(!doc){
     if(hasLook&&CL.user&&(CL.meta.owner!==CL.user.uid||!clHasMirror(clAppearancePair(save))))
@@ -1834,7 +1855,19 @@ function clReconcile(doc,choice={}){
   const game=choice.game||clProgressChoice(L,rev,sameVersion);
   if(!game)return clAsk(doc,cloud,"game");
   if(game==="acc")return clApply(doc,cloud);
+  if(cloud&&clUsedToday(save,cloud,CL.other))clSave();
   return clUpload(rev);
+}
+// what the account has used up today (gifts, paid photos, rerolls) stays used when this device's progress is kept instead
+// of its own: that choice gave all of them back (Codex's audit). Another account's limits don't come along (other). True
+// if anything in sv changed
+function clUsedToday(sv,dropped,other){
+  let changed=false;const set=(k,v)=>{if(JSON.stringify(v)!==JSON.stringify(sv[k])){sv[k]=v;changed=true}};
+  if(sv.gift||dropped.gift)set("gift",giftSync(sv.gift,dropped.gift,other));
+  const a=photoDayClean(dropped.photoDay),b=photoDayClean(sv.photoDay);
+  if(other||a.day>b.day||a.day===b.day&&a.count>b.count)set("photoDay",a);
+  if(sv.wants||dropped.wants)set("wants",wantsUsed(sv.wants,dropped.wants,other));
+  return changed;
 }
 function clProgressChoice(L,rev,sameVersion=CL.meta.rev===rev){
   if(clFresh(save))return "acc";                                      // a new device: bring the account's progress here
@@ -2001,6 +2034,8 @@ function clApply(doc,cloud,selection=null){
   if(CL.other&&localGame)sv.photoDay=photoDayClean(cloud.photoDay);
   if(!CL.other){const a=photoDayClean(localGame?cloud.photoDay:save.photoDay),b=photoDayClean(sv.photoDay);if(a.day>b.day||a.day===b.day&&a.count>b.count)sv.photoDay=a}
   if(save.gift||cloud.gift)sv.gift=giftSync(save.gift,cloud.gift,CL.other);
+  // and the day's rerolls, as the photos above
+  if(typeof wantsUsed==="function"&&(save.wants||cloud.wants)&&(localGame||!CL.other))sv.wants=wantsUsed(sv.wants,(localGame?cloud:save).wants,CL.other);
   // the same account's party wait: for the same party, the shorter of the two (a restore brought back the longer, which
   // sync would have kept short: Codex's audit); a newer party's, its own; an older one's, this device's
   if(!localGame&&!CL.other&&typeof homeUntil!=="undefined"){const w=cloud.homeWait&&typeof cloud.homeWait==="object"?cloud.homeWait:{},
@@ -2041,17 +2076,55 @@ function clApply(doc,cloud,selection=null){
     CL.meta=nextMeta;CL.other=false;CL.retryFull=false;
   }else{
     const preserveGhosts=!!carry||CL.nonDestructive||CL.retryFull;
-    const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;CL.pick={doc,cloud};CL.mustRead=true;clSet("error","This browser won't store the restored progress.");return}
+    const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;
+      // (the whole question is kept, so the same answer goes through next time: without its stage it was asked once more)
+      CL.pick={doc,cloud,stage:CL.other?"transfer":"game",game:null,current:clPin()};CL.mustRead=true;clSet("error","This browser won't store the restored progress.");return}
     if(written===1)sv.ghost={};
     CL.meta.rev=doc.rev||0;CL.meta.version=null;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
   }
   clSet("synced",transfer?"Appearance restored from cloud":"Restoring your progress…");if(window.__cloudNoReload){window.__cloudApplied=sv;return}setTimeout(()=>{if(!tabIdle)location.reload()},400)}
-// The Life 2 data an account's save holds and this device's doesn't, by name ("needs.hygiene", "future"). An upload would
-// wipe it, whatever the values
+// The home's own lists, with the details this build knows of an entry, what it is first. Which entries are in them is the
+// player's to choose between; a detail it doesn't know is not
+const CL_LIFE_LISTS=new Map([["home.items",["id","x","z","r"]],["home.walls",["kind","dir","x","z","len"]],["home.stored",["id"]]]);
+// What one save's Life 2 data (theirs) holds and another's (mine) doesn't, by name ("needs.hygiene", "future.a.b"), however
+// deep and whatever the values. An entry in a list stands for one in the other, so equal ones are counted
+/** @returns {string[]} */
+function clLifeLost(theirs,mine,at=""){
+  const keys=theirs&&typeof theirs==="object"?Object.keys(theirs):[];
+  if(mine===undefined&&(!keys.length||Array.isArray(theirs)))return [at];
+  if(!Array.isArray(theirs)){
+    const here=mine&&typeof mine==="object"&&!Array.isArray(mine)?mine:{};
+    return keys.flatMap(k=>clLifeLost(theirs[k],Object.prototype.hasOwnProperty.call(here,k)?here[k]:undefined,(at?at+".":"")+k.replace(/[.[\]\\]/g,"\\$&")));
+  }
+  const left=Array.isArray(mine)?[...mine]:[],known=CL_LIFE_LISTS.get(at),lost=/** @type {string[]} */([]);
+  if(!known){   // nothing says which entry is which, so each must be here as it is
+    const have=new Map();for(const m of left){const k=clCanon(m);have.set(k,(have.get(k)||0)+1)}
+    for(const e of theirs){const k=clCanon(e),n=have.get(k);if(n)have.set(k,n-1);else lost.push(at+"[]="+k)}
+    return lost;
+  }
+  const more=x=>Object.fromEntries(Object.entries(x).filter(([k])=>!known.includes(k))),same=(a,b)=>known.every(k=>a[k]===b[k]);
+  // equal entries pair off first, so that one with fewer details can't take the entry another needs
+  const have=left.map(m=>clCanon(m)),rest=theirs.filter(e=>{const i=have.indexOf(clCanon(e));if(i<0)return true;have.splice(i,1);left.splice(i,1);return false});
+  // each one left with details needs one here that has them too: its own entry; or, if that isn't here, one of its kind
+  // that they don't have (the same one, moved)
+  const fits=new Map();
+  for(const e of rest)if(Object.keys(more(e)).length){
+    const there=left.filter(m=>same(m,e)),moved=there.length<rest.filter(t=>same(t,e)).length?left.filter(m=>m[known[0]]===e[known[0]]&&!theirs.some(t=>same(t,m))):[];
+    fits.set(e,[...there,...moved].filter(m=>!clLifeLost(more(e),more(m),at+"[]").length));
+  }
+  // one here stands for one of theirs. If another already has it, that one tries for a different one: taken in order, a
+  // lamp with few details could leave none for the lamp with more (Codex's recheck)
+  const taken=new Map(),place=(e,asked)=>fits.get(e).some(m=>{
+    if(asked.has(m))return false;asked.add(m);
+    if(taken.has(m)&&!place(taken.get(m),asked))return false;
+    taken.set(m,e);return true});
+  for(const e of fits.keys())if(!place(e,new Set()))lost.push(...clLifeLost(more(e),{},at+"[]"));
+  return lost;
+}
+// The Life 2 data an account's save holds and this device's doesn't. An upload would wipe it
 function clLifeMissing(doc){
   if(doc?.life2Guard!==1||typeof lifeRead!=="function")return [];
-  const names=x=>Object.keys(x||{}).flatMap(k=>k in lifeFields?Object.keys(x[k]).map(f=>k+"."+f):[k]);
-  try{const here=new Set(names(lifeExtra));return names(lifeRead(JSON.parse(doc.save))).filter(n=>!here.has(n))}catch(e){return ["unreadable"]}
+  try{return clLifeLost(lifeRead(JSON.parse(doc.save))||{},lifeExtra||{})}catch(e){return ["unreadable"]}
 }
 // Once the account holds Life 2 data every upload must carry it too. A device that never moved Hygiene off its
 // starting 80 doesn't store it, so its uploads were refused for good. When Hygiene is all that's missing here,
@@ -2172,8 +2245,10 @@ function clSignIn(){if(CL.busy||CL.signingOut)return;
   clConnect(true)}
 function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying||CL.transferBlocked)return;
   CL.signingOut=CL.ad.signOut().then(()=>{
-    // An already submitted first backup may succeed even if its reply arrives after sign-out.
-    const owner=CL.meta.owner||(CL.busy&&CL.user?CL.user.uid:null);
+    // An already submitted first backup may succeed even if its reply arrives after sign-out, so the progress is that
+    // account's from now on, with its Life 2 data. If the browser won't store that, it all stays this device's own.
+    let owner=CL.meta.owner||(CL.busy&&CL.user?CL.user.uid:null);
+    if(owner&&!CL.meta.owner&&typeof lifeAdopt==="function")try{lifeAdopt(owner)}catch{owner=null}
     const choosing=!$("cloudPick").classList.contains("hide");
     clearTimeout(CL.timer);CL.timer=0;CL.user=null;CL.pick=null;CL.busy=false;CL.other=false;CL.signingOut=null;CL.retryFull=false;
     CL.session=null;CL.observed=undefined;CL.sent=null;CL.inFlight=0;CL.deferredDoc=null;CL.mustRead=false;CL.protectSeq=0;

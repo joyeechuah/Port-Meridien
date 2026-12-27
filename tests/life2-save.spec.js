@@ -17,12 +17,13 @@ const initial = {
   work: { v: 1, completed: 3, cool: 10, ...extra.work },
   ghost: { south: { c: "golf", t: 60, d: [1, 2, 3, 4, 1, 2, 3, 4] } },
 };
+let receipts = 0;
 function boot(data = initial, disk = new Map(), uid = null) {
   if (data) disk.set(MAIN, JSON.stringify(data));
   const part = (a, b) => screens.slice(screens.indexOf(a), screens.indexOf(b, screens.indexOf(a)));
   const sent = [];
   const ctx = vm.createContext({
-    TextEncoder, window: { __cloudNoReload: true }, THREE: {}, crypto: { randomUUID: () => "receipt" },
+    TextEncoder, window: { __cloudNoReload: true }, THREE: {}, crypto: { randomUUID: () => "receipt" + ++receipts },
     document: { createElement: () => ({ getContext: () => ({ getExtension: () => null }) }) },
     addEventListener() {}, matchMedia: () => ({ matches: false }), clearTimeout() {},
     localStorage: {
@@ -45,11 +46,11 @@ function boot(data = initial, disk = new Map(), uid = null) {
   run(core.slice(0, core.indexOf("/* " + "================================================================ RENDERER")));
   run(home.slice(0, home.indexOf("function homePlace")));
   run([part("const CL_PREFS", "function clSummary"), part("const CL_PROTECTED_PUBLISH", "function clAdapter"),
-    part("function clSaveMeta(", "CL={meta:"), part("const clOwn=", "// the appearance this owner"),
+    part("function clLoadMeta(", "CL={meta:"), part("const clOwn=", "// the appearance this owner"),
     part("function clForUser(", "function clConnect("), part("function clReconcile(", "// With the same completed"),
     part("function clApply(", "// a backup after")].join("\n"));
   ctx.uid = uid;
-  run("CL={session:{},user:uid?{uid}:null,meta:JSON.parse(localStorage.getItem(CLOUD_KEY)||'{}'),observed:null,ad}");
+  run("CL={session:{},user:uid?{uid}:null,meta:clLoadMeta(),observed:null,ad}");
   return { disk, run, ctx, sent, read: () => JSON.parse(disk.get(MAIN)) };
 }
 function check(snapshot) {
@@ -176,6 +177,91 @@ test("restored account extensions are kept separate from guest data", () => {
   expect(b.disk.has(mirror("guest"))).toBe(false);
   const next = boot(null, b.disk, "u1");
   expect(next.run("clPayload(save).skills.creativity")).toBe(90);
+});
+
+// The browser can close between any two writes. Whichever was the last, the game must start from what the disk holds, go on
+// saving, and be able to take the same choice again (Codex's A08 and A11)
+function cutOff(b, action) {
+  const store = b.ctx.localStorage, { setItem, removeItem } = store, cuts = [];
+  store.setItem = (k, v) => { setItem(k, v); cuts.push([`${cuts.length + 1}: ${k}`, new Map(b.disk)]); };
+  store.removeItem = k => { removeItem(k); cuts.push([`${cuts.length + 1}: no ${k}`, new Map(b.disk)]); };
+  action();
+  Object.assign(store, { setItem, removeItem });
+  return cuts;
+}
+const keeps = (disk, uid) => {
+  const b = boot(null, new Map(disk), uid), cr = b.run("save.cr");
+  if (b.run("lifeBlocked")) return "saving is off";
+  b.run("save.cr++");
+  if (!b.run("persist()") || b.read().cr !== cr + 1) return "doesn't save";
+  const after = boot(null, b.disk, uid);
+  return after.run("lifeBlocked") || after.run("save.cr") !== cr + 1 ? "off after the next reload" : cr;
+};
+const whole = JSON.parse(boot(null).run("JSON.stringify(save)")), device = { ...whole, gen: 3, cr: 125000 }, account = { ...whole, gen: 9, cr: 222222 };
+const life = (s, n) => ({ ...s, skills: { ...s.skills, creativity: n } }), look = s => ({ ...s, char2: { v: 2 } });
+for (const [name, here, there] of [
+  ["Life 2 data over a guest without", device, life(account, 90)],
+  ["no Life 2 data over a guest with", life(device, 40), account],
+  ["Life 2 data over a guest with their own", life(device, 40), life(account, 90)],
+  ["a newer look and Life 2 data over a guest without", device, look(life(account, 90))],
+  ["a newer look over a guest with Life 2 data", life(device, 40), look(account)],
+]) for (const owner of [null, "u0", "u1"]) test(`a restore cut off after any write carries on: ${name.replace("a guest", owner === "u1" ? "the same account" : owner ? "another account" : "a guest")}`, () => {
+  const before = boot(here, new Map([[META, JSON.stringify({ uid: owner, owner })]]), owner);
+  before.run("persistFull()");
+  before.disk.set(META, JSON.stringify({ ...JSON.parse(before.disk.get(META)), uid: "u1" }));
+  const restore = b => { b.ctx.cloud = there; b.run("CL.other=!!(CL.meta.owner&&CL.meta.owner!=='u1');clApply({rev:2},cloud)"); };
+  const b = boot(null, before.disk, "u1"), cuts = cutOff(b, () => restore(b)), wrong = [];
+  for (const [cut, disk] of cuts) {
+    const at = keeps(disk, "u1");
+    if (![125000, 222222].includes(at)) { wrong.push(`${cut}: ${at}`); continue; }
+    const again = boot(null, new Map(disk), "u1");
+    restore(again);
+    const kept = keeps(again.disk, "u1");
+    if (kept !== 222222) wrong.push(`${cut}: again: ${again.ctx.status} ${kept}`);
+    else expect(boot(null, again.disk, "u1").run("clPayload(save).skills?.creativity"), cut).toBe(there.skills?.creativity);
+  }
+  expect(cuts.length).toBeGreaterThan(1);
+  expect(wrong).toEqual([]);
+});
+for (const owner of [null, "u0"]) test(`the first backup of ${owner ? "another account's" : "a guest's"} Life 2 progress can be cut off after any write`, () => {
+  const before = boot(life(device, 40), new Map([[META, JSON.stringify({ uid: owner, owner })]]), owner);
+  before.run("persistFull()");
+  before.disk.set(META, JSON.stringify({ ...JSON.parse(before.disk.get(META)), uid: "u1" }));
+  const b = boot(null, before.disk, "u1");
+  const cuts = cutOff(b, () => b.run("clOwn();clSaveMeta()"));
+  expect(cuts.map(([cut, disk]) => `${cut}: ${keeps(disk, "u1")}`)).toEqual(cuts.map(([cut]) => `${cut}: 125000`));
+  expect(boot(null, b.disk, "u1").run("CL.meta.owner")).toBe("u1");
+});
+test("progress goes on saving when the browser won't store that it is an account's now, and says so once it can", () => {
+  const b = boot(life(device, 40), new Map([[META, JSON.stringify({ uid: "u1", owner: null })]]), "u1");
+  b.run("persistFull()");
+  b.ctx.deny = k => k === META;
+  b.run("clOwn();clSaveMeta();save.cr++");
+  expect(b.run("persist()")).toBe(2);
+  // still refused at the next visit: it saves all the same, and it isn't a guest's to hand to anyone else who signs in
+  const next = boot(null, b.disk, "u1");
+  expect([next.run("lifeBlocked"), next.run("save.cr"), next.run("CL.meta.owner")]).toEqual([false, 125001, "u1"]);
+  next.ctx.deny = k => k === META;
+  expect(next.run("save.cr++;persist()")).toBe(2);
+  expect(JSON.parse(boot(null, next.disk, "u1").disk.get(META)).owner).toBe("u1");
+});
+test("a receipt that no account's own record bears out still stops saving", () => {
+  const disk = new Map([[META, JSON.stringify({ uid: "u1", owner: null })]]), b = boot(life(device, 40), disk);
+  b.run("persistFull()");
+  const s = b.read();
+  for (const change of [{ lifeReceipt: { owner: "u1", id: s.lifeReceipt.id } }, { lifeReceipt: { owner: "u1", id: "made up" } }]) {
+    const next = boot({ ...s, ...change }, new Map(disk), "u1");
+    expect([next.run("lifeBlocked"), next.run("persist()")]).toEqual([true, 0]);
+  }
+});
+
+test("a write that fails once keeps the ghost laps; only a storage that is full leaves them out", () => {
+  for (const [name, times, stored] of [["UnknownError", 1, 2], ["UnknownError", 2, 1], ["QuotaExceededError", 1, 1]]) {
+    const b = boot(), store = b.ctx.localStorage, { setItem } = store; let left = times;
+    store.setItem = (k, v) => { if (k === MAIN && left-- > 0) throw Object.assign(Error("no"), { name }); setItem(k, v); };
+    expect(b.run("save.cr++;persist()"), `${name} x${times}`).toBe(stored);
+    expect([b.read().cr, !!b.read().ghost.south], `${name} x${times}`).toEqual([260001, stored === 2]);
+  }
 });
 
 test("Life 2 upload advances an independent proof and never publishes the local receipt", async () => {

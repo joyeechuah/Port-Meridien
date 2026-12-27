@@ -120,6 +120,17 @@ test("existing char2 stays opaque through boot, both full writers, and the cloud
   }
 });
 
+test("with the clock put back, the next save tries to keep the ghost laps again", () => {
+  const { storage, run } = game(JSON.stringify({ ...oldSave, char2: future }));
+  storage.limit = Buffer.byteLength(run("JSON.stringify({ ...save, ghost: {}, gen: 1 })"));
+  expect(run("persist()")).toBe(1);
+  expect(run("SAVE.liteUntil")).toBe(301000);
+  storage.limit = Infinity;
+  storage.now = 1000 - 3600000;
+  expect(run("persist()")).toBe(2);
+  expect(JSON.parse(storage.disk).ghost).toEqual(oldSave.ghost);
+});
+
 test("lite retry retains char2 and follows the existing ghost, generation, and cooldown rules", () => {
   const raw = JSON.stringify({ ...oldSave, char2: future });
   const { storage, run } = game(raw);

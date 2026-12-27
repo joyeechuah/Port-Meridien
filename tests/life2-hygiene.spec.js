@@ -147,6 +147,55 @@ test("a guest who signs in can change Hygiene straight away: saved, bound to the
   expect(game.errors).toEqual([]);
 });
 
+// a guest with Hygiene signs in to an account without a save, and the answer to the first backup is held back
+async function firstBackupHeld(page, game, refused = false) {
+  await on(page);
+  await page.addInitScript(FAKE_CLOUD);
+  await game.open({ save: { v: 3, cr: 223344, owned: ["golf"] } });
+  await load(game, { hygiene: 55 });
+  await game.eval((refused) => {
+    __T.persist();
+    const ad = window.__cloudAdapter, put = ad.put;
+    ad.put = (...a) => {
+      const sent = refused ? null : put(...a);
+      ad.put = put;
+      return new Promise((resolve, reject) => { window.__answer = () => { sent ? sent.then(resolve) : reject(Object.assign(new Error("denied"), { code: "permission-denied" })); }; });
+    };
+    clConnect(true);
+  }, refused);
+  await expect.poll(() => game.eval(() => typeof window.__answer), { timeout: 20000 }).toBe("function");
+}
+const earn = (game) => game.eval(() => { __T.save.cr += 5; __T.persist(); return [__T.SAVE.ok, __T.lifeBlocked, JSON.parse(localStorage.getItem("port-meridien-v1")).cr]; });
+// The account may hold that backup, so the progress is its from then on; the Life 2 data must go with it
+for (const refused of [false, true]) test(`signing out before the first backup is ${refused ? "refused" : "confirmed"} leaves this device saving`, async ({ game, page }) => {
+  await firstBackupHeld(page, game, refused);
+  await game.eval(async () => { clSignOut(); await CL.signingOut; });
+  expect(await earn(game)).toEqual([true, false, 223349]);
+  await game.eval(async () => { window.__answer(); await new Promise((r) => setTimeout(r, 50)); });
+  expect(await earn(game)).toEqual([true, false, 223354]);
+  await game.reload();
+  expect(await game.eval(() => [__T.save.cr, Math.round(__T.NEEDS.hygiene), CL.user, CL.meta.owner])).toEqual([223354, 55, null, "u1"]);
+  expect(await earn(game)).toEqual([true, false, 223359]);
+  // another account that signs in here is asked before it gets this progress
+  await game.eval(() => { const s = JSON.parse(localStorage.getItem("__fakeCloud")); s.acct = { uid: "u2", name: "Al", email: "al@example.com" }; localStorage.setItem("__fakeCloud", JSON.stringify(s)); clConnect(true); });
+  await expect(page.locator("#cloudPick")).toBeVisible();
+  expect(game.errors).toEqual([]);
+});
+test("a browser that won't store whose the progress is after the first backup still saves it, then and after a reload", async ({ game, page }) => {
+  await firstBackupHeld(page, game);
+  await game.eval(() => {
+    const store = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === "port-meridien-cloud") throw new DOMException("full", "QuotaExceededError"); return store.call(this, k, v); };
+    window.__answer();
+  });
+  await synced(game);
+  expect(await earn(game)).toEqual([true, false, 223349]);
+  await game.reload();
+  expect(await game.eval(() => [__T.save.cr, Math.round(__T.NEEDS.hygiene), CL.meta.owner])).toEqual([223349, 55, "u1"]);
+  expect(await earn(game)).toEqual([true, false, 223354]);
+  expect(game.errors).toEqual([]);
+});
+
 // a newer revision of the same account's save, with only some needs changed: a needs merge, never "choose which progress"
 async function newerCloud(game, edit, guard = false) {
   await game.eval(([edit, guard]) => {
@@ -229,10 +278,23 @@ test("genuinely unknown data from the cloud is still protected, not merged away"
 });
 
 // Codex's second review of #264: this device has Life 2 data of its own, so its upload carried the guard's proof, and an
-// account field it had never seen was wiped. Only Hygiene may be filled in; anything else missing here stops the upload
+// account field it had never seen was wiped. Only Hygiene may be filled in; anything else missing here stops the upload.
+// Its review of #271: the same loss one level further down, inside a record both saves have. Its review of #276: an entry
+// a list holds twice, and a detail on a piece of furniture while this device has one on another piece
+const HOME = { v: 1, wall: "plaster", floor: "oak", items: [] };
+const SHOWER = { id: "shower", x: 4, z: 6, r: 0 }, BIKE = { id: "bike", x: 12, z: 6, r: 0 };
 for (const [name, sw, local, edit, kept] of [
   ["a field this device has never seen", false, { needs: { hygiene: 65 } }, 'sv.needs.hygiene=42;sv.future="must survive"', true],
   ["the same, with Hygiene switched on", true, { needs: { hygiene: 65 } }, 'sv.needs.hygiene=42;sv.future="must survive"', true],
+  ["a detail this device has never seen, inside a need both have", false, { needs: { hygiene: 65, future: { shared: 1 } } },
+    'sv.needs.hygiene=42;sv.needs.future={shared:1,accountOnly:"must survive"}', true],
+  ["a detail this device has never seen, inside a home record both have", false, { needs: { hygiene: 65 }, home: { ...HOME, future: { shared: 1 } } },
+    `sv.needs.hygiene=42;sv.home=${JSON.stringify({ ...HOME, future: { shared: 1, accountOnly: "must survive" } })}`, true],
+  ["two equal entries in a list, where this device has one", false, { needs: { hygiene: 65, future: { tokens: [{ k: 1 }] } } },
+    'sv.needs.hygiene=42;sv.needs.future={tokens:[{k:1},{k:1}]}', true],
+  ["a detail on one piece of furniture, where this device has one on another", false,
+    { needs: { hygiene: 65 }, home: { ...HOME, kit: 1, items: [{ ...SHOWER, finish: { code: 1 } }, BIKE] } },
+    `sv.needs.hygiene=42;sv.home=${JSON.stringify({ ...HOME, kit: 1, items: [SHOWER, { ...BIKE, finish: { code: 2 } }] })}`, true],
   ["only a Hygiene this device doesn't store, beside a field both have", true, { future: "both" }, 'sv.needs.hygiene=42;sv.future="both"', false],
 ]) {
   test(`keeping this device's progress over an account that holds ${name} ${kept ? "leaves the account alone" : "fills it in and backs up"}`, async ({ game, page }) => {
@@ -273,6 +335,58 @@ for (const [name, sw, local, edit, kept] of [
     expect(game.errors).toEqual([]);
   });
 }
+
+test("what an account holds and this device doesn't is found at any depth; what the player may choose between is not", async ({ game }) => {
+  await game.open();
+  const lamp = { id: "lamp", x: 3, z: 4, r: 0 }, sofa = { id: "sofa", x: 9, z: 9, r: 1 };
+  const wall = { kind: "wall", dir: "x", x: 2, z: 5, len: 4 }, door = { kind: "door", dir: "z", x: 8, z: 1, len: 2 };
+  const home = (more) => ({ home: { ...HOME, future: 1, ...more } });
+  const missing = await game.eval((cases) => {
+    const was = lifeExtra;
+    try { return cases.map(([, mine, theirs]) => { lifeExtra = lifeRead(mine); return clLifeMissing({ life2Guard: 1, save: JSON.stringify(theirs) }); }); } finally { lifeExtra = was; }
+  }, CASES(home, lamp, sofa, wall, door));
+  expect(Object.fromEntries(CASES(home, lamp, sofa, wall, door).map(([name], i) => [name, missing[i]])))
+    .toEqual(Object.fromEntries(CASES(home, lamp, sofa, wall, door).map(([name, , , want]) => [name, want])));
+  expect(game.errors).toEqual([]);
+});
+// name, this device's save, the account's, what is missing here
+const CASES = (home, lamp, sofa, wall, door) => [
+  ["the same data", { future: { a: { b: 1 } } }, { future: { a: { b: 1 } } }, []],
+  ["another value", { future: { a: { b: 1 } } }, { future: { a: { b: 2 } } }, []],
+  ["less than here", { future: { a: { b: 1, c: 1 } } }, { future: { a: { b: 1 } } }, []],
+  ["a deeper child", { future: { a: { b: 1 } } }, { future: { a: { b: 1, c: { d: 2 } } } }, ["future.a.c.d"]],
+  ["a record where this device has a value", { future: 5 }, { future: { a: 1 } }, ["future.a"]],
+  ["an empty record", { future: { a: 1 } }, { future: {} }, []],
+  ["a name with a dot in it", { future: { a: { b: 1 } } }, { future: { "a.b": 1 } }, ["future.a\\.b"]],
+  ["another entry in an unknown list", { future: ["x"] }, { future: ["x", { k: 1 }] }, ['future[]={"k":1}']],
+  ["the same entries in another order", { future: ["y", "x"] }, { future: ["x", "y"] }, []],
+  ["other furniture", home({ items: [lamp] }), home({ items: [sofa] }), []],
+  ["other walls and more in storage", home({ walls: [wall], stored: [] }), home({ walls: [wall, door], stored: [{ id: "sofa" }] }), []],
+  ["walls, where this device knows of none", home({}), home({ walls: [wall] }), ["home.walls"]],
+  ["furniture with a detail this build doesn't know", home({ items: [lamp] }), home({ items: [{ ...lamp, tint: "red" }] }), ["home.items[].tint"]],
+  // each of theirs needs one here with its details, whichever way round the two lists are
+  ["two lamps in storage, the one with more details last", home({ stored: [{ id: "lamp", tint: 1, glow: 1 }, { id: "lamp", tint: 2 }] }),
+    home({ stored: [{ id: "lamp", tint: 3 }, { id: "lamp", tint: 4, glow: 4 }] }), []],
+  ["three lamps whose details overlap", home({ stored: [{ id: "lamp", tint: 1, glow: 1 }, { id: "lamp", tint: 2 }, { id: "lamp", glow: 3 }] }),
+    home({ stored: [{ id: "lamp", tint: 4 }, { id: "lamp", glow: 5 }, { id: "lamp", tint: 6, glow: 6 }] }), []],
+  ["two lamps in storage, neither here with both details", home({ stored: [{ id: "lamp", tint: 1 }, { id: "lamp", glow: 2 }] }),
+    home({ stored: [{ id: "lamp", tint: 3 }, { id: "lamp", tint: 4, glow: 4 }] }), ["home.stored[].tint", "home.stored[].glow"]],
+  // an entry here stands for one entry there, so equal ones are counted
+  ["an entry twice in an unknown list, once here", { future: [{ k: 1 }] }, { future: [{ k: 1 }, { k: 1 }] }, ['future[]={"k":1}']],
+  ["an entry twice in both", { future: [{ k: 1 }, { k: 1 }] }, { future: [{ k: 1 }, { k: 1 }] }, []],
+  // a detail belongs to its own piece
+  ["a detail on one piece, where this device has it on another", home({ items: [{ ...lamp, tint: "red" }, sofa] }), home({ items: [lamp, { ...sofa, tint: "red" }] }), ["home.items[].tint"]],
+  ["a detail on the other of two lamps", home({ items: [{ ...lamp, tint: "red" }, { ...lamp, x: 12 }] }), home({ items: [lamp, { ...lamp, x: 12, tint: "red" }] }), ["home.items[].tint"]],
+  ["a detail on two lamps, on one here", home({ items: [{ ...lamp, tint: "red" }] }), home({ items: [{ ...lamp, tint: "red" }, { ...lamp, x: 12, tint: "red" }] }), ["home.items[].tint"]],
+  ["a detail on the other of two walls", home({ walls: [{ ...wall, tint: 1 }, { ...wall, z: 9 }] }), home({ walls: [wall, { ...wall, z: 9, tint: 1 }] }), ["home.walls[].tint"]],
+  ["a detail on two stored lamps, on one here", home({ stored: [{ id: "lamp" }, { id: "lamp", tint: 1 }] }), home({ stored: [{ id: "lamp", tint: 1 }, { id: "lamp", tint: 1 }] }), ["home.stored[].tint"]],
+  // and only what this build knows differs: the player's to choose between
+  ["another value of a detail on the same piece", home({ items: [{ ...lamp, tint: "red" }] }), home({ items: [{ ...lamp, tint: "blue" }] }), []],
+  ["a piece with its detail, moved", home({ items: [{ ...lamp, tint: "red" }] }), home({ items: [{ ...lamp, x: 12, tint: "red" }] }), []],
+  ["stored lamps in another order", home({ stored: [{ id: "lamp" }, { id: "lamp", tint: 1 }] }), home({ stored: [{ id: "lamp", tint: 1 }, { id: "lamp" }] }), []],
+  ["stored lamps with different details, in another order", home({ stored: [{ id: "lamp", tint: 1 }, { id: "lamp", tint: 1, worn: 2 }] }), home({ stored: [{ id: "lamp", tint: 1, worn: 2 }, { id: "lamp", tint: 1 }] }), []],
+  ["a stored lamp with fewer details, beside one that is the same here", home({ stored: [{ id: "lamp", tint: 1, worn: 2 }, { id: "lamp", tint: 1, glow: 3 }] }), home({ stored: [{ id: "lamp", tint: 1 }, { id: "lamp", tint: 1, worn: 2 }] }), []],
+];
 
 // the extension record holds 32 KiB (js/core.js LIFE_LIMIT): {"future":"x…","needs":{"hygiene":99}} fills it exactly
 const FULL = 32768 - '{"future":"'.length - '","needs":{"hygiene":99}}'.length;

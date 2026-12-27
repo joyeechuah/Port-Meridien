@@ -108,6 +108,19 @@ test("last good copy keeps progress and extensions and restores only after conse
   expect(game.errors).toEqual([]);
 });
 
+test("the last good copy is made at most every five minutes, and a clock put back doesn't stop it", async ({ game, page }) => {
+  await game.open({ save: good });
+  expect((await copy(page)).data.cr).toBe(good.cr);
+  await game.eval(() => { save.cr += 1000; lastGoodRefresh(); });
+  expect((await copy(page)).data.cr).toBe(good.cr);
+  await game.eval(() => {
+    const now = Date.now;
+    Date.now = () => now() - 3600000;
+    try { lastGoodRefresh(); } finally { Date.now = now; }
+  });
+  expect((await copy(page)).data.cr).toBe(good.cr + 1000);
+});
+
 test("recovery revalidates the choice, refuses foreign copies and protects damaged bytes on failure", async ({ game, page }) => {
   await game.open({ save: damaged });
   const seed = (owner, data) => page.evaluate(([k, o, d]) => localStorage.setItem(k, JSON.stringify({ owner: o, at: Date.now(), data: d })), [key, owner, data]);

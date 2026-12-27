@@ -53,7 +53,7 @@ test("account restore retries its own snapshot and advances the revision only af
     const restored = { ...cloud, home: {}, ghost: {} }, stored = { ...restored, gen: 1 };
     g.room = fits ? JSON.stringify(stored).length : 1;
     Object.assign(g, { CL: { other: true, meta: { rev: 3 } }, clearTimeout() {}, clOwn() {},
-      homeClean: () => ({}), clAt: () => 0, clSaveMeta() {}, clSet() {},
+      homeClean: () => ({}), clAt: () => 0, clSaveMeta() {}, clSet() {}, clPin: () => () => true,
       window: { __cloudNoReload: true }, cloud });
     vm.runInContext(screens.slice(screens.indexOf("function clApply("), screens.indexOf("// this device's save goes")), g);
     vm.runInContext("clApply({rev:7},cloud)", g);
