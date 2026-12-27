@@ -9,6 +9,7 @@ let hudT=0,waterT=0;
 let padRevShown=false;
 // how long the ASSIST: SLOWING cue stays up after the assist lets go, so it doesn't flicker as the limit comes and goes
 let assistCueT=0;
+function assistCue(on){if($("assistCue").classList.contains("hide")===on){show("assistCue",on);$("bG").classList.toggle("held",on)}}
 function updateHUD(dt){
   const damage=$("damageHud"),amount=damagePct(),label="DAMAGE "+amount+"% · REPAIR";
   // (shown or hidden every time, not only when the label changes: repaired and hit back to the same percentage before
@@ -23,7 +24,7 @@ function updateHUD(dt){
   drawSpeedo(kph,gi.rpm*8,gi.g);
   // the assist cutting the throttle or braking with GAS held: the car isn't broken, so the HUD says who is slowing it
   assistCueT=P.aCut?.6:Math.max(0,assistCueT-dt);
-  const cue=assistCueT>0;if($("assistCue").classList.contains("hide")===cue){show("assistCue",cue);$("bG").classList.toggle("held",cue)}
+  assistCue(assistCueT>0);
   if(camMode===3)drawGauges(kph,gi.rpm*8,gi.g);
   const fr=$("streak");fr.classList.toggle("off",!(FR.pts>0&&!ev));
   if(FR.pts>0){$("frLab").textContent=FR.label;$("frPts").textContent=fmtCr(FR.pts);$("frMul").textContent="x"+FR.mult.toFixed(2).replace(/0$/,"");$("frBar").style.width=clamp(FR.timer/4,0,1)*100+"%"}
@@ -838,6 +839,7 @@ function footExit(){
   if(!spot){toast("CAN'T GET OUT","No room to open the door here","bad");return false}
   const m=footModel();
   P.vx=P.vz=0;P.r=0;P.steer=P.steerS=0;P.thr=0;P.brkHold=false;autoHold=true;
+  P.aCut=false;assistCueT=0;assistCue(false);   // (nothing updates the driving HUD on foot: ASSIST: SLOWING stayed up)
   FOOT.on=true;FOOT.x=spot[0];FOOT.z=spot[1];FOOT.y=footGround(FOOT.x,FOOT.z);FOOT.h=P.h;FOOT.v=0;FOOT.ph=0;FOOT.cy=P.h;FOOT.car=[P.x,P.z];
   if(RIDE.st==="ride")rideEnd("out");
   m.G.visible=true;footPlace(0);
@@ -1072,6 +1074,16 @@ function gymCam(eye,lens){
     if(lens.x>g.x1-m)stop(g.x1-m,eye.x,dx);
     if(lens.x>g.x0||!door){if(lens.z<g.z0+m)stop(g.z0+m,eye.z,dz);if(lens.z>g.z1-m)stop(g.z1-m,eye.z,dz)}
   }else if(lens.x>g.x0-.5-m&&!door)stop(Math.max(eye.x,g.x0-.5-m),eye.x,dx);
+  // the ring, the racks and the lockers are as tall as the lens: it stays on the walker's side of them
+  if(inside)for(const f of g.tall){
+    const room=Math.max(f.x0-eye.x,eye.x-f.x1,f.z0-eye.z,eye.z-f.z1);if(room<=0)continue;
+    const e=Math.min(.3,room*.9);let a=0,b=1;
+    for(const[from,d,lo,hi]of[[eye.x,dx,f.x0-e,f.x1+e],[eye.z,dz,f.z0-e,f.z1+e]]){
+      if(Math.abs(d)<1e-6){if(from<lo||from>hi)a=2}
+      else{const p=(lo-from)/d,q=(hi-from)/d;a=Math.max(a,Math.min(p,q));b=Math.min(b,Math.max(p,q))}
+    }
+    if(a<b)t=Math.min(t,a);
+  }
   if(t>=1)return;
   // against a wall there's no room behind: look down from above instead, as at home
   const reach=L*t;lens.x=eye.x+dx*t;lens.z=eye.z+dz*t;if(reach<1.6)lens.y+=2.2*(1-reach/1.6);
@@ -1140,7 +1152,12 @@ function footCam(dt,snap){
   const lp=FOOT_CAM.pitch-FOOT_TOUCH.pitch,lc=Math.cos(lp)*FOOT_CAM.ahead,ly=FOOT.cp.y+Math.sin(lp)*FOOT_CAM.ahead;
   // a wall has stood the camera beside or in front of the walker: look at them, or they leave the screen
   const wallSide=stickCam&&outside>0&&(FOOT.cp.x-p.x)*fx+(FOOT.cp.z-p.z)*fz>-.4;
-  FOOT.cl.lerp(wallSide?eye:new V3(lerp(p.x,FOOT.cp.x+fx*lc,outside),lerp(eye.y,ly,outside),lerp(p.z,FOOT.cp.z+fz*lc,outside)),wallSide?1:k);
+  // Two more ways to lose them: round a post the lens stands to one side, and a phone held upright shows only 15 degrees each
+  // way, so the view turns towards them as far as it takes; and close up it passes over their head, so it tips down
+  const tx=p.x-FOOT.cp.x,tz=p.z-FOOT.cp.z,away=Math.hypot(tx,tz),aside=away>.4?wrapA(Math.atan2(tx,tz)-FOOT.cy):0;
+  const half=.8*Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),look=FOOT.cy+aside-clamp(aside,-half,half);
+  const to=new V3(FOOT.cp.x+Math.sin(look)*lc,ly,FOOT.cp.z+Math.cos(look)*lc).lerp(eye,1-Math.pow(Math.min(1,away/1.6),4));
+  FOOT.cl.lerp(wallSide?eye:new V3(lerp(p.x,to.x,outside),lerp(eye.y,to.y,outside),lerp(p.z,to.z,outside)),wallSide?1:k);
   camera.position.copy(FOOT.cp);camera.lookAt(FOOT.cl);
   camera.near=.25;camera.fov+=(60-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
 }
