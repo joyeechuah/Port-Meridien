@@ -15,6 +15,7 @@ from vehicle_kit import (
     wheel_arch_height,
     fender_flare_amount,
     clamp,
+    to_bl,
     lerp,
     smoothstep,
     SLOT_PAINT,
@@ -59,7 +60,8 @@ def _body_bounds(z):
     else:
         t = smoothstep(-0.75, Z_REAR, z)
         bot = 0.20 + 0.18 * (t ** 1.65)
-        top = 1.015 - 0.055 * (t ** 1.2)
+        # High over the axle, dipping behind the engine, with a ducktail at the end (behind the game's lip wing, z -2.16)
+        top = 1.015 - 0.055 * (t ** 1.2) + 0.030 * math.exp(-((z + 1.30) / 0.30) ** 2) + 0.034 * math.exp(-((z + 2.33) / 0.08) ** 2)
         hw = 1.025 - 0.16 * (t ** 1.9)
 
     hw += fender_flare_amount(z, WB, WR, flare_front=0.020, flare_rear=0.030, arch_pad=ARCH_PAD)
@@ -116,13 +118,13 @@ def build():
     glass = MeshBuilder("Glass")
 
     # 1. Sculpted wedge lower body
-    body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-0.82, -0.30, 0.25, 0.68, 1.19, 1.28))
+    body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-2.17, -0.82, -0.30, 0.25, 0.68, 1.19, 1.28))
     body.add_symmetric_loft(body_zs, _super_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_super_body_ao,
                             round_ends=True, bonnet=(1.23, 2.13))
 
     trim.wrap_onto(body)
 
-    # 2. Teardrop cab-forward supercar greenhouse (low 1.27 m roof + flying buttress rear deck!)
+    # 2. Low cabin set well forward (1.23 m roof), leaving a long rear deck
     def belt_y(z):
         _, top, _ = _body_bounds(z)
         return top - 0.014
@@ -132,26 +134,60 @@ def build():
         return hw * 0.829
 
     def roof_y(z):
-        t = (z + 0.166) / 0.591
-        return 1.275 - 0.058 * t**2
+        t = (z - 0.015) / 0.455
+        return 1.212 - 0.034 * t**2
 
     def roof_hw(z):
-        t = (z + 0.166) / 0.591
-        return 0.595 - 0.042 * t**2
+        t = (z - 0.015) / 0.455
+        return 0.572 - 0.036 * t**2
 
     build_watertight_greenhouse(
         body, trim, glass,
-        z_rear_base=-1.70, z_roof_rear=-0.757, z_roof_front=0.425, z_front_base=1.24,
+        z_rear_base=-1.28, z_roof_rear=-0.44, z_roof_front=0.47, z_front_base=1.24,
         belt_y_fn=belt_y, belt_hw_fn=belt_hw, roof_y_fn=roof_y, roof_hw_fn=roof_hw,
-        b_pillar_z=None, c_pillar_w_top=0.21, c_pillar_w_bot=0.38, a_pillar_w=0.048,
+        b_pillar_z=None, c_pillar_w_top=0.08, c_pillar_w_bot=0.12, a_pillar_w=0.048,
         painted_a_pillar=False, painted_c_pillar=True, chrome_dlo=False,
         roof_slot=SLOT_CARBON, roof_hex=0x26333D,
     )
 
-    # Mid-engine slatted carbon rear engine-bay louvres framed between the C-pillar buttresses
-    for lz in (-1.06, -1.24, -1.42, -1.60):
-        t = (lz + 0.757) / (-1.70 + 0.757)
-        ly = lerp(roof_y(-0.757), belt_y(lz) - 0.002, t) + 0.014
+    # Solid rear quarter, roof to shoulder. It wraps the pillar, hides the tail of the belt strip and stands on the deck.
+    def deck_y(x, z):
+        return trim.hull.ray_cast(to_bl(x, 2.0, z), to_bl(0, -1, 0))[0].z
+
+    def glass_x(z, y):
+        v = clamp((y - belt_y(z)) / (roof_y(z) - belt_y(z)), 0.0, 1.0)
+        return lerp(belt_hw(z), roof_hw(z), v) - 0.011 + 0.056 * v * (1.0 - v)
+
+    quarter = []
+    for u in (0.0, 0.25, 0.5, 0.75, 1.0):
+        z, y = lerp(-0.44, -1.28, u), lerp(roof_y(-0.44) - 0.006, belt_y(-1.28), u)
+        back, lead = z - lerp(0.030, 0.062, u), z + lerp(0.14, 0.40, u)
+        spread = 0.030 * u**2
+        rib, glass_out = lerp(roof_hw(-0.44) + 0.018, belt_hw(-1.28) + 0.010, u) + spread, glass_x(lead, y) + spread
+        row = ((rib - spread - 0.038, back), (rib, back), (glass_out + 0.020, lead), (glass_out - spread - 0.010, lead + 0.016))
+        quarter.append([(x, y if u < 1 else deck_y(x, q) - 0.010, q) for x, q in row])
+    for s in (-1.0, 1.0):
+        for k in range(3):  # rear edge, side and front return, apart so that each edge stays crisp
+            face = [[(s * x, y, z) for x, y, z in row[k:k + 2]] for row in quarter]
+            body.add_open_loft(face if s > 0 else face[::-1], SLOT_PAINT, 0xFFFFFF, ao=0.96)
+
+    # The belt strip runs down to the shoulder at its tail
+    for s in (-1.0, 1.0):
+        x = s * (belt_hw(-1.14) + 0.012)
+        trim.add_curved_ribbon([(x, belt_y(-1.14) + 0.057, -1.14), (x, deck_y(x, -1.30) - 0.004, -1.30)], 0.022, 0.021, SLOT_TRIM_BLK, 0x16191E, ao=0.94)
+
+    # Dark engine cover: carries the rear window's taper on down the deck, with three slats
+    cover_zs = [-1.31] + [z for z in body_zs if -2.04 < z < -1.33][::-1] + [-2.06]
+    cover = [[(x, deck_y(x, z) + 0.006, z) for x in (k * lerp(0.68, 0.50, (z + 1.31) / -0.75) for k in (-1.0, -0.5, 0.0, 0.5, 1.0))] for z in cover_zs]
+    trim._faced_loft(cover, (0, 1, 0), SLOT_CARBON, 0x16191F, 0.90)
+    for lz in (-1.50, -1.69, -1.88):
+        w = 2.0 * lerp(0.68, 0.50, (lz + 1.31) / -0.75) - 0.14
+        trim.add_box(0.0, deck_y(0.0, lz) + 0.012, lz, w, 0.020, 0.060, SLOT_CARBON, 0x3A434D, rot_x=0.20, ao=0.92)
+
+    # Slatted carbon louvres across the rear window
+    for lz in (-0.66, -0.82, -0.98, -1.14):
+        t = (lz + 0.44) / (-1.28 + 0.44)
+        ly = lerp(roof_y(-0.44), belt_y(lz) - 0.002, t) + 0.014
         lw = lerp(0.84, 0.72, t)
         trim.add_box(0.0, ly, lz, lw, 0.018, 0.065, SLOT_CARBON, 0x16191F, rot_x=0.28, ao=0.86)
 
