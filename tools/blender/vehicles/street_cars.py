@@ -242,26 +242,61 @@ def build_muscle():
     def bounds(z):
         if z > 1.96:
             t = smoothstep(1.96, front, z)
-            return 0.25 + 0.11 * t ** 1.8, 0.900 - 0.055 * t ** 1.8, 0.965 - 0.120 * t ** 2.3
+            return 0.25 + 0.11 * t ** 1.8, 0.945 - 0.040 * t ** 2.4, 0.965 - 0.105 * t ** 2.6
         if z > 0.52:
             t = (z - 0.52) / 1.44
-            return 0.24 + 0.01 * t, 0.970 - 0.070 * t, 0.972 - 0.007 * t
+            return 0.24 + 0.01 * t, 0.985 - 0.040 * t, 0.972 - 0.007 * t
         if z > -1.00:
             k = smoothstep(-0.20, -1.00, z)
-            return 0.24, 0.970 + 0.050 * k, 0.972 + 0.022 * k
+            return 0.24, 0.985 + 0.045 * k, 0.972 + 0.022 * k
         t = smoothstep(-1.00, rear, z)
-        lip = 0.034 * math.exp(-((z + 2.32) / 0.13) ** 2)
-        return 0.24 + 0.14 * t ** 1.7, 1.020 - 0.040 * t + lip, 0.994 - 0.125 * t ** 2.2
+        lip = 0.050 * math.exp(-((z + 2.36) / 0.12) ** 2)
+        return 0.24 + 0.14 * t ** 1.7, 1.030 - 0.020 * t + lip, 0.994 - 0.125 * t ** 2.2
+
+    # A short cabin well back between a long level bonnet and a flat boot
+    def roof(z):
+        return 1.332 - 0.018 * ((z + 0.56) / 0.50) ** 2
+
+    def roof_hw(z):
+        return 0.684 - 0.022 * ((z + 0.56) / 0.50) ** 2
+
+    def belt(z):
+        return full(z)[1] - 0.014
+
+    def belt_hw(z):
+        # Drawn in towards the tail, so that the rear pillars stand on the shoulder
+        return full(z)[2] * 0.822 - 0.050 * smoothstep(-0.90, -1.25, z)
 
     full, section = _shell(bounds, wb, wr, (0.022, 0.034), rise=0.046, dome=-0.012, widest=1.020)
     mats, body, trim, glass = _start("MuscleCoupe", section, rear, front, wb, wr, (-0.90, -0.30, 0.36, 0.80), (0.80, 2.28))
     build_watertight_greenhouse(
         body, trim, glass,
-        z_rear_base=-1.86, z_roof_rear=-1.04, z_roof_front=0.10, z_front_base=0.80,
-        belt_y_fn=lambda z: full(z)[1] - 0.014, belt_hw_fn=lambda z: full(z)[2] * 0.822,
-        roof_y_fn=lambda z: 1.338 - 0.036 * ((z + 0.47) / 0.57) ** 2, roof_hw_fn=lambda z: 0.648 - 0.030 * ((z + 0.47) / 0.57) ** 2,
-        b_pillar_z=-0.60, c_pillar_w_top=0.24, c_pillar_w_bot=0.42, a_pillar_w=0.056,
+        z_rear_base=-1.52, z_roof_rear=-1.06, z_roof_front=-0.06, z_front_base=0.60,
+        belt_y_fn=belt, belt_hw_fn=belt_hw,
+        roof_y_fn=roof, roof_hw_fn=roof_hw,
+        b_pillar_z=-0.60, c_pillar_w_top=0.08, c_pillar_w_bot=0.12, a_pillar_w=0.056,
     )
+
+    # Solid rear quarter, roof to shoulder, broad and upright. It wraps the pillar, hides the tail of the belt strip and stands on the deck.
+    def deck_y(x, z):
+        return trim.hull.ray_cast(to_bl(x, 2.0, z), to_bl(0, -1, 0))[0].z
+
+    def glass_x(z, y):
+        v = clamp((y - belt(z)) / (roof(z) - belt(z)), 0, 1)
+        return lerp(belt_hw(z), roof_hw(z), v) - 0.011 + 0.056 * v * (1 - v)
+
+    quarter = []
+    for u in (0, 0.25, 0.5, 0.75, 1):
+        z, y = lerp(-1.06, -1.52, u), lerp(roof(-1.06) - 0.006, belt(-1.52), u)
+        back, lead = z - lerp(0.030, 0.062, u), z + lerp(0.20, 0.46, u)
+        spread = 0.045 * u**2
+        rib, glass_out = lerp(roof_hw(-1.06) + 0.018, belt_hw(-1.52) + 0.026, u) + spread, glass_x(lead, y) + spread
+        row = ((rib - spread - 0.038, back), (rib, back), (glass_out + 0.040, lead), (glass_out - spread - 0.010, lead + 0.016))
+        quarter.append([(x, y if u < 1 else deck_y(x, q) - 0.010, q) for x, q in row])
+    for s in (-1.0, 1.0):
+        for k in range(3):  # rear edge, side and front return, apart so that each edge stays crisp
+            face = [[(s * x, y, z) for x, y, z in row[k:k + 2]] for row in quarter]
+            body.add_open_loft(face if s > 0 else face[::-1], SLOT_PAINT, 0xFFFFFF, ao=0.96)
 
     # Bonnet scoop, open at the front
     def scoop(z):
@@ -273,7 +308,7 @@ def build_muscle():
     y = full(1.64)[1] + 0.048
     trim.add_box(0, y, 1.642, 0.44, 0.044, 0.012, SLOT_GRILLE, 0x0E1115, ao=0.7)
     for s in (-1.0, 1.0):
-        trim.add_mirror_pod(s, x_root=0.835, y_root=1.012, z_root=0.40, reach=0.165, cap_w=0.160, cap_h=0.092, cap_l=0.170, body_builder=body)
+        trim.add_mirror_pod(s, x_root=0.835, y_root=1.030, z_root=0.22, reach=0.165, cap_w=0.160, cap_h=0.092, cap_l=0.170, body_builder=body)
         trim.add_side_band(s, _spread(-1.02, 1.02, 4), lambda z: 0.268, lambda z: 0.306, 0.012, SLOT_CARBON, 0x171A1F, ao=0.80)
         # Twin gills in the rear haunch
         for z in (-0.93, -0.83):

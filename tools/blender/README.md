@@ -93,7 +93,7 @@ Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `
 | `suv-2.glb` | `suv` (hero SUV) | `154,080 B` (`150.5 KiB`) | `4,910` (`Body` 1,992, `Trim` 2,758, `Glass` 160) | `3` | `cf8f562344340afa16e07e8cd2fd2b952ceae80103524ce83a205f5dc3e7ac84` |
 | `supercar-2.glb` | `super` (hero supercar) | `149,308 B` (`145.8 KiB`) | `4,724` (`Body` 2,072, `Trim` 2,492, `Glass` 160) | `3` | `3fb5bdb47e9b974c0f52a335864baf48566ecc024137d4893f6ac5240ed6bafc` |
 | `hatchback-1.glb` | `hatch` (hero hatchback) | `145,368 B` (`142.0 KiB`) | `4,638` (`Body` 2,320, `Trim` 2,158, `Glass` 160) | `3` | `8a494b020d7b07981ac880cdcdf4e3abb7618dfd2141a809711a4664480a90e5` |
-| `muscle-coupe-1.glb` | `muscle` (hero muscle coupé) | `141,828 B` (`138.5 KiB`) | `4,600` (`Body` 2,264, `Trim` 2,176, `Glass` 160) | `3` | `55e4f901d05d139eac6f1409de4029eed955a100c468422d582b60c6f5fbd44f` |
+| `muscle-coupe-1.glb` | `muscle` (hero muscle coupé) | `143,668 B` (`140.3 KiB`) | `4,640` (`Body` 2,312, `Trim` 2,168, `Glass` 160) | `3` | `5ddc97a74f0ba79876fad7edbfb90b9558d5c1d6a8d2741cd3ac174b9504e968` |
 | `roadster-1.glb` | `roadster` (hero open roadster) | `134,296 B` (`131.1 KiB`) | `3,960` (`Body` 1,880, `Trim` 2,040, `Glass` 40) | `3` | `90b98537f8ae590b282a2c8ca669edeabea75c06a7ef4accfa8a1a972476065a` |
 | `police-cruiser-2.glb` | `police` (patrol cruiser) | `170,348 B` (`166.4 KiB`) | `4,848` (`Body` 1,952, `Trim` 2,736, `Glass` 160) | `3` | `a6c7024395d2cc49ad1d138880a081527bf4a1d716ef381781cf34deb0bb6bf7` |
 | `delivery-van-2.glb` | `van` (traffic commercial van) | `139,732 B` (`136.5 KiB`) | `4,152` (`Body` 1,672, `Trim` 2,384, `Glass` 96) | `3` | `0dc3a094e57c6e0e190a40887252cbe055b043727d4d3842e95f08226e71d431` |
