@@ -52,6 +52,21 @@ test("the staged site publishes the social preview named in index.html, and noth
   expect(html).toMatch(/property="og:image:alt" content="[^"]+"/);
 });
 
+test("staging only ever replaces an earlier build: any other folder, or a file, stays as it is", () => {
+  const src = fixture(), keep = (...at) => { const f = path.join(...at); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, "keep me"); return f; };
+  const elsewhere = tmp("elsewhere"), lookalike = tmp("lookalike");
+  // the project's own folders that aren't the site's, docs among them (a build has a docs too, for one picture), a single
+  // file, a folder elsewhere, and another site laid out like this one: each used to be deleted
+  const kept = [keep(src, "docs", "GUIDE.md"), keep(src, "notes", "plan.md"), keep(src, "README.md"), keep(elsewhere, "photo.jpg"), keep(lookalike, "index.html")];
+  keep(lookalike, "js", "app.js");
+  for (const [out, file] of [[path.join(src, "docs"), kept[0]], [path.join(src, "notes"), kept[1]], [kept[2], kept[2]], [elsewhere, kept[3]], [lookalike, kept[4]]]) {
+    expect(() => stageSite(src, out), out).toThrow(/isn't an earlier build/);
+    expect(fs.readFileSync(file, "utf8"), file).toBe("keep me");
+  }
+  const out = path.join(src, "_site");
+  expect(stageSite(src, out)).toEqual(stageSite(src, out));
+});
+
 test("staging stamps the Wardrobe dependency graph from models through the index tag", () => {
   const out = tmp("wardrobe");
   stageSite(ROOT, out);

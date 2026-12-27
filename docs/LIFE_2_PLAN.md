@@ -1,6 +1,6 @@
 # Milestone 6: Life 2 plan
 
-**Status: proposed, for the owner's approval. Save changes agreed with Codex (with changes, below).** On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps. Nothing here is built yet.
+**Status: approved by the owner, and being built. Save changes agreed with Codex (with changes, below).** Steps 0 to 2 are built and switched off, and the gym and the park can be visited; the [roadmap](../ROADMAP.md) has the current state of each step. On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps.
 
 ## Decisions already made (owner, 17 Dec 2026)
 
