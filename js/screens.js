@@ -694,7 +694,8 @@ for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))/** @type {HTMLBut
 
 /* ================================================================ DEALERSHIP */
 let dSel=0,dAng=0,dPaint=0,dPitch=0,dZoom=1,dDragId=null,dDragX=0,dDragY=0,dIdle=0;
-function openDealer(selId){
+// `paint`: the colour chosen before a test drive, still chosen after it
+function openDealer(selId,paint=null){
   if(WANTED.lvl){wantedBlock();return}
   setState("DEALER");hudOn(false);show("dealer",true);audioOn(false);
   dPitch=0;dZoom=1;dDragId=null;dIdle=0;
@@ -702,13 +703,13 @@ function openDealer(selId){
   const list=$("dList");list.innerHTML="";
   CARS.forEach((c,i)=>{const b=document.createElement("button");b.className="di";b.innerHTML=`<span class="cls">${c.cls}</span><span class="nm"></span><span class="pr num"></span>`;
     b.querySelector(".nm").textContent=c.mk+" "+c.md;b.onclick=()=>dPick(i);list.appendChild(b)});
-  dPick(dSel);updateMoney();
+  dPick(dSel,paint);updateMoney();
 }
-function dPick(i){
+function dPick(i,paint=null){
   dSel=(i+CARS.length)%CARS.length;const c=CARS[dSel],own=save.owned.includes(c.id),full=save.owned.length>=GARAGE_CAP;
   [...$("dList").children].forEach((b,k)=>{b.classList.toggle("on",k===dSel);const pr=b.querySelector(".pr"),cc=CARS[k];const o=save.owned.includes(cc.id);pr.textContent=o?"OWNED":fmtCr(cc.price);pr.classList.toggle("own",o)});
   for(const id in showMeshes)showMeshes[id].G.visible=false;
-  const m=getShowCar(c.id);m.G.visible=true;dPaint=paintOf(c.id);m.paint(dPaint);
+  const m=getShowCar(c.id);m.G.visible=true;dPaint=paint===null?paintOf(c.id):paint;m.paint(dPaint);
   carText(c,"d");
   $("dv1").textContent=c.top+" km/h";$("dv2").textContent=Math.round(c.acc*10)+" / 10";$("dv3").textContent=Math.round(c.grip*10)+" / 10";statBars(c,"df");
   swatches($("dSw"),dPaint,c.body,col=>{dPaint=col;m.paint(col);if(own){save.paint[c.id]=col;getCar(c.id).paint(col);persist()}});
@@ -773,7 +774,7 @@ function finishTestDrive(backToDealer){
   if(!save.owned.includes(td.id))getCar(td.id).G.visible=false;
   attachCar(td.prev);
   P.damage=td.damage||0;repairWarnLevel=damageWarnTier(P.damage);showDamageSmoke(pc,P.damage);
-  if(backToDealer)openDealer(td.id);
+  if(backToDealer)openDealer(td.id,td.paint);
 }
 function endTestDrive(){
   if(!testDrive)return;
@@ -831,7 +832,7 @@ function hint(id){
 function hintHome(){setTimeout(()=>{const g=$("gui").classList;
   // (nor during a party: it showed over the guests' arrival, and was used up)
   if(state==="GARAGE"&&!document.querySelector(".ov:not(.hide)")&&!g.contains("cust-on")&&!g.contains("designing")&&!(typeof PARTY!=="undefined"&&PARTY.active))hint("home")},1500)}
-let repairConfirm=false,repairReturnPause=false;
+let repairConfirm=false,repairAskedAt=0,repairReturnPause=false;
 const damagePct=()=>Math.ceil(Math.max(0,P.damage||0));
 const repairPrice=()=>Math.round((1000+20*damagePct())*skillFactor("handiness")*(hasTrait("gearhead")?.9:1));
 function repairBlocked(){
@@ -884,7 +885,9 @@ $("repairHome").onclick=()=>{
 $("repairNow").onclick=()=>{
   if(tabIdle||state!=="PAUSE"||$("repair").classList.contains("hide"))return;
   if(repairBlocked()){repairPanel();return}
-  if(!repairConfirm){repairConfirm=true;repairPanel();return}
+  if(!repairConfirm){repairConfirm=true;repairAskedAt=performance.now();repairPanel();return}
+  // (the second half of a double click isn't the answer)
+  if(performance.now()-repairAskedAt<600)return;
   const price=repairPrice();
   if(price>save.cr||repairBlocked()){repairPanel();return}
   wantEvent("repair");skillAward("handiness",15);save.cr-=price;P.damage=P.damageT=0;repairWarnLevel=0;
@@ -1061,9 +1064,10 @@ function modelsRender(){
   $("mdNote").textContent=notes.join(" ");
 }
 function modelsSetBackgroundInert(on){
+  // (closed again, it is Pause that shows: the driving buttons behind it stay out of the keyboard's reach, setState)
   for(const id of ["pause","hud","chips"]){
     const el=$(id);
-    if(el)el.inert=on;
+    if(el)el.inert=on||id!=="pause"&&state==="PAUSE";
   }
 }
 function modelsOpen(){
@@ -1284,9 +1288,25 @@ document.addEventListener("touchmove",e=>{if(!pageZoomed&&e.touches.length>1&&e.
 // (not when the two "taps" are the two fingers of a pinch lifting one after the other: that pressed a paint colour
 // under the second finger)
 let lastTapEnd=0,twoDown=false;
-document.addEventListener("touchstart",e=>{twoDown=e.touches.length>1},{passive:true});
-document.addEventListener("touchend",e=>{const now=performance.now();
-  if(!pageZoomed&&e.cancelable&&now-lastTapEnd<300&&e.changedTouches.length===1&&!e.target.closest("#pzList,#jbList,#cpList,#dList,#cuList")){e.preventDefault();const b=e.target.closest("button,a");if(b&&!twoDown)b.click()}
+// While one finger is down the browser makes no click for another one's tap: with a thumb on GAS or on the walking stick,
+// PAUSE, MAP, GET OUT and every other button did nothing. A tap made while a finger drives, walks or looks round is
+// pressed here instead. (With no such finger down a second one still presses nothing: it's a pinch)
+const fingers=new Map();   // by touch id: is it holding a driving control, and if not, the button it landed on
+document.addEventListener("touchstart",e=>{twoDown=e.touches.length>1;
+  // (the lift of a finger whose button has left the page never arrives here)
+  const down=[...e.touches].map(t=>t.identifier);for(const id of fingers.keys())if(!down.includes(id))fingers.delete(id);
+  for(const t of e.changedTouches){const el=/** @type {Element} */ (t.target),hold=!!el.closest("#pads,#chRear")||state==="DRIVE"&&el.id==="c";
+    fingers.set(t.identifier,{hold,button:hold?null:el.closest("button,a"),x:t.clientX,y:t.clientY,beside:false})}
+  if([...fingers.values()].some(f=>f.hold))for(const f of fingers.values())f.beside=true;
+},{passive:true});
+document.addEventListener("touchcancel",e=>{for(const t of e.changedTouches)fingers.delete(t.identifier)},{passive:true});
+document.addEventListener("touchend",e=>{const now=performance.now();let ours=false;
+  for(const t of e.changedTouches){const f=fingers.get(t.identifier);fingers.delete(t.identifier);
+    if(!f||!f.button||!f.beside)continue;
+    ours=true;if(e.cancelable)e.preventDefault();
+    // slid along or off the button, it isn't a tap
+    if(Math.hypot(t.clientX-f.x,t.clientY-f.y)<20&&f.button.contains(document.elementFromPoint(t.clientX,t.clientY)))f.button.click()}
+  if(!ours&&!pageZoomed&&e.cancelable&&now-lastTapEnd<300&&e.changedTouches.length===1&&!e.target.closest("#pzList,#jbList,#cpList,#dList,#cuList")){e.preventDefault();const b=e.target.closest("button,a");if(b&&!twoDown)b.click()}
   lastTapEnd=now},{passive:false});
 // if the page is zoomed in anyway, a button at the top left of what's on screen zooms back out, and pinching works too.
 // A page can't set the browser's zoom directly: writing the viewport tag again with its scale fixed at 1 makes Safari
@@ -1647,9 +1667,10 @@ if(damagedSave===null)char2MirrorRecover();
 // state: guest | connecting | synced | pending | offline | signedout (session ended) | conflict | error
 // a backup a few seconds after a change, and at most every 30 s (the free Firebase plan allows 20,000 writes a day)
 // Later changes don't push a backup already waiting further back (steady progress would otherwise postpone it for good)
+// (with the device's clock put back an hour, the next one waited that hour too)
 function clChanged(){if(!CL.user||CL.st==="conflict"||CL.timer)return;
   const session=CL.session;
-  CL.timer=setTimeout(()=>{if(CL.session===session)clSync()},Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-(Date.now()-CL.lastPut)))}
+  CL.timer=setTimeout(()=>{if(CL.session===session)clSync()},Math.max(4000,(window.__cloudGap!==undefined?window.__cloudGap:30000)-Math.max(0,Date.now()-CL.lastPut)))}
 function clSet(st,msg){CL.st=st;CL.msg=msg||"";clRender();saveMark();
   if(st==="synced"&&typeof lastGoodRefresh==="function")lastGoodRefresh()}
 function clRetry(){
@@ -2041,7 +2062,9 @@ function clApply(doc,cloud,selection=null){
     CL.meta=nextMeta;CL.other=false;CL.retryFull=false;
   }else{
     const preserveGhosts=!!carry||CL.nonDestructive||CL.retryFull;
-    const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;CL.pick={doc,cloud};CL.mustRead=true;clSet("error","This browser won't store the restored progress.");return}
+    const written=preserveGhosts&&typeof saveWriteFull==="function"?saveWriteFull(sv):saveWrite(sv,true);CL.retryFull=!!preserveGhosts&&!written;if(!written){CL.applying=false;CL.meta.rev=-1;
+      // (the whole question is kept, so the same answer goes through next time: without its stage it was asked once more)
+      CL.pick={doc,cloud,stage:CL.other?"transfer":"game",game:null,current:clPin()};CL.mustRead=true;clSet("error","This browser won't store the restored progress.");return}
     if(written===1)sv.ghost={};
     CL.meta.rev=doc.rev||0;CL.meta.version=null;CL.meta.rehash=true;if(typeof clClaims==="function")CL.meta.claims=clClaims(cloud);clOwn();CL.meta.at=clAt(doc);clSaveMeta();
   }

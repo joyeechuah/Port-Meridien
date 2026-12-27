@@ -100,7 +100,8 @@ test("positive conversation gains scale and each available line earns its XP onl
   }
 });
 test("a roadside quote and charge agree; garage and roadside XP require damage",()=>{
-  const {g,run,$}=game();Object.assign(g,{P:{damage:50},CAR_DMG:new Map(),repairConfirm:false,repairReturnPause:true,repairPanel(){},updateMoney(){},repairWarnLevel:0});
+  let ms=1000;   // the page's clock: a second goes by between the question and the answer
+  const {g,run,$}=game();Object.assign(g,{performance:{now:()=>ms+=1000},P:{damage:50},CAR_DMG:new Map(),repairConfirm:false,repairAskedAt:0,repairReturnPause:true,repairPanel(){},updateMoney(){},repairWarnLevel:0});
   run('save.skills.handiness=skillThreshold(10)');
   run(part("screens","const damagePct=","function repairPanel("));
   run(part("screens",'$("repairNow").onclick',"function pauseOn("));
