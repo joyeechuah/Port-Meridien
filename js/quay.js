@@ -129,22 +129,65 @@ function quayMaterial(){
   };
   return quayMatCache=m;
 }
+/* Three quarters of a town mesh is mouldings, glazing bars and shutter edges a few centimetres across. Its index holds the
+   pieces over 15 cm first, and the rest after them in 12 m cells, the ones seen furthest first within a cell. The shadow map
+   gets the first lot only (a square of it is 9 cm across, 19 on a phone). The picture gets the rest cell by cell, worked out
+   again when the camera has moved 4 m, or zoomed. The sides of shutters, sills and frames are drawn down to about a pixel; the
+   fronts of bars and mouldings to under half of one, as a row of bars is still a railing then. It costs no extra draw calls. */
+// [under this many metres across, a front?, how far off it is drawn, in metres for each pixel a metre takes up one metre away]
+const QUAY_FINE=[[.15,1],[.08,1],[.15,0],[.11,0],[.03,1],[.08,0],[.05,0],[.03,0]].map(([w,f])=>[w,f,w/(f?.4:1.25)]),QUAY_WIDE=.15,QUAY_CELL=12,QUAY_STEP=4;
+function quayDetail(m,count,fronts){
+  const p=m.geometry.attributes.position.array,N=QUAY_FINE.length,cells=new Map(),bin=new Int32Array(count),d=(a,b)=>Math.hypot(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2]);
+  let wide=0;
+  for(let q=0,i=0;q<count;q++,i+=12){
+    const short=Math.min(Math.max(d(i,i+3),d(i+9,i+6)),Math.max(d(i,i+9),d(i+3,i+6)));
+    if(short>=QUAY_WIDE){bin[q]=-1;wide++;continue}
+    let k=N-1;while(QUAY_FINE[k][1]!==fronts[q]||short>=QUAY_FINE[k][0])k--;
+    const key=Math.floor(p[i]/QUAY_CELL)+","+Math.floor(p[i+2]/QUAY_CELL);let c=cells.get(key);
+    if(!c)cells.set(key,c={n:cells.size,size:new Int32Array(N),at:0,x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9});
+    bin[q]=c.n*N+k;c.size[k]++;
+    for(let v=i;v<i+12;v+=3){c.x0=Math.min(c.x0,p[v]);c.x1=Math.max(c.x1,p[v]);c.y0=Math.min(c.y0,p[v+1]);c.y1=Math.max(c.y1,p[v+1]);c.z0=Math.min(c.z0,p[v+2]);c.z1=Math.max(c.z1,p[v+2])}
+  }
+  const I=new Uint32Array(count*6),next=new Int32Array(cells.size*N),list=[...cells.values()];
+  let at=wide;for(const c of list){c.at=(at-wide)*6;for(let k=0;k<N;k++){next[c.n*N+k]=at;at+=c.size[k]}}
+  for(let q=0,w=0;q<count;q++){let i=(bin[q]<0?w++:next[bin[q]]++)*6;const o=q*4;I[i++]=o;I[i++]=o+1;I[i++]=o+2;I[i++]=o;I[i++]=o+2;I[i]=o+3}
+  const g=m.geometry,index=new THREE.BufferAttribute(I,1),first=wide*6,fine=I.slice(first),was=new V3(),reach=new Float32Array(N);let scale=0,shown=I.length;
+  index.setUsage(THREE.DynamicDrawUsage);g.setIndex(index);g.setDrawRange(0,first);
+  // three.js calls this before the mesh is drawn in the picture, but not in the shadow map
+  m.onBeforeRender=(r,_scene,cam)=>{
+    // pixels across a metre one metre away
+    const px=r.domElement.height/2*cam.projectionMatrix.elements[5],e=cam.matrixWorld.elements,x=e[12],y=e[13],z=e[14];
+    if(px!==scale||Math.hypot(x-was.x,y-was.y,z-was.z)>QUAY_STEP){
+      scale=px;was.set(x,y,z);for(let k=0;k<N;k++)reach[k]=QUAY_FINE[k][2]*px+QUAY_STEP;
+      let n=first;
+      for(const c of list){
+        const away=Math.hypot(Math.max(c.x0-x,0,x-c.x1),Math.max(c.y0-y,0,y-c.y1),Math.max(c.z0-z,0,z-c.z1));
+        let q=0;for(let k=0;k<N&&away<reach[k];k++)q+=c.size[k];
+        if(q){I.set(fine.subarray(c.at,c.at+q*6),n);n+=q*6}
+      }
+      shown=n;if(n>first){index.updateRange.offset=first;index.updateRange.count=n-first;index.needsUpdate=true}
+    }
+    g.setDrawRange(0,shown);
+  };
+  m.onAfterRender=()=>g.setDrawRange(0,first);m.userData.fronts=fronts;
+}
 /* The kit. A face is one side of a building: s runs along it to the right as you look at it, h up from the ground, o out of
    it. Boxes have no back: they stand against a wall. */
 function quayKit(){
-  let room=8192,count=0,P=new Float32Array(room*12),N=new Int8Array(room*12),C=new Uint8Array(room*12),U=new Float32Array(room*8),B=new Uint8Array(room*4);
+  let room=8192,count=0,P=new Float32Array(room*12),N=new Int8Array(room*12),C=new Uint8Array(room*12),U=new Float32Array(room*8),B=new Uint8Array(room*4),F=new Uint8Array(room);
   const grow=(a,k)=>{const b=new a.constructor(room*k);b.set(a);return b};
-  const quad=(p,n,uv,c,part,k=1)=>{
-    if(count===room){room*=2;P=grow(P,12);N=grow(N,12);C=grow(C,12);U=grow(U,8);B=grow(B,4)}
+  // front: 0 for the thin sides of something
+  const quad=(p,n,uv,c,part,k=1,front=1)=>{
+    if(count===room){room*=2;P=grow(P,12);N=grow(N,12);C=grow(C,12);U=grow(U,8);B=grow(B,4);F=grow(F,1)}
     const hex=typeof c==="number",r=Math.min(255,hex?(c>>16&255)*k:c[0]*255),g=Math.min(255,hex?(c>>8&255)*k:c[1]*255),b=Math.min(255,hex?(c&255)*k:c[2]*255);
-    let i=count*12,j=count*8;B.fill(part,count*4,count*4+4);count++;
+    let i=count*12,j=count*8;B.fill(part,count*4,count*4+4);F[count++]=front;
     for(let q=0;q<4;q++,i+=3,j+=2){const e=p[q];P[i]=e[0];P[i+1]=e[1];P[i+2]=e[2];N[i]=n[0]*127;N[i+1]=n[1]*127;N[i+2]=n[2]*127;C[i]=r;C[i+1]=g;C[i+2]=b;U[j]=uv[q][0];U[j+1]=uv[q][1]}
   };
   // (salt shifts the texture so no two walls match; kept small, as big texture coordinates go blocky on a phone)
   const face=(ox,oz,y,nx,nz,salt=0)=>{
     salt=(salt%24+24)%24;
     const ux=nz,uz=-nx,at=e=>[ox+ux*e[0]+nx*e[2],y+e[1],oz+uz*e[0]+nz*e[2]];
-    const put=(p,n,uv,c,part,k)=>quad(p.map(at),[ux*n[0]+nx*n[2],n[1],uz*n[0]+nz*n[2]],uv,c,part,k);
+    const put=(p,n,uv,c,part,k)=>quad(p.map(at),[ux*n[0]+nx*n[2],n[1],uz*n[0]+nz*n[2]],uv,c,part,k,n[2]>.5?1:0);
     const wall=(s0,s1,h0,h1,c,part,o=0,k=1)=>put([[s0,h0,o],[s1,h0,o],[s1,h1,o],[s0,h1,o]],[0,0,1],[[s0+salt,h0],[s1+salt,h0],[s1+salt,h1],[s0+salt,h1]],c,part,k);
     // turn: a beam, its grain running along s
     const box=(s0,s1,h0,h1,o0,o1,c,part=0,k=1,turn=false,top=h0<2.4||o1-o0>.3,ends=true)=>{
@@ -185,10 +228,10 @@ function quayKit(){
   };
   const mesh=name=>{
     const g=new THREE.BufferGeometry();
-    const v=count*4,I=new Uint32Array(count*6);for(let q=0,i=0,o=0;q<count;q++,o+=4){I[i++]=o;I[i++]=o+1;I[i++]=o+2;I[i++]=o;I[i++]=o+2;I[i++]=o+3}
+    const v=count*4;
     const set=(k,a,n,norm=false)=>g.setAttribute(k,new THREE.BufferAttribute(a.slice(0,v*n),n,norm));
-    set("position",P,3);set("normal",N,3,true);set("color",C,3,true);set("uv",U,2);set("quayPart",B,1);g.setIndex(new THREE.BufferAttribute(I,1));
-    const m=new THREE.Mesh(g,quayMaterial());m.name=name;g.computeBoundingSphere();m.castShadow=m.receiveShadow=true;scene.add(m);return m;
+    set("position",P,3);set("normal",N,3,true);set("color",C,3,true);set("uv",U,2);set("quayPart",B,1);
+    const m=new THREE.Mesh(g,quayMaterial());m.name=name;g.computeBoundingSphere();m.castShadow=m.receiveShadow=true;quayDetail(m,count,F.slice(0,count));scene.add(m);return m;
   };
   return{quad,face,mesh};
 }
