@@ -42,7 +42,7 @@ test("a race cannot consume the free-ride postcard tutorial", () => {
 });
 test("the pause menu shows the repaired vehicle's current damage", () => {
   const nodes={},g={$:id=>nodes[id]??={classList:{contains:()=>false}},P:{damage:35},save:{cr:4000},pc:null,
-    state:"PAUSE",tabIdle:false,repairReturnPause:true,repairConfirm:true,repairWarnLevel:0,repairPrice:()=>1700,
+    state:"PAUSE",tabIdle:false,repairReturnPause:true,repairConfirm:true,repairAskedAt:0,performance:{now:()=>1000},repairWarnLevel:0,repairPrice:()=>1700,
     repairBlocked:()=>"",wantEvent(){},skillAward(){},persist(){},updateMoney(){},show(){},toast(){},fmtCr:String};
   g.$("pRepair").textContent="VEHICLE CONDITION · 35%";
   vm.runInNewContext(part("screens",'$("repairNow").onclick=',"function pauseOn(")+'$("repairNow").onclick()',g);

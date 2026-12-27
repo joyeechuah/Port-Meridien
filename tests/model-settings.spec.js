@@ -441,7 +441,8 @@ test.describe("Experimental Model Detail settings", () => {
     expect(await game.state()).toBe("PAUSE");
     await expect(page.locator("#models")).toBeVisible();
 
-    // Escape closes modal, discards staged selection, restores #pause/#hud inert=false and focus to #pModels
+    // Escape closes modal, discards staged selection, and gives #pause and the focus on #pModels back. The driving HUD
+    // behind Pause stays out of the keyboard's reach (bug hunt B09)
     await game.key("Escape");
     await expect(page.locator("#models")).toBeHidden();
     const afterClose = await page.evaluate(() => ({
@@ -450,7 +451,7 @@ test.describe("Experimental Model Detail settings", () => {
       chips: document.getElementById("chips") ? document.getElementById("chips").inert : false,
       activeId: document.activeElement && document.activeElement.id,
     }));
-    expect(afterClose).toEqual({ pause: false, hud: false, chips: false, activeId: "pModels" });
+    expect(afterClose).toEqual({ pause: false, hud: true, chips: true, activeId: "pModels" });
   });
 
   for (const vp of [

@@ -139,6 +139,14 @@ function wantsClean(raw){
   const metres=active.includes("walk")&&Number.isFinite(data.metres)?clamp(data.metres,0,499.999):0;
   return {v:1,active,completed,day,metres,extra:day>=0&&data.extra===true};
 }
+// The day's rerolls, when the player chooses between two saves of the same account: those used on the side that's dropped
+// count on the side that's kept (either choice gave them back: Codex's audit). Its three wants, and how far they've got,
+// stay its own. Another account has its own day (other)
+function wantsUsed(kept,dropped,other){
+  const a=wantsClean(kept),b=wantsClean(dropped);
+  if(a.day===b.day&&a.extra===b.extra||!other&&(a.day>b.day||a.day===b.day&&a.extra))return kept;
+  return Object.assign({},kept,a,{day:b.day,extra:b.extra});
+}
 function wantsSync(remoteRaw){
   const local=save.wants,remote=wantsClean(remoteRaw);
   if(remote.day>local.day||remote.day===local.day&&remote.extra&&!local.extra){
@@ -157,6 +165,8 @@ const wantOpen=id=>{
   if(id==="promote")return typeof workRank!=="function"||workRank()<WORK_RANKS.length-1;
   if(id==="contractPromotion")return typeof contractRank!=="function"||contractRank()<CONTRACT_RANKS.length-1;
   if(id==="meet")return typeof PEOPLE==="undefined"||PEOPLE.some(p=>!(save.rel&&save.rel[p.id]&&save.rel[p.id].n>0));
+  // (it's earned as somebody becomes Friendly, so not once all sixteen are)
+  if(id==="friendly")return typeof PEOPLE==="undefined"||PEOPLE.some(p=>!(save.rel&&save.rel[p.id]&&save.rel[p.id].f>=15));
   if(id==="landmark")return typeof foundCount!=="function"||typeof LANDMARKS==="undefined"||!LANDMARKS.length||foundCount()<LANDMARKS.length;
   if(id==="level")return typeof skillLevel!=="function"||!save.skills||Object.keys(save.skills).filter(k=>k!=="v").some(k=>skillLevel(k)<10);
   return true;
@@ -1196,7 +1206,7 @@ function lastGoodValid(data, owner) {
 }
 function lastGoodRefresh() {
   if (tabIdle || lifeBlocked || !SAVE.ok || !CL || CL.transferBlocked || CL.applying || CL.pick || CL.other ||
-      CL.st === "connecting" || CL.busy || CL.mustRead || Date.now() < nextCheckpoint) return;
+      CL.st === "connecting" || CL.busy || CL.mustRead || clockWaits(nextCheckpoint, LAST_GOOD_INTERVAL)) return;
   try {
     const owner = lastGoodOwner();
     if (!owner || localStorage.getItem(CHAR2_TRANSFER_KEY) !== null) return;
@@ -1455,12 +1465,14 @@ function saveWrite(snapshot=save, restoring=false){
     if(Object.prototype.hasOwnProperty.call(stored,"char2Receipt")&&!char2ReceiptOk(stored.char2Receipt))delete stored.char2Receipt;
     if(typeof lifeStore==='function')lifeStore(stored,restoring);else localStorage.setItem(SAVE_KEY,JSON.stringify(stored));SAVE.gen=save.gen=gen;
   };
-  if(restoring||Date.now()>=SAVE.liteUntil)try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){
+  if(restoring||!clockWaits(SAVE.liteUntil,300000))try{put(snapshot);SAVE.liteUntil=0;return 2}catch(e){
     // (anything but a full storage may be over already: the whole save is tried once more before the ghost laps go)
     if(!restoring&&e?.code!==22&&!/quota/i.test(e?.name+" "+e?.message))try{put(snapshot);SAVE.liteUntil=0;return 2}catch{}
     if(!restoring)SAVE.liteUntil=Date.now()+300000}
   try{put(Object.assign({},snapshot,{ghost:{}}));return 1}catch(e){}
   return 0}
+// still waiting for `until`, at most `span` ahead? Further off than that the device's clock was put back: don't wait
+function clockWaits(until,span){const left=until-Date.now();return until===Infinity||left>0&&left<=span}
 const paintOf=id=>STREET.has(id)?STREET.get(id).paint:save.paint[id]!==undefined?save.paint[id]:carById(id).body;
 // Full-only save helpers (kept outside the function persist()..const paintOf VM slice): never strip on-disk ghosts or schedule cloud sync on failure.
 /**
