@@ -1225,8 +1225,8 @@ $("pGfx").onclick=()=>{save.gfx=(save.gfx+1)%3;applyGfx();rebuildCarModels();syn
 $("pAssist").onclick=()=>{save.assist=!save.assist;syncPause();persist()};
 // SPEED ASSIST: the assist slowing for bends and junctions, which keeps lane keeping when it is off (slowdown report, Dec 2026)
 $("pSpeed").onclick=()=>{if(!save.assist)return;save.speedAssist=save.speedAssist===false;syncPause();persist()};
-// which side traffic keeps to; the cars on the road move over to it straight away
-$("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";for(const t of TRAFFIC)if(t.e){const ln=RT[t.e.type].lanes;t.off=ln[Math.min(t.lane,ln.length-1)]*SIDE();t.offCur=t.off;t.passT=0}
+// which side traffic keeps to; the cars on the road move over to it straight away, and the stop lines and signs with them
+$("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";roadSides();for(const t of TRAFFIC)if(t.e){const ln=RT[t.e.type].lanes;t.off=ln[Math.min(t.lane,ln.length-1)]*SIDE();t.offCur=t.off;t.passT=0}
   syncPause();persist();toast("DRIVE ON THE "+(save.side==="R"?"RIGHT":"LEFT"),"Traffic keeps to the "+(save.side==="R"?"right":"left")+(ev?" · the race's grid changes from the next start":""))};
 $("pSteer").onclick=()=>{save.steer=(save.steer+1)%3;syncPause();persist()};
 // iPhones only send tilt after the player allows it, which must be asked from a tap
