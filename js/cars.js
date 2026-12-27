@@ -719,8 +719,8 @@ function buildLook(cd,color,env,q,mods){
   const hwE=Math.min(.62,K.halfW(ez+.02)-.32);
   const ex=M.exh===1?[-hwE,hwE]:M.exh===2?[-hwE,-hwE+.13,hwE-.13,hwE]:M.exh===3?[-.11,.11]:cd.shape==="super"?[-.18,.18]:cd.shape==="hatch"?[.55]:[-.62,-.5,.5,.62];
   const tr=M.exh===3?.065:M.exh?.055:.045,tip=new THREE.CylinderGeometry(tr,tr+.005,.12,18,1,true),tipIn=new THREE.CircleGeometry(tr-.006,14);
-  const tipM=tipMat(M.exhC,env,Mt),tips=[];
-  for(const x of ex){const t=add(tip,tipM,x,ey,ez+.03);tips.push(t);t.rotation.x=Math.PI/2;const d=add(tipIn,Mt.black,x,ey,ez+.05);d.rotation.y=Math.PI}
+  const tipM=tipMat(M.exhC,env,Mt),tips=[],bores=[];
+  for(const x of ex){const t=add(tip,tipM,x,ey,ez+.03);tips.push(t);t.rotation.x=Math.PI/2;const d=add(tipIn,Mt.black,x,ey,ez+.05);d.rotation.y=Math.PI;bores.push(d)}
   // wings
   const R=K.z0,rt=K.bp.top(R+.25);
   if(wing==="big"){const w=add(aeroGeo(.42,.06,pr.w-.02),Mt.carbon,0,rt+.42,R+.48);w.rotation.x=.12;
@@ -745,7 +745,7 @@ function buildLook(cd,color,env,q,mods){
     const fixed=new THREE.Group();fixed.scale.set(sc*wSc,sc,sc);fixed.add(new THREE.Mesh(W.disc,Mt.disc),new THREE.Mesh(W.hub,Mt.rimIn));
     const cal=new THREE.Mesh(W.cal,calM);cal.position.x=.02;cal.rotation.x=z>0?0:Math.PI*.1;fixed.add(cal);
     st.add(fixed,spin);G.add(st);wheels.push(spin);if(f)front.push(st)});
-  return{G,shell,glass,body,bodyM,cabM,headM,tailM,wheels,front,K,mods:M,refs:{parts,env,hi,Mt,S,tintMesh,livMats,tips,rimMeshes,calM,plates:[pf,pb]},
+  return{G,shell,glass,body,bodyM,cabM,headM,tailM,wheels,front,K,mods:M,refs:{parts,env,hi,Mt,S,tintMesh,livMats,tips,bores,rimMeshes,calM,plates:[pf,pb]},
     paint(c){bodyM.color.setHex(c);if(MOD_ROOF[M.roof]===null&&!screen)cabM.color.setHex(c)}};
 }
 let shadowM=null;
@@ -793,7 +793,7 @@ const CAR_GLB_SPECS={
   gt:{url:"assets/models/vehicles/sports-coupe-2.glb",
     plates:[[0,.32,2.313],[0,.56,-2.328]],
     head:[[.62,.65,2.303],[-.62,.65,2.303]],headSize:[.30,.075],
-    tail:[[.6,.86,-2.35],[-.6,.86,-2.35]],tailSize:[.36,.065]},
+    tail:[[.6,.86,-2.35],[-.6,.86,-2.35]],tailSize:[.36,.065],tipY:.31},
   sedan:{url:"assets/models/vehicles/luxury-sedan-2.glb",
     plates:[[0,.33,2.368],[0,.62,-2.368]],
     head:[[.6,.65,2.37],[-.6,.65,2.37]],headSize:[.28,.08],
@@ -805,19 +805,19 @@ const CAR_GLB_SPECS={
   super:{url:"assets/models/vehicles/supercar-2.glb",
     plates:[[0,.31,2.342],[0,.54,-2.368]],
     head:[[.64,.58,2.306],[-.64,.58,2.306]],headSize:[.32,.07],
-    tail:[[.66,.84,-2.39],[-.66,.84,-2.39]],tailSize:[.38,.07]},
+    tail:[[.66,.84,-2.39],[-.66,.84,-2.39]],tailSize:[.38,.07],tipY:.31},
   hatch:{url:"assets/models/vehicles/hatchback-1.glb",
     plates:[[0,.31,2.002],[0,.61,-2.008]],
     head:[[.6,.66,2.01],[-.6,.66,2.01]],headSize:[.34,.12],
-    tail:[[.68,.8,-2.03],[-.68,.8,-2.03]],tailSize:[.3,.17]},
+    tail:[[.68,.8,-2.03],[-.68,.8,-2.03]],tailSize:[.3,.17],tipY:.282},
   muscle:{url:"assets/models/vehicles/muscle-coupe-1.glb",
     plates:[[0,.325,2.423],[0,.59,-2.448]],
     head:[[.62,.68,2.43],[-.62,.68,2.43]],headSize:[.32,.12],
-    tail:[[.585,.81,-2.47],[-.585,.81,-2.47]],tailSize:[.4,.13]},
+    tail:[[.585,.81,-2.47],[-.585,.81,-2.47]],tailSize:[.4,.13],tipY:.345},
   roadster:{url:"assets/models/vehicles/roadster-1.glb",
     plates:[[0,.295,2.151],[0,.575,-2.168]],
     head:[[.6,.61,2.16],[-.6,.61,2.16]],headSize:[.32,.09],
-    tail:[[.62,.77,-2.19],[-.62,.77,-2.19]],tailSize:[.38,.1]},
+    tail:[[.62,.77,-2.19],[-.62,.77,-2.19]],tailSize:[.38,.1],tipY:.315},
   police:{url:"assets/models/vehicles/police-cruiser-2.glb",
     beacons:[[-.28,1.48,-.30],[.28,1.48,-.30]],beaconScale:[.40,.068,.18]},
   van:{url:"assets/models/vehicles/delivery-van-2.glb",
@@ -891,6 +891,9 @@ function carGlbApply(car){
     R.plates[0].position.set(...P.spec.plates[0]);
     R.plates[1].position.set(...P.spec.plates[1]);
   }
+  // Exhaust tips below the bumper's reflectors, and the black inside each one in front of the bumper's skin (behind it, the
+  // reflectors showed through the tips)
+  if(R&&R.tips)R.tips.forEach((t,i)=>{if(P.spec.tipY)t.position.y=P.spec.tipY;R.bores[i].position.set(t.position.x,t.position.y,t.position.z-.048)});
   const paintMat=envMat(P.paintBase.clone());
   paintMat.color.copy(oldPaint);paintMat.envMap=curCarEnv();
   if(car.mods&&car.mods.fin)applyFinish(paintMat,car.mods.fin);
@@ -988,6 +991,7 @@ function carGlbInit(){
       for(const id in showMeshes)carGlbApply(showMeshes[id]);
       if(typeof netCarChanged==="function")netCarChanged(shape);
       if(shape==="police"){for(const t of TRAFFIC)if(t.cop)trafficGlbApply(t,"police")}
+      else if(shape==="hatch"){for(const t of TRAFFIC)if(!t.cop&&t.shape==="hatch")trafficGlbApply(t,"hatch")}
       else if(shape==="van"){TRAFFIC.forEach((t,i)=>{if(!t.cop&&t.shape==="sedan"&&i%4===1)trafficGlbApply(t,"van")})}
       else if(shape==="sedan"){TRAFFIC.forEach((t,i)=>{if(!t.cop&&t.shape==="sedan"&&i%4!==1)trafficGlbApply(t,"sedan")})}
     }catch(err){modelFree(g.scene);modelFailed(spec.url,err)}
