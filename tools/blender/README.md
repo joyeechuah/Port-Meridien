@@ -88,15 +88,15 @@ Add `--renders <dir>` for 4-angle EEVEE studio inspection renders (`front_3q`, `
 
 | Vehicle (`assets/models/vehicles/`) | Game class | Size (`<= 200,000 B`) | Triangles (`<= 5,000`) | Meshes (`<= 3`) | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| `sports-coupe-2.glb` | `gt` (hero coupé) | `144,264 B` (`140.9 KiB`) | `4,566` (`Body` 2,096, `Trim` 2,310, `Glass` 160) | `3` | `7eef221d71eb53be067764fb9841cdcaa774af4eb41349a9cc65bfdea75cb538` |
-| `luxury-sedan-2.glb` | `sedan` (hero & traffic) | `150,532 B` (`147.0 KiB`) | `4,868` (`Body` 2,344, `Trim` 2,364, `Glass` 160) | `3` | `e978221fe13a47e13d8bdc952c5f05296fd5515efb7640905d9efe762d25d2e4` |
-| `suv-2.glb` | `suv` (hero SUV) | `154,080 B` (`150.5 KiB`) | `4,910` (`Body` 1,992, `Trim` 2,758, `Glass` 160) | `3` | `cf8f562344340afa16e07e8cd2fd2b952ceae80103524ce83a205f5dc3e7ac84` |
-| `supercar-2.glb` | `super` (hero supercar) | `149,308 B` (`145.8 KiB`) | `4,724` (`Body` 2,072, `Trim` 2,492, `Glass` 160) | `3` | `3fb5bdb47e9b974c0f52a335864baf48566ecc024137d4893f6ac5240ed6bafc` |
-| `hatchback-1.glb` | `hatch` (hero hatchback) | `145,368 B` (`142.0 KiB`) | `4,638` (`Body` 2,320, `Trim` 2,158, `Glass` 160) | `3` | `8a494b020d7b07981ac880cdcdf4e3abb7618dfd2141a809711a4664480a90e5` |
-| `muscle-coupe-1.glb` | `muscle` (hero muscle coupé) | `141,828 B` (`138.5 KiB`) | `4,600` (`Body` 2,264, `Trim` 2,176, `Glass` 160) | `3` | `55e4f901d05d139eac6f1409de4029eed955a100c468422d582b60c6f5fbd44f` |
-| `roadster-1.glb` | `roadster` (hero open roadster) | `134,296 B` (`131.1 KiB`) | `3,960` (`Body` 1,880, `Trim` 2,040, `Glass` 40) | `3` | `90b98537f8ae590b282a2c8ca669edeabea75c06a7ef4accfa8a1a972476065a` |
-| `police-cruiser-2.glb` | `police` (patrol cruiser) | `173,420 B` (`169.4 KiB`) | `4,968` (`Body` 1,904, `Trim` 2,904, `Glass` 160) | `3` | `af792d96f5fc7b095dd7716c66abd709274f1fa347a9498d35d7939917c9ad54` |
-| `delivery-van-2.glb` | `van` (traffic commercial van) | `139,732 B` (`136.5 KiB`) | `4,152` (`Body` 1,672, `Trim` 2,384, `Glass` 96) | `3` | `0dc3a094e57c6e0e190a40887252cbe055b043727d4d3842e95f08226e71d431` |
+| `sports-coupe-2.glb` | `gt` (hero coupé) | `147,988 B` (`144.5 KiB`) | `4,786` (`Body` 2,096, `Trim` 2,530, `Glass` 160) | `3` | `09b1ec8f1d59c995823c2341bcf9fa983384e7029288273404f359fc5c619408` |
+| `luxury-sedan-2.glb` | `sedan` (hero & traffic) | `151,252 B` (`147.7 KiB`) | `4,904` (`Body` 2,344, `Trim` 2,400, `Glass` 160) | `3` | `2b991242c27a31c7b8032f8fb274aea2fe5b58530e05bfc7f37be953894f21e8` |
+| `suv-2.glb` | `suv` (hero SUV) | `152,300 B` (`148.7 KiB`) | `4,918` (`Body` 1,992, `Trim` 2,766, `Glass` 160) | `3` | `5b8f22d9a5a8179f26b5346b9b37881853a1c7f5d0a630d07d6d38fd4ffa6c5f` |
+| `supercar-2.glb` | `super` (hero supercar) | `145,428 B` (`142.0 KiB`) | `4,638` (`Body` 2,072, `Trim` 2,406, `Glass` 160) | `3` | `8775e2d851f6b626f13bc102a30e2ef1783d58d56ca870143561b90fa38351dc` |
+| `hatchback-1.glb` | `hatch` (hero hatchback) | `137,300 B` (`134.1 KiB`) | `4,432` (`Body` 2,320, `Trim` 1,952, `Glass` 160) | `3` | `52842d9fd7bc9fc6d8b2a643e90259749668c5df85908496154cf8b4cab1ba7a` |
+| `muscle-coupe-1.glb` | `muscle` (hero muscle coupé) | `127,768 B` (`124.8 KiB`) | `4,142` (`Body` 2,264, `Trim` 1,718, `Glass` 160) | `3` | `5f987aedc42a64c35f5eeb8cf31d3f240d7d9522c582c13ca995c56667a5a261` |
+| `roadster-1.glb` | `roadster` (hero open roadster) | `134,776 B` (`131.6 KiB`) | `4,054` (`Body` 1,880, `Trim` 2,134, `Glass` 40) | `3` | `ff96bc15d8351f1ee39b23daa3c611162b451ea90300853fa428c04bfd055ba7` |
+| `police-cruiser-2.glb` | `police` (patrol cruiser) | `162,900 B` (`159.1 KiB`) | `4,624` (`Body` 1,904, `Trim` 2,560, `Glass` 160) | `3` | `eba2aea8a84f34f999b5637aa32c009e25e318f0178bb7c617268f9330871173` |
+| `delivery-van-2.glb` | `van` (traffic commercial van) | `120,412 B` (`117.6 KiB`) | `3,570` (`Body` 1,672, `Trim` 1,802, `Glass` 96) | `3` | `ee8174e8387f715929dcf042bb974e6abab267f9afc27e362f37cef21810b51d` |
 
 - **Preserved gameplay & customization**: exact `PROF` wheelbases/wheel-arch alignment, procedural animated wheels & brake calipers, customizable plates, exhaust tips, rear wings, dynamic paint + finish + per-car window tint, dynamic night headlights & brake lights (`headM`/`tailM`), Play Together multiplayer sync, and clean procedural fallbacks.
 - **Shader warm-up**: `carGlbWarm()` compiles matching stand-in materials inside `warmUp()` when `?models=glb` is active, and subsequent vehicle GLBs reuse the shared palette textures.
