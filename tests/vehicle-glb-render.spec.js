@@ -36,6 +36,24 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
     await game.noRender();
     await game.park();
 
+    // Up to six frames after the car moves, the game switches on the shadows of the plants round it (js/world.js
+    // updateVegetation), and those need a shadow program of their own. On a slow machine that came just before the draw
+    // below, and the plants' program was counted as the GT's. So let the place settle and draw it once while the GT's
+    // model is still held back; drawing stays off from here to the GT's own draw, so any program built since is counted
+    await game.frames(12);
+    const scenery = await game.eval(() => {
+      const T = __T, R = T.renderer, cam = T.camera;
+      // Aim camera straight at the car from 7 m away
+      window.__aim = () => {
+        cam.position.set(T.P.x + 5, T.P.y + 2.2, T.P.z + 5);
+        cam.lookAt(T.P.x, T.P.y + 0.8, T.P.z);
+        cam.updateProjectionMatrix();
+      };
+      window.__aim();
+      R.__draw(T.scene, cam);
+      return R.info.programs.map((p) => p.id);
+    });
+
     // Release delayed GT GLB so it swaps onto the live GT car in the scene
     release();
     await page.waitForFunction((url) => {
@@ -44,8 +62,7 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
     }, GT.slice(1), { timeout: 30000 });
 
     // Place a GT GLB car directly in front of the active camera with night lights on, render genuinely, and inspect programs
-    await game.withRender();
-    const after = await game.eval(() => {
+    const after = await game.eval((scenery) => {
       const T = __T, R = T.renderer, cam = T.camera;
       const cd = T.CARS.find((c) => c.shape === "gt");
       const car = T.buildHeroCar(cd, 0x2266aa);
@@ -54,10 +71,7 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
       car.G.position.set(T.P.x, T.P.y, T.P.z);
       car.G.rotation.set(0, T.P.h, 0);
       T.scene.add(car.G);
-      // Aim camera straight at the GT car from 7 m away
-      cam.position.set(T.P.x + 5, T.P.y + 2.2, T.P.z + 5);
-      cam.lookAt(T.P.x, T.P.y + 0.8, T.P.z);
-      cam.updateProjectionMatrix();
+      window.__aim();
 
       const body = car.shell.children.find((o) => o.isMesh && o.userData.glbPart === "Body");
       const trim = car.shell.children.find((o) => o.isMesh && o.userData.glbPart === "Trim");
@@ -71,8 +85,8 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
       if (head) head.onBeforeRender = () => drawn.head++;
       if (tail) tail.onBeforeRender = () => drawn.tail++;
 
-      const idsBeforeDraw = new Set(R.info.programs.map((p) => p.id));
-      R.render(T.scene, cam);
+      const idsBefore = new Set(scenery);
+      R.__draw(T.scene, cam);
       const matProgs = (m) => m ? [...(R.properties.get(m).programs || new Map()).values()].map((p) => p.id) : [];
       const partProgs = {
         body: matProgs(body && body.material),
@@ -82,11 +96,11 @@ test.describe("GLB vehicle real WebGL shader warm-up @webgl", () => {
         tail: matProgs(tail && tail.material),
       };
       const allAfter = R.info.programs.map((p) => ({ id: p.id, name: p.name }));
-      const added = allAfter.filter((p) => !idsBeforeDraw.has(p.id));
+      const added = allAfter.filter((p) => !idsBefore.has(p.id));
       const glErr = R.getContext().getError();
       T.disposeHeroCar(car);
       return { drawn, partProgs, added, allAfterCount: allAfter.length, glErr };
-    });
+    }, scenery);
 
     test.info().annotations.push({
       type: "shader-probe",
