@@ -232,6 +232,7 @@ class MeshBuilder:
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.col = self.bm.loops.layers.float_color.new("Col")
+        self.lit = self.bm.verts.layers.float_vector.new("lit")   # the normal to shade a corner by; none: worked out
 
     def _paint_face(self, face, u_slot, rgba, smooth=True):
         face.smooth = smooth
@@ -446,9 +447,19 @@ class MeshBuilder:
     def wrap_onto(self, body):
         """Measure lamps, grilles and bumpers off the finished body shell, as it is really faceted."""
         body.bm.normal_update()   # faces made by hand have no normal until asked
-        self.hull = BVHTree.FromBMesh(body.bm)
-        self.body = body
-        self.laid = []   # lamps already on it: what is laid over them sits on top
+        self.body, self.skin, self.body_tris = body, {}, {}
+        body.bm.verts.index_update()
+        body.bm.verts.ensure_lookup_table()
+        # in triangles, split as to_object will split them: a bent quad cut along its other diagonal stands off this one
+        whole = body.bm.copy()
+        made_of = whole.faces.layers.int.new("made_of")
+        for k, f in enumerate(whole.faces):
+            f[made_of] = k
+        bmesh.ops.triangulate(whole, faces=whole.faces[:])
+        self.hull = BVHTree.FromBMesh(whole)
+        for f in whole.faces:
+            self.body_tris.setdefault(f[made_of], []).append([body.bm.verts[v.index] for v in f.verts])
+        whole.free()
 
     def on_hull(self, x, y, sign, pad):
         """The point of the body straight ahead of (x, y), seen from the front (sign 1) or the rear (-1), pad metres
@@ -496,84 +507,141 @@ class MeshBuilder:
         a, b, d = Vector(rings[0][m - 1]), Vector(rings[0][m]), Vector(rings[1][m - 1])
         self.add_open_loft(rings if (b - a).cross(d - a).dot(Vector(outward)) > 0 else rings[::-1], slot, color_hex, ao, smooth)
 
-    def _corner_columns(self, xs, y_fn, sign):
-        """Add a column where the body turns a corner between two others, so the lamp bends there too."""
-        def ahead(x):
-            return self.on_hull(x, y_fn(x), sign, 0.0)[2] * sign
+    @staticmethod
+    def _joints(fns, x0, x1, far=0.0015):
+        """The fewest places to break a curved outline so that straight pieces keep within far metres of it."""
+        keep, todo = [x0, x1], [(x0, x1)]
+        while todo:
+            a, b = todo.pop()
+            worst, at = far, None
+            for fn in fns:
+                for k in range(1, 16):
+                    off = abs(fn(lerp(a, b, k / 16)) - lerp(fn(a), fn(b), k / 16))
+                    if off > worst:
+                        worst, at = off, lerp(a, b, k / 16)
+            if at is not None:
+                keep.append(at)
+                todo += [(a, at), (at, b)]
+        return sorted(keep)
 
-        done = [xs[0]]
-        for x1 in xs[1:]:
-            x0 = done[-1]
-            z0, z1 = ahead(x0), ahead(x1)
-            far, at = 0.004, None
-            for k in range(1, 12):
-                x = lerp(x0, x1, k / 12)
-                bulge = ahead(x) - lerp(z0, z1, k / 12)
-                if bulge > far and 0.15 < k / 12 < 0.85:
-                    far, at = bulge, x
-            done += [x1] if at is None else [at, x1]
-        return done
+    @staticmethod
+    def _bends(path, far=0.0008):
+        """The fewest points of a path that keep straight pieces within far metres of all of it."""
+        keep, todo = {0, len(path) - 1}, [(0, len(path) - 1)]
+        while todo:
+            a, b = todo.pop()
+            worst, at, run = far, None, path[b] - path[a]
+            for k in range(a + 1, b):
+                t = clamp((path[k] - path[a]).dot(run) / max(1e-12, run.length_squared), 0.0, 1.0)
+                off = (path[k] - path[a] - run * t).length
+                if off > worst:
+                    worst, at = off, k
+            if at is not None:
+                keep.add(at)
+                todo += [(a, at), (at, b)]
+        return sorted(keep)
 
-    def _clear_skin(self, grid, sign, pads):
-        """Lift the lamp's points until no part of its flat faces dips into the body or the lamp under it."""
-        ray = Vector(to_bl(0, 0, -sign))
-        for _ in range(4):
-            lift = {}
-            for i in range(len(grid) - 1):
-                for j in range(len(grid[0]) - 1):
-                    a, b, c, d = grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]
-                    for u in (0.02, 0.25, 0.5, 0.75, 0.98):
-                        for v in (0.02, 0.5, 0.98):
-                            p = a.lerp(b, v).lerp(d.lerp(c, v), u)
-                            need = 0.0
-                            for k, tree in enumerate([self.hull, *self.laid]):
-                                hit, normal, _, _ = tree.ray_cast(Vector(to_bl(p.x, p.y, sign * 4.0)), ray)
-                                if not hit:
-                                    continue
-                                clear = 0.6 * min(pads[i], pads[i + 1]) if k == 0 else 0.0045
-                                need = max(need, clear - (p.z + hit.y) * sign * max(0.2, abs(normal.y)))
-                            if need > 0.0003:
-                                for q in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)):
-                                    lift[q] = max(lift.get(q, 0.0), need)
-            if not lift:
-                return
-            for (i, j), need in lift.items():
-                p = grid[i][j]
-                _, normal, _, _ = self.hull.ray_cast(Vector(to_bl(p.x, p.y, sign * 4.0)), ray)
-                n = Vector((normal.x, normal.z, -normal.y)) if normal else Vector((0, 0, sign))
-                if n.z * sign < 0:
-                    n = -n
-                n.y = 0
-                grid[i][j] = p + n.normalized() * need if n.length > 0.01 else p + Vector((0, 0, sign * need))
+    def _skin_faces(self, sign):
+        """The body's faces that look forwards (sign 1) or back (-1): corners and their normals. Bent quads go in two."""
+        if sign not in self.skin:
+            faces = []
+            for k, f in enumerate(self.body.bm.faces):
+                if k not in self.body_tris:
+                    break   # added to the body since
+                loops = [v for v in f.verts]
+                flat = len(loops) == 3 or max(abs((v.co - loops[0].co).dot(f.normal)) for v in loops) < 0.0008
+                for part in [loops] if flat else self.body_tris[k]:
+                    n = (part[1].co - part[0].co).cross(part[-1].co - part[0].co)
+                    if n.y * -sign > 0.04 * n.length and n.length > 1e-9:
+                        faces.append([(v.co.copy(), v.normal.copy()) for v in part])
+            self.skin[sign] = faces
+        return self.skin[sign]
 
     def add_fascia_band(self, xs, y_lo_fn, y_hi_fn, pad, depth_in, u_slot, color_hex, forward_sign=1.0, ao=1.0, smooth=True):
-        """A lamp, grille or strip lying on the nose or the tail, pad metres proud of the skin at every height.
-        Sweeps across xs (ascending); the edges turn back into the body by depth_in.
+        """A lamp, grille or strip lying on the nose or the tail, between two heights from the first of xs to the last.
+        It is cut out of the body's own faces and lifted pad metres off them, so it fits however the body bends. Its
+        edge turns straight down into the skin: depth_in is how far, up to 8 mm. What lies 3 mm over another band, like a
+        lens on its housing, needs no such edge: 0.
         """
         sign = 1.0 if forward_sign > 0 else -1.0
-        tall = max(y_hi_fn(x) - y_lo_fn(x) for x in xs)
-        rows = 1 + (tall > 0.055) + (tall > 0.17)
+        ahead = Vector((0.0, -sign, 0.0))
+        joints = self._joints((y_lo_fn, y_hi_fn), xs[0], xs[-1])
+        points, pieces = {}, []
+
+        def corner(co, normal):
+            key = tuple(round(c * 5000) for c in co)
+            if key not in points:
+                points[key] = (co, normal.normalized())
+            return key
+
+        for x0, x1 in zip(joints, joints[1:]):
+            lo0, lo1, hi0, hi1 = y_lo_fn(x0), y_lo_fn(x1), y_hi_fn(x0), y_hi_fn(x1)
+            sides = (lambda c: c.x - x0, lambda c: x1 - c.x,
+                     lambda c: c.z - lerp(lo0, lo1, (c.x - x0) / (x1 - x0)), lambda c: lerp(hi0, hi1, (c.x - x0) / (x1 - x0)) - c.z)
+            for poly in self._skin_faces(sign):
+                for side in sides:
+                    kept = []
+                    for (a, na), (b, nb) in zip(poly, poly[1:] + poly[:1]):
+                        da, db = side(a), side(b)
+                        if da >= 0:
+                            kept.append((a, na))
+                        if da * db < 0:
+                            t = da / (da - db)
+                            kept.append((a.lerp(b, t), na.lerp(nb, t)))
+                    poly = kept
+                    if len(poly) < 3:
+                        break
+                if len(poly) < 3:
+                    continue
+                middle = sum((c for c, _ in poly), Vector()) / len(poly)
+                hit = self.hull.ray_cast(middle + ahead * 3.0, -ahead)[0]
+                across = (poly[1][0] - poly[0][0]).cross(poly[2][0] - poly[0][0])
+                if hit is None or abs((hit - middle).dot(across)) > 0.002 * across.length and (hit - middle).length > 0.003:
+                    continue   # behind another part of the body
+                keys = []
+                for c, n in poly:
+                    k = corner(c, n)
+                    if k not in keys:
+                        keys.append(k)
+                if len(keys) > 2:
+                    pieces.append(keys)
+        if not pieces:
+            raise ValueError(f"no body under the band from x {xs[0]} to {xs[-1]}")
         out = pad if callable(pad) else lambda x: pad
-        xs = self._corner_columns(list(xs), lambda x: 0.5 * (y_lo_fn(x) + y_hi_fn(x)), sign)
-        grid = [[Vector(self.on_hull(x, lerp(y_lo_fn(x), y_hi_fn(x), i / rows), sign, out(x))) for i in range(rows + 1)] for x in xs]
-        self._clear_skin(grid, sign, [out(x) for x in xs])
-        points = [tuple(p) for column in grid for p in column]
-        n = rows + 1
-        self.laid.append(BVHTree.FromPolygons([to_bl(*p) for p in points], [
-            (i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(xs) - 1) for j in range(rows)]))
-        rings = []
-        for x, column in zip(xs, grid):
-            face = [tuple(p) for p in column]
-            back = [(x, y, z - sign * depth_in) for _, y, z in (face[0], face[-1])]
-            ring = [back[0], *face, back[1]]
-            rings.append(ring if sign > 0 else ring[::-1])
-        # The rings run clockwise seen from +X. Sweep towards -X so that
-        # front and rear lenses both face out under the game's back-face culling.
-        # Leave out the buried rear face. Keep the ends on the outside corners.
-        self.add_open_loft(rings[::-1], u_slot, color_hex, ao, smooth)
-        for end in (rings[0], rings[-1][::-1]):
-            verts = [self.bm.verts.new(to_bl(*p)) for p in end]
-            self._paint_face(self.bm.faces.new(verts), u_slot, hex_rgba_linear(color_hex, ao), False)
+        top = {k: self.bm.verts.new(c + n * out(c.x)) for k, (c, n) in points.items() if any(k in piece for piece in pieces)}
+        rgba, under, faces = hex_rgba_linear(color_hex, ao), {}, []
+        for k, v in top.items():
+            under[v] = points[k]
+            v[self.lit] = points[k][1]   # shaded like the body under it
+        for keys in pieces:
+            try:
+                faces.append(self.bm.faces.new([top[k] for k in keys]))
+            except ValueError:
+                continue
+        foot = {}
+
+        def buried(v):
+            if v not in foot:
+                c, n = under[v]
+                foot[v] = (self.bm.verts.new(v.co), self.bm.verts.new(c - n * min(depth_in, 0.008)))
+                foot[v][0][self.lit] = foot[v][1][self.lit] = n
+            return foot[v]
+
+        after = {l.vert: l.link_loop_next.vert for f in faces for l in f.loops if len(l.edge.link_faces) == 1}
+        rim = []
+        while after and depth_in:   # the rim runs straight past the points where the edge does not bend
+            path = [min(after, key=lambda v: tuple(v.co))]
+            while path[-1] in after:
+                path.append(after.pop(path[-1]))
+            half = max(range(len(path)), key=lambda k: (path[k].co - path[0].co).length)
+            joints = [k + base for part, base in ((path[:half + 1], 0), (path[half:], half)) for k in self._bends([v.co for v in part])]
+            if len(set(joints)) > 3:
+                rim += [(path[a], path[b]) for a, b in zip(joints, joints[1:]) if a != b]
+        for f in faces:
+            self._paint_face(f, u_slot, rgba, smooth)
+        for a, b in rim:
+            (a0, a1), (b0, b1) = buried(a), buried(b)
+            self._paint_face(self.bm.faces.new([b0, a0, a1, b1]), u_slot, rgba, True)
 
     def add_side_band(self, side, zs, y_lo_fn, y_hi_fn, pad, u_slot, color_hex, ao=1.0, smooth=True):
         """A flush strip or panel on the flank, following the skin's bulge between its lower and upper edges."""
@@ -781,8 +849,13 @@ class MeshBuilder:
             # Glass has a separate tinted shader. No vertex tint or palette lookup.
             self.bm.loops.layers.float_color.remove(self.col)
             self.bm.loops.layers.uv.remove(self.uv)
+        lit = [v[self.lit].copy() for v in self.bm.verts]
+        self.bm.verts.layers.float_vector.remove(self.lit)
         self.bm.to_mesh(mesh)
         self.bm.free()
+        if any(n.length_squared for n in lit):
+            usual = [n.vector.copy() for n in mesh.corner_normals]
+            mesh.normals_split_custom_set([lit[l.vertex_index] if lit[l.vertex_index].length_squared else usual[l.index] for l in mesh.loops])
         obj = bpy.data.objects.new(self.name, mesh)
         obj.data.materials.append(material)
         bpy.context.collection.objects.link(obj)

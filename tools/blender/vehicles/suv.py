@@ -179,13 +179,13 @@ def build():
     trim.add_coachwork(_suv_body_section, WB, WR, (-0.93, -0.16, 0.84), 0.46, 1.14, cladding=True)
 
     # 4. Commanding upright SUV front fascia: shallow intake, body-colour bumper and brushed skid plate
-    pad_nose = 0.012
+    pad_nose = 0.004
     g_xs = [lerp(-0.50, 0.50, i / 8.0) for i in range(9)]
     trim.add_fascia_band(g_xs, lambda x: 0.677 + 0.155 * x*x, lambda x: 0.929 - 0.08 * x*x, pad_nose, 0.07, SLOT_CHROME, 0xD4DCE4, forward_sign=1.0, ao=0.96)
     g_in = [lerp(-0.477, 0.477, i / 6.0) for i in range(7)]
-    trim.add_fascia_band(g_in, lambda x: 0.694 + 0.155 * x*x, lambda x: 0.910 - 0.08 * x*x, pad_nose + 0.008, 0.06, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
+    trim.add_fascia_band(g_in, lambda x: 0.694 + 0.155 * x*x, lambda x: 0.910 - 0.08 * x*x, pad_nose + 0.003, 0, SLOT_GRILLE, 0x14171C, forward_sign=1.0, ao=0.76)
     for gy in (0.766, 0.838):
-        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.013, lambda x, y=gy: y + 0.013, pad_nose + 0.014, 0.02, SLOT_CHROME, 0xBCC4CE, forward_sign=1.0, ao=0.92)
+        trim.add_fascia_band(g_in, lambda x, y=gy: y - 0.013, lambda x, y=gy: y + 0.013, pad_nose + 0.006, 0, SLOT_CHROME, 0xBCC4CE, forward_sign=1.0, ao=0.92)
     # Rugged lower bumpers with brushed skid plates, round to the wheel arches
     ARCH = WB + WR + ARCH_PAD
     trim.add_bumper(1, ARCH, 0.60, [(0.575, 0.003), (0.545, 0.018), (0.415, 0.018), (0.360, -0.012)], SLOT_RUBBER, 0x1B1F24,
@@ -196,32 +196,32 @@ def build():
     # 5. Tall modern split LED SUV headlamps (upper DRL eyebrow + dual matrix projectors + amber marker)
     for s in (-1.0, 1.0):
         h_xs = sorted([s * lerp(0.52, 0.89, i / 6.0) for i in range(7)])
-        pad_hl = 0.014
+        pad_hl = 0.004
         y_hl_lo = lambda x: lerp(0.76, 0.80, clamp((abs(x) - 0.52) / 0.37, 0.0, 1.0))
         y_hl_hi = lambda x: lerp(0.91, 0.95, clamp((abs(x) - 0.52) / 0.37, 0.0, 1.0))
         trim.add_fascia_band(h_xs, y_hl_lo, y_hl_hi, pad_hl, 0.11, SLOT_LAMP_DARK, 0x141A22, forward_sign=1.0, ao=0.88)
         drl_xs = sorted([s * lerp(0.53, 0.86, i / 6.0) for i in range(7)])
-        trim.add_fascia_band(drl_xs, lambda x: y_hl_hi(x) - 0.032, lambda x: y_hl_hi(x) - 0.008, pad_hl + 0.008, 0.028, SLOT_DRL, 0xFFF4DF, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: y_hl_hi(x) - 0.032, lambda x: y_hl_hi(x) - 0.008, pad_hl + 0.003, 0, SLOT_DRL, 0xFFF4DF, forward_sign=1.0, ao=1.0)
         for px in (0.61, 0.74):
             pxs = sorted([s * (px - 0.044), s * (px + 0.044)])
-            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.020, lambda x: y_hl_hi(x) - 0.044, pad_hl + 0.007, 0.025, SLOT_DRL, 0xEDF4FF, forward_sign=1.0, ao=1.0)
+            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.020, lambda x: y_hl_hi(x) - 0.044, pad_hl + 0.003, 0, SLOT_DRL, 0xEDF4FF, forward_sign=1.0, ao=1.0)
         axs = sorted([s * 0.84, s * 0.885])
-        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.014, lambda x: y_hl_hi(x) - 0.018, pad_hl + 0.007, 0.025, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.014, lambda x: y_hl_hi(x) - 0.018, pad_hl + 0.005, 0, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
     trim.add_box(0, 1.701, -2.204, 0.57, 0.029, 0.018, SLOT_TAIL, 0xDF1C14)
     trim.add_box(0, 0.875, -2.465, 0.96, 0.021, 0.022, SLOT_CHROME, 0xBCC7CF)
 
     # 6. Rear SUV tailgate: full-width sculpted ruby LED lightbar + rugged diffuser skid plate
-    pad_tail = 0.014
+    pad_tail = 0.004
     t_xs = [lerp(-0.88, 0.88, i / 10.0) for i in range(11)]
     trim.add_fascia_band(t_xs, lambda x: 0.96, lambda x: 1.11, pad_tail, 0.09, SLOT_LAMP_DARK, 0x101318, forward_sign=-1.0, ao=0.84)
     t_bar = [lerp(-0.86, 0.86, i / 10.0) for i in range(11)]
-    trim.add_fascia_band(t_bar, lambda x: 1.045, lambda x: 1.088, pad_tail + 0.008, 0.03, SLOT_TAIL, 0xE61E14, forward_sign=-1.0, ao=1.0)
+    trim.add_fascia_band(t_bar, lambda x: 1.045, lambda x: 1.088, pad_tail + 0.003, 0, SLOT_TAIL, 0xE61E14, forward_sign=-1.0, ao=1.0)
     for s in (-1.0, 1.0):
         lo_t = sorted([s * lerp(0.54, 0.84, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(lo_t, lambda x: 0.985, lambda x: 1.020, pad_tail + 0.008, 0.025, SLOT_TAIL, 0xD2160E, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(lo_t, lambda x: 0.985, lambda x: 1.020, pad_tail + 0.003, 0, SLOT_TAIL, 0xD2160E, forward_sign=-1.0, ao=1.0)
         rv_t = sorted([s * 0.36, s * 0.50])
-        trim.add_fascia_band(rv_t, lambda x: 0.988, lambda x: 1.016, pad_tail + 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
+        trim.add_fascia_band(rv_t, lambda x: 0.988, lambda x: 1.016, pad_tail + 0.003, 0, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
 
     meta = {
         "archetype": "suv",
