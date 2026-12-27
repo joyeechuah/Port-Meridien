@@ -139,6 +139,14 @@ function wantsClean(raw){
   const metres=active.includes("walk")&&Number.isFinite(data.metres)?clamp(data.metres,0,499.999):0;
   return {v:1,active,completed,day,metres,extra:day>=0&&data.extra===true};
 }
+// The day's rerolls, when the player chooses between two saves of the same account: those used on the side that's dropped
+// count on the side that's kept (either choice gave them back: Codex's audit). Its three wants, and how far they've got,
+// stay its own. Another account has its own day (other)
+function wantsUsed(kept,dropped,other){
+  const a=wantsClean(kept),b=wantsClean(dropped);
+  if(a.day===b.day&&a.extra===b.extra||!other&&(a.day>b.day||a.day===b.day&&a.extra))return kept;
+  return Object.assign({},kept,a,{day:b.day,extra:b.extra});
+}
 function wantsSync(remoteRaw){
   const local=save.wants,remote=wantsClean(remoteRaw);
   if(remote.day>local.day||remote.day===local.day&&remote.extra&&!local.extra){
