@@ -791,7 +791,7 @@ function rebuildCarModels(){
 }
 const CAR_GLB_SPECS={
   gt:{url:"assets/models/vehicles/sports-coupe-2.glb",
-    plates:[[0,.32,2.313],[0,.56,-2.328]],
+    plates:[[0,.32,2.3],[0,.56,-2.328]],
     head:[[.62,.65,2.303],[-.62,.65,2.303]],headSize:[.30,.075],
     tail:[[.6,.86,-2.35],[-.6,.86,-2.35]],tailSize:[.36,.065],tipY:.31},
   sedan:{url:"assets/models/vehicles/luxury-sedan-2.glb",
@@ -803,7 +803,7 @@ const CAR_GLB_SPECS={
     head:[[.7,.85,2.45],[-.7,.85,2.45]],headSize:[.34,.09],
     tail:[[.68,1.05,-2.49],[-.68,1.05,-2.49]],tailSize:[.40,.08]},
   super:{url:"assets/models/vehicles/supercar-2.glb",
-    plates:[[0,.31,2.342],[0,.54,-2.368]],
+    plates:[[0,.31,2.305],[0,.54,-2.368]],
     head:[[.64,.58,2.306],[-.64,.58,2.306]],headSize:[.32,.07],
     tail:[[.66,.84,-2.39],[-.66,.84,-2.39]],tailSize:[.38,.07],tipY:.31},
   hatch:{url:"assets/models/vehicles/hatchback-1.glb",

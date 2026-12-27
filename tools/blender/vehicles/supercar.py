@@ -187,7 +187,7 @@ def build():
         trim.add_box(fx, 0.262, fz + 0.040, 0.020, 0.13, 0.10, SLOT_CARBON, 0x282D36, ao=0.88)
 
     # 6. Aggressive wide twin-duct supercar front nose (low shark mouth, zero upright grille)
-    pad_nose = 0.010
+    pad_nose = 0.004
     m_xs = [lerp(-0.74, 0.74, i / 12.0) for i in range(13)]
     trim.add_fascia_band(m_xs, lambda x: 0.275, lambda x: 0.445 - 0.04 * (abs(x) / 0.74) ** 2, pad_nose, 0.07, SLOT_GRILLE, 0x101318, forward_sign=1.0, ao=0.74)
     # Centre fin ends 5.5 mm behind the game's plate at Z = 2.302.
@@ -196,29 +196,29 @@ def build():
     # 7. Swept headlamps
     for s in (-1.0, 1.0):
         h_xs = sorted([s * lerp(0.42, 0.86, i / 6.0) for i in range(7)])
-        pad_hl = 0.012
+        pad_hl = 0.004
         y_hl_lo = lambda x: lerp(0.473, 0.595, clamp((abs(x) - 0.42) / 0.44, 0.0, 1.0))
         y_hl_hi = lambda x: lerp(0.542, 0.715, clamp((abs(x) - 0.42) / 0.44, 0.0, 1.0))
         trim.add_fascia_band(h_xs, y_hl_lo, y_hl_hi, pad_hl, 0.11, SLOT_LAMP_DARK, 0x121820, forward_sign=1.0, ao=0.88)
         drl_xs = sorted([s * lerp(0.44, 0.84, i / 6.0) for i in range(7)])
-        trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.028, pad_hl + 0.008, 0.028, SLOT_DRL, 0xFFF4DF, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.028, pad_hl + 0.003, 0, SLOT_DRL, 0xFFF4DF, forward_sign=1.0, ao=1.0)
         for px in (0.56, 0.70):
             pxs = sorted([s * (px - 0.040), s * (px + 0.040)])
-            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.032, lambda x: y_hl_hi(x) - 0.008, pad_hl + 0.007, 0.024, SLOT_DRL, 0xEDF4FF, forward_sign=1.0, ao=1.0)
+            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.032, lambda x: y_hl_hi(x) - 0.008, pad_hl + 0.003, 0, SLOT_DRL, 0xEDF4FF, forward_sign=1.0, ao=1.0)
         axs = sorted([s * 0.81, s * 0.855])
-        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.010, pad_hl + 0.007, 0.024, SLOT_AMBER, 0xFF9C1A, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.010, pad_hl + 0.005, 0, SLOT_AMBER, 0xFF9C1A, forward_sign=1.0, ao=1.0)
 
     # 8. Aggressive wide vented rear tail fascia + full-width razor ruby LED bar + twin lower hex-blades
-    pad_tail = 0.014
+    pad_tail = 0.004
     t_xs = [lerp(-0.81, 0.81, i / 14.0) for i in range(15)]
     trim.add_fascia_band(t_xs, lambda x: 0.64, lambda x: 0.89, pad_tail, 0.09, SLOT_GRILLE, 0x101318, forward_sign=-1.0, ao=0.78)
     t_bar = [lerp(-0.78, 0.78, i / 14.0) for i in range(15)]
-    trim.add_fascia_band(t_bar, lambda x: 0.80 + 0.058 * abs(x), lambda x: 0.834 + 0.058 * abs(x), pad_tail + 0.009, 0.03, SLOT_TAIL, 0xE81E14, forward_sign=-1.0, ao=1.0)
+    trim.add_fascia_band(t_bar, lambda x: 0.80 + 0.058 * abs(x), lambda x: 0.834 + 0.058 * abs(x), pad_tail + 0.003, 0, SLOT_TAIL, 0xE81E14, forward_sign=-1.0, ao=1.0)
     for s in (-1.0, 1.0):
         lo_t = sorted([s * lerp(0.52, 0.84, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(lo_t, lambda x: 0.750, lambda x: 0.785, pad_tail + 0.009, 0.025, SLOT_TAIL, 0xD6160E, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(lo_t, lambda x: 0.750, lambda x: 0.785, pad_tail + 0.003, 0, SLOT_TAIL, 0xD6160E, forward_sign=-1.0, ao=1.0)
         rv_t = sorted([s * 0.34, s * 0.46])
-        trim.add_fascia_band(rv_t, lambda x: 0.752, lambda x: 0.780, pad_tail + 0.009, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
+        trim.add_fascia_band(rv_t, lambda x: 0.752, lambda x: 0.780, pad_tail + 0.003, 0, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
     trim.add_box(0.0, 0.935, -2.352, 0.090, 0.022, 0.020, SLOT_CHROME, 0xE4EAF0, ao=0.96)
 
     meta = {

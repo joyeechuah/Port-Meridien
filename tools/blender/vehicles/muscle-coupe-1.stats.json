@@ -1,16 +1,16 @@
 {
   "asset": "muscle-coupe-1.glb",
   "blender_version": "5.3.1",
-  "bytes": 141828,
-  "sha256": "55e4f901d05d139eac6f1409de4029eed955a100c468422d582b60c6f5fbd44f",
+  "bytes": 127768,
+  "sha256": "5f987aedc42a64c35f5eeb8cf31d3f240d7d9522c582c13ca995c56667a5a261",
   "meshes": 3,
-  "triangles": 4600,
+  "triangles": 4142,
   "triangles_by_mesh": {
     "Body": 2264,
-    "Trim": 2176,
+    "Trim": 1718,
     "Glass": 160
   },
-  "vertices": 3089,
+  "vertices": 2722,
   "bounds_gltf_m": {
     "x": [
       -1.077,
@@ -21,7 +21,7 @@
       1.36
     ],
     "z": [
-      -2.465,
+      -2.463,
       2.434
     ]
   },

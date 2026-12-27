@@ -233,11 +233,11 @@ def build():
     trim.add_coachwork(_cop_body_section, WB, WR, (-0.99, -0.36, 0.58), 0.30, 0.90)
 
     # 6. Dark interceptor front grille + heavy-duty push-bar / bullbar
-    pad_nose = 0.012
+    pad_nose = 0.004
     g_xs = [lerp(-0.42, 0.42, i / 8.0) for i in range(9)]
     trim.add_fascia_band(g_xs, lambda x: 0.42, lambda x: 0.67, pad_nose, 0.06, SLOT_TRIM_BLK, 0x14171C, forward_sign=1.0, ao=0.82)
     g_in = [lerp(-0.38, 0.38, i / 8.0) for i in range(9)]
-    trim.add_fascia_band(g_in, lambda x: 0.445, lambda x: 0.645, pad_nose + 0.008, 0.04, SLOT_GRILLE, 0x1A1E24, forward_sign=1.0, ao=0.78)
+    trim.add_fascia_band(g_in, lambda x: 0.445, lambda x: 0.645, pad_nose + 0.003, 0, SLOT_GRILLE, 0x1A1E24, forward_sign=1.0, ao=0.78)
     # Heavy-duty interceptor push-bar (twin vertical uprights + 2 horizontal bumper tubes)
     for sx in (-0.34, 0.34):
         trim.add_box(sx, 0.50, 2.385, 0.055, 0.36, 0.11, SLOT_RUBBER, 0x121519, ao=0.82)
@@ -256,30 +256,30 @@ def build():
     # 7. Flush interceptor headlamps
     for s in (-1.0, 1.0):
         h_xs = sorted([s * lerp(0.45, 0.79, i / 6.0) for i in range(7)])
-        pad_hl = 0.012
+        pad_hl = 0.004
         y_hl_lo = lambda x: lerp(0.560, 0.605, clamp((abs(x) - 0.45) / 0.34, 0.0, 1.0))
         y_hl_hi = lambda x: lerp(0.655, 0.705, clamp((abs(x) - 0.45) / 0.34, 0.0, 1.0))
         trim.add_fascia_band(h_xs, y_hl_lo, y_hl_hi, pad_hl, 0.11, SLOT_LAMP_DARK, 0x141A22, forward_sign=1.0, ao=0.88)
         drl_xs = sorted([s * lerp(0.46, 0.77, i / 6.0) for i in range(7)])
-        trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.028, pad_hl + 0.008, 0.028, SLOT_DRL, 0xFFF4E0, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: y_hl_lo(x) + 0.008, lambda x: y_hl_lo(x) + 0.028, pad_hl + 0.003, 0, SLOT_DRL, 0xFFF4E0, forward_sign=1.0, ao=1.0)
         for px in (0.54, 0.66):
             pxs = sorted([s * (px - 0.038), s * (px + 0.038)])
-            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.034, lambda x: y_hl_hi(x) - 0.012, pad_hl + 0.007, 0.024, SLOT_DRL, 0xEEF5FF, forward_sign=1.0, ao=1.0)
+            trim.add_fascia_band(pxs, lambda x: y_hl_lo(x) + 0.034, lambda x: y_hl_hi(x) - 0.012, pad_hl + 0.003, 0, SLOT_DRL, 0xEEF5FF, forward_sign=1.0, ao=1.0)
         axs = sorted([s * 0.75, s * 0.79])
-        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.014, pad_hl + 0.007, 0.024, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(axs, lambda x: y_hl_lo(x) + 0.010, lambda x: y_hl_hi(x) - 0.014, pad_hl + 0.005, 0, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
     trim.add_box(0, 0.798, -2.371, 0.78, 0.122, 0.019, SLOT_LIVERY_BLU, 0x14305A)
 
     # 8. Rear cruiser fascia + ruby LED taillights + matte-black valance
-    pad_tail = 0.014
+    pad_tail = 0.004
     for s in (-1.0, 1.0):
         t_xs = sorted([s * lerp(0.38, 0.82, i / 6.0) for i in range(7)])
         trim.add_fascia_band(t_xs, lambda x: 0.735, lambda x: 0.850, pad_tail, 0.10, SLOT_LAMP_DARK, 0x14161B, forward_sign=-1.0, ao=0.85)
-        trim.add_fascia_band(t_xs, lambda x: 0.805, lambda x: 0.838, pad_tail + 0.008, 0.028, SLOT_TAIL, 0xDF1C14, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(t_xs, lambda x: 0.805, lambda x: 0.838, pad_tail + 0.003, 0, SLOT_TAIL, 0xDF1C14, forward_sign=-1.0, ao=1.0)
         lo_t = sorted([s * lerp(0.52, 0.80, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(lo_t, lambda x: 0.750, lambda x: 0.778, pad_tail + 0.008, 0.025, SLOT_TAIL, 0xC8140E, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(lo_t, lambda x: 0.750, lambda x: 0.778, pad_tail + 0.003, 0, SLOT_TAIL, 0xC8140E, forward_sign=-1.0, ao=1.0)
         rv_t = sorted([s * 0.40, s * 0.50])
-        trim.add_fascia_band(rv_t, lambda x: 0.752, lambda x: 0.776, pad_tail + 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
+        trim.add_fascia_band(rv_t, lambda x: 0.752, lambda x: 0.776, pad_tail + 0.003, 0, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
 
     meta = {
         "archetype": "police-cruiser",
