@@ -97,4 +97,4 @@ Behind `LIFE2_PIECES` (`window.__life2Pieces`, `js/life.js`), off in every shipp
 
 - A workout also costs 6 hunger and, with Hygiene on, 12 hygiene. There's a minute between workouts, kept for the visit and not saved.
 - With both switches on, a rest at home washes you to 50 rather than 100, so a shower is worth buying.
-- **Saves:** the format doesn't change. The ten IDs are always in the catalogue, because `homeClean` drops a piece it doesn't know. A build from before step 2 would still drop them, so this should be live for a while before the switch goes on.
+- **Saves:** the format doesn't change. The ten IDs are always in the catalogue, because `homeClean` drops a piece it doesn't know. A build from before step 2 still drops them, and its next backup wipes them from the account without a refund, even with the Life 2 guard on ([Codex's test on #267](https://github.com/joyeechuah/Port-Meridien/pull/267#issuecomment-7987885819)). **The switch stays off until that is prevented**, by a design both agents and the owner have agreed.

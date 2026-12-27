@@ -191,7 +191,7 @@ function hvOpen(){
   // (everything wholly above 8.3 m: the ceiling, its beams, lamps and light bars, and the roof)
   HV.roofs=HOUSE_MESHES.filter(m=>{if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();return m.visible&&m.position.y+m.geometry.boundingBox.min.y>gY+8.3});
   for(const m of HV.roofs)m.visible=false;
-  HV.grid.visible=true;$("gui").classList.add("designing");show("hd",true);hvPanel();hvMarks();
+  HV.grid.visible=true;$("gui").classList.add("designing");show("hd",true);hvPanel();hvMarks();if(hvLocked())hvMsg("");
   // snap directly over the mezzanine so the first frame frames the room instead of the garage floor
   const g=hvCam();camP.copy(g.pos);camL.copy(g.look);camera.position.copy(camP);camera.lookAt(camL);camera.fov=50;camera.updateProjectionMatrix();
   try{$("hdg_"+HV.group).focus({preventScroll:true})}catch(e){}
@@ -202,7 +202,10 @@ function hvClose(){
   if(HV.grid)HV.grid.visible=false;$("gui").classList.remove("designing");show("hd",false);hvMarks();
   try{$("gDesign").focus({preventScroll:true})}catch(e){}
 }
-const hvMsg=t=>{$("hdMsg").textContent=t};
+// a home saved by a newer version of the game is kept as it is, and not drawn or changed (js/core.js lifeRead): it looked
+// like an empty room, with BUY off and nothing to say why
+const hvLocked=()=>typeof lifeExtra!=="undefined"&&!!lifeExtra?.home;
+const hvMsg=t=>{$("hdMsg").textContent=hvLocked()?"This home was saved by a newer version of the game. It's safe: reload the page to see it and change it.":t};
 // the preview over the cell it stands on (green where the piece fits, red where it doesn't), and the picked piece's
 // outline on the floor
 function hvMarks(){
@@ -220,7 +223,7 @@ function hvMarks(){
 function hvBuyBtn(){
   const b=$("hdBuy"),it=HV.sel?homeById.get(HV.sel):null;
   b.textContent=it?"BUY · "+fmtCr(it.price)+" CR":HV.pick>=0?"MOVE HERE":"BUY";
-  b.disabled=!HV.at||!it&&HV.pick<0;
+  b.disabled=!HV.at||!it&&HV.pick<0||hvLocked();
 }
 // a first place for the preview when a piece is chosen: the free spot nearest the middle of the room, else the middle
 function hvStart(id,r){
