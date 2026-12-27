@@ -8,7 +8,8 @@ if(window.__gameOff)throw window.__gameOff;
    rain marks, louvres, glazing bars, the rooms behind the shop windows, the lettering over them. Windows and doors are real
    openings, set back in the wall. Colours here are linear, so they look darker written down than they do in the sun.
    buildOldQuay (js/world.js) decides where each house stands and how many floors it has; nothing here has a collider. */
-const QUAY_PART={plain:0,plaster:1,stone:2,brick:3,tile:4,wood:5,louvre:6,glass:7,shop:8,sign:9,cloth:10,leaf:11,fruit:12};
+// surfaces, by the number the shader knows them by: 0 plain, 1 plaster, 2 stone, 3 brick, 4 tile, 5 wood, 6 louvre, 7 glass,
+// 8 shop, 9 sign, 10 cloth, 11 leaf, 12 fruit
 const QUAY_SIGNS=["CAFÉ SOL","BAKERY","OLIVE OIL","GELATO","BOOKSHOP","LINEN","CERAMICS","FLORIST","SPICES","PASTRIES","TAILOR","ROASTERY","WINE & FIG","POSTCARDS","WATCHES","SOAPWORKS",
   "SAIL LOFT","TIDE WORKS","BLUE KEEL"];
 // the names over the shops, white on black: 4 across, 8 down, each squeezed to half its width

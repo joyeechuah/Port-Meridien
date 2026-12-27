@@ -1,12 +1,11 @@
 # Character & Wardrobe 2.0: handover
 
-Updated 8 December 2026. Keep this short and current. It holds no credentials, account details or player saves.
+Updated 24 December 2026. Keep this short and current. It holds no credentials, account details or player saves.
 
 ## Owner and state
 
 - **Development owner**: Claude Code (taken over from Codex on 3 December 2026).
-- **Latest main**: `b51f25b` (#196, cruise preload).
-- **Active branch**: `codex/character-5b-plan`, the persistence plan in #194.
+- **Active branch**: none. The [roadmap](../ROADMAP.md) has the current state of 5B.
 - **Ownership**: Claude Code owns the character assets, Blender pipeline, rig, animation, garment validation and character runtime. Codex owns persistence, the Wardrobe UI (Milestone 4) and multiplayer appearance sync.
 
 ## Milestones
@@ -21,7 +20,7 @@ Updated 8 December 2026. Keep this short and current. It holds no credentials, a
 | Base-character look pass: arms and hands, Walk/Run, Sit, a more realistic face with a blink | Merged (#188). Owner review of 5 December 2026 |
 | Foundation slot colours: the foundation hair, bottom and footwear take their slot colours | Merged (#191, Claude Code) |
 | 4 Wardrobe UI | Merged (#192, 7 Dec 2026). The first-drive fitting room previews a detached draft using the final catalogue and Studio controls |
-| 5B: production persistence (Apply, local and cloud sync, reconciliation, rollout) | Plan in review (#194, Codex). Implementation waits for owner approval |
+| 5B: production persistence (Apply, local and cloud sync, reconciliation, rollout) | Built and switched off: the saved copy and its recovery (#203), ownership and cloud reconciliation (#226), storage limits (#237), the saved look in the world (#228), Apply and Reset with the guest note (#247). Turning it on waits for the Firestore rules ([RULES_RELEASE.md](RULES_RELEASE.md)), a check of storage eviction on a real device and the owner's approval |
 | 6 device validation | Not started. Waits for 5B |
 
 ## Item 7: the #178 review findings (merged in #182)

@@ -17,6 +17,14 @@ const WARDROBE_BODIES = ["masc", "fem"].map(body => `assets/models/characters/bo
 const WARDROBE_RUNTIME = ["appearance.js", "wardrobe.js", ...Object.values(WARDROBE_PACKS)]
   .map(file => WARDROBE_DIR + "/" + file);
 const PUBLISHED = [...SITE, ...WARDROBE_RUNTIME, SOCIAL_PREVIEW];
+// a folder that may be replaced: a new or empty one, or an earlier build (stamped, and with nothing else beside it)
+const BUILT = new Set(PUBLISHED.map((f) => f.split("/")[0]));
+const replaceable = (dir) => {
+  if (!fs.existsSync(dir)) return true;
+  if (!fs.statSync(dir).isDirectory()) return false;
+  const files = fs.readdirSync(dir), page = path.join(dir, "index.html");
+  return !files.length || files.every((f) => BUILT.has(f)) && fs.existsSync(page) && /src="js\/core\.js\?v=[0-9a-f]{10}"/.test(fs.readFileSync(page, "utf8"));
+};
 
 // copies src's site into out and stamps it; returns the scripts in load order, or throws on anything wrong
 // It builds in a sibling directory and only then replaces out, so a run that fails (a missing file, a bad tag) leaves
@@ -30,6 +38,7 @@ function stageSite(src = ROOT, out = path.resolve("_site")) {
   };
   if (inside(out, src) && [...SITE, "tools"].some((f) => inside(out, path.join(src, f)))) throw new Error(`staging into ${out} would write over the site's own files`);
   if (inside(src, out)) throw new Error(`staging into ${out} would delete the source at ${src}`);
+  if (!replaceable(out)) throw new Error(`${out} isn't an earlier build: staging there would delete what it holds`);
   for (const f of PUBLISHED) if (!fs.existsSync(path.join(src, f))) throw new Error(`the site's ${f} isn't in ${src}`);
   const work = fs.mkdtempSync(path.join(path.dirname(out), "." + path.basename(out) + "-"));
   try {
