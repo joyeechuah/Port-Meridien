@@ -113,8 +113,6 @@ jobs:
         env:
           PORT: 4175
         run: |
-          # Negative control on the disposable runner checkout only.
-          sed -i 's/allow read, delete: if isSignedInOwner();/allow read, delete: if false;/' firestore.rules
           cat > firebase.ci.json <<'JSON'
           {
             "firestore": { "rules": "firestore.rules" },
