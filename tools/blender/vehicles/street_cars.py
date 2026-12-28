@@ -205,9 +205,9 @@ def build_hatch():
     trim._faced_loft(edge, (0, 1, 0), SLOT_TRIM_BLK, 0x20262C, 1.0)
 
     # A wide lower mouth, a slim dark bar between the lamps
-    trim.add_fascia_band(_spread(-0.50, 0.50, 8), lambda x: 0.352, lambda x: 0.520 - 0.10 * x * x, 0.010, 0.06, SLOT_GRILLE, 0x12151A, ao=0.78)
-    trim.add_fascia_band(_spread(-0.47, 0.47, 6), lambda x: 0.430, lambda x: 0.444, 0.016, 0.02, SLOT_CARBON, 0x4A535D, ao=0.95)
-    trim.add_fascia_band(_spread(-0.44, 0.44, 8), lambda x: 0.640, lambda x: 0.684, 0.010, 0.05, SLOT_LAMP_DARK, 0x14181E, ao=0.82)
+    trim.add_fascia_band(_spread(-0.50, 0.50, 8), lambda x: 0.352, lambda x: 0.520 - 0.10 * x * x, 0.004, 0.06, SLOT_GRILLE, 0x12151A, ao=0.78)
+    trim.add_fascia_band(_spread(-0.47, 0.47, 6), lambda x: 0.430, lambda x: 0.444, 0.007, 0, SLOT_CARBON, 0x4A535D, ao=0.95)
+    trim.add_fascia_band(_spread(-0.44, 0.44, 8), lambda x: 0.640, lambda x: 0.684, 0.004, 0.05, SLOT_LAMP_DARK, 0x14181E, ao=0.82)
 
     def low(x):
         return 0.578 + 0.030 * clamp((abs(x) - 0.42) / 0.40, 0, 1)
@@ -217,17 +217,17 @@ def build_hatch():
 
     for k, s in enumerate((-1.0, 1.0)):
         # One main lens under an L of daytime light, the indicator low on the corner
-        trim.add_fascia_band(_both(0.42, 0.82, 5)[k], low, high, 0.012, 0.10, SLOT_LAMP_DARK, 0x141A22, ao=0.88)
-        trim.add_fascia_band(_both(0.435, 0.805, 5)[k], lambda x: high(x) - 0.030, lambda x: high(x) - 0.010, 0.020, 0.03, SLOT_DRL, 0xFFF4DF)
-        trim.add_fascia_band(sorted([s * 0.435, s * 0.462]), lambda x: low(x) + 0.012, lambda x: high(x) - 0.034, 0.020, 0.03, SLOT_DRL, 0xFFF4DF)
-        trim.add_fascia_band(sorted([s * 0.510, s * 0.655]), lambda x: low(x) + 0.024, lambda x: high(x) - 0.050, 0.019, 0.025, SLOT_DRL, 0xEDF4FF)
-        trim.add_fascia_band(_both(0.690, 0.800, 2)[k], lambda x: low(x) + 0.012, lambda x: low(x) + 0.034, 0.019, 0.025, SLOT_AMBER, 0xFF9C1A)
+        trim.add_fascia_band(_both(0.42, 0.82, 5)[k], low, high, 0.004, 0.10, SLOT_LAMP_DARK, 0x141A22, ao=0.88)
+        trim.add_fascia_band(_both(0.435, 0.805, 5)[k], lambda x: high(x) - 0.030, lambda x: high(x) - 0.010, 0.007, 0, SLOT_DRL, 0xFFF4DF)
+        trim.add_fascia_band(sorted([s * 0.435, s * 0.462]), lambda x: low(x) + 0.012, lambda x: high(x) - 0.034, 0.007, 0, SLOT_DRL, 0xFFF4DF)
+        trim.add_fascia_band(sorted([s * 0.510, s * 0.655]), lambda x: low(x) + 0.024, lambda x: high(x) - 0.050, 0.007, 0, SLOT_DRL, 0xEDF4FF)
+        trim.add_fascia_band(_both(0.690, 0.800, 2)[k], lambda x: low(x) + 0.012, lambda x: low(x) + 0.034, 0.007, 0, SLOT_AMBER, 0xFF9C1A)
         # Tall rear lamps: a red hook over the top and down the corner
-        trim.add_fascia_band(_both(0.520, 0.830, 6)[k], lambda x: 0.690, lambda x: 0.905, 0.014, 0.09, SLOT_LAMP_DARK, 0x14161B, -1.0, ao=0.85)
-        trim.add_fascia_band(_both(0.535, 0.815, 4)[k], lambda x: 0.862, lambda x: 0.892, 0.022, 0.03, SLOT_TAIL, 0xE61E14, -1.0)
-        trim.add_fascia_band(_both(0.755, 0.812, 2)[k], lambda x: 0.704, lambda x: 0.856, 0.020, 0.03, SLOT_TAIL, 0xD4160E, -1.0)
-        trim.add_fascia_band(sorted([s * 0.535, s * 0.630]), lambda x: 0.706, lambda x: 0.746, 0.021, 0.025, SLOT_REVERSE, 0xE2EEFA, -1.0, ao=0.96)
-        trim.add_fascia_band(sorted([s * 0.645, s * 0.735]), lambda x: 0.706, lambda x: 0.746, 0.021, 0.025, SLOT_AMBER, 0xE8861A, -1.0, ao=0.96)
+        trim.add_fascia_band(_both(0.520, 0.830, 6)[k], lambda x: 0.690, lambda x: 0.905, 0.004, 0.09, SLOT_LAMP_DARK, 0x14161B, -1.0, ao=0.85)
+        trim.add_fascia_band(_both(0.535, 0.815, 4)[k], lambda x: 0.862, lambda x: 0.892, 0.007, 0, SLOT_TAIL, 0xE61E14, -1.0)
+        trim.add_fascia_band(_both(0.755, 0.812, 2)[k], lambda x: 0.704, lambda x: 0.856, 0.007, 0, SLOT_TAIL, 0xD4160E, -1.0)
+        trim.add_fascia_band(sorted([s * 0.535, s * 0.630]), lambda x: 0.706, lambda x: 0.746, 0.007, 0, SLOT_REVERSE, 0xE2EEFA, -1.0, ao=0.96)
+        trim.add_fascia_band(sorted([s * 0.645, s * 0.735]), lambda x: 0.706, lambda x: 0.746, 0.007, 0, SLOT_AMBER, 0xE8861A, -1.0, ao=0.96)
         # The tailgate's opening line, with its handle over the plate
         trim.add_fascia_band(sorted([s * 0.496, s * 0.508]), lambda x: 0.478, lambda x: 0.930, 0.004, 0.01, SLOT_TRIM_BLK, 0x20262C, -1.0)
     trim.add_fascia_band(_spread(-0.496, 0.496, 4), lambda x: 0.470, lambda x: 0.482, 0.004, 0.01, SLOT_TRIM_BLK, 0x20262C, -1.0)
@@ -321,21 +321,21 @@ def build_muscle():
     trim.add_bumper(-1, arch, 0.50, [(0.470, 0.003), (0.445, 0.015), (0.310, 0.012), (0.246, -0.024)], SLOT_CARBON, 0x1B1F25,
                     strips=REFLECTORS(0.400, 0.426))
     # One wide dark mouth from corner to corner, with the lamps set into it
-    trim.add_fascia_band(_spread(-0.84, 0.84, 14), lambda x: 0.585, lambda x: 0.775 - 0.020 * x * x, 0.010, 0.10, SLOT_GRILLE, 0x101318, ao=0.78)
+    trim.add_fascia_band(_spread(-0.84, 0.84, 14), lambda x: 0.585, lambda x: 0.775 - 0.020 * x * x, 0.004, 0.10, SLOT_GRILLE, 0x101318, ao=0.78)
     for y in (0.640, 0.690, 0.737):
-        trim.add_fascia_band(_spread(-0.42, 0.42, 6), lambda x, y=y: y - 0.006, lambda x, y=y: y + 0.006, 0.016, 0.02, SLOT_CARBON, 0x4C555F, ao=0.95)
-    trim.add_fascia_band(_spread(-0.52, 0.52, 8), lambda x: 0.418, lambda x: 0.520 - 0.05 * x * x, 0.010, 0.06, SLOT_GRILLE, 0x12151A, ao=0.75)
+        trim.add_fascia_band(_spread(-0.42, 0.42, 6), lambda x, y=y: y - 0.006, lambda x, y=y: y + 0.006, 0.007, 0, SLOT_CARBON, 0x4C555F, ao=0.95)
+    trim.add_fascia_band(_spread(-0.52, 0.52, 8), lambda x: 0.418, lambda x: 0.520 - 0.05 * x * x, 0.004, 0.06, SLOT_GRILLE, 0x12151A, ao=0.75)
     for k, s in enumerate((-1.0, 1.0)):
         for a, b in ((0.475, 0.605), (0.640, 0.770)):
-            trim.add_fascia_band(_both(a, b, 2)[k], lambda x: 0.612, lambda x: 0.742, 0.018, 0.03, SLOT_LAMP_DARK, 0x29313B, ao=1.0)
-            trim.add_fascia_band(_both(a + 0.022, b - 0.022, 2)[k], lambda x: 0.634, lambda x: 0.720, 0.025, 0.03, SLOT_DRL, 0xF3F6FF)
-        trim.add_fascia_band(_both(0.788, 0.832, 2)[k], lambda x: 0.618, lambda x: 0.735, 0.018, 0.03, SLOT_AMBER, 0xFF9C1A)
+            trim.add_fascia_band(_both(a, b, 2)[k], lambda x: 0.612, lambda x: 0.742, 0.007, 0, SLOT_LAMP_DARK, 0x29313B, ao=1.0)
+            trim.add_fascia_band(_both(a + 0.022, b - 0.022, 2)[k], lambda x: 0.634, lambda x: 0.720, 0.010, 0, SLOT_DRL, 0xF3F6FF)
+        trim.add_fascia_band(_both(0.788, 0.832, 2)[k], lambda x: 0.618, lambda x: 0.735, 0.007, 0, SLOT_AMBER, 0xFF9C1A)
     # Three upright bars each side of a dark tail panel
-    trim.add_fascia_band(_spread(-0.84, 0.84, 14), lambda x: 0.720, lambda x: 0.905, 0.012, 0.09, SLOT_LAMP_DARK, 0x101318, -1.0, ao=0.82)
+    trim.add_fascia_band(_spread(-0.84, 0.84, 14), lambda x: 0.720, lambda x: 0.905, 0.004, 0.09, SLOT_LAMP_DARK, 0x101318, -1.0, ao=0.82)
     for k, s in enumerate((-1.0, 1.0)):
         for x in (0.455, 0.585, 0.715):
-            trim.add_fascia_band(_both(x - 0.050, x + 0.050, 2)[k], lambda x: 0.742, lambda x: 0.884, 0.020, 0.03, SLOT_TAIL, 0xE01B12, -1.0)
-        trim.add_fascia_band(_both(0.310, 0.385, 1)[k], lambda x: 0.752, lambda x: 0.790, 0.020, 0.025, SLOT_REVERSE, 0xE2EEFA, -1.0, ao=0.96)
+            trim.add_fascia_band(_both(x - 0.050, x + 0.050, 2)[k], lambda x: 0.742, lambda x: 0.884, 0.007, 0, SLOT_TAIL, 0xE01B12, -1.0)
+        trim.add_fascia_band(_both(0.310, 0.385, 1)[k], lambda x: 0.752, lambda x: 0.790, 0.007, 0, SLOT_REVERSE, 0xE2EEFA, -1.0, ao=0.96)
     return _finish(mats, body, trim, glass, "muscle-coupe", "muscle", wb, wr, tr,
                    (0.325, 0.590), ((0.62, 0.68), (0.585, 0.81)))
 
@@ -400,8 +400,8 @@ def build_roadster():
     trim.add_bumper(-1, arch, 0.47, [(0.440, 0.003), (0.416, 0.013), (0.296, 0.010), (0.230, -0.024)], SLOT_CARBON, 0x1B1F25,
                     strips=REFLECTORS(0.374, 0.399))
     # An oval mouth and slim almond lamps
-    trim.add_fascia_band(_spread(-0.44, 0.44, 8), lambda x: 0.345 + 0.16 * x * x, lambda x: 0.505 - 0.26 * x * x, 0.010, 0.06, SLOT_GRILLE, 0x101318, ao=0.76)
-    trim.add_fascia_band(_spread(-0.40, 0.40, 6), lambda x: 0.419, lambda x: 0.431, 0.016, 0.02, SLOT_CHROME, 0xC4CCD6, ao=0.95)
+    trim.add_fascia_band(_spread(-0.44, 0.44, 8), lambda x: 0.345 + 0.16 * x * x, lambda x: 0.505 - 0.26 * x * x, 0.004, 0.06, SLOT_GRILLE, 0x101318, ao=0.76)
+    trim.add_fascia_band(_spread(-0.40, 0.40, 6), lambda x: 0.419, lambda x: 0.431, 0.007, 0, SLOT_CHROME, 0xC4CCD6, ao=0.95)
 
     def low(x):
         return lerp(0.535, 0.600, clamp((abs(x) - 0.44) / 0.34, 0, 1))
@@ -411,14 +411,14 @@ def build_roadster():
         return lerp(0.575, 0.662, k) + 0.042 * math.sin(math.pi * k)
 
     for k, s in enumerate((-1.0, 1.0)):
-        trim.add_fascia_band(_both(0.44, 0.78, 6)[k], low, high, 0.012, 0.10, SLOT_LAMP_DARK, 0x141A22, ao=0.88)
-        trim.add_fascia_band(_both(0.46, 0.765, 6)[k], lambda x: low(x) + 0.007, lambda x: low(x) + 0.023, 0.020, 0.03, SLOT_DRL, 0xFFF4DF)
+        trim.add_fascia_band(_both(0.44, 0.78, 6)[k], low, high, 0.004, 0.10, SLOT_LAMP_DARK, 0x141A22, ao=0.88)
+        trim.add_fascia_band(_both(0.46, 0.765, 6)[k], lambda x: low(x) + 0.007, lambda x: low(x) + 0.023, 0.007, 0, SLOT_DRL, 0xFFF4DF)
         for x in (0.555, 0.655):
-            trim.add_fascia_band(sorted([s * (x - 0.036), s * (x + 0.036)]), lambda x: low(x) + 0.030, lambda x: high(x) - 0.012, 0.019, 0.025, SLOT_DRL, 0xEDF4FF)
-        trim.add_fascia_band(sorted([s * 0.725, s * 0.765]), lambda x: low(x) + 0.028, lambda x: high(x) - 0.012, 0.019, 0.025, SLOT_AMBER, 0xFF9C1A)
-        trim.add_fascia_band(_both(0.40, 0.80, 6)[k], lambda x: 0.715, lambda x: 0.825, 0.013, 0.09, SLOT_LAMP_DARK, 0x14161B, -1.0, ao=0.85)
-        trim.add_fascia_band(_both(0.415, 0.785, 6)[k], lambda x: 0.784, lambda x: 0.812, 0.021, 0.03, SLOT_TAIL, 0xE61E14, -1.0)
-        trim.add_fascia_band(_both(0.525, 0.785, 4)[k], lambda x: 0.730, lambda x: 0.758, 0.021, 0.03, SLOT_TAIL, 0xD4160E, -1.0)
-        trim.add_fascia_band(sorted([s * 0.415, s * 0.500]), lambda x: 0.730, lambda x: 0.758, 0.021, 0.025, SLOT_REVERSE, 0xE2EEFA, -1.0, ao=0.96)
+            trim.add_fascia_band(sorted([s * (x - 0.036), s * (x + 0.036)]), lambda x: low(x) + 0.030, lambda x: high(x) - 0.012, 0.007, 0, SLOT_DRL, 0xEDF4FF)
+        trim.add_fascia_band(sorted([s * 0.725, s * 0.765]), lambda x: low(x) + 0.028, lambda x: high(x) - 0.012, 0.007, 0, SLOT_AMBER, 0xFF9C1A)
+        trim.add_fascia_band(_both(0.40, 0.80, 6)[k], lambda x: 0.715, lambda x: 0.825, 0.004, 0.09, SLOT_LAMP_DARK, 0x14161B, -1.0, ao=0.85)
+        trim.add_fascia_band(_both(0.415, 0.785, 6)[k], lambda x: 0.784, lambda x: 0.812, 0.007, 0, SLOT_TAIL, 0xE61E14, -1.0)
+        trim.add_fascia_band(_both(0.525, 0.785, 4)[k], lambda x: 0.730, lambda x: 0.758, 0.007, 0, SLOT_TAIL, 0xD4160E, -1.0)
+        trim.add_fascia_band(sorted([s * 0.415, s * 0.500]), lambda x: 0.730, lambda x: 0.758, 0.007, 0, SLOT_REVERSE, 0xE2EEFA, -1.0, ao=0.96)
     return _finish(mats, body, trim, glass, "roadster", "roadster", wb, wr, tr,
                    (0.295, 0.575), ((0.60, 0.61), (0.62, 0.77)))

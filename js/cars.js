@@ -791,7 +791,7 @@ function rebuildCarModels(){
 }
 const CAR_GLB_SPECS={
   gt:{url:"assets/models/vehicles/sports-coupe-2.glb",
-    plates:[[0,.32,2.313],[0,.56,-2.328]],
+    plates:[[0,.32,2.3],[0,.56,-2.328]],
     head:[[.62,.65,2.303],[-.62,.65,2.303]],headSize:[.30,.075],
     tail:[[.6,.86,-2.35],[-.6,.86,-2.35]],tailSize:[.36,.065],tipY:.31},
   sedan:{url:"assets/models/vehicles/luxury-sedan-2.glb",
@@ -803,7 +803,7 @@ const CAR_GLB_SPECS={
     head:[[.7,.85,2.45],[-.7,.85,2.45]],headSize:[.34,.09],
     tail:[[.68,1.05,-2.49],[-.68,1.05,-2.49]],tailSize:[.40,.08]},
   super:{url:"assets/models/vehicles/supercar-2.glb",
-    plates:[[0,.31,2.342],[0,.54,-2.368]],
+    plates:[[0,.31,2.305],[0,.54,-2.368]],
     head:[[.64,.58,2.306],[-.64,.58,2.306]],headSize:[.32,.07],
     tail:[[.66,.84,-2.39],[-.66,.84,-2.39]],tailSize:[.38,.07],tipY:.31},
   hatch:{url:"assets/models/vehicles/hatchback-1.glb",
@@ -1728,6 +1728,16 @@ function junction(t,node,over){
 }
 // the speed a traffic car may do gap metres behind one going its way at v: it stops a car length short of it
 const behind=(v,gap)=>gap<6.5?0:Math.min(v*(gap<9?.4:.95)+Math.sqrt(14*Math.max(0,gap-9)),Math.sqrt(v*v+14*(gap-6.5)));
+// where (x,z) lies for traffic car t, heading (tx,tz): gap metres ahead and side metres off its line, straight ahead or, past
+// a bend in its road, along the road. (hx,hz) is the way its lane goes there. Looking only straight ahead, a car coming off a
+// junction saw one stopped just past a sharp bend from 9 m, and drove into it
+function aheadOf(t,x,z,tx,tz,look){
+  const ox=x-t.wx,oz=z-t.wz,gap=ox*tx+oz*tz,side=ox*-tz+oz*tx,d=Math.hypot(ox,oz),s=t.s+d*t.dir;
+  if(gap>0&&d<look&&Math.abs(side)>=1.6&&s>0&&s<t.e.len){
+    const q=edgePos(t.e,s),hx=q.dx*t.dir,hz=q.dz*t.dir,rx=x-q.x+hz*t.offCur,rz=z-q.z-hx*t.offCur,off=rx*-hz+rz*hx;
+    if(Math.abs(off)<Math.abs(side)&&Math.abs(rx*hx+rz*hz)<4)return{gap:d,side:off,hx,hz}}
+  return{gap,side,hx:tx,hz:tz};
+}
 let standT=0;   // how long your car has stood still
 function updateTraffic(dt){
   standT=Math.hypot(P.vx,P.vz)<.5?standT+dt:0;
@@ -1758,8 +1768,8 @@ function updateTraffic(dt){
     // queue 20 m ahead too late to stop, and ran into the back of it)
     const look=Math.max(20,10+t.v*t.v/14);
     for(const o of TRAFFIC){if(o===t||!o.e)continue;const ox=o.wx-t.wx,oz=o.wz-t.wz;if(Math.abs(ox)>look||Math.abs(oz)>look)continue;
-      const gap=ox*tx+oz*tz,side=Math.abs(ox*-tz+oz*tx);if(gap<=0||gap>=look||side>=1.6)continue;
-      const alignment=Math.sin(o.yaw)*tx+Math.cos(o.yaw)*tz;
+      const {gap,side,hx,hz}=aheadOf(t,o.wx,o.wz,tx,tz,look);if(gap<=0||gap>=look||Math.abs(side)>=1.6)continue;
+      const alignment=Math.sin(o.yaw)*hx+Math.cos(o.yaw)*hz;
       const closing=t.v-o.v*alignment;
       if(gap<t.c.len+o.c.len&&closing>4){
         damageVehicle(t,closing);damageVehicle(o,closing);t.hitT=o.hitT=1.5;
@@ -1768,8 +1778,8 @@ function updateTraffic(dt){
       if(alignment<.5)continue;
       target=Math.min(target,behind(o.v,gap));if(gap<9)close=true}
     // and behind a race rival, unless it's pulling away (traffic drove through the rivals waiting on the grid)
-    if(ev)for(const a of ev.ai){const ox=a.x-t.wx,oz=a.z-t.wz,gap=ox*tx+oz*tz;if(gap<=0||gap>=look||Math.abs(ox*-tz+oz*tx)>=2.2)continue;
-      const along=Math.sin(a.yaw)*tx+Math.cos(a.yaw)*tz;if(along<.5||a.v>t.v+2)continue;
+    if(ev)for(const a of ev.ai){const {gap,side,hx,hz}=aheadOf(t,a.x,a.z,tx,tz,look);if(gap<=0||gap>=look||Math.abs(side)>=2.2)continue;
+      const along=Math.sin(a.yaw)*hx+Math.cos(a.yaw)*hz;if(along<.5||a.v>t.v+2)continue;
       target=Math.min(target,behind(a.v,gap));if(gap<9)close=true}
     // where roads meet, one car crosses at a time: it holds the junction from 12 m out until it is 14 m clear of it,
     // and the others wait 7.5 m short, clear of the road they cross (cars crossing a junction together used to drive
@@ -1804,9 +1814,9 @@ function updateTraffic(dt){
       // it looks as far ahead as it needs to stop at 7 m/s2, as it does behind other traffic: seeing you only 24 m ahead,
       // a car at highway speed ran into your parked car (Antigravity's audit, PM-S3-02)
       const lookP=Math.max(24,10+t.v*t.v/14);
-      for(let i=-1;i<LEFT.length;i++){const b=i<0?P:LEFT[i],ddx=b.x-t.wx,ddz=b.z-t.wz,ah=ddx*tx+ddz*tz,lt=ddx*-tz+ddz*tx;
+      for(let i=-1;i<LEFT.length;i++){const b=i<0?P:LEFT[i],{gap:ah,side:lt,hx,hz}=aheadOf(t,b.x,b.z,tx,tz,lookP);
         if(!(ah>0&&ah<lookP&&Math.abs(lt)<2.4))continue;
-        const pv=i<0&&!FOOT.on?P.vx*tx+P.vz*tz:0;
+        const pv=i<0&&!FOOT.on?P.vx*hx+P.vz*hz:0;
         // and brakes hard when a gentle stop would no longer leave a car length (one that came round a bend onto you)
         if((t.v*t.v-Math.max(0,pv)**2)/(2*Math.max(1,ah-7))>7)close=true;
         // further out it slows so as to reach your speed by 24 m, and from there on it behaves as before

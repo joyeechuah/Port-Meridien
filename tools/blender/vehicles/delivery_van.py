@@ -202,8 +202,6 @@ def build():
         for y in (0.68, 1.65):
             trim.add_box(s * 0.62, y, -2.37, 0.105, 0.056, 0.041, SLOT_TRIM_BLK, 0x384248)
         trim.add_box(s * 0.36, 1.54, -2.363, 0.62, 0.48, 0.012, SLOT_TRIM_BLK, 0x243948)
-        trim.add_box(s * 0.73, 1.08, -2.364, 0.10, 0.65, 0.028, SLOT_LAMP_DARK, 0x272D32)
-        trim.add_box(s * 0.73, 1.17, -2.381, 0.049, 0.39, 0.012, SLOT_TAIL, 0xDE2620)
 
     # Roof amber clearance marker lamps above windscreen
     for mx in (-0.42, 0.0, 0.42):
@@ -214,11 +212,11 @@ def build():
     trim.add_coachwork(_van_body_section, WB, WR, (-0.84, 0.82), 0.53, 1.81, cladding=True)
 
     # 5. Commercial front fascia: rugged dark grille, matte bumper, headlamps
-    pad_nose = 0.012
+    pad_nose = 0.004
     g_xs = [lerp(-0.48, 0.48, i / 8.0) for i in range(9)]
     trim.add_fascia_band(g_xs, lambda x: 0.62, lambda x: 0.96, pad_nose, 0.06, SLOT_TRIM_BLK, 0x15181C, forward_sign=1.0, ao=0.82)
     for gy in (0.68, 0.75, 0.82, 0.89):
-        trim.add_fascia_band(g_xs, lambda x, y=gy: y - 0.010, lambda x, y=gy: y + 0.010, pad_nose + 0.010, 0.02, SLOT_GRILLE, 0x2A3038, forward_sign=1.0, ao=0.88)
+        trim.add_fascia_band(g_xs, lambda x, y=gy: y - 0.010, lambda x, y=gy: y + 0.010, pad_nose + 0.003, 0, SLOT_GRILLE, 0x6A7480, forward_sign=1.0, ao=0.88)
     # Rugged matte-black full-width front bumper
     ARCH = WB + WR + ARCH_PAD
     trim.add_bumper(1, ARCH, 0.60, [(0.570, 0.003), (0.545, 0.016), (0.365, 0.016), (0.315, -0.012)], SLOT_RUBBER, 0x1A1D22)
@@ -229,16 +227,16 @@ def build():
     # Tall commercial rectangular LED headlamps
     for s in (-1.0, 1.0):
         h_xs = sorted([s * lerp(0.50, 0.82, i / 5.0) for i in range(6)])
-        pad_hl = 0.014
+        pad_hl = 0.004
         trim.add_fascia_band(h_xs, lambda x: 0.72, lambda x: 0.96, pad_hl, 0.10, SLOT_LAMP_DARK, 0x141A22, forward_sign=1.0, ao=0.88)
         drl_xs = sorted([s * lerp(0.52, 0.79, i / 4.0) for i in range(5)])
-        trim.add_fascia_band(drl_xs, lambda x: 0.74, lambda x: 0.78, pad_hl + 0.008, 0.024, SLOT_DRL, 0xFFF4E0, forward_sign=1.0, ao=1.0)
-        trim.add_fascia_band(drl_xs, lambda x: 0.82, lambda x: 0.92, pad_hl + 0.007, 0.024, SLOT_DRL, 0xEEF5FF, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: 0.74, lambda x: 0.78, pad_hl + 0.003, 0, SLOT_DRL, 0xFFF4E0, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(drl_xs, lambda x: 0.82, lambda x: 0.92, pad_hl + 0.003, 0, SLOT_DRL, 0xEEF5FF, forward_sign=1.0, ao=1.0)
         axs = sorted([s * 0.78, s * 0.82])
-        trim.add_fascia_band(axs, lambda x: 0.74, lambda x: 0.94, pad_hl + 0.007, 0.024, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
+        trim.add_fascia_band(axs, lambda x: 0.74, lambda x: 0.94, pad_hl + 0.005, 0, SLOT_AMBER, 0xFF9A18, forward_sign=1.0, ao=1.0)
 
     # 6. Rear twin cargo doors (vertical seam, vertical stacked ruby taillights, high 3rd brake light, rear step bumper)
-    pad_tail = 0.012
+    pad_tail = 0.004
     # Center twin cargo door seam + handle
     trim.add_box(0.0, 1.25, Z_REAR - 0.012, 0.018, 1.32, 0.022, SLOT_TRIM_BLK, 0x14171C, ao=0.82)
     trim.add_box(0.09, 1.08, Z_REAR - 0.018, 0.045, 0.14, 0.028, SLOT_TRIM_BLK, 0x16191E, ao=0.86)
@@ -248,8 +246,8 @@ def build():
     for s in (-1.0, 1.0):
         t_xs = sorted([s * lerp(0.72, 0.86, i / 3.0) for i in range(4)])
         trim.add_fascia_band(t_xs, lambda x: 0.78, lambda x: 1.42, pad_tail, 0.08, SLOT_LAMP_DARK, 0x14161B, forward_sign=-1.0, ao=0.84)
-        trim.add_fascia_band(t_xs, lambda x: 0.96, lambda x: 1.38, pad_tail + 0.008, 0.024, SLOT_TAIL, 0xE21C14, forward_sign=-1.0, ao=1.0)
-        trim.add_fascia_band(t_xs, lambda x: 0.82, lambda x: 0.93, pad_tail + 0.008, 0.022, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
+        trim.add_fascia_band(t_xs, lambda x: 0.96, lambda x: 1.38, pad_tail + 0.003, 0, SLOT_TAIL, 0xE21C14, forward_sign=-1.0, ao=1.0)
+        trim.add_fascia_band(t_xs, lambda x: 0.82, lambda x: 0.93, pad_tail + 0.003, 0, SLOT_REVERSE, 0xE2EEFA, forward_sign=-1.0, ao=0.96)
     meta = {
         "archetype": "delivery-van",
         "game_shape": "van",
