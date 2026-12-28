@@ -32,6 +32,7 @@ test.describe("races", () => {
         clearTraffic();
         const t = cars[0];
         putCar(t, nr.e, clamp(nr.s - along * 75, 1, nr.e.len - 1), along, 14);
+        t.base = RT[nr.e.type].spd * 1.15;   // the fastest traffic there is (it's drawn at random, and only the faster ones reached a rival)
         let closest = 1e9;
         for (let k = 0; k < 170; k++) {
           driveUpdate(1 / 60);
