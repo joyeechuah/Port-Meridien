@@ -560,7 +560,7 @@ function traitLoss(k){
 }
 function needsTick(dt){
   if(state!=="DRIVE"||document.hidden||!(dt>0))return;
-  workTick(dt);NS.t+=dt;
+  workTick(dt);if(typeof careerTick==="function")careerTick(dt);NS.t+=dt;
   for(const k of NEED_ORDER)NEEDS[k]=Math.max(0,NEEDS[k]-NEED_LOSS[k]*traitLoss(k)*dt/NEED_HOUR*(k==="energy"&&FOOT.on&&!BOAT.on?skillFactor("fitness"):1));
   // a point of fun for every 5 s on end at 80 km/h or more in a car, or 3 m/s on the boat; slowing down, or getting
   // out or aboard, starts the 5 s again
@@ -577,7 +577,7 @@ function needsTick(dt){
 function needsHints(){
   for(const k of NEED_ORDER){const v=needOf(k);if(v>=35){NS.armed[k]=true;NS.due[k]=false}else if(v<=25&&NS.armed[k]){NS.armed[k]=false;NS.due[k]=true}}
   const due=NEED_ORDER.filter(k=>NS.due[k]);
-  if(!due.length||WORK.panel||WORK.active||ev||job||testDrive||WANTED.lvl||TALK.p||SIT.on||gymBusy()||locked||$("toasts").children.length)return;
+  if(!due.length||WORK.panel||WORK.active||typeof SHIFT!=="undefined"&&SHIFT.panel||ev||job||testDrive||WANTED.lvl||TALK.p||SIT.on||gymBusy()||locked||$("toasts").children.length)return;
   const k=due.reduce((a,b)=>needOf(b)<needOf(a)?b:a);for(const q of due)NS.due[q]=false;
   toast(MOOD_OF[k].toUpperCase(),NEED_HINT[k],"needHint");
 }

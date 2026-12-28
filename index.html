@@ -793,7 +793,20 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 .skr{display:grid;grid-template-columns:minmax(0,7.2em) 1fr 3.6em;align-items:center;gap:6px 10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
 .skr b{font-family:var(--f-num);font-size:15px;text-align:right}.skr b.top{color:var(--acc)}
 .skr small{grid-column:1/-1;font-size:11px;line-height:1.4;color:var(--mute)}#skills .skh{margin:16px 0 2px}
-#work,#needs,#skills{z-index:62;padding:max(16px,var(--st)) max(16px,var(--sr)) max(16px,var(--sb)) max(16px,var(--sl))}
+/* careers (js/careers.js): Dock Check. The three tools sit at the bottom, under a thumb; the ring closes in as time runs out */
+#yard .mbtn{min-height:44px;width:100%;text-transform:uppercase}#yaRank,#yaHow{font-size:12px;line-height:1.5;color:var(--mute);margin:-4px 0 8px}#yaHow{margin-top:0;padding-left:18px}
+#yaDone{font-size:14px;line-height:1.5}.yaTop{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+#yaGame svg{display:block;width:100%;height:auto;margin:6px 0 2px}#yaGame path,#yaGame circle{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#yaGame .yaGround{stroke:var(--line);stroke-width:2}#yaGame .yaProp{stroke:#8a6a44;stroke-width:5}#yaGame .yaHull{fill:#23506b;stroke:#e8e2d2;stroke-width:2.5}#yaGame .yaLine{stroke:#b5482f;stroke-width:6}
+#yaGame .yaCabin{fill:#e8e2d2}#yaGame .yaGlass{fill:#2c4552}#yaGame .yaRope{stroke:#b9a06a;stroke-width:2}
+#yaMark{visibility:hidden}.live #yaMark{visibility:visible}#yaGame .yaSpot{fill:rgba(5,6,8,.62)}#yaGame .yaBang{stroke:#fff;stroke-width:4}
+#yaGame #yaRing{stroke:#fff;stroke-width:5;stroke-dasharray:145}#yaGame.hold #yaRing,#yaGame.hold .yaBang{stroke:#ffb648}#yaGame.double #yaRing,#yaGame.double .yaBang{stroke:#7fd0ff}
+#yaCue{min-height:1.4em;margin:2px 0 10px;text-align:center;font-size:19px;font-weight:600}#yaGame.ok #yaCue{color:#7fdc9a}#yaGame.no #yaCue{color:#ff8f7a}#yaGame.hold #yaCue{color:#ffb648}#yaGame.double #yaCue{color:#7fd0ff}
+.yaTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#yard .yaTools .mbtn{min-height:72px;margin:0;padding:6px 2px;font-size:14px;letter-spacing:.03em;touch-action:none;user-select:none;-webkit-user-select:none}
+@media (max-width:560px){#yard{align-items:flex-end}}
+#yaGame:focus{outline:none}
+@media (max-height:480px){#yard .card{padding:12px 20px}#yard #yaPlace{display:none}#yard h2{font-size:20px;margin-bottom:2px}#yaGame svg{height:min(30vh,120px);margin:0}#yard .yaTools .mbtn{min-height:56px}#yaCue{margin-bottom:6px}}
+#work,#needs,#skills,#yard{z-index:62;padding:max(16px,var(--st)) max(16px,var(--sr)) max(16px,var(--sb)) max(16px,var(--sl))}
 .ndc{width:min(440px,100%);max-height:100%;overflow:auto}
 /* traits (js/core.js): eight cards, two to a row, a chosen one in the accent colour */
 #skTraits{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 2px}
@@ -1288,6 +1301,21 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="wkOrders" class="hide"><button class="mbtn" id="wk0">1 · Bread</button><button class="mbtn" id="wk1">2 · Bowl</button><button class="mbtn" id="wk2">3 · Stew</button></div>
   <button class="mbtn hide" id="wkLeave">Leave shift</button><button class="mbtn" id="wkClose">Close</button>
 </div></div>
+<div id="yard" class="ov hide"><div class="card ndc" role="dialog" aria-modal="true" aria-labelledby="yaTitle">
+  <h3 id="yaPlace">BLUE KEEL BOATYARD</h3><h2 id="yaTitle">Dock Check</h2><p id="yaStatus" role="status"></p><p id="yaRank"></p><ol id="yaHow"></ol>
+  <div id="yaGame" class="hide" tabindex="-1">
+    <div class="yaTop"><span id="yaCount"></span><span id="yaBonus"></span></div>
+    <svg viewBox="0 0 320 150" aria-hidden="true" focusable="false">
+      <path class="yaGround" d="M0 136H320"/><path class="yaProp" d="M74 136L84 112M96 136L86 112M214 136L224 110M236 136L226 110"/>
+      <path class="yaHull" d="M26 60L38 98Q50 116 100 118H206Q262 112 296 48Q232 62 150 63Q80 64 26 60Z"/><path class="yaLine" d="M34 86Q120 96 204 92Q250 88 279 74"/>
+      <path class="yaCabin" d="M92 62L100 32H164L182 61Z"/><path class="yaGlass" d="M107 55L111 40H130V55ZM137 55V40H158L167 55Z"/><path class="yaRope" d="M283 52Q300 84 314 134M36 64Q18 92 8 134M132 32V8M132 12L178 58"/>
+      <g id="yaMark"><circle class="yaSpot" r="21"/><circle id="yaRing" r="23" transform="rotate(-90)"/><path class="yaBang" d="M0 -9V3M0 9V9.5"/></g>
+    </svg>
+    <p id="yaCue" role="status"></p>
+    <div class="yaTools"><button class="mbtn" id="ya0">Tighten</button><button class="mbtn" id="ya1">Patch</button><button class="mbtn" id="ya2">Clear</button></div>
+  </div>
+  <p id="yaDone" class="hide"></p><button class="mbtn" id="yaStart">Start Dock Check</button><button class="mbtn" id="yaClose">Close</button>
+</div></div>
 <div id="skills" class="ov hide"><div class="card ndc" role="dialog" aria-modal="true" aria-labelledby="skTitle">
   <h3>YOU</h3><h2 id="skTitle">Skills</h2><div id="skRows"></div>
   <h3 class="skh">ASPIRATIONS</h3><div id="skAsp"></div><h3 class="skh">TRAITS</h3><p class="skTip">Pick up to two. You can change them once a day.</p><div id="skTraits"></div><button class="mbtn" id="skTraitsApply">APPLY TRAITS</button><button class="mbtn pri" id="skClose">CLOSE</button>
@@ -1398,6 +1426,8 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 <script src="js/homeview.js?v=dev"></script>
 <!-- Paid shifts at the Market Kitchen -->
 <script src="js/work.js?v=dev"></script>
+<!-- Careers with working hours: the Boatyard and Dock Check (Life 2, switched off) -->
+<script src="js/careers.js?v=dev"></script>
 <!-- Playing together: rooms with a code, friends drawn where they are, the Play together panel -->
 <script src="js/net.js?v=dev"></script>
 <!-- Wardrobe 2.0 fitting-room preview -->

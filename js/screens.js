@@ -1339,7 +1339,7 @@ addEventListener("keydown",e=>{
   const tg=e.target;if(tg&&tg.tagName==="INPUT"&&tg.type!=="range"){if(k==="enter"||k==="escape")tg.blur();return}
   // a focused slider keeps its own arrow, Home, End and Page keys (they moved the photo camera and the slider stood still)
   if(tg&&tg.tagName==="INPUT"&&tg.type==="range"&&/^(arrow(up|down|left|right)|home|end|pageup|pagedown)$/.test(k))return;
-  if(workKey(e,k))return;
+  if(workKey(e,k)||careerKey(e,k))return;
   // How to play: Enter or Escape goes on to the Wardrobe; Space presses the focused button or scrolls the page
   if(state==="ARRIVAL"&&howOpen){if(k==="enter"||k==="escape"){e.preventDefault();if(!e.repeat)leaveHowTo()}return}
   if(state==="ARRIVAL"){if(["escape","enter"," "].includes(k)){e.preventDefault();if(!e.repeat)finishArrival()}return}

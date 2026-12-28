@@ -820,7 +820,7 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 /** @typedef {{x:number,z:number,h:number}} ParkBench */
 /** @typedef {{x0:number,x1:number,z0:number,z1:number,pts:ParkPoint[]}} ParkBounds */
 /** @typedef {{loop:ParkPoint[],benches:ParkBench[],picnic:ParkPoint[],bounds:ParkBounds}} QuayPark */
-const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],gym:/** @type {any} */ (null),houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
+const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],gym:/** @type {any} */ (null),boatyard:/** @type {{x:number,z:number}|null} */ (null),houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
   gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null,
   park:/** @type {QuayPark} */ ({loop:[],benches:[],picnic:[],bounds:{x0:0,x1:0,z0:0,z1:0,pts:[]}})};
 const inPark=(x,z,pad=0)=>{const b=QUAY.park.bounds;return b.x1>b.x0&&(x>=b.x0-pad&&x<=b.x1+pad&&z>=b.z0-pad&&z<=b.z1+pad||Math.abs(x-852)<2.5+pad&&z>32-pad&&z<46||x>788.6-pad&&x<796&&Math.abs(z-83)<2+pad)};   // with the paths in from its two gates
@@ -2202,6 +2202,7 @@ function buildOldQuay(){
       // (solid to a car; on foot you go in: js/people.js inGym)
       if(i===3){buildIronGym(cx,cz,w,d,h,rh,y);/** @type {any} */ (addBox(cx,cz,w/2,d/2,0)).walk=true;QUAY.sheds.push([cx,cz,w,d]);continue}
       quayWarehouse(yard,i,cx,cz,w,d,h,rh,y);
+      if(i===2)QUAY.boatyard={x:cx-w/2-2.2,z:cz};   // outside the boatbuilder's doors: the Boatyard career (js/careers.js)
       addBox(cx,cz,w/2,d/2,0);QUAY.sheds.push([cx,cz,w,d]);
       // crates, drums and timber stacks tucked cleanly against the south wall in the lane
       if(i<3){const lz=cz+d/2+1.1;
