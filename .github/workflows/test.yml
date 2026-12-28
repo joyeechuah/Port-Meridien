@@ -75,14 +75,17 @@ jobs:
 
   chromium:
     name: Playwright (Chromium)
-    needs: shards
+    needs: [shards, rules]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
-      - name: Require every shard to pass
+      - name: Require every shard and the rules job to pass
         env:
           SHARD_RESULT: ${{ needs.shards.result }}
-        run: test "$SHARD_RESULT" = success
+          RULES_RESULT: ${{ needs.rules.result }}
+        run: |
+          test "$SHARD_RESULT" = success
+          test "$RULES_RESULT" = success
 
   rules:
     name: Firebase rules and save client
