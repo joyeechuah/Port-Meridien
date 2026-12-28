@@ -1115,7 +1115,7 @@ function parkAll(except){
 const keys={},pad={};
 const PAD_OWN=[];   // touch pointers held on each group of on-screen pads (set up with the pads)
 function clearPads(){for(const k in pad)pad[k]=false;PAD_OWN.forEach(m=>m.clear());document.querySelectorAll(".pb.on").forEach(e=>e.classList.remove("on"))}
-function clearInput(){if(typeof workClose==="function")workClose();for(const k in keys)keys[k]=false;clearPads();if(typeof footTouchReset==="function")footTouchReset()}
+function clearInput(){if(typeof workClose==="function")workClose();if(typeof careerClose==="function")careerClose();for(const k in keys)keys[k]=false;clearPads();if(typeof footTouchReset==="function")footTouchReset()}
 let locked=false,autoHold=false;
 // a game controller (the first one connected, standard layout): left stick steers, right trigger is the gas, left
 // trigger the brake, A the handbrake; Start pauses, View/Back opens the map, Y changes camera, X is the prompt key
@@ -1169,6 +1169,7 @@ function pollPad(){
   // (the D-pad and A work its buttons too: only B did, so the chooser couldn't be answered; Codex's audit)
   if(clOverlayOpen()){if(hit(1))clEscape();else if(typeof padIn==="function")padIn($($("cloudPick").classList.contains("hide")?"cloud":"cloudPick"),hit);return}
   if(WORK.panel){GP.steer=GP.gas=GP.brake=0;GP.fire=GP.hb=false;workPad(hit);return}
+  if(typeof SHIFT!=="undefined"&&SHIFT.panel){GP.steer=GP.gas=GP.brake=0;GP.fire=GP.hb=false;careerPad(hit,!!now[0]);return}
   // the party's invitations, opened on foot in the house: B closes them, and the walker stays put behind
   if(state==="DRIVE"&&typeof partyOpen==="function"&&partyOpen()){GP.steer=GP.gas=GP.brake=0;GP.fire=GP.hb=false;if(hit(1))partyPanelClose();else padIn($("party"),hit);return}
   const inputState=state;

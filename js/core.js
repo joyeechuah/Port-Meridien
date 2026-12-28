@@ -1067,6 +1067,8 @@ function lifeComparison(sv) {
         (!h.items?.length || clCanon(homeClean(h).items) === clCanon(h.items))) delete copy.home;
   }
   const c = copy.careers;
+  // a wait between shifts runs down by itself: like the kitchen's, it isn't progress to choose between
+  if (c && c.jobs) for (const j of Object.values(c.jobs)) delete j.cool;
   if (c && c.active === "kitchen" && !Object.keys(c.jobs).length && Object.keys(c).length === 3) delete copy.careers;
   return Object.keys(copy).length ? copy : null;
 }

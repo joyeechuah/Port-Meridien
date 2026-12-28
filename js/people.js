@@ -792,6 +792,8 @@ function footTarget(){
   // are after you
   for(const b of QUAY.benches)see(b.x,b.z,WANTED.lvl?{t:"Lose the police first",a:wantedBlock}:{t:"Sit on the bench",a:()=>sitDown(b)});
   const K=QUAY.kitchen;if(K)see(K.x,K.z,WANTED.lvl?{t:"Lose the police first",a:wantedBlock}:{t:kitchenText(),a:needsEat});
+  // a career's place (js/careers.js)
+  if(LIFE2_CAREERS)for(const id of Object.keys(CAREERS)){const at=careerAt(id);if(at)see(at.x,at.z,WANTED.lvl?{t:"Lose the police first",a:wantedBlock}:{t:careerText(id),a:()=>careerOpen(id)})}
   // the gym: its desk, and the machine beside you (js/life.js)
   if(gym&&(!best||gym.d<bd)){bd=gym.d;best=gym}
   // in the room upstairs: what your furniture is for, within a metre of it, and a friend you've asked over
@@ -896,7 +898,7 @@ const footStick=$("footStick"),footStickThumb=$("footStickThumb"),footLookSurfac
 /** @type {{stick: {id:number, angle:number, amount:number, x:number, y:number} | null, drag: {id:number, x:number, y:number} | null, yaw: number | null, pitch: number, walkTime: number, latch: number | null, holdTime: number}} */
 const FOOT_TOUCH={stick:null,drag:null,yaw:null,pitch:0,walkTime:0,latch:null,holdTime:0};
 const FOOT_STICK_DEAD=.16,FOOT_STICK_RUN=.82,FOOT_LOOK_DELAY=1.5,FOOT_SWING_DELAY=.5;
-const footPanelOpen=()=>typeof WORK!=="undefined"&&WORK.panel||typeof partyOpen==="function"&&partyOpen();
+const footPanelOpen=()=>typeof WORK!=="undefined"&&WORK.panel||typeof SHIFT!=="undefined"&&SHIFT.panel||typeof partyOpen==="function"&&partyOpen();
 const footTouchAllowed=()=>isTouch&&state==="DRIVE"&&FOOT.on&&!locked&&!TALK.p&&!footPanelOpen()&&!pageZoomed;
 const footViewYaw=()=>Math.atan2(FOOT.cl.x-FOOT.cp.x,FOOT.cl.z-FOOT.cp.z);
 function footStickEnd(){
@@ -1769,7 +1771,7 @@ function gunFoot(dt,followStick=false){
   GUN.tracerT-=dt;if(GUN.tracer)GUN.tracer.visible=on&&GUN.tracerT>0;
   // talking or sitting on a bench (js/life.js) holds the pistol: no aim and no fire, and a fire button still held at
   // goodbye (or on getting up) waits to be let go
-  const talking=!!TALK.p||SIT.on||WORK.panel,want=gunWant();
+  const talking=!!TALK.p||SIT.on||WORK.panel||SHIFT.panel,want=gunWant();
   if(TALK.fireHold&&!talking&&!want)TALK.fireHold=false;
   const canAim=on&&!talking&&!TALK.fireHold&&!locked,holdingFire=canAim&&want;
   GUN.aimT=canAim?(holdingFire?FOOT_AIM_RELEASE:Math.max(0,GUN.aimT-dt)):0;

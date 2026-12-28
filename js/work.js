@@ -18,9 +18,12 @@ function workClose(){
   if(state==="DRIVE"&&workNear())$("prompt").focus({preventScroll:true});
 }
 function workCancel(){
-  WORK.active=false;WORK.served=WORK.wait=0;workClose();
+  WORK.active=false;WORK.served=WORK.wait=0;workClose();if(typeof careerClose==="function")careerClose();
 }
+// working somewhere else (js/careers.js): the shift button takes your job here back first
+const workAway=()=>typeof careerActive==="function"&&careerActive()!=="kitchen";
 function workStart(){
+  if(WORK.panel&&workAway()){careerTake("kitchen");workRender();return false}
   if(!WORK.panel||WORK.active||WORK.cool>0||!workAvailable())return false;
   WORK.active=true;WORK.served=WORK.wait=0;WORK.hp=HEALTH.hp;
   workRender();$("wk0").focus();return true;
@@ -83,11 +86,11 @@ function workOpen(){
 function workRender(){
   const a=WORK.active,w=Math.ceil(WORK.wait),c=Math.ceil(WORK.cool);
   const text=a?(w?"Next order in "+w+" s":"Order "+(WORK.served+1)+" of 3: "+WORK_ITEMS[WORK.served]):"Eat here or take a short shift.";
-  const available=workAvailable(),rank=workRankText(),key=[a,text,c,available,rank].join("|");
+  const available=workAvailable(),rank=workRankText(),away=workAway(),key=[a,text,c,available,rank,away].join("|");
   if(key===WORK.label)return;
   WORK.label=key;$("wkStatus").textContent=text;$("wkRank").textContent=rank;
   show("wkEat",!a);show("wkStart",!a);show("wkOrders",a);show("wkLeave",a);
-  const b=$("wkStart");b.disabled=c>0||!available;b.textContent=c?"Next shift in "+c+" s":"Work a shift · "+workPay()+" CR";
+  const b=$("wkStart");b.disabled=!away&&(c>0||!available);b.textContent=away?"Take your kitchen job back":c?"Next shift in "+c+" s":"Work a shift · "+workPay()+" CR";
 }
 function workButtons(){return Array.from($("work").querySelectorAll("button")).filter(b=>b.offsetParent&&!b.disabled)}
 function workKey(e,k){
