@@ -262,6 +262,26 @@ for (const [name, remote, fun, sw, want] of [
   });
 }
 
+// Step 3 has the same trap: a home that never had a wall doesn't store that it has none, so once the account's home had had one
+// (even with none left) this device's uploads would have been refused for good
+test("a device whose home never had a wall still backs up to an account whose home has had one", async ({ game, page }) => {
+  await page.addInitScript(() => { window.__life2Rooms = true; });
+  await page.addInitScript(FAKE_CLOUD);
+  await game.open();
+  await signIn(page, game);
+  await newerCloud(game, "sv.home.walls=[]", true);
+  await game.reload();
+  await synced(game);
+  const cr = await game.eval(() => { __T.save.cr += 5; __T.persist(); __T.clSync(); return __T.save.cr; });
+  await expect.poll(async () => (await cloudSave(game))?.cr, { timeout: 20000 }).toBe(cr);
+  await synced(game);
+  expect((await cloudSave(game)).home).toMatchObject({ walls: [], items: [] });
+  // and the next change at home goes up with it
+  expect(await game.eval(() => { const ok = __T.homeWallsSet([{ kind: "wall", dir: "x", x: 10, z: 8, len: 6 }]); __T.clSync(); return ok; })).toBe(true);
+  await expect.poll(async () => (await cloudSave(game))?.home.walls.length, { timeout: 20000 }).toBe(1);
+  expect(game.errors).toEqual([]);
+});
+
 test("genuinely unknown data from the cloud is still protected, not merged away", async ({ game, page }) => {
   await on(page);
   await page.addInitScript(FAKE_CLOUD);

@@ -1432,7 +1432,7 @@ if(!save.owned.includes(save.cur))save.cur=save.owned[0];
 let saveWarned=false,CL=null,tabIdle=false;   // tabIdle: the game is open in a newer tab, and this one has stopped   // CL: the cloud save's state, set up with it below (null until then, or with no cloud)
 // (the needs are kept with fractions while you play, js/life.js; the save gets them as whole numbers, here)
 function persist(){if(tabIdle)return 0;if(typeof lifeBlocked!=="undefined"&&lifeBlocked){SAVE.ok=false;if(typeof saveMark==="function")saveMark();return 0}if(typeof needsCommit==="function")needsCommit();if(CL){if(CL.applying||CL.transferBlocked)return 0;clChanged()}if(typeof aspireCheck==="function")aspireCheck();
-  const r=saveWrite();SAVE.ok=r>0&&!(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved);
+  const r=saveWrite();SAVE.ok=r>0&&!(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved)&&!(typeof homeUnsaved!=="undefined"&&homeUnsaved);
   if(r&&typeof lastGoodRefresh==="function")lastGoodRefresh();
   // Keep the disk comparison valid through a second restart before the server answers.
   // Never advance it across earned progress, or when this disk was already ahead of the last backup.
@@ -1499,7 +1499,7 @@ function persistFull(){
   if(typeof aspireCheck==="function")aspireCheck();
   const r=saveWriteFull(save);
   if(!r)return 0;
-  SAVE.ok=!(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved);
+  SAVE.ok=!(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved)&&!(typeof homeUnsaved!=="undefined"&&homeUnsaved);
   if(typeof lastGoodRefresh==="function")lastGoodRefresh();
   if(CL)clChanged();
   if(typeof saveMark==="function")saveMark();

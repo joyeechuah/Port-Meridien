@@ -56,20 +56,165 @@ function homeRect(id,x,z,r){
   return {x,z,w:r%2?item.d:item.w,d:r%2?item.w:item.d};
 }
 const homeOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.z<b.z+b.d&&b.z<a.z+a.d;
+
+/* ---------- walls (Life 2 step 3) ---------- */
+// {kind,dir,x,z,len}: a straight piece on the grid's lines, len cells from the point (x,z) along x or along z. A door or an
+// archway is a piece of its own in the wall's line. The save keeps at most 128 pieces and 512 cells (js/core.js lifeHomeCheck)
+const homeRoomsOn=()=>typeof LIFE2_ROOMS!=="undefined"&&LIFE2_ROOMS;
+const HOME_WALL_MAX=128, HOME_WALL_CELLS=512, HOME_OPENING={door:2,arch:3};
+// walls start three rows in from the railing, so there's always a way along it that two people could share (someone on foot
+// is 70 cm wide, and between the railing and a wall two rows in there were 65 cm)
+const HOME_WALL_FRONT=3;
+const wallLine=w=>w.dir==="x"?w.z:w.x, wallFrom=w=>w.dir==="x"?w.x:w.z;
+// whether a wall runs through a rectangle of cells: along its edge doesn't count
+const wallCuts=(w,q)=>w.dir==="x"?q.z<w.z&&w.z<q.z+q.d&&q.x<w.x+w.len&&w.x<q.x+q.w:q.x<w.x&&w.x<q.x+q.w&&q.z<w.z+w.len&&w.z<q.z+q.d;
+// what a door or an archway keeps clear: a metre on both sides
+const wallClear=w=>w.dir==="x"?{x:w.x,z:w.z-2,w:w.len,d:4}:{x:w.x-2,z:w.z,w:4,d:w.len};
+const wallTouches=(w,q)=>wallCuts(w,q)||w.kind!=="wall"&&homeOverlap(q,wallClear(w));
+// why these walls can't stand together ("" if they can), round the furniture given
+function wallsWhy(walls,items=[]){
+  if(walls.length>HOME_WALL_MAX)return "That's the most walls a home can have ("+HOME_WALL_MAX+" pieces)";
+  if(walls.reduce((n,w)=>n+w.len,0)>HOME_WALL_CELLS)return "That's the most wall a home can have ("+HOME_WALL_CELLS*HOME_CELL+" m)";
+  const landing=HOME_CLEAR[1];
+  for(const w of walls){const at=wallLine(w),from=wallFrom(w),end=from+w.len;
+    if(w.dir==="x"?at<HOME_WALL_FRONT||at>=HOME_ROWS||from<0||end>HOME_COLS:at<=0||at>=HOME_COLS||from<HOME_WALL_FRONT||end>HOME_ROWS)return "Keep walls inside the room, clear of the railing";
+    if(wallCuts(w,landing))return "Keep the top of the stairs clear";
+    if(w.kind!=="wall"){const q=wallClear(w);
+      if(q.x<0||q.z<0||q.x+q.w>HOME_COLS||q.z+q.d>HOME_ROWS)return "A door needs a metre clear on both sides"}
+    for(const v of walls){if(v===w)continue;
+      if(v.dir===w.dir&&wallLine(v)===at&&wallFrom(v)<end&&from<wallFrom(v)+v.len)return "There's a wall there already";
+      if(w.kind!=="wall"&&!(v.dir===w.dir&&wallLine(v)===at)&&wallCuts(v,wallClear(w)))return "A door needs a metre clear on both sides"}
+    for(const p of items){const q=homeRect(p.id,p.x,p.z,p.r);
+      if(wallTouches(w,q))return "The "+homeById.get(p.id).name.toLowerCase()+" is in the way"}}
+  return "";
+}
+// the walls with plain wall laid along a line from a to b, joined to what's there and round any doors
+function wallsLay(walls,dir,line,a,b){
+  const on=w=>w.dir===dir&&wallLine(w)===line,cells=new Set();
+  for(const w of walls)if(on(w)&&w.kind==="wall")for(let k=0;k<w.len;k++)cells.add(wallFrom(w)+k);
+  for(let k=a;k<b;k++)cells.add(k);
+  for(const w of walls)if(on(w)&&w.kind!=="wall")for(let k=0;k<w.len;k++)cells.delete(wallFrom(w)+k);
+  const out=walls.filter(w=>!on(w)||w.kind!=="wall");let run=null;
+  for(const k of [...cells].sort((p,q)=>p-q)){
+    if(run&&wallFrom(run)+run.len===k)run.len++;
+    else out.push(run={kind:"wall",dir,x:dir==="x"?k:line,z:dir==="x"?line:k,len:1})}
+  return out;
+}
+const wallsTried=(plan,walls)=>({walls,why:wallsWhy(walls,plan.items)});
+// a wall from one grid point to another
+function wallAdd(plan,x0,z0,x1,z1){
+  const walls=plan.walls||[],dir=z0===z1?"x":"z",cells=list=>list.reduce((n,w)=>n+w.len,0);
+  if(x0===x1&&z0===z1||x0!==x1&&z0!==z1)return{walls,why:"A wall runs straight between two points"};
+  const next=dir==="x"?wallsLay(walls,dir,z0,Math.min(x0,x1),Math.max(x0,x1)):wallsLay(walls,dir,x0,Math.min(z0,z1),Math.max(z0,z1));
+  return cells(next)===cells(walls)?{walls,why:"There's a wall there already"}:wallsTried(plan,next);
+}
+// the piece of wall nearest a point of the floor, in cells (null if none is within reach of it)
+function wallNear(plan,x,z,reach=1.6){
+  let best=null,far=reach;
+  for(const w of plan.walls||[]){const along=w.dir==="x"?x:z,from=wallFrom(w),d=Math.hypot(along-clamp(along,from,from+w.len),(w.dir==="x"?z:x)-wallLine(w));
+    if(d<far){far=d;best=w}}
+  return best;
+}
+const wallAlong=(w,x,z)=>clamp(w.dir==="x"?x:z,wallFrom(w),wallFrom(w)+w.len);
+// a door or an archway in the wall nearest the point, moved along it to the nearest place it can go. One that's there
+// already changes into the kind asked for
+function wallOpen(plan,kind,x,z){
+  const walls=plan.walls||[],w=wallNear(plan,x,z),len=HOME_OPENING[kind];if(!w)return{walls,why:"Tap a wall to put it in"};
+  if(w.kind===kind)return{walls,why:kind==="door"?"There's a door there already":"There's an archway there already"};
+  const line=wallLine(w),mid=w.kind==="wall"?wallAlong(w,x,z):wallFrom(w)+w.len/2;
+  const base=w.kind==="wall"?walls:wallsLay(walls.filter(v=>v!==w),w.dir,line,wallFrom(w),wallFrom(w)+w.len);
+  const host=base.find(v=>v.kind==="wall"&&v.dir===w.dir&&wallLine(v)===line&&wallFrom(v)<=mid&&mid<=wallFrom(v)+v.len);
+  let why="That wall is too short";
+  const starts=[];for(let s=wallFrom(host);s+len<=wallFrom(host)+host.len;s++)if(Math.abs(s+len/2-mid)<=len)starts.push(s);
+  starts.sort((a,b)=>Math.abs(a+len/2-mid)-Math.abs(b+len/2-mid));
+  for(const s of starts){
+    const opening={kind,dir:w.dir,x:w.dir==="x"?s:line,z:w.dir==="x"?line:s,len},from=wallFrom(host),end=from+host.len;
+    const part=(a,b)=>b>a?[{kind:"wall",dir:w.dir,x:w.dir==="x"?a:line,z:w.dir==="x"?line:a,len:b-a}]:[];
+    const r=wallsTried(plan,[...base.filter(v=>v!==host),...part(from,s),opening,...part(s+len,end)]);
+    if(!r.why)return r;why=why==="That wall is too short"?r.why:why}
+  return{walls,why};
+}
+// what REMOVE takes: a door or an archway (wall goes back in its place), or else the wall as far as the next corner each
+// way, with any doors in it
+function wallStretch(plan,x,z){
+  const walls=plan.walls||[],w=wallNear(plan,x,z);if(!w)return null;
+  if(w.kind!=="wall")return{w,from:wallFrom(w),end:wallFrom(w)+w.len};
+  const line=wallLine(w),on=walls.filter(v=>v.dir===w.dir&&wallLine(v)===line),has=k=>on.some(v=>wallFrom(v)<=k&&k<wallFrom(v)+v.len);
+  const corner=k=>walls.some(v=>v.dir!==w.dir&&wallLine(v)===k&&wallFrom(v)<=line&&line<=wallFrom(v)+v.len);
+  let from=Math.min(Math.floor(wallAlong(w,x,z)),wallFrom(w)+w.len-1),end=from+1;
+  while(!corner(from)&&has(from-1))from--;
+  while(!corner(end)&&has(end))end++;
+  return{w,from,end};
+}
+function wallRemove(plan,x,z){
+  const walls=plan.walls||[],s=wallStretch(plan,x,z);if(!s)return{walls,why:"Tap a wall to take it out"};
+  const {w,from,end}=s,line=wallLine(w);
+  if(w.kind!=="wall")return wallsTried(plan,wallsLay(walls.filter(v=>v!==w),w.dir,line,from,end));
+  const out=[];
+  for(const v of walls){const a=wallFrom(v),b=a+v.len;
+    if(v.dir!==w.dir||wallLine(v)!==line||b<=from||a>=end){out.push(v);continue}
+    for(const[p,q]of[[a,from],[end,b]])if(q>p)out.push({...v,x:v.dir==="x"?p:line,z:v.dir==="x"?line:p,len:q-p})}
+  return wallsTried(plan,out);
+}
+// how many parts of the room can't be reached from the stairs, furniture aside
+function homeClosed(plan){
+  if(!plan.walls||!plan.walls.length)return 0;
+  const shut=new Set(),seen=new Uint8Array(HOME_COLS*HOME_ROWS);
+  for(const w of plan.walls)if(w.kind==="wall")for(let k=0;k<w.len;k++)shut.add(w.dir+(w.dir==="x"?(w.x+k)+","+w.z:w.x+","+(w.z+k)));
+  const fill=(x,z)=>{const todo=[[x,z]];seen[z*HOME_COLS+x]=1;
+    while(todo.length){const[a,b]=todo.pop();
+      for(const[p,q,key]of /** @type {[number,number,string][]} */([[a-1,b,"z"+a+","+b],[a+1,b,"z"+(a+1)+","+b],[a,b-1,"x"+a+","+b],[a,b+1,"x"+a+","+(b+1)]]))
+        if(p>=0&&q>=0&&p<HOME_COLS&&q<HOME_ROWS&&!seen[q*HOME_COLS+p]&&!shut.has(key)){seen[q*HOME_COLS+p]=1;todo.push([p,q])}}};
+  fill(HOME_CLEAR[1].x+1,HOME_CLEAR[1].z+1);
+  let n=0;for(let z=0;z<HOME_ROWS;z++)for(let x=0;x<HOME_COLS;x++)if(!seen[z*HOME_COLS+x]){n++;fill(x,z)}
+  return n;
+}
+// the walls as solid boxes in garage-local metres, heights above the room's floor: a door or an archway is only what's over it
+const HOME_WALL_T=.05, HOME_WALL_H=2.7, HOME_DOOR_H=2.1, homeBoxes=new WeakMap();
+function homeWallBoxes(plan){
+  const walls=plan.walls;if(!walls||!walls.length)return[];
+  let out=homeBoxes.get(walls);if(out)return out;
+  out=walls.map(w=>{const x=HOME_ORIGIN.x+w.x*HOME_CELL,z=HOME_ORIGIN.z+w.z*HOME_CELL,L=w.len*HOME_CELL,T=HOME_WALL_T;
+    // (a plain wall's ends reach half its thickness on, to close a corner, but not into a doorway beside it)
+    const from=wallFrom(w),door=k=>walls.some(v=>v.kind!=="wall"&&v.dir===w.dir&&wallLine(v)===wallLine(w)&&(wallFrom(v)===k||wallFrom(v)+v.len===k)),
+      a=w.kind!=="wall"||door(from)?0:T,b=w.kind!=="wall"||door(from+w.len)?0:T,y0=w.kind==="wall"?0:HOME_DOOR_H;
+    return w.dir==="x"?{x0:x-a,x1:x+L+b,z0:z-T,z1:z+T,y0,y1:HOME_WALL_H,w}:{x0:x-T,x1:x+T,z0:z-a,z1:z+L+b,y0,y1:HOME_WALL_H,w}});
+  homeBoxes.set(walls,out);return out;
+}
+// whether a wall stands between two points of the floor (garage-local metres), so you can't use a bed through it
+function homeWallBetween(ax,az,bx,bz,plan=save.home){
+  return homeWallBoxes(plan).some(b=>{if(b.y0)return false;
+    let lo=0,hi=1;
+    for(const[p,d,q0,q1]of[[ax,bx-ax,b.x0,b.x1],[az,bz-az,b.z0,b.z1]]){
+      if(Math.abs(d)<1e-9){if(p<q0||p>q1)return false;continue}
+      const s=(q0-p)/d,t=(q1-p)/d;lo=Math.max(lo,Math.min(s,t));hi=Math.min(hi,Math.max(s,t))}
+    return lo<=hi});
+}
+// a saved list of walls, if it's one these rules could have made (null if not)
+function wallsClean(raw){
+  if(!Array.isArray(raw)||raw.length>HOME_WALL_MAX)return null;
+  const walls=[];
+  for(const w of raw){
+    if(!w||!["x","z"].includes(w.dir)||![w.x,w.z,w.len].every(Number.isInteger)||w.len<1||w.kind!=="wall"&&w.len!==(Object.hasOwn(HOME_OPENING,w.kind)?HOME_OPENING[w.kind]:-1))return null;
+    walls.push({kind:w.kind,dir:w.dir,x:w.x,z:w.z,len:w.len})}
+  return wallsWhy(walls)?null:walls;
+}
 // r counts clockwise quarter turns. x,z always locate the minimum corner after rotation.
 function homeFits(plan,id,x,z,r,skip=-1){
   if(!homeById.has(id)||![x,z,r].every(Number.isInteger)||r<0||r>3)return false;
   const rect=homeRect(id,x,z,r);
   return x>=0&&z>=0&&x+rect.w<=HOME_COLS&&z+rect.d<=HOME_ROWS&&
-    !HOME_CLEAR.some(area=>homeOverlap(rect,area))&&
+    !HOME_CLEAR.some(area=>homeOverlap(rect,area))&&!(plan.walls||[]).some(w=>wallTouches(w,rect))&&
     !plan.items.some((p,i)=>i!==skip&&homeOverlap(rect,homeRect(p.id,p.x,p.z,p.r)));
 }
 function homeClean(raw,lost=null){
-  const plan={v:1,wall:HOME_WALLS[0],floor:HOME_FLOORS[0],items:[]};
+  const plan=/** @type {HomePlan} */ ({v:1,wall:HOME_WALLS[0],floor:HOME_FLOORS[0],items:[]});
   if(!raw||Array.isArray(raw)||raw.v!==1)return plan;
   const back=[],was=p=>homeRect(p.id,p.x,p.z,p.r),free=rect=>!back.some(b=>homeOverlap(rect,was(b)));
   if(HOME_WALLS.includes(raw.wall))plan.wall=raw.wall;
   if(HOME_FLOORS.includes(raw.floor))plan.floor=raw.floor;
+  // (a home that never had a wall doesn't gain the field, and keeps its bytes)
+  if(homeRoomsOn()&&"walls" in raw)plan.walls=wallsClean(raw.walls)||[];
   // A save holds at most HOME_CAP pieces, so twice that many entries are looked at and no more (an imported list can
   // be any length), and the old back-row pieces count towards the cap
   let seen=0;
@@ -94,7 +239,16 @@ function homeClean(raw,lost=null){
   return plan;
 }
 const homeRefund=lost=>lost.reduce((sum,id)=>sum+homeById.get(id).price,0);
-{const lost=[];save.home=homeClean(typeof lifeExtra!=="undefined"&&lifeExtra?.home?null:save.home,lost);save.cr+=homeRefund(lost)}
+// A home with walls is a Life 2 record, kept whole in lifeExtra (js/core.js). It opens only if these rules give back exactly
+// what it holds. Any other (a loft, pieces in storage, a wall of a kind they don't know) is locked: kept, and not drawn or changed
+let homeKnownOf=/** @type {any} */ (null),homeKnownIs=false;
+function homeKnown(raw){
+  if(!homeRoomsOn()||!raw)return false;
+  if(raw!==homeKnownOf){homeKnownOf=raw;homeKnownIs=clCanon(homeClean(raw))===clCanon(raw)}
+  return homeKnownIs;
+}
+const homeLocked=()=>typeof lifeExtra!=="undefined"&&!!lifeExtra?.home&&!homeKnown(lifeExtra.home);
+{const lost=[],kept=typeof lifeExtra!=="undefined"?lifeExtra?.home:null;save.home=homeClean(kept?homeLocked()?null:kept:save.home,lost);save.cr+=homeRefund(lost)}
 function homeHas(plan,effect){return plan.items.some(p=>homeById.get(p.id).effect===effect)}
 // Use the same validation and order as the album, even when cards were picked up out of order.
 function postcardBoardCards(){return typeof postcardsClean==="function"?postcardsClean(save.postcards):[]}
@@ -117,14 +271,15 @@ function homeComfort(plan){
 function homeProgress(raw){
   // A locked home has an empty gameplay plan. Even when lifeComparison removes
   // default extension fields, compare the actual layout held for this device.
-  if(typeof lifeExtra!=="undefined"&&lifeExtra?.home&&raw===save.home)raw=lifeExtra.home;
+  if(raw===save.home&&homeLocked())raw=lifeExtra.home;
   const plan=homeClean(raw);
-  if(!plan.items.length&&plan.wall===HOME_WALLS[0]&&plan.floor===HOME_FLOORS[0])return null;
+  if(plan.walls&&!plan.walls.length)delete plan.walls;
+  if(!plan.walls&&!plan.items.length&&plan.wall===HOME_WALLS[0]&&plan.floor===HOME_FLOORS[0])return null;
   // Selection indices are local to the editor. Placement order has no bearing on the layout.
   plan.items.sort((a,b)=>a.z-b.z||a.x-b.x);
   return plan;
 }
-const homeEditable=()=>!(typeof lifeExtra!=="undefined"&&lifeExtra?.home)&&state==="GARAGE"&&!tabIdle&&!(CL&&CL.applying);
+const homeEditable=()=>!homeLocked()&&state==="GARAGE"&&!tabIdle&&!(CL&&CL.applying);
 function homePlace(id,x,z,r=0){
   const p=save.home,item=homeById.get(id);
   if(!homeEditable()||!item||!homeItemUnlocked(id)||save.cr<item.price||p.items.length>=HOME_CAP||!homeFits(p,id,x,z,r))return false;
@@ -145,6 +300,25 @@ function homeSell(index){
   const p=save.home.items[index];
   if(!homeEditable()||!Number.isInteger(index)||!p)return false;
   save.cr+=Math.floor(homeById.get(p.id).price*.75);save.home.items.splice(index,1);homeChanged();return true;
+}
+// The walls as a whole, from wallAdd, wallOpen or wallRemove, or an earlier set to undo to. They're free, like the finishes
+function homeWallsSet(walls){
+  if(!homeRoomsOn()||!homeEditable()||wallsWhy(walls,save.home.items))return false;
+  const was=save.home.walls;save.home.walls=walls;
+  // (with no room in the save for them, they aren't built)
+  if(!homeStore()){if(was)save.home.walls=was;else delete save.home.walls;homeStore();return false}
+  homeChanged();return true;
+}
+// The whole layout into the Life 2 record (js/core.js lifeExtra) once the home has had a wall, and from then on always, even
+// with none left: an account's copy that carries the Life 2 guard takes only a save that has the same fields. An older
+// build keeps such a home as it is and locks it, where it would have dropped the walls. homeUnsaved is true while a change
+// can't be kept (the record is full: js/core.js lifeCheck); the stored layout is left as it was
+let homeUnsaved=false;
+function homeStore(){
+  if(!homeRoomsOn()||typeof lifeExtra==="undefined"||typeof lifeBlocked!=="undefined"&&lifeBlocked||homeLocked()||!save.home.walls)return true;
+  const extra=Object.assign(Object.create(null),lifeExtra);extra.home=JSON.parse(JSON.stringify(save.home));
+  try{lifeExtra=lifeCheck(extra);homeUnsaved=false}catch(e){homeUnsaved=true}
+  return !homeUnsaved;
 }
 // Finishes are free, but count as progress even in an unfurnished room.
 function homeFinish(wall,floor){

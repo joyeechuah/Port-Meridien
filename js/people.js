@@ -597,6 +597,7 @@ function houseClear(x,z,y,r){
   if((typeof doorOpen==="undefined"?0:doorOpen)<.7)push(-7,7,-.55,.1);
   if(h>2.6&&typeof homeRect==="function"&&save.home)for(const p of save.home.items){const q=homeRect(p.id,p.x,p.z,p.r),x0=HOME_ORIGIN.x+q.x*HOME_CELL,z0=HOME_ORIGIN.z+q.z*HOME_CELL;
     push(x0,x0+q.w*HOME_CELL,z0,z0+q.d*HOME_CELL)}
+  if(h>2.6&&typeof homeWallBoxes==="function")for(const b of homeWallBoxes(save.home))if(!b.y0)push(b.x0,b.x1,b.z0,b.z1);
   return[HOUSE.x+lz,HOUSE.z-lx];
 }
 // the way for someone following you about the house when you're on the other floor: by the stairs, up or down, a
@@ -662,6 +663,9 @@ function houseCam(eye,lens,lift=true){
   const box=new THREE.Box3();
   // and the furniture upstairs, where it stands now (a fridge between you and the lens hid you; Codex's audit)
   if(typeof HV!=="undefined"&&HV.root&&HV.root.visible)for(const m of HV.meshes)clip(ray,box.setFromObject(m));
+  // and the walls you've built, and what's over a doorway (js/home.js)
+  if(typeof homeWallBoxes==="function"&&eye.y-gY>2.6)for(const b of homeWallBoxes(save.home)){
+    const y=HOME_ORIGIN.y;clip(ray,box.setFromPoints([gW(b.x0,b.z0,y+b.y0),gW(b.x1,b.z1,y+b.y1)]))}
   doorMesh.updateMatrixWorld(true);clip(ray,box.setFromObject(doorMesh));
   // Work in each occupied bay's rotated frame. Its occupant (and shape)
   // can change when a player buys, sells or switches cars.
@@ -792,9 +796,10 @@ function footTarget(){
     for(const p of save.home.items){const it=homeById.get(p.id),act=houseUse(p,it);if(!act)continue;
       const q=homeRect(p.id,p.x,p.z,p.r),x0=HOME_ORIGIN.x+q.x*HOME_CELL,z0=HOME_ORIGIN.z+q.z*HOME_CELL,
         d=Math.hypot(Math.max(x0-l.x,0,l.x-(x0+q.w*HOME_CELL)),Math.max(z0-l.z,0,l.z-(z0+q.d*HOME_CELL)));
-      if(d<=1&&d<bd){bd=d;best=act}}
+      // (not through a wall: measured to a point 20 cm inside the piece, on its own side of a wall it stands against)
+      if(d<=1&&d<bd&&!homeWallBetween(l.x,l.z,clamp(l.x,x0+.2,x0+q.w*HOME_CELL-.2),clamp(l.z,z0+.2,z0+q.d*HOME_CELL-.2))){bd=d;best=act}}
     if(typeof GUEST!=="undefined"&&GUEST.m&&GUEST.m.G.visible&&!GUEST.done){const q=GUEST.m.G.position,d=Math.hypot(FOOT.x-q.x,FOOT.z-q.z)-.6;
-      if(Math.abs(q.y-FOOT.y)<1.5&&d<=1.2&&d<bd){bd=d;best={t:"Hang out · "+GUEST.who.name,a:()=>{guestHangOut()}}}}
+      const g=houseLocal(q.x,q.z);if(Math.abs(q.y-FOOT.y)<1.5&&d<=1.2&&d<bd&&!homeWallBetween(l.x,l.z,g.x,g.z)){bd=d;best={t:"Hang out · "+GUEST.who.name,a:()=>{guestHangOut()}}}}
     // a party: SEE THEM OFF beside any guest; with none on, THROW A PARTY wherever nothing else is in reach (as on
     // the garage screen, the two never show while a single friend is over)
     if(typeof PARTY!=="undefined"&&PARTY.active){for(const M of PARTY_M.values()){if(!M.G.visible)continue;const q=M.G.position,d=Math.hypot(FOOT.x-q.x,FOOT.z-q.z)-.6;
