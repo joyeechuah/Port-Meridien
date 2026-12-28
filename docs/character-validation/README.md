@@ -56,7 +56,7 @@ A validator that misses any of these stops the run.
 - **Slots and skin variants**: `tests/character-validation.spec.js` equips every catalogue combination on both bodies (1,680 each). It compares the visible meshes, the skin variant, the triangle counts, the patch's attribute formats, rig and bind identity, the arm mask's bone ownership, the bare leg between hem and shoe, and material independence against an oracle written from the rules.
 - **Feet**: sole height in each clip, and horizontal sliding as its own measurement: the planted foot's backward speed and its spread, against the game's walk and run speeds, plus sideways speed.
 - **Hand.R**: the pistol as `js/people.js` holds it, against every worn piece in the aim poses. Skin weighted mostly to the hand holds the grip and is left out.
-- **Seating**: in the Sit clip, the lowest point of each piece over the seat, against the heights the game seats the rig at (benches 0.44 m above the rig's origin, the boat's helm cushion 0.38 m). A new garment may not sit more than 10 mm lower than the foundation trousers.
+- **Seating**: in the Sit clip, the lowest point of each piece over the seat, against the heights the game seats the rig at (benches and the modelled boat helm 0.44 m above the rig's origin; the Classic boat helm fallback 0.38 m). A new garment may not sit more than 10 mm lower than the foundation trousers.
 
 Khronos glTF Validator, pack hashes, byte budgets, draw calls and resource release stay with `tests/character-modular.spec.js` and `tools/blender/wardrobe_kit.py --verify-deterministic`.
 
@@ -102,7 +102,7 @@ The base-character look pass (5 December 2026) reshaped the foundation's arms an
 
 These are not failures of the modular assets:
 
-- **Seating**: the foundation trousers' seat contact is 0.406 m above the rig's origin in the Sit clip. `sitPose` assumes about 0.44 m for the current prototype, so the new bodies would sink 34 mm into benches. At the boat helm they would float 26 mm above the cushion. The seat offset belongs to the rig and should come from the body when the foundation goes live.
+- **Seating**: the foundation trousers' seat contact is 0.406 m above the rig's origin in the Sit clip. `sitPose` and the modelled-boat helm both place the rig 0.44 m below the seat top, so the new bodies would sink 34 mm into benches and into the modelled helm cushion. On the Classic boat fallback they would still float 26 mm above that cushion. The seat offset belongs to the rig and should come from the body when the foundation goes live.
 - **Foot sliding**: in Walk the planted foot moves back at 1.26-1.27 m/s (masc) and 1.40-1.47 m/s (fem), while the game moves the walker at 1.9 m/s. Feet slide 0.43-0.64 m/s. Since the look pass the Run soles come no lower than 1.9-7.2 mm above the ground (the shorter stride keeps a 0.09 m flight), so no planted foot is measured in Run. The clips play at the same rate for every speed (`js/people.js`).
 
 ## Validating Milestone 3B styles
