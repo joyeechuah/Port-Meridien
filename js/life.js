@@ -835,7 +835,8 @@ function gymRig(){
   if(GYM_RIG.root!==CHAR_GLB.root){GYM_RIG.root=CHAR_GLB.root;GYM_RIG.b={};CHAR_GLB.root.traverse(o=>{if(o.isBone||o.type==="Bone")GYM_RIG.b[o.name.replace(/\W/g,"")]=o})}
   return GYM_RIG.b;
 }
-const GYM_V=[0,1,2,3].map(()=>new THREE.Vector3()),GYM_Q=[0,1].map(()=>new THREE.Quaternion()),GYM_X=new THREE.Vector3(1,0,0),GYM_Z=new THREE.Vector3(0,0,1);
+// (working vectors, made at the first session: these rules also load where there's no 3D library)
+let GYM_V=/** @type {any} */ (null),GYM_Q=/** @type {any} */ (null),GYM_X=/** @type {any} */ (null),GYM_Z=/** @type {any} */ (null);
 // turns a bone so the next one along lies in direction dir (world)
 function gymAim(bone,next,dir){
   if(!bone||!next)return;
@@ -846,6 +847,7 @@ function gymAim(bone,next,dir){
 }
 function gymPose(dt=0){
   const m=FOOT.m,p=GYM.id&&GYM_POSE[GYM.id](GYM.t);if(!m||!p)return;
+  if(!GYM_V){GYM_V=[0,1,2,3].map(()=>new THREE.Vector3());GYM_Q=[0,1].map(()=>new THREE.Quaternion());GYM_X=new THREE.Vector3(1,0,0);GYM_Z=new THREE.Vector3(0,0,1)}
   const G=m.G,hip=gymAt(p.at),glb=typeof CHAR_GLB!=="undefined"&&CHAR_GLB.ready,hands=[GYM_V[2],GYM_V[3]];
   charLookTick();
   G.position.set(0,0,0);G.rotation.set(p.lean,p.h,0,"YXZ");
