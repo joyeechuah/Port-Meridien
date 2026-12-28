@@ -16,8 +16,8 @@ Port Meridien is still a static page with no build step: `index.html` holds the 
 | `js/screens.js` | Game states, the garage, the dealership, menus and prompts, one game tab at a time, and the cloud save |
 | `js/people.js` | The HUD, on foot, the police, the pistol and health, pedestrians, and the harbour boat |
 | `js/life.js` | The life side: the people of Old Quay with their names and personalities, talking to them, the friendships they remember, a friend asked over to your home, your needs and mood (the clock, resting, eating, sitting, the Needs screen), and friends who ride with you |
-| `js/home.js` | Garage mezzanine grid, furniture catalogue, purchases, placement, sale, comfort and saved layouts |
-| `js/homeview.js` | The furnished mezzanine drawn in the garage (a merged mesh a piece, the room's floor and wall finishes), and DESIGN HOME: the overhead view, grid, preview, panel, pointer and keys |
+| `js/home.js` | Garage mezzanine grid, furniture catalogue, purchases, placement, sale, comfort and saved layouts; the rules for walls, doors and archways (Life 2 step 3) |
+| `js/homeview.js` | The furnished mezzanine drawn in the garage (a merged mesh a piece, the room's floor and wall finishes), and DESIGN HOME: the overhead view, grid, preview, panel, pointer and keys, and the wall tools |
 | `js/work.js` | Market Kitchen shifts, order timing, input and payment |
 | `js/net.js` | Playing together: rooms on Firebase's Realtime Database (or, with `?mp=local`, the test server's relay), friends drawn where they are, and the PLAY TOGETHER panel |
 | `js/wardrobe.js` | The fitting room's Wardrobe 2.0 controls, detached draft, and lazy preview using the shared appearance builder |

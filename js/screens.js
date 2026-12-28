@@ -2129,11 +2129,16 @@ function clLifeMissing(doc){
 // Once the account holds Life 2 data every upload must carry it too. A device that never moved Hygiene off its
 // starting 80 doesn't store it, so its uploads were refused for good. When Hygiene is all that's missing here,
 // this device's own value is written out (switched off: the account's is kept). Anything else is still refused
+// A home that has never had a wall is the same: the layouts have been compared by now, so this device's own is written
+// out with no walls in it, if the account's is one this build can show whole (js/home.js homeKnown)
 function clHygieneSeed(doc){
-  if(typeof hygieneOf!=="function"||typeof lifeExtra==="undefined"||lifeBlocked||clLifeMissing(doc).join()!=="needs.hygiene")return;
+  if(typeof hygieneOf!=="function"||typeof lifeExtra==="undefined"||lifeBlocked)return;
+  const missing=clLifeMissing(doc),rooms=missing.filter(k=>k!=="needs.hygiene");if(!missing.length)return;
   try{
-    const theirs=lifeRead(JSON.parse(doc.save)).needs.hygiene;
-    lifeExtra=lifeCheck({...lifeExtra,needs:{...lifeExtra?.needs,hygiene:LIFE2_HYGIENE?needOf("hygiene"):theirs}});
+    const theirs=lifeRead(JSON.parse(doc.save));
+    if(rooms.length&&(lifeExtra?.home||!rooms.every(k=>k.startsWith("home."))||!homeKnown(theirs.home)))return;
+    if(missing.length>rooms.length)lifeExtra=lifeCheck({...lifeExtra,needs:{...lifeExtra?.needs,hygiene:LIFE2_HYGIENE?needOf("hygiene"):theirs.needs.hygiene}});
+    if(rooms.length&&homeKeeps({...save.home,walls:[]})){save.home.walls=[];homeStore()}
     persist();
   }catch(e){}   // left as it was: the upload is refused below, and both saves are kept
 }
@@ -2509,7 +2514,7 @@ $("recoveryCloud").onclick = () => {
     if (!CL.applying && !recoveryAccount) recoveryOptions("Could not verify this cloud copy. Reconnect and try again.");
   });
 };
-function saveWhy(){if(damagedSave!==null&&!CL.transferBlocked)return recoveryOpen();if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved)return toast("NOT SAVED","Your Hygiene can't be saved: this save's extra data is full. The rest of your progress is saved.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
+function saveWhy(){if(damagedSave!==null&&!CL.transferBlocked)return recoveryOpen();if(lifeBlocked)return toast("SAVE KEPT","This save needs recovery. Keep this browser’s data and try an updated version.","bad");if(typeof hygieneUnsaved!=="undefined"&&hygieneUnsaved)return toast("NOT SAVED","Your Hygiene can't be saved: this save's extra data is full. The rest of your progress is saved.","bad");if(typeof homeUnsaved!=="undefined"&&homeUnsaved)return toast("NOT SAVED","Your last change at home can't be saved: this save's extra data is full. The rest of your progress is saved.","bad");if(CL.transferBlocked)return clRecoveryShow();const acct=$("saveHud").classList.contains("acct");
   toast(acct?"IN YOUR ACCOUNT ONLY":"PROGRESS NOT SAVED",acct?"This browser isn't storing your progress, but your account has all of it, for next time":
     CL&&CL.user?"This browser isn't storing your progress. It goes to your account a few seconds after each change":
     CL&&CL.ad?"This browser isn't storing your progress. SAVE MY PROGRESS in the garage backs it up to your Google account":

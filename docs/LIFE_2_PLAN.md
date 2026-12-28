@@ -1,6 +1,6 @@
 # Milestone 6: Life 2 plan
 
-**Status: approved by the owner, and being built. Save changes agreed with Codex (with changes, below).** Steps 0 to 2 are built and switched off, and the gym and the park can be visited; the [roadmap](../ROADMAP.md) has the current state of each step. On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps.
+**Status: approved by the owner, and being built. Save changes agreed with Codex (with changes, below).** Steps 0 to 3 are built and switched off, and the gym and the park can be visited; the [roadmap](../ROADMAP.md) has the current state of each step. On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps.
 
 ## Decisions already made (owner, 17 Dec 2026)
 
@@ -32,7 +32,7 @@ Ordered so each step is playable on its own. Step 0 (save preservation, above) c
 | 0 | **Save preservation** | Codex | Carry existing extensions through local and cloud saves. Require the independent cloud writer guard before enabling any Life 2 writer. |
 | 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80 |
 | 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook. **Built, switched off:** see "Step 2 as built" |
-| 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone |
+| 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone. **Built, switched off:** see "Step 3 as built" |
 | 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). `QUAY.gym` holds the room, the door and a standing spot at each machine for the actions, which are still to come: the day pass, workouts, costs and the mood |
 | 5 | **Olive Terrace Park** | Antigravity, Claude Code | A jogging loop, benches, picnics, residents passing through. It must not overlap #243's villas and gardens or the country walkers' verges; the clearance test in `tests/old-quay-look.spec.js` covers it. **The place is built** (look and layout, `buildOliveTerracePark`, `js/world.js`; pictures in `docs/images/olive-terrace-park/`): `QUAY.park` holds the loop, benches and picnic tables for the actions, which are still to come |
 | 6 | **Boatyard career** | Claude Code, Codex (tests) | Five ranks; the "Dock Check" mini-game; a daily window (07:00–16:00) |
@@ -98,3 +98,19 @@ Behind `LIFE2_PIECES` (`window.__life2Pieces`, `js/life.js`), off in every shipp
 - A workout also costs 6 hunger and, with Hygiene on, 12 hygiene. There's a minute between workouts, kept for the visit and not saved.
 - With both switches on, a rest at home washes you to 50 rather than 100, so a shower is worth buying.
 - **Saves:** the format doesn't change. The ten IDs are always in the catalogue, because `homeClean` drops a piece it doesn't know. A build from before step 2 still drops them, and its next backup wipes them from the account without a refund, even with the Life 2 guard on ([Codex's test on #267](https://github.com/joyeechuah/Port-Meridien/pull/267#issuecomment-7987885819)). **The switch stays off until that is prevented**, by a design both agents and the owner have agreed.
+
+## Step 3 as built
+
+Behind `LIFE2_ROOMS` (`window.__life2Rooms`, `js/life.js`), off in every shipped build. On, DESIGN HOME has a WALLS & DOORS tab with four tools: Wall, Door, Archway and Remove.
+
+- **Building:** two taps make a wall along the half-metre grid, or one drag. The next wall starts where the last one ended, until STOP or a tap on the same point. A finger is drawn to the lines of nearby walls, corners and the sides of the room, since it covers about two squares on a phone. A mouse, the arrow keys with the gold button, or a controller's left stick work too.
+- **Doors and archways** (1 m and 1.5 m) go into the wall tapped, at the nearest place that works, and keep a metre clear on both sides. Remove turns one back into wall; on a wall it takes out the stretch as far as the next corners.
+- **Walls are free**, like the finishes, and take the room's wall colour. UNDO goes back ten changes.
+- **Kept clear:** the railing and three rows behind it, so there is always a way along the front, and the top of the stairs. A wall can't cut through furniture, and furniture can't stand across a wall or in a doorway.
+- **A closed-off part is allowed**, with a message that it has no way in. You can't be shut in one: the garage screen never needs a door.
+- **On foot** walls stop you and the camera, and furniture or a friend on the other side of one can't be used through it.
+- **Drawing:** one mesh for any layout, so one draw and its shadow. In the design view it is cut off at knee height.
+
+**Saves** use the agreed `home.walls`, inside the Life 2 record from step 0. A home that has never had a wall doesn't gain the field. Once it has had one the field stays, even empty, because an account under the Life 2 guard only takes a save with the same fields. The whole home (furniture too) is then in the record, so a build that has step 0 but not this one keeps it as it is, locked, instead of dropping the walls. This build locks a home the same way if it holds anything these rules couldn't have made: a loft, pieces in storage, another kind of wall, or a detail it doesn't know.
+
+**Not in this version:** a finish for each room, room labels, windows, and guests walking from room to room. Guests appear at a seat or by the railing, whichever room that is in.

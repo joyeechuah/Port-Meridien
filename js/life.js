@@ -414,6 +414,8 @@ function lifeUpdate(dt){
 const LIFE2_HYGIENE=window.__life2Hygiene===true,HYGIENE_START=80;
 // Life 2 step 2, off until it's released: the bathroom and fitness pieces are sold and used (js/home.js homeSold)
 const LIFE2_PIECES=window.__life2Pieces===true;
+// Life 2 step 3, off until it's released: walls, doors and archways in DESIGN HOME (js/home.js, js/homeview.js)
+const LIFE2_ROOMS=window.__life2Rooms===true;
 // what each piece does for you. wash: Hygiene comes up to that much, never past it, so a basin is a stopgap for a
 // shower. xp: Fitness, for its cost in energy (Hunger and Hygiene fall too: WORKOUT)
 const HOME_BODY={
@@ -678,7 +680,7 @@ function homeBodySync(){
     button.setAttribute("aria-label",why||(key==="wash"?HOME_BODY[best].verb+". Hygiene "+needOf("hygiene")+" of 100":HOME_BODY[best].verb+". Costs "+HOME_BODY[best].energy+" energy. Fitness level "+skillLevel("fitness")));
   }
 }
-function homeChanged(){persist();updateMoney();restSync()}
+function homeChanged(){if(typeof homeStore==="function")homeStore();persist();updateMoney();restSync()}
 function restSync(){
   sleepSync();homeBodySync();
   for(const [action,id,k] of [["snack","gSnack","hunger"],["play","gPlay","fun"]]){
