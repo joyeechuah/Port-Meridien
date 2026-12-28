@@ -407,6 +407,7 @@ function hvTap(cx,cy,touch){
   HV.at=a.cell;HV.pin={...a.cell};HV.tap=a.cell;
   hvMsg((touch?"Tap":"Click")+" again or press "+(HV.sel?"BUY to buy it":"MOVE HERE to move it")+" here");hvMarks();
 }
+const HV_FULL="Your save has no room for that. Sell a piece or take out a wall first";
 function hvCommit(){
   if(hvWalling()){hvWallCommit();return}
   const c=HV.at;if(!c)return;
@@ -415,8 +416,9 @@ function hvCommit(){
     if(save.home.items.length>=HOME_CAP){hvMsg("The room holds "+HOME_CAP+" pieces at most");return}
     if(!homeFits(save.home,HV.sel,c.x,c.z,HV.r)){hvMsg("It doesn't fit there");beep(220);return}
     if(homePlace(HV.sel,c.x,c.z,HV.r)){HV.at=hvStart(HV.sel,HV.r);HV.pin={...HV.at};homeBuild();hvPanel();hvMsg(it.name+" · −"+fmtCr(it.price)+" CR");beep(760)}
-  }else if(HV.pick>=0){
-    if(homeMove(HV.pick,c.x,c.z)){HV.at=HV.pin=null;homeBuild();hvMsg("Moved")}else{hvMsg("It doesn't fit there");beep(220)}
+    else if(homeEditable()){hvMsg(HV_FULL);beep(220)}
+  }else if(HV.pick>=0){const p=save.home.items[HV.pick];
+    if(homeMove(HV.pick,c.x,c.z)){HV.at=HV.pin=null;homeBuild();hvMsg("Moved")}else{hvMsg(homeEditable()&&homeFits(save.home,p.id,c.x,c.z,p.r,HV.pick)?HV_FULL:"It doesn't fit there");beep(220)}
   }
   hvMarks();
 }
@@ -460,7 +462,7 @@ function hvPanelDraw(){
       const lab=document.createElement("span");lab.className="hdk";lab.textContent=kind;l.appendChild(lab);
       for(const f of list){const b=document.createElement("button"),now=kind==="Walls"?save.home.wall===f:save.home.floor===f;
         b.className="hdc hdf"+(now?" on":"");b.dataset.k="f:"+kind+":"+f;b.setAttribute("aria-pressed",String(now));b.innerHTML='<i style="background:#'+cols[f].toString(16).padStart(6,"0")+'"></i>'+f.toUpperCase();
-        b.onclick=()=>{if(kind==="Walls"?homeFinish(f,save.home.floor):homeFinish(save.home.wall,f)){homeBuild();hvPanel()}};l.appendChild(b)}}
+        b.onclick=()=>{if(kind==="Walls"?homeFinish(f,save.home.floor):homeFinish(save.home.wall,f)){homeBuild();hvPanel()}else if(homeEditable()){hvMsg(HV_FULL);beep(220)}};l.appendChild(b)}}
     return;
   }
   for(const it of HOME_ITEMS){if(it.group!==HV.group)continue;

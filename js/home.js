@@ -282,14 +282,14 @@ function homeProgress(raw){
 const homeEditable=()=>!homeLocked()&&state==="GARAGE"&&!tabIdle&&!(CL&&CL.applying);
 function homePlace(id,x,z,r=0){
   const p=save.home,item=homeById.get(id);
-  if(!homeEditable()||!item||!homeItemUnlocked(id)||save.cr<item.price||p.items.length>=HOME_CAP||!homeFits(p,id,x,z,r))return false;
+  if(!homeEditable()||!item||!homeItemUnlocked(id)||save.cr<item.price||p.items.length>=HOME_CAP||!homeFits(p,id,x,z,r)||!homeKeeps({...p,items:[...p.items,{id,x,z,r}]}))return false;
   p.items.push({id,x,z,r});save.cr-=item.price;wantEvent("place");homeChanged();return true;
 }
 function homeMove(index,x,z,r=undefined){
   const plan=save.home,p=plan.items[index];
   if(!homeEditable()||!Number.isInteger(index)||!p)return false;
   if(r===undefined)r=p.r;
-  if(!homeFits(plan,p.id,x,z,r,index))return false;
+  if(!homeFits(plan,p.id,x,z,r,index)||!homeKeeps({...plan,items:plan.items.map((q,i)=>i===index?{...q,x,z,r}:q)}))return false;
   Object.assign(p,{x,z,r});homeChanged();return true;
 }
 function homeTurn(index){
@@ -298,32 +298,38 @@ function homeTurn(index){
 }
 function homeSell(index){
   const p=save.home.items[index];
-  if(!homeEditable()||!Number.isInteger(index)||!p)return false;
+  if(!homeEditable()||!Number.isInteger(index)||!p||!homeKeeps({...save.home,items:save.home.items.filter((q,i)=>i!==index)}))return false;
   save.cr+=Math.floor(homeById.get(p.id).price*.75);save.home.items.splice(index,1);homeChanged();return true;
 }
 // The walls as a whole, from wallAdd, wallOpen or wallRemove, or an earlier set to undo to. They're free, like the finishes
 function homeWallsSet(walls){
-  if(!homeRoomsOn()||!homeEditable()||wallsWhy(walls,save.home.items))return false;
-  const was=save.home.walls;save.home.walls=walls;
-  // (with no room in the save for them, they aren't built)
-  if(!homeStore()){if(was)save.home.walls=was;else delete save.home.walls;homeStore();return false}
-  homeChanged();return true;
+  if(!homeRoomsOn()||!homeEditable()||wallsWhy(walls,save.home.items)||!homeKeeps({...save.home,walls}))return false;
+  save.home.walls=walls;homeChanged();return true;
 }
 // The whole layout into the Life 2 record (js/core.js lifeExtra) once the home has had a wall, and from then on always, even
 // with none left: an account's copy that carries the Life 2 guard takes only a save that has the same fields. An older
-// build keeps such a home as it is and locks it, where it would have dropped the walls. homeUnsaved is true while a change
-// can't be kept (the record is full: js/core.js lifeCheck); the stored layout is left as it was
+// build keeps such a home as it is and locks it, where it would have dropped the walls
+const homeRecorded=home=>homeRoomsOn()&&typeof lifeExtra!=="undefined"&&!(typeof lifeBlocked!=="undefined"&&lifeBlocked)&&!homeLocked()&&!!home.walls;
+// the record with this layout in it, or null if it hasn't the room (js/core.js lifeCheck)
+function homeRecord(home){
+  const extra=Object.assign(Object.create(null),lifeExtra);extra.home=JSON.parse(JSON.stringify(home));
+  try{return lifeCheck(extra)}catch(e){return null}
+}
+// Whether a layout can be saved. Every change asks before it's made, so a piece and its price are saved together or not at
+// all: with the record full, a sofa's price was saved and the sofa wasn't (Codex's review of #293)
+const homeKeeps=home=>!homeRecorded(home)||!!homeRecord(home);
+// (homeUnsaved is only a safeguard: true if a layout got past that and still can't be kept. The stored one is left as it was)
 let homeUnsaved=false;
 function homeStore(){
-  if(!homeRoomsOn()||typeof lifeExtra==="undefined"||typeof lifeBlocked!=="undefined"&&lifeBlocked||homeLocked()||!save.home.walls)return true;
-  const extra=Object.assign(Object.create(null),lifeExtra);extra.home=JSON.parse(JSON.stringify(save.home));
-  try{lifeExtra=lifeCheck(extra);homeUnsaved=false}catch(e){homeUnsaved=true}
-  return !homeUnsaved;
+  if(!homeRecorded(save.home))return true;
+  const extra=homeRecord(save.home);if(extra)lifeExtra=extra;
+  homeUnsaved=!extra;return !homeUnsaved;
 }
 // Finishes are free, but count as progress even in an unfurnished room.
 function homeFinish(wall,floor){
   if(!homeEditable()||!HOME_WALLS.includes(wall)||!HOME_FLOORS.includes(floor))return false;
   // (the finishes there already: nothing to save; Codex's audit)
   if(save.home.wall===wall&&save.home.floor===floor)return true;
+  if(!homeKeeps({...save.home,wall,floor}))return false;
   save.home.wall=wall;save.home.floor=floor;homeChanged();return true;
 }

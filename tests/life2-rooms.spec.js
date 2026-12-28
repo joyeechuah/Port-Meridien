@@ -195,3 +195,57 @@ test("on foot a wall stops you, a door lets you through, and a bed can't be used
   expect(r.back).toBeLessThan(-1);
   expect(game.errors).toEqual([]);
 });
+
+// Codex's review of #293: with the Life 2 record full, the sofa's price was saved and the sofa wasn't
+test("with no room left in the save nothing is half done: no piece bought, moved or turned, no colour changed, and a sale still goes through", async ({ game, page }) => {
+  await on(page);
+  await game.open();
+  const read = () => game.eval(() => ({ cr: save.cr, home: JSON.parse(JSON.stringify(save.home)) }));
+  const built = await game.eval(() => {
+    save.cr = 50000;
+    homePlace("stool", 9, 9, 0);
+    // everything the record can hold but for these walls, which fill it to the last byte
+    const walls = wallAdd(save.home, 6, 8, 18, 8).walls, size = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
+    lifeExtra = lifeCheck({ future: "x".repeat(LIFE_LIMIT - size({ future: "", home: { ...save.home, walls } })) });
+    return homeWallsSet(walls);
+  });
+  expect(built).toBe(true);
+  const before = await read();
+  expect(before.home.items).toHaveLength(1);
+  const tries = await game.eval(() => ({ buy: homePlace("sofa", 10, 10, 0), move: homeMove(0, 20, 12), paint: homeFinish("plaster", "tile"), wall: homeWallsSet(wallAdd(save.home, 6, 12, 18, 12).walls) }));
+  expect(tries).toEqual({ buy: false, move: false, paint: false, wall: false });
+  expect(await read()).toEqual(before);
+  // the player is told, by the button they pressed
+  await design(game, page, "seating");
+  await game.eval(() => { HV.sel = "sofa"; HV.r = 0; HV.at = { x: 10, z: 10 }; hvCommit(); });
+  await expect(say(page)).toContainText("no room");
+  await page.locator("#hdDone").click();
+  expect(await read()).toEqual(before);
+  // nothing is waiting to be saved, and a reload gives back the same credits and the same home
+  expect(await game.eval(() => { persist(); return [SAVE.ok, homeUnsaved]; })).toEqual([true, false]);
+  await game.reload();
+  expect(await read()).toEqual(before);
+  // a sale makes room, so it goes through whole
+  const sold = await game.eval(() => { const ok = homeSell(0); persist(); return ok; });
+  expect(sold).toBe(true);
+  const after = await read();
+  expect(after.home.items).toEqual([]);
+  expect(after.cr).toBeGreaterThan(before.cr);
+  await game.reload();
+  expect(await read()).toEqual(after);
+  expect(game.errors).toEqual([]);
+});
+
+test("a first wall there's no room to save is refused, and leaves no NOT SAVED warning behind", async ({ game, page }) => {
+  await on(page);
+  await game.open();
+  const r = await game.eval(() => {
+    lifeExtra = lifeCheck({ future: "x".repeat(LIFE_LIMIT - 8 - JSON.stringify({ future: "" }).length) });
+    persist();
+    const ok = homeWallsSet(wallAdd(save.home, 6, 8, 18, 8).walls);
+    persist();
+    return { ok, walls: "walls" in save.home, saved: SAVE.ok, unsaved: homeUnsaved };
+  });
+  expect(r).toEqual({ ok: false, walls: false, saved: true, unsaved: false });
+  expect(game.errors).toEqual([]);
+});

@@ -13,7 +13,7 @@ function rules(home, on = true) {
     window: {}, LIFE2_ROOMS: on, LIFE2_PIECES: true, LIFE2_HYGIENE: true, state: "GARAGE", tabIdle: false, CL: null, lifeExtra: null,
     save: { cr: 100000, home }, wantEvent() {}, saves: 0, lifeCheck: (x) => x,
   });
-  vm.runInContext("function homeChanged(){saves++}", ctx);
+  vm.runInContext("function homeChanged(){homeStore();saves++}", ctx);
   vm.runInContext(section(read("core"), "const clamp=", "\n"), ctx);
   vm.runInContext(section(read("screens"), "function clCanon(", "\n") + "\n" + read("home"), ctx);
   const run = (code) => { const r = vm.runInContext(code, ctx); return r === undefined ? r : JSON.parse(JSON.stringify(r)); };

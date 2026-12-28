@@ -2138,7 +2138,7 @@ function clHygieneSeed(doc){
     const theirs=lifeRead(JSON.parse(doc.save));
     if(rooms.length&&(lifeExtra?.home||!rooms.every(k=>k.startsWith("home."))||!homeKnown(theirs.home)))return;
     if(missing.length>rooms.length)lifeExtra=lifeCheck({...lifeExtra,needs:{...lifeExtra?.needs,hygiene:LIFE2_HYGIENE?needOf("hygiene"):theirs.needs.hygiene}});
-    if(rooms.length){save.home.walls=[];homeStore()}
+    if(rooms.length&&homeKeeps({...save.home,walls:[]})){save.home.walls=[];homeStore()}
     persist();
   }catch(e){}   // left as it was: the upload is refused below, and both saves are kept
 }
