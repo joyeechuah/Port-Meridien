@@ -104,12 +104,13 @@ Behind `LIFE2_PIECES` (`window.__life2Pieces`, `js/life.js`), off in every shipp
 Behind `LIFE2_ROOMS` (`window.__life2Rooms`, `js/life.js`), off in every shipped build. On, DESIGN HOME has a WALLS & DOORS tab with four tools: Wall, Door, Archway and Remove.
 
 - **Building:** two taps make a wall along the half-metre grid, or one drag. The next wall starts where the last one ended, until STOP or a tap on the same point. A finger is drawn to the lines of nearby walls, corners and the sides of the room, since it covers about two squares on a phone. A mouse, the arrow keys with the gold button, or a controller's left stick work too.
-- **Doors and archways** (1 m and 1.5 m) go into the wall tapped, at the nearest place that works, and keep a metre clear on both sides. Remove turns one back into wall; on a wall it takes out the stretch as far as the next corners.
+- **Doors and archways** (1 m and 1.5 m) go into the wall tapped, at the nearest place that works, and keep a metre clear on both sides. Remove turns one back into wall; on a wall it takes out the stretch as far as the next corners. A door stands open flat against the wall beside it, on the side with room for it (`homeDoorLeaves`); with no room, it slides into the wall.
 - **Walls are free**, like the finishes, and take the room's wall colour. UNDO goes back ten changes.
 - **Kept clear:** the railing and three rows behind it, so there is always a way along the front, and the top of the stairs. A wall can't cut through furniture, and furniture can't stand across a wall or in a doorway.
 - **A closed-off part is allowed**, with a message that it has no way in. You can't be shut in one: the garage screen never needs a door.
 - **On foot** walls stop you and the camera, and furniture or a friend on the other side of one can't be used through it.
-- **Drawing:** one mesh for any layout, so one draw and its shadow. In the design view it is cut off at knee height.
+- **Drawing:** one mesh for any layout, so one draw and its shadow. In the design view it is cut off at knee height. Every side of a wall takes the back wall's light, so the paint matches, and walls and the floor run on to the back wall.
+- **On a phone held sideways** the panel stands at the left of the room; a grid square is about 10 pixels at 844x390. The panel's message always keeps two lines, so the room doesn't move as you build.
 
 **Saves** use the agreed `home.walls`, inside the Life 2 record from step 0. A home that has never had a wall doesn't gain the field. Once it has had one the field stays, even empty, because an account under the Life 2 guard only takes a save with the same fields. The whole home (furniture too) is then in the record, so a build that has step 0 but not this one keeps it as it is, locked, instead of dropping the walls. This build locks a home the same way if it holds anything these rules couldn't have made: a loft, pieces in storage, another kind of wall, or a detail it doesn't know.
 

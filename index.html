@@ -183,6 +183,8 @@ body.touch #howto dl div.tc{display:grid}
 .hdc{flex:none;min-width:128px;min-height:64px;display:grid;align-content:start;gap:2px;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:rgba(12,14,17,.55);color:var(--ink);cursor:pointer}
 .hdc b{font-size:12px}.hdc span{font-size:12px;color:var(--acc)}.hdc em{font-size:11px;font-style:normal;color:var(--mute)}
 .hdc.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.hdc.dim{opacity:.55}
+.lessL{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px);mask-image:linear-gradient(to right,transparent,#000 40px)}.lessR{-webkit-mask-image:linear-gradient(to left,transparent,#000 40px);mask-image:linear-gradient(to left,transparent,#000 40px)}
+.lessL.lessR{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
 .hdf{min-width:104px;min-height:44px;align-content:center;grid-auto-flow:column;justify-content:start;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.12em}
 /* the four wall tools fit side by side on a phone */
 .hdw{flex:1 1 0;min-width:74px;max-width:180px}
@@ -693,8 +695,19 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
      you're talking to (Codex's audit) */
   #talk .tkRel{margin:4px 0 2px}
   #tkActs .btn{min-height:40px;padding:5px 8px;line-height:1.2}
-  #hd{padding:8px 10px;gap:6px}.hdt{min-height:30px;padding:0 10px}.hdc{min-height:48px;padding:6px 8px}.hda .btn{min-height:36px;padding:6px 14px}
+  #hd{padding:8px 10px;gap:6px}.hdt{padding:0 10px}.hdc{min-height:48px;padding:6px 8px}.hda .btn{min-height:44px;padding:6px 10px}
 }
+/* DESIGN HOME on a phone. Its message has two lines kept for it: as one wrapped or went, the panel changed height and the room
+   moved under your finger (tests/life2-rooms-look.spec.js) */
+@media (max-width:640px),(max-height:520px){#hd{gap:7px;padding:10px}.hdt{min-height:44px}.hdh{display:block}.hdh b{display:none}#hdMsg{display:block;height:2.7em;line-height:1.35;overflow:hidden}#hdMsg:empty::before{content:"DESIGN YOUR HOME";font-weight:700;letter-spacing:.18em;color:var(--ink)}}
+@media (max-width:640px) and (min-aspect-ratio:9/10),(max-height:520px) and (min-aspect-ratio:1/1){
+  /* held sideways, the panel stands at the left and the room has the height of the screen: under the panel, a square of its
+     floor was 7 by 6 pixels */
+  #hd{left:max(8px,var(--sl));right:auto;top:calc(8px + var(--st));bottom:calc(8px + var(--sb));width:clamp(216px,37vw,330px);margin:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"h" "g" "l" "a"}
+  .hdl{flex-wrap:wrap;align-content:flex-start;overflow:hidden auto}.hdc{flex:1 1 40%;min-width:88px;max-width:none}.hdk{flex:1 0 100%}
+  .hda{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hda .btn{min-width:0;padding:6px 4px}#hdBuy{grid-column:auto}
+}
+@media (max-height:350px){.hdw{min-height:44px;align-content:center}.hdw em{display:none}}
 @media (max-width:900px),(max-height:520px){
   /* (above the bar with the car's name: with a second row of colours, or on a low screen, its see-through top part lay
      over the arrows and took their taps) */
@@ -953,10 +966,10 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="howPanel">
     <small>PORT MERIDIEN</small><h2 id="howTitle">How to play</h2>
     <div id="howNew"><h3>What's new</h3><ul>
+      <li><b>28 Dec</b>Brighter home, easier to design on a phone</li>
+      <li><b>28 Dec</b>New shapes for three Enhanced cars</li>
       <li><b>28 Dec</b>Traffic stops for you just past a sharp bend</li>
       <li><b>28 Dec</b>Enhanced cars: the lamps sit flush with the bodywork</li>
-      <li><b>27 Dec</b>Smoother driving, in Old Quay and in the hills</li>
-      <li><b>24 Dec</b>Races start cleanly, with far fewer crashes</li>
     </ul></div>
     <div id="howGrid">
       <section><h3>Driving</h3><dl>

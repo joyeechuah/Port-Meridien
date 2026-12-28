@@ -12,7 +12,19 @@ const HV={on:false,sel:null,pick:-1,r:0,at:null,pin:null,tap:null,down:null,stic
   tool:"wall",from:null,pt:null,undo:[],walls:null,line:null,dots:[],drawn:""};
 const HV_GROUPS=[["beds","BEDS"],["seating","SEATING"],["tables","TABLES"],["kitchen","KITCHEN"],["fun","FUN"],["bath","BATHROOM"],["fitness","FITNESS"],["decor","DECOR"],["walls","WALLS & DOORS"],["room","ROOM"]];
 const HV_WALL={plaster:0xe9e2d4,sage:0xb4c3a7,sand:0xe2cca0,slate:0x8b98a2},HV_FLOOR={oak:0xb48a5a,tile:0xd9d4c8,concrete:0x9b9d9b,walnut:0x6a4730};
-const HV_MAT=new THREE.MeshLambertMaterial({vertexColors:true});
+// The house's lamps, upstairs. three.js puts the sun's shadow on every light, so under the roof the floor and the furniture had no
+// lamplight at all, and were near black at night: here the shadow is the sun's alone. And the floor stops the light below it: the
+// aquarium downstairs lit the walls up here blue from underneath
+function hvUpstairs(sh){
+  // (in the chunk, the first dotNL is the point lights', and the spot lights come next)
+  const floor=(gY+HOME_ORIGIN.y).toFixed(3),V="varying vec3 vLightFront;";
+  sh.vertexShader=sh.vertexShader.replace(V,V+"\nvarying vec3 vLamps;").replace("#include <lights_lambert_vertex>",THREE.ShaderChunk.lights_lambert_vertex
+    .replace("dotNL = dot","dotNL = step("+floor+",dot(viewMatrix[1].xyz,pointLights[ i ].position-viewMatrix[3].xyz))*dot")
+    .replace("#if NUM_SPOT_LIGHTS > 0","vLamps=vLightFront;vLightFront=vec3(0.);\n#if NUM_SPOT_LIGHTS > 0"));
+  sh.fragmentShader=sh.fragmentShader.replace(V,V+"\nvarying vec3 vLamps;")
+    .replace("reflectedLight.directDiffuse *= BRDF_Diffuse_Lambert( diffuseColor.rgb ) * getShadowMask();","reflectedLight.directDiffuse=(reflectedLight.directDiffuse*getShadowMask()+vLamps)*BRDF_Diffuse_Lambert( diffuseColor.rgb );");
+}
+const HV_MAT=new THREE.MeshLambertMaterial({vertexColors:true});HV_MAT.onBeforeCompile=hvUpstairs;
 const HV_GHOST=new THREE.MeshBasicMaterial({color:0x6fd08a,transparent:true,opacity:.5,depthWrite:false});
 const HV_CYL=new THREE.CylinderGeometry(.5,.5,1,12);
 // garage-local metres to world and back (js/world.js: gW), and a cell's footprint centre for a piece
@@ -143,6 +155,7 @@ function hvGeo(id){
 function hvWallGeo(low){
   const P=[],C=HV_WALL[save.home.wall]||HV_WALL.plaster,TRIM=0xf1efe9,WOOD=0x8a6440,top=low?.45:HOME_WALL_H,
     b=(x0,x1,z0,z1,y0,y1,c)=>P.push({g:GEO.box,m:mat((x0+x1)/2-HOME_ORIGIN.x,(y0+y1)/2,(z0+z1)/2-HOME_ORIGIN.z,0,x1-x0,y1-y0,z1-z0),c});
+  const leaves=homeDoorLeaves(save.home);
   for(const q of homeWallBoxes(save.home)){const w=q.w,x=w.dir==="x";
     // u runs along the wall from its start, v across it
     const at=(u0,u1,v0,v1,y0,y1,c)=>x?b(q.x0+u0,q.x0+u1,(q.z0+q.z1)/2+v0,(q.z0+q.z1)/2+v1,y0,y1,c):b((q.x0+q.x1)/2-v1,(q.x0+q.x1)/2-v0,q.z0+u0,q.z0+u1,y0,y1,c),
@@ -154,11 +167,20 @@ function hvWallGeo(low){
     at(0,L,-T,T,.02,.035,door?WOOD:0xcfc6b4);                                    // the threshold
     for(const u of[0,L-.07])at(u,u+.07,-T-.02,T+.02,0,h,F);
     if(!low){at(0,L,-T,T,h,HOME_WALL_H,C);at(0,L,-T-.02,T+.02,h-.07,h,F);at(0,L,-T-.015,T+.015,HOME_WALL_H,HOME_WALL_H+.04,TRIM)}
-    if(door){at(.07,.11,T,T+L-.16,.04,low?h:h-.09,0xa47a4c);if(!low)at(.11,.15,T+L-.3,T+L-.24,.98,1.04,0x8b9196)}   // it stands open
+    if(door){const s=leaves.get(w);if(s){   // it stands open, flat against the wall beside it, the handle on the side you see
+      // (v runs towards the greater row, but the lesser column)
+      const k=x?s.side:-s.side,lay=(d0,d1,v0,v1,y0,y1,c)=>at(s.end?L+d0:-d1,s.end?L+d1:-d0,k>0?v0:-v1,k>0?v1:-v0,y0,y1,c);
+      lay(.02,.86,T+.02,T+.06,.04,low?h:h-.09,0xa47a4c);if(!low)lay(.74,.8,T+.06,T+.085,.98,1.04,0x8b9196)}}
     else if(!low)for(let k=0;k<4;k++){const u=.07+k*.13,d=.52-Math.sqrt(Math.max(0,.52*.52-(.52-(k+.5)*.13)**2));   // the arch's shoulders
       at(u,u+.13,-T,T,h-.07-d,h-.07,C);at(L-u-.13,L-u,-T,T,h-.07-d,h-.07,C)}
   }
-  return P.length?merge(P):null;
+  if(!P.length)return null;
+  // every upright face takes the light the back wall does, a shade darker side on and behind: by their own directions, one side
+  // of a wall was white and the other slate grey, in the same paint
+  const g=merge(P),n=g.attributes.normal.array,c=g.attributes.color.array;
+  for(let i=0;i<n.length;i+=3){if(Math.abs(n[i+1])>.5)continue;
+    const k=n[i+2]<-.5?1:n[i+2]>.5?.93:.96;n[i]=n[i+1]=0;n[i+2]=-1;c[i]*=k;c[i+1]*=k;c[i+2]*=k}
+  return g;
 }
 function hvWallsDraw(){
   const g=hvWallGeo(HV.on);
@@ -173,9 +195,9 @@ function hvRoom(){
   if(HV.root)return;
   HV.root=new THREE.Group();scene.add(HV.root);
   const L=HOME_COLS*HOME_CELL,Dp=HOME_ROWS*HOME_CELL,cx=HOME_ORIGIN.x+L/2,cz=HOME_ORIGIN.z+Dp/2;
-  HV.floor=new THREE.Mesh(GEO.box,new THREE.MeshLambertMaterial({color:HV_FLOOR.oak}));HV.floor.scale.set(L,.02,Dp);
-  HV.floor.position.copy(gW(cx,cz,HOME_ORIGIN.y+.01));HV.floor.rotation.y=gYaw;HV.floor.receiveShadow=true;HV.root.add(HV.floor);
-  HV.wall=new THREE.Mesh(GEO.box,new THREE.MeshLambertMaterial({color:HV_WALL.plaster}));HV.wall.scale.set(L,4.95,.04);
+  HV.floor=new THREE.Mesh(GEO.box,new THREE.MeshLambertMaterial({color:HV_FLOOR.oak}));HV.floor.scale.set(L,.02,Dp+HOME_BACK);   // (to the back wall: it left a dark strip there)
+  HV.floor.position.copy(gW(cx,cz+HOME_BACK/2,HOME_ORIGIN.y+.01));HV.floor.rotation.y=gYaw;HV.floor.receiveShadow=true;HV.floor.material.onBeforeCompile=hvUpstairs;HV.root.add(HV.floor);
+  HV.wall=new THREE.Mesh(GEO.box,new THREE.MeshLambertMaterial({color:HV_WALL.plaster}));HV.wall.scale.set(L,4.95,.04);HV.wall.material.onBeforeCompile=hvUpstairs;
   HV.wall.position.copy(gW(cx,29.72,HOME_ORIGIN.y+2.5));HV.wall.rotation.y=gYaw;HV.root.add(HV.wall);
   // the design grid, half a metre a square, and the places kept clear shaded red
   const pts=[],at=(x,z)=>{const p=gW(HOME_ORIGIN.x+x*HOME_CELL,HOME_ORIGIN.z+z*HOME_CELL,HOME_ORIGIN.y+.035);pts.push(p.x,p.y,p.z)};
@@ -211,10 +233,12 @@ function hvShow(s){if(HV.root)HV.root.visible=s==="GARAGE"||s==="EXIT"||s==="LOA
 const hvCam=()=>{
   // steeply down over the room (66°), far enough back for it to fit the part of the screen above the panel, and aimed
   // so it sits there. On a wide screen from the railing side, the room's 21 m across; held upright, from its end, the
-  // 21 m up the screen (from the railing side a phone saw it a third the size). camera.zoom widens the view when upright
-  const asp=W/H,t=Math.tan(25*Math.PI/180)/camera.zoom,ph=Math.min(.58,($("hd").offsetHeight+24)/H),tall=asp<.9,
-    across=tall?7.2:12.8,up=tall?11.2:7.2,L=Math.max(across/(t*asp),up/(t*(1-ph))),s=ph*L*t*.92;
-  const look=tall?gW(HOME_ORIGIN.x+10.5+s,HOME_ORIGIN.z+5.5,HOME_ORIGIN.y):gW(HOME_ORIGIN.x+10.5,HOME_ORIGIN.z+5.5-s,HOME_ORIGIN.y),
+  // 21 m up the screen (from the railing side a phone saw it a third the size). camera.zoom widens the view when upright.
+  // On a phone held sideways the panel stands at the left instead (index.html), and the room has the rest of the width
+  const hd=$("hd"),beside=hd.offsetHeight>H*.6&&hd.offsetWidth<W*.6,pw=beside?(hd.offsetLeft+hd.offsetWidth)/W:0;
+  const asp=W/H,t=Math.tan(25*Math.PI/180)/camera.zoom,ph=beside?0:Math.min(.58,(hd.offsetHeight+24)/H),tall=asp<.9,
+    across=tall?7.2:12.8,up=tall?11.2:7.2,L=Math.max(across/(t*asp*(1-pw)),up/(t*(1-ph))),s=ph*L*t*.92,o=pw*L*t*asp;
+  const look=tall?gW(HOME_ORIGIN.x+10.5+s,HOME_ORIGIN.z+5.5,HOME_ORIGIN.y):gW(HOME_ORIGIN.x+10.5+o,HOME_ORIGIN.z+5.5-s,HOME_ORIGIN.y),
     dir=(tall?gW(Math.cos(1.15),0,Math.sin(1.15)):gW(0,-Math.cos(1.15),Math.sin(1.15))).sub(gW(0,0,0));
   return{pos:look.clone().addScaledVector(dir,L),look};
 };
@@ -399,7 +423,7 @@ function hvTap(cx,cy,touch){
     const p=save.home.items[HV.pick];hvMsg(homeById.get(p.id).name+" · TURN, SELL, or tap the floor to move it");hvMarks();return}
   // off the floor: a touch waiting for its second tap is cancelled too, or a later single tap on that cell would buy
   if(!a.cell){HV.tap=null;if(!a.hit){HV.pick=-1;HV.at=HV.pin=null;hvMsg("");hvMarks()}return}
-  if(!HV.sel&&HV.pick<0){hvMsg("Choose a piece below, or tap one in the room");return}
+  if(!HV.sel&&HV.pick<0){hvMsg("Choose a piece, or tap one in the room");return}
   // the second click or tap anywhere on the piece shown confirms it there (the same cell exactly was asked for, and a
   // few pixels on, or the camera still settling, gave the next one along)
   const id=HV.sel||save.home.items[HV.pick].id,r=HV.sel?HV.r:save.home.items[HV.pick].r,q=homeRect(id,0,0,r),T=HV.tap;
@@ -444,7 +468,10 @@ function hvPanel(){
   const rows=[$("hdGroups"),$("hdList")],was=rows.map(r=>r.scrollLeft),group=HV.drawn;hvPanelDraw();HV.drawn=HV.group;
   rows[0].scrollLeft=was[0];if(group===HV.group)rows[1].scrollLeft=was[1];
   if(key){const n=/** @type {HTMLElement} */ ($("hd").querySelector('[data-k="'+key+'"]'));if(n)n.focus({preventScroll:true})}
+  hvMore();
 }
+// a row with more to scroll to fades out at that end: on a phone WALLS & DOORS was off the screen with nothing to say so
+function hvMore(){for(const r of[$("hdGroups"),$("hdList")]){r.classList.toggle("lessL",r.scrollLeft>4);r.classList.toggle("lessR",r.scrollLeft+r.clientWidth<r.scrollWidth-4)}}
 function hvPanelDraw(){
   const g=$("hdGroups");g.textContent="";
   for(const[k,label]of HV_GROUPS){if(k==="walls"?!homeRoomsOn():k!=="room"&&!HOME_ITEMS.some(it=>it.group===k&&homeSold(it)))continue;const t=document.createElement("button");t.className="hdt"+(k===HV.group?" on":"");t.id="hdg_"+k;t.dataset.k="g:"+k;t.textContent=label;
@@ -476,6 +503,7 @@ function hvPanelDraw(){
       hvMsg(HV.sel?(isTouch?"Tap the floor to put it there, then BUY · TURN to turn it":"Click the floor or move it with the arrow keys, then BUY (or click again) · TURN or R to turn"):"")};l.appendChild(b)}
 }
 function hvInit(){
+  for(const r of[$("hdGroups"),$("hdList")])r.addEventListener("scroll",hvMore,{passive:true});addEventListener("resize",()=>{if(HV.on)hvMore()});
   $("gDesign").onclick=hvOpen;$("hdDone").onclick=hvClose;$("hdBuy").onclick=()=>{HV.tap=null;hvCommit()};$("hdTurn").onclick=hvTurn;$("hdSell").onclick=hvSell;
   const cv=$("c");
   // in front of the garage's own handlers (which turn the view round the car): while designing, the room has the pointer
