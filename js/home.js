@@ -170,7 +170,22 @@ function homeClosed(plan){
   return n;
 }
 // the walls as solid boxes in garage-local metres, heights above the room's floor: a door or an archway is only what's over it
-const HOME_WALL_T=.05, HOME_WALL_H=2.7, HOME_DOOR_H=2.1, homeBoxes=new WeakMap();
+const HOME_WALL_T=.05, HOME_WALL_H=2.7, HOME_DOOR_H=2.1, HOME_BACK=.21, homeBoxes=new WeakMap();
+// where each door's leaf lies open: flat against the two squares of wall on one hand of it (end 0 or 1: before or after the
+// opening) and one side (1 or -1: towards the greater row or column). Not across a wall that meets it there or over another
+// door's leaf, and not behind furniture if there's a choice. A door with no such place slides into its wall, and has none
+function homeDoorLeaves(plan){
+  const walls=plan.walls||[],leaves=new Map(),taken=[];
+  for(const w of walls){if(w.kind!=="door")continue;
+    const line=wallLine(w),from=wallFrom(w),spots=[];
+    for(const side of[1,-1])for(const end of[0,1]){
+      const a=end?from+w.len:from-2,b=side>0?line:line-1,q=w.dir==="x"?{x:a,z:b,w:2,d:1}:{x:b,z:a,w:1,d:2};
+      if(!walls.some(v=>v.kind==="wall"&&v.dir===w.dir&&wallLine(v)===line&&wallFrom(v)<=a&&a+2<=wallFrom(v)+v.len))continue;
+      if(walls.some(v=>v.dir!==w.dir&&wallCuts(v,q))||taken.some(t=>homeOverlap(t,q)))continue;
+      spots.push({end,side,q,busy:(plan.items||[]).some(p=>homeOverlap(homeRect(p.id,p.x,p.z,p.r),q))})}
+    const at=spots.find(s=>!s.busy)||spots[0];if(at){leaves.set(w,at);taken.push(at.q)}}
+  return leaves;
+}
 function homeWallBoxes(plan){
   const walls=plan.walls;if(!walls||!walls.length)return[];
   let out=homeBoxes.get(walls);if(out)return out;
@@ -178,7 +193,11 @@ function homeWallBoxes(plan){
     // (a plain wall's ends reach half its thickness on, to close a corner, but not into a doorway beside it)
     const from=wallFrom(w),door=k=>walls.some(v=>v.kind!=="wall"&&v.dir===w.dir&&wallLine(v)===wallLine(w)&&(wallFrom(v)===k||wallFrom(v)+v.len===k)),
       a=w.kind!=="wall"||door(from)?0:T,b=w.kind!=="wall"||door(from+w.len)?0:T,y0=w.kind==="wall"?0:HOME_DOOR_H;
-    return w.dir==="x"?{x0:x-a,x1:x+L+b,z0:z-T,z1:z+T,y0,y1:HOME_WALL_H,w}:{x0:x-T,x1:x+T,z0:z-a,z1:z+L+b,y0,y1:HOME_WALL_H,w}});
+    // (the last row stops 20 cm short of the back wall: a wall that far runs on into it)
+    return w.dir==="x"?{x0:x-a,x1:x+L+b,z0:z-T,z1:z+T,y0,y1:HOME_WALL_H,w}:{x0:x-T,x1:x+T,z0:z-a,z1:z+L+(b&&from+w.len===HOME_ROWS?HOME_BACK:b),y0,y1:HOME_WALL_H,w}});
+  // and an opening that far has a stub of wall behind it
+  for(const w of walls)if(w.kind!=="wall"&&w.dir==="z"&&w.z+w.len===HOME_ROWS){const x=HOME_ORIGIN.x+w.x*HOME_CELL,z=HOME_ORIGIN.z+HOME_ROWS*HOME_CELL;
+    out.push({x0:x-HOME_WALL_T,x1:x+HOME_WALL_T,z0:z,z1:z+HOME_BACK,y0:0,y1:HOME_WALL_H,w:{kind:"wall",dir:"z",x:w.x,z:HOME_ROWS,len:0}})}
   homeBoxes.set(walls,out);return out;
 }
 // whether a wall stands between two points of the floor (garage-local metres), so you can't use a bed through it
