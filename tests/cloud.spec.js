@@ -625,15 +625,19 @@ test.describe("cloud save", () => {
     await game.open();
     await signIn(page, game);
     await expect.poll(() => status(game).then((s) => s.st)).toBe("synced");
-    // backups take a second to get through
+    // the next backup stays on its way until the test lets it through: given only a second, a slow machine missed it
     await game.eval(() => {
       const ad = __T.CL.ad,
         put = ad.put;
-      ad.put = (...a) => new Promise((r) => setTimeout(r, 1000)).then(() => put(...a));
+      ad.put = (...a) => {
+        ad.put = put;
+        return new Promise((r) => (window.__letBackup = r)).then(() => put(...a));
+      };
     });
     await game.eval(() => __T.earn(100));
     await expect.poll(() => game.eval(() => __T.CL.busy), { timeout: 10000 }).toBe(true);
     await game.eval(() => __T.earn(5000));
+    await game.eval(() => window.__letBackup());
     await expect.poll(() => cloud(game).then((c) => JSON.parse(c.docs.u1.save).cr), { timeout: 15000 }).toBe(125100);
   });
 
