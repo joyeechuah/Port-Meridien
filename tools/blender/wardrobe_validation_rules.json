@@ -85,9 +85,9 @@
     "grip_bones": ["Hand.R"]
   },
   "seating": {
-    "_about": "Seat heights above the rig's origin where the game seats it: js/life.js sitPose places the rig 0.44 m below a bench or chair top; js/people.js boatSeatPose puts the origin 0.58 m up the boat, under a helm cushion whose top is at 0.96 m. Contact is the lowest point of each piece over the seat footprint in the Sit clip.",
+    "_about": "Seat heights above the rig's origin where the game seats it: js/life.js sitPose places the rig 0.44 m below a bench or chair top. With the modelled boat, js/people.js boatSeatPose places the rig 0.44 m below the helm cushion top (BOAT_CUSHION_TOP 0.635 m; tools/blender/harbour_boat.py seat cushion at SOLE+0.41 with height 0.13). The same function still places a skinned character 0.58 m up the Classic boat, under a helm cushion whose top is at 0.96 m; Enhanced World can reach that path while the Blender boat is loading or after it fails, so boat_helm_classic stays. Contact is the lowest point of each piece over the seat footprint in the Sit clip.",
     "footprint": {"abs_x_m": 0.25, "behind_hips_m": 0.15, "ahead_of_hips_m": 0.3},
-    "seats": {"bench": {"seat_above_origin_m": 0.44}, "boat_helm": {"seat_above_origin_m": 0.38}},
+    "seats": {"bench": {"seat_above_origin_m": 0.44}, "boat_helm": {"seat_above_origin_m": 0.44}, "boat_helm_classic": {"seat_above_origin_m": 0.38}},
     "modular_below_foundation_m": 0.01
   },
   "game_speeds_mps": {"_about": "FOOT_V in js/people.js; the clips play at 1x for any speed", "Walk": 1.9, "Run": 5.4},

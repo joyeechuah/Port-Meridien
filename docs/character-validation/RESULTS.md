@@ -293,27 +293,27 @@ Hand.R pistol in the aim poses (fixture: a pistol on the chest crosses the shirt
 
 Seat contact in the Sit clip: lowest point over the seat, above the rig's origin. Gap: contact minus the seat height the game uses (negative sinks into the seat).
 
-| Piece | Contact (mm) | Gap bench (mm) | Gap boat_helm (mm) |
-| --- | ---: | ---: | ---: |
-| Skin | 605 | 165 | 225 |
-| BottomGarment | 406 | -34 | 26 |
-| TopGarment | 527 | 87 | 147 |
-| Bottom_Chinos | 406 | -34 | 26 |
-| Bottom_Shorts | 406 | -34 | 26 |
-| Bottom_Skirt | 406 | -34 | 26 |
-| Outer_Bomber | 570 | 130 | 190 |
-| Outer_Overshirt | 516 | 76 | 136 |
-| Skin_Shoulders | 792 | 352 | 412 |
-| Skin_Thighs | 442 | 2 | 62 |
-| Top_Breton | 527 | 87 | 147 |
-| Top_Breton_Inner | 554 | 114 | 174 |
-| Top_Camp | 527 | 87 | 147 |
-| Top_Camp_Inner | 554 | 114 | 174 |
-| Top_Default_Inner | 554 | 114 | 174 |
-| Top_Polo | 527 | 87 | 147 |
-| Top_Polo_Inner | 554 | 114 | 174 |
-| Top_Sleeveless | 527 | 87 | 147 |
-| Top_Sleeveless_Inner | 554 | 114 | 174 |
+| Piece | Contact (mm) | Gap bench (mm) | Gap boat_helm (mm) | Gap boat_helm_classic (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| Skin | 605 | 165 | 165 | 225 |
+| BottomGarment | 406 | -34 | -34 | 26 |
+| TopGarment | 527 | 87 | 87 | 147 |
+| Bottom_Chinos | 406 | -34 | -34 | 26 |
+| Bottom_Shorts | 406 | -34 | -34 | 26 |
+| Bottom_Skirt | 406 | -34 | -34 | 26 |
+| Outer_Bomber | 570 | 130 | 130 | 190 |
+| Outer_Overshirt | 516 | 76 | 76 | 136 |
+| Skin_Shoulders | 792 | 352 | 352 | 412 |
+| Skin_Thighs | 442 | 2 | 2 | 62 |
+| Top_Breton | 527 | 87 | 87 | 147 |
+| Top_Breton_Inner | 554 | 114 | 114 | 174 |
+| Top_Camp | 527 | 87 | 87 | 147 |
+| Top_Camp_Inner | 554 | 114 | 114 | 174 |
+| Top_Default_Inner | 554 | 114 | 114 | 174 |
+| Top_Polo | 527 | 87 | 87 | 147 |
+| Top_Polo_Inner | 554 | 114 | 114 | 174 |
+| Top_Sleeveless | 527 | 87 | 87 | 147 |
+| Top_Sleeveless_Inner | 554 | 114 | 114 | 174 |
 
 ## fem
 
@@ -606,25 +606,25 @@ Hand.R pistol in the aim poses (fixture: a pistol on the chest crosses the shirt
 
 Seat contact in the Sit clip: lowest point over the seat, above the rig's origin. Gap: contact minus the seat height the game uses (negative sinks into the seat).
 
-| Piece | Contact (mm) | Gap bench (mm) | Gap boat_helm (mm) |
-| --- | ---: | ---: | ---: |
-| Skin | 607 | 167 | 227 |
-| BottomGarment | 406 | -34 | 26 |
-| TopGarment | 527 | 87 | 147 |
-| Bottom_Chinos | 406 | -34 | 26 |
-| Bottom_Shorts | 406 | -34 | 26 |
-| Bottom_Skirt | 406 | -34 | 26 |
-| Outer_Bomber | 570 | 130 | 190 |
-| Outer_Overshirt | 516 | 76 | 136 |
-| Skin_Shoulders | 792 | 352 | 412 |
-| Skin_Thighs | 445 | 5 | 65 |
-| Top_Breton | 527 | 87 | 147 |
-| Top_Breton_Inner | 554 | 114 | 174 |
-| Top_Camp | 527 | 87 | 147 |
-| Top_Camp_Inner | 554 | 114 | 174 |
-| Top_Default_Inner | 554 | 114 | 174 |
-| Top_Polo | 527 | 87 | 147 |
-| Top_Polo_Inner | 554 | 114 | 174 |
-| Top_Sleeveless | 527 | 87 | 147 |
-| Top_Sleeveless_Inner | 554 | 114 | 174 |
+| Piece | Contact (mm) | Gap bench (mm) | Gap boat_helm (mm) | Gap boat_helm_classic (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| Skin | 607 | 167 | 167 | 227 |
+| BottomGarment | 406 | -34 | -34 | 26 |
+| TopGarment | 527 | 87 | 87 | 147 |
+| Bottom_Chinos | 406 | -34 | -34 | 26 |
+| Bottom_Shorts | 406 | -34 | -34 | 26 |
+| Bottom_Skirt | 406 | -34 | -34 | 26 |
+| Outer_Bomber | 570 | 130 | 130 | 190 |
+| Outer_Overshirt | 516 | 76 | 76 | 136 |
+| Skin_Shoulders | 792 | 352 | 352 | 412 |
+| Skin_Thighs | 445 | 5 | 5 | 65 |
+| Top_Breton | 527 | 87 | 87 | 147 |
+| Top_Breton_Inner | 554 | 114 | 114 | 174 |
+| Top_Camp | 527 | 87 | 87 | 147 |
+| Top_Camp_Inner | 554 | 114 | 114 | 174 |
+| Top_Default_Inner | 554 | 114 | 114 | 174 |
+| Top_Polo | 527 | 87 | 87 | 147 |
+| Top_Polo_Inner | 554 | 114 | 114 | 174 |
+| Top_Sleeveless | 527 | 87 | 87 | 147 |
+| Top_Sleeveless_Inner | 554 | 114 | 114 | 174 |
 

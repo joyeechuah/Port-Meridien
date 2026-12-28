@@ -1,7 +1,7 @@
 {
  "blender": "5.3.1",
  "quick": false,
- "rules_sha256": "c43989aad401108a4e8eb4b504291e001a3b9688d21fa50ad3d2e135e72faa6f",
+ "rules_sha256": "3ce54201aa827cad314fec13fb3da54fe0ed3df8b40f16583bc44947e4c4b881",
  "fixtures": {
   "crossing_detected": true,
   "separated_not_crossing": true,
@@ -5633,7 +5633,8 @@
      "contact_max_m": 0.608,
      "gap_to_seat_m": {
       "bench": 0.1649,
-      "boat_helm": 0.2249
+      "boat_helm": 0.1649,
+      "boat_helm_classic": 0.2249
      }
     },
     "BottomGarment": {
@@ -5643,7 +5644,8 @@
      "contact_max_m": 0.4057,
      "gap_to_seat_m": {
       "bench": -0.0343,
-      "boat_helm": 0.0257
+      "boat_helm": -0.0343,
+      "boat_helm_classic": 0.0257
      }
     },
     "TopGarment": {
@@ -5653,7 +5655,8 @@
      "contact_max_m": 0.5279,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Bottom_Chinos": {
@@ -5663,7 +5666,8 @@
      "contact_max_m": 0.4056,
      "gap_to_seat_m": {
       "bench": -0.0344,
-      "boat_helm": 0.0256
+      "boat_helm": -0.0344,
+      "boat_helm_classic": 0.0256
      }
     },
     "Bottom_Shorts": {
@@ -5673,7 +5677,8 @@
      "contact_max_m": 0.4056,
      "gap_to_seat_m": {
       "bench": -0.0344,
-      "boat_helm": 0.0256
+      "boat_helm": -0.0344,
+      "boat_helm_classic": 0.0256
      }
     },
     "Bottom_Skirt": {
@@ -5683,7 +5688,8 @@
      "contact_max_m": 0.4062,
      "gap_to_seat_m": {
       "bench": -0.0338,
-      "boat_helm": 0.0262
+      "boat_helm": -0.0338,
+      "boat_helm_classic": 0.0262
      }
     },
     "Outer_Bomber": {
@@ -5693,7 +5699,8 @@
      "contact_max_m": 0.57,
      "gap_to_seat_m": {
       "bench": 0.1296,
-      "boat_helm": 0.1896
+      "boat_helm": 0.1296,
+      "boat_helm_classic": 0.1896
      }
     },
     "Outer_Overshirt": {
@@ -5703,7 +5710,8 @@
      "contact_max_m": 0.5162,
      "gap_to_seat_m": {
       "bench": 0.0756,
-      "boat_helm": 0.1356
+      "boat_helm": 0.0756,
+      "boat_helm_classic": 0.1356
      }
     },
     "Skin_Shoulders": {
@@ -5713,7 +5721,8 @@
      "contact_max_m": 0.7919,
      "gap_to_seat_m": {
       "bench": 0.3519,
-      "boat_helm": 0.4119
+      "boat_helm": 0.3519,
+      "boat_helm_classic": 0.4119
      }
     },
     "Skin_Thighs": {
@@ -5723,7 +5732,8 @@
      "contact_max_m": 0.4423,
      "gap_to_seat_m": {
       "bench": 0.0023,
-      "boat_helm": 0.0623
+      "boat_helm": 0.0023,
+      "boat_helm_classic": 0.0623
      }
     },
     "Top_Breton": {
@@ -5733,7 +5743,8 @@
      "contact_max_m": 0.5278,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Top_Breton_Inner": {
@@ -5743,7 +5754,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     },
     "Top_Camp": {
@@ -5753,7 +5765,8 @@
      "contact_max_m": 0.5278,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Top_Camp_Inner": {
@@ -5763,7 +5776,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     },
     "Top_Default_Inner": {
@@ -5773,7 +5787,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     },
     "Top_Polo": {
@@ -5783,7 +5798,8 @@
      "contact_max_m": 0.5278,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Top_Polo_Inner": {
@@ -5793,7 +5809,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     },
     "Top_Sleeveless": {
@@ -5803,7 +5820,8 @@
      "contact_max_m": 0.5278,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Top_Sleeveless_Inner": {
@@ -5813,7 +5831,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     }
    },
@@ -11344,7 +11363,8 @@
      "contact_max_m": 0.6098,
      "gap_to_seat_m": {
       "bench": 0.1668,
-      "boat_helm": 0.2268
+      "boat_helm": 0.1668,
+      "boat_helm_classic": 0.2268
      }
     },
     "BottomGarment": {
@@ -11354,7 +11374,8 @@
      "contact_max_m": 0.4057,
      "gap_to_seat_m": {
       "bench": -0.0343,
-      "boat_helm": 0.0257
+      "boat_helm": -0.0343,
+      "boat_helm_classic": 0.0257
      }
     },
     "TopGarment": {
@@ -11364,7 +11385,8 @@
      "contact_max_m": 0.5279,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Bottom_Chinos": {
@@ -11374,7 +11396,8 @@
      "contact_max_m": 0.4056,
      "gap_to_seat_m": {
       "bench": -0.0344,
-      "boat_helm": 0.0256
+      "boat_helm": -0.0344,
+      "boat_helm_classic": 0.0256
      }
     },
     "Bottom_Shorts": {
@@ -11384,7 +11407,8 @@
      "contact_max_m": 0.4056,
      "gap_to_seat_m": {
       "bench": -0.0344,
-      "boat_helm": 0.0256
+      "boat_helm": -0.0344,
+      "boat_helm_classic": 0.0256
      }
     },
     "Bottom_Skirt": {
@@ -11394,7 +11418,8 @@
      "contact_max_m": 0.4062,
      "gap_to_seat_m": {
       "bench": -0.0338,
-      "boat_helm": 0.0262
+      "boat_helm": -0.0338,
+      "boat_helm_classic": 0.0262
      }
     },
     "Outer_Bomber": {
@@ -11404,7 +11429,8 @@
      "contact_max_m": 0.57,
      "gap_to_seat_m": {
       "bench": 0.1296,
-      "boat_helm": 0.1896
+      "boat_helm": 0.1296,
+      "boat_helm_classic": 0.1896
      }
     },
     "Outer_Overshirt": {
@@ -11414,7 +11440,8 @@
      "contact_max_m": 0.5162,
      "gap_to_seat_m": {
       "bench": 0.0756,
-      "boat_helm": 0.1356
+      "boat_helm": 0.0756,
+      "boat_helm_classic": 0.1356
      }
     },
     "Skin_Shoulders": {
@@ -11424,7 +11451,8 @@
      "contact_max_m": 0.7925,
      "gap_to_seat_m": {
       "bench": 0.3525,
-      "boat_helm": 0.4125
+      "boat_helm": 0.3525,
+      "boat_helm_classic": 0.4125
      }
     },
     "Skin_Thighs": {
@@ -11434,7 +11462,8 @@
      "contact_max_m": 0.4446,
      "gap_to_seat_m": {
       "bench": 0.0046,
-      "boat_helm": 0.0646
+      "boat_helm": 0.0046,
+      "boat_helm_classic": 0.0646
      }
     },
     "Top_Breton": {
@@ -11444,7 +11473,8 @@
      "contact_max_m": 0.5278,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Top_Breton_Inner": {
@@ -11454,7 +11484,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     },
     "Top_Camp": {
@@ -11464,7 +11495,8 @@
      "contact_max_m": 0.5278,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Top_Camp_Inner": {
@@ -11474,7 +11506,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     },
     "Top_Default_Inner": {
@@ -11484,7 +11517,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     },
     "Top_Polo": {
@@ -11494,7 +11528,8 @@
      "contact_max_m": 0.5278,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Top_Polo_Inner": {
@@ -11504,7 +11539,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     },
     "Top_Sleeveless": {
@@ -11514,7 +11550,8 @@
      "contact_max_m": 0.5278,
      "gap_to_seat_m": {
       "bench": 0.0874,
-      "boat_helm": 0.1474
+      "boat_helm": 0.0874,
+      "boat_helm_classic": 0.1474
      }
     },
     "Top_Sleeveless_Inner": {
@@ -11524,7 +11561,8 @@
      "contact_max_m": 0.5539,
      "gap_to_seat_m": {
       "bench": 0.1137,
-      "boat_helm": 0.1737
+      "boat_helm": 0.1137,
+      "boat_helm_classic": 0.1737
      }
     }
    },
