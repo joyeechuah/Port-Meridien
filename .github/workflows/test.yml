@@ -1,4 +1,4 @@
-# Runs the automated browser tests on every push to main and on every pull request.
+# Runs the browser and Firebase emulator tests on every push to main and on every pull request.
 # The game itself needs no build; Node and Playwright are only used here, for testing.
 name: Tests
 
@@ -54,7 +54,7 @@ jobs:
         run: npx playwright test --test-list="$RUNNER_TEMP/test-lists/$SHARD"
 
       # the Node suites (no browser), on one shard only: the driving simulator and the handover regressions.
-      # The Firestore rules suite needs the emulator and stays out
+      # The separate rules job below runs both emulator suites and the save client.
       - name: Run the Node tests
         if: ${{ !cancelled() && matrix.shard == 2 }}
         run: npm run test:node
@@ -83,3 +83,48 @@ jobs:
         env:
           SHARD_RESULT: ${{ needs.shards.result }}
         run: test "$SHARD_RESULT" = success
+
+  rules:
+    name: Firebase rules and save client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21.0.9+10'
+
+      - name: Install test dependencies and Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # emulators:exec supplies both loopback hosts and returns the test exit code.
+      - name: Test Firestore and Realtime Database rules, then the save client
+        env:
+          PORT: 4175
+        run: |
+          cat > firebase.ci.json <<'JSON'
+          {
+            "firestore": { "rules": "firestore.rules" },
+            "database": { "rules": "database.rules.json" },
+            "emulators": {
+              "ui": { "enabled": false },
+              "firestore": { "host": "127.0.0.1", "port": 8080 },
+              "database": { "host": "127.0.0.1", "port": 9000 }
+            }
+          }
+          JSON
+          npx --yes firebase-tools@16.0.1 emulators:exec \
+            --config firebase.ci.json --project demo-port-meridien-rules --only firestore,database \
+            'node --test tests/firestore-rules.emulator.node.cjs tests/database-rules.emulator.node.cjs &&
+             npx playwright test tests/firestore-client.emulator.spec.js --project=chromium --workers=1'

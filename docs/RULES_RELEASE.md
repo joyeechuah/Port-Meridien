@@ -66,7 +66,7 @@ The proofs prevent incompatible updates. The signed-in save owner may still dele
 
 ## Repeat the local checks
 
-Use a disposable local checkout with `npm ci`, Playwright Chromium, Java 21 and the [Firebase CLI](https://firebase.google.com/docs/emulator-suite/install_and_configure) installed. These checks are **local only**. [CI](../.github/workflows/test.yml) omits both Node emulator suites and has no emulator host for the browser checks. The Firestore suite clears the demo database between cases. Do not use a shared emulator or a real project.
+[CI](../.github/workflows/test.yml) runs both Node rules suites and the Chromium save-client tests in a separate job using Firebase CLI 16.0.1, Temurin 21.0.9+10 and the demo project below. The cached-build check remains manual. To reproduce the job locally, use a disposable checkout with `npm ci`, Playwright Chromium, Java 21 and the [Firebase CLI](https://firebase.google.com/docs/emulator-suite/install_and_configure) installed. The Firestore suite clears the demo database between cases. Do not use a shared emulator or a real project.
 
 In PowerShell from the tested checkout, start fresh emulators. The temporary config keeps both checked-in rule files together.
 
