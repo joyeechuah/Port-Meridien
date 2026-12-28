@@ -33,7 +33,7 @@ Ordered so each step is playable on its own. Step 0 (save preservation, above) c
 | 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80 |
 | 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook. **Built, switched off:** see "Step 2 as built" |
 | 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone. **Built, switched off:** see "Step 3 as built" |
-| 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). `QUAY.gym` holds the room, the door and a standing spot at each machine for the actions, which are still to come: the day pass, workouts, costs and the mood |
+| 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). **The day pass, workouts and mood are built**, switched off ([as built](#step-4-as-built)) |
 | 5 | **Olive Terrace Park** | Antigravity, Claude Code | A jogging loop, benches, picnics, residents passing through. It must not overlap #243's villas and gardens or the country walkers' verges; the clearance test in `tests/old-quay-look.spec.js` covers it. **The place is built** (look and layout, `buildOliveTerracePark`, `js/world.js`; pictures in `docs/images/olive-terrace-park/`): `QUAY.park` holds the loop, benches and picnic tables for the actions, which are still to come |
 | 6 | **Boatyard career** | Claude Code, Codex (tests) | Five ranks; the "Dock Check" mini-game; a daily window (07:00–16:00) |
 | 7 | **Lifeguard career** | Claude Code, Codex (tests) | Four ranks; "Bay Watch"; 08:00–18:00 |
@@ -114,3 +114,26 @@ Behind `LIFE2_ROOMS` (`window.__life2Rooms`, `js/life.js`), off in every shipped
 **Saves** use the agreed `home.walls`, inside the Life 2 record from step 0. A home that has never had a wall doesn't gain the field. Once it has had one the field stays, even empty, because an account under the Life 2 guard only takes a save with the same fields. The whole home (furniture too) is then in the record, so a build that has step 0 but not this one keeps it as it is, locked, instead of dropping the walls. This build locks a home the same way if it holds anything these rules couldn't have made: a loft, pieces in storage, another kind of wall, or a detail it doesn't know.
 
 **Not in this version:** a finish for each room, room labels, windows, and guests walking from room to room. Guests appear at a seat or by the railing, whichever room that is in.
+
+## Step 4 as built
+
+Built behind `LIFE2_GYM` (`js/life.js`), which is off in every shipped build; tests turn it on with `window.__life2Gym`. Off, the gym is still a place to look round.
+
+- **Day pass:** 60 CR at the desk, for 720 s of the needs' clock (one day of play). Without one, the desk's prompt shows from the door and the machines send you there.
+- **Workouts:** five seconds at a machine, posed on it, with a barbell, dumbbells or the rower's handle in hand. Walking, turning, the police or getting hurt ends one early, free. A minute's wait between them, shared with the pieces at home.
+
+| Machine | Fitness XP | Energy | Fun |
+|---|---:|---:|---:|
+| Squat rack | 14 | -20 | |
+| Bench press | 13 | -18 | |
+| Rower | 12 | -16 | |
+| Boxing ring | 12 | -18 | +8 |
+| Heavy bag | 11 | -15 | +5 |
+| Dumbbells | 10 | -14 | |
+
+  Each also costs 6 Hunger, and 12 Hygiene once Hygiene is on.
+- **Pumped:** for five minutes you run 20% faster, unless a low need or the police come first. Skills grow at their usual rate. At Fitness level 10 a workout still gives the mood.
+- **Saves:** nothing new. The pass, the wait and the mood last for the visit; only credits and Fitness change, in fields every build already has. So this step doesn't wait for the Firestore rules.
+- **Poses:** `GYM_POSE` places the hips and feet, and the knees follow. The Classic figure and the skinned characters share it; the skinned ones have their limb bones turned after the Idle clip and put back before its next step.
+
+Tests: `tests/life2-gym.spec.js`.

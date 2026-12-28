@@ -16,7 +16,9 @@ async function design(game, page, tab = "walls") {
 // a grid point on the screen, and a finger there
 const at = (game, x, z) => game.eval(([x, z]) => { camera.updateMatrixWorld(); const p = gW(HOME_ORIGIN.x + x * HOME_CELL, HOME_ORIGIN.z + z * HOME_CELL, HOME_ORIGIN.y).project(camera); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; }, [x, z]);
 const finger = (game, type, p, id = 1) => game.eval(([type, x, y, id]) => { document.getElementById("c").dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 1, clientX: x, clientY: y, bubbles: true, cancelable: true })); }, [type, p.x, p.y, id]);
-async function tap(game, x, z, dx = 0, dy = 0) { const p = await at(game, x, z); p.x += dx; p.y += dy; await finger(game, "pointerdown", p); await finger(game, "pointerup", p); }
+// (the view glides whenever the panel changes height, by up to most of a grid square: a tap waits for it to stop)
+const still = (game) => expect.poll(() => game.eval(() => camera.position.distanceTo(hvCam().pos)), { timeout: 15000 }).toBeLessThan(0.02);
+async function tap(game, x, z, dx = 0, dy = 0) { await still(game); const p = await at(game, x, z); p.x += dx; p.y += dy; await finger(game, "pointerdown", p); await finger(game, "pointerup", p); }
 const tool = (page, k) => page.locator(`#hdList [data-k="w:${k}"]`).click();
 
 test("off: no WALLS tab, and a home saved with walls is kept whole, not opened or changed", async ({ game, page }) => {
