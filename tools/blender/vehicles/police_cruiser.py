@@ -16,6 +16,7 @@ from vehicle_kit import (
     fender_flare_amount,
     sample_section_xy,
     clamp,
+    to_bl,
     lerp,
     smoothstep,
     SLOT_PAINT,
@@ -121,8 +122,8 @@ def _patrol_markings(trim, side):
 
     # One continuous loft per colour. Lift the tail clear of the rear arch.
     stripe, accent = [], []
-    for i in range(49):
-        z = lerp(-1.89, 0.98, i / 48)
+    for i in range(25):
+        z = lerp(-1.89, 0.98, i / 24)
         rise = smoothstep(-0.22, -1.35, z)
         low = 0.318 + 0.039 * smoothstep(0.94, -0.35, z) + 0.428 * rise
         high = low + 0.106 - 0.046 * rise - 0.051 * smoothstep(0.58, 0.98, z)
@@ -175,30 +176,52 @@ def build():
 
     trim.wrap_onto(body)
 
-    # 2. Watertight patrol cruiser greenhouse (satin-black window surrounds)
+    # 2. Upright patrol cabin: a long level roof and solid rear pillars (satin-black window surrounds)
     def belt_y(z):
         _, top, _ = _body_bounds(z)
         return top - 0.012
 
     def belt_hw(z):
         _, _, hw = _body_bounds(z)
-        return hw * 0.86
+        # Drawn in towards the tail, so that the rear pillars stand on the shoulder
+        return hw * 0.86 - 0.046 * smoothstep(-1.46, -1.68, z)
 
     def roof_y(z):
-        t = (z + 0.51) / 0.79
-        return 1.403 - 0.042 * t**2 - 0.031 * t**4
+        t = (z + 0.56) / 0.88
+        return 1.380 - 0.014 * t**2 - 0.012 * t**4
 
     def roof_hw(z):
-        t = (z + 0.51) / 0.79
-        return 0.661 - 0.038 * t**2
+        t = (z + 0.56) / 0.88
+        return 0.672 - 0.026 * t**2
 
     build_watertight_greenhouse(
         body, trim, glass,
-        z_rear_base=-1.94, z_roof_rear=-1.30, z_roof_front=0.28, z_front_base=0.92,
+        z_rear_base=-1.86, z_roof_rear=-1.44, z_roof_front=0.32, z_front_base=0.86,
         belt_y_fn=belt_y, belt_hw_fn=belt_hw, roof_y_fn=roof_y, roof_hw_fn=roof_hw,
-        b_pillar_z=-0.36, c_pillar_w_top=0.14, c_pillar_w_bot=0.20, a_pillar_w=0.050,
+        b_pillar_z=-0.36, c_pillar_w_top=0.08, c_pillar_w_bot=0.11, a_pillar_w=0.050,
         painted_a_pillar=True, painted_c_pillar=True, chrome_dlo=False,
     )
+
+    # Solid rear quarter, roof to shoulder. It wraps the pillar, hides the tail of the belt strip and stands on the deck.
+    def deck_y(x, z):
+        return trim.hull.ray_cast(to_bl(x, 2.0, z), to_bl(0, -1, 0))[0].z
+
+    def glass_x(z, y):
+        v = clamp((y - belt_y(z)) / (roof_y(z) - belt_y(z)), 0.0, 1.0)
+        return lerp(belt_hw(z), roof_hw(z), v) - 0.011 + 0.056 * v * (1.0 - v)
+
+    quarter = []
+    for u in (0.0, 0.25, 0.5, 0.75, 1.0):
+        z, y = lerp(-1.44, -1.86, u), lerp(roof_y(-1.44) - 0.006, belt_y(-1.86), u)
+        back, lead = z - lerp(0.030, 0.062, u), z + lerp(0.14, 0.26, u)
+        spread = 0.046 * u**2
+        rib, glass_out = lerp(roof_hw(-1.44) + 0.018, belt_hw(-1.86) + 0.018, u) + spread, glass_x(lead, y) + spread
+        row = ((rib - spread - 0.038, back), (rib, back), (glass_out + 0.024, lead), (glass_out - spread - 0.010, lead + 0.016))
+        quarter.append([(x, y if u < 1 else deck_y(x, q) - 0.010, q) for x, q in row])
+    for s in (-1.0, 1.0):
+        for k in range(3):  # rear edge, side and front return, apart so that each edge stays crisp
+            face = [[(s * x, y, z) for x, y, z in row[k:k + 2]] for row in quarter]
+            body.add_open_loft(face if s > 0 else face[::-1], SLOT_PAINT, 0xFFFFFF, ao=0.96)
 
     # 3. Harbour sweep and compass, black interceptor mirrors, 4 matte-black handles, searchlight pod
     for s in (-1.0, 1.0):
@@ -213,20 +236,22 @@ def build():
     trim.add_box(0.76, 1.04, 0.58, 0.095, 0.095, 0.085, SLOT_TRIM_BLK, 0x14171C, ao=0.86)
     trim.add_box(0.76, 1.04, 0.625, 0.072, 0.072, 0.016, SLOT_DRL, 0xFFF4E0, ao=1.0)
 
-    # 4. Aerodynamic low-profile roof lightbar cradle (sockets align with initCops flashing red/blue beacons!)
-    trim.add_box(0.0, 1.435, -0.30, 1.12, 0.055, 0.24, SLOT_TRIM_BLK, 0x181B20, ao=0.88)
-    for sx in (-0.42, 0.42):
-        trim.add_box(sx, 1.41, -0.30, 0.08, 0.045, 0.16, SLOT_TRIM_BLK, 0x14171C, ao=0.82)
+    # 4. Roof light bar, as wide as the roof and clear of it on two feet (sockets align with initCops flashing red/blue beacons!)
+    trim.add_box(0.0, 1.435, -0.30, 1.30, 0.055, 0.24, SLOT_TRIM_BLK, 0x181B20, ao=0.88)
+    for sx in (-0.50, 0.50):
+        trim.add_box(sx, 1.40, -0.30, 0.08, 0.060, 0.16, SLOT_TRIM_BLK, 0x14171C, ao=0.82)
     # Aluminium channel below the two animated lenses.
     for z in (-0.426, -0.174):
         trim.add_box(0.0, 1.452, z, 1.095, 0.017, 0.014, SLOT_CHROME, 0xC8D0D9)
-    # Center white takedown bar + end caps
+    # Center white takedown bar + end caps outboard of the lenses
     trim.add_box(0.0, 1.475, -0.30, 0.14, 0.048, 0.22, SLOT_CHROME, 0xDCE2E8, ao=0.95)
+    for s in (-1.0, 1.0):
+        trim.add_tapered_box((s * 0.572, 1.436, -0.30), (s * 0.572, 1.521, -0.30), 0.165, 0.25, 0.145, 0.20, SLOT_TRIM_BLK, 0x181B20, ao=0.90)
     # Subtle rear-deck twin strobes inside backlight
     trim.add_box(-0.24, 1.02, -1.56, 0.18, 0.032, 0.04, SLOT_COP_RED, 0xE82020, ao=1.0)
     trim.add_box(0.24, 1.02, -1.56, 0.18, 0.032, 0.04, SLOT_COP_BLUE, 0x1E6EFF, ao=1.0)
     # Roof twin comms antennas
-    trim.add_box(0.0, 1.50, -0.96, 0.016, 0.20, 0.016, SLOT_TRIM_BLK, 0x14171C, rot_x=-0.18, ao=0.85)
+    trim.add_box(0.0, 1.488, -0.96, 0.016, 0.20, 0.016, SLOT_TRIM_BLK, 0x14171C, rot_x=-0.18, ao=0.85)
 
     # 5. Wheel well liners
     trim.add_wheel_wells(WB, WR, track_x=0.85, inner_x=0.48, arch_pad=ARCH_PAD, segs=10)

@@ -1,16 +1,16 @@
 {
   "asset": "police-cruiser-2.glb",
   "blender_version": "5.3.1",
-  "bytes": 162900,
-  "sha256": "eba2aea8a84f34f999b5637aa32c009e25e318f0178bb7c617268f9330871173",
+  "bytes": 159828,
+  "sha256": "c3e0c4ab781b96261c0cdb3976a586cb03b1716799b51af518f839a21feb25d8",
   "meshes": 3,
-  "triangles": 4624,
+  "triangles": 4504,
   "triangles_by_mesh": {
-    "Body": 1904,
-    "Trim": 2560,
+    "Body": 1952,
+    "Trim": 2392,
     "Glass": 160
   },
-  "vertices": 3268,
+  "vertices": 3152,
   "bounds_gltf_m": {
     "x": [
       -1.032,
@@ -18,7 +18,7 @@
     ],
     "y": [
       0.23,
-      1.6
+      1.588
     ],
     "z": [
       -2.381,
