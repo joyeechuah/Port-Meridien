@@ -92,7 +92,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Negative control: fail the rules job on purpose
+      - name: "Negative control: fail the rules job on purpose"
         run: exit 1
 
       - uses: actions/checkout@v5
