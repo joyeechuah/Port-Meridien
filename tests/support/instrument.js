@@ -44,6 +44,7 @@ const NAMES = (
   "POSTCARDS POSTCARD_REWARD POSTCARD_RADIUS postcardsClean postcardPickup collectionsOpen collectionsClose " +
   "POSTCARD_MARKS postcardTick buildPostcards " +
   "FEEL FEELINGS feel feeling moodEffect " +
+  "LIFE2_GYM GYM GYM_PASS GYM_SETS GYM_POSE gymBusy gymStart gymStop gymPose gymAt gymKit footRun footPrompt skillCarry " +
   "contractRank contractPay " +
   "VERGE vergeSites toast toastFit " +
   "personOf pedLook rnd pedRotate " +

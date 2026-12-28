@@ -385,6 +385,7 @@ function charGlbPlay(name,fade=.18){
 }
 function charGlbUpdate(dt,speed){
   if(!CHAR_GLB.ready||!CHAR_GLB.mixer)return;
+  gymRigRest();
   if(CHAR_AIM_ANIM.overridden){
     // The mixer skips unchanged samples, so restore its pose before stepping a possibly static track.
     const {upperArmR,forearmR}=CHAR_GLB.bones;
@@ -778,6 +779,7 @@ function streetReset(){
 function footTarget(){
   // sat on a bench (js/life.js): the one thing to do is get up
   if(SIT.on)return{t:sitText(),a:sitEnd};
+  const gym=gymTarget();if(gymBusy())return gym;
   let best=null,bd=FOOT_V.reach;
   const see=(x,z,o)=>{const d=Math.hypot(FOOT.x-x,FOOT.z-z);if(d<=bd){bd=d;best=o}};
   see(P.x,P.z,{t:"Get in · "+carById(curId).mk+" "+carById(curId).md,a:footEnter});
@@ -790,6 +792,8 @@ function footTarget(){
   // are after you
   for(const b of QUAY.benches)see(b.x,b.z,WANTED.lvl?{t:"Lose the police first",a:wantedBlock}:{t:"Sit on the bench",a:()=>sitDown(b)});
   const K=QUAY.kitchen;if(K)see(K.x,K.z,WANTED.lvl?{t:"Lose the police first",a:wantedBlock}:{t:kitchenText(),a:needsEat});
+  // the gym: its desk, and the machine beside you (js/life.js)
+  if(gym&&(!best||gym.d<bd)){bd=gym.d;best=gym}
   // in the room upstairs: what your furniture is for, within a metre of it, and a friend you've asked over
   if(typeof homeOnFoot==="function"&&homeOnFoot()&&FOOT.y-gY>2.6){
     const l=houseLocal(FOOT.x,FOOT.z),before=best;
@@ -861,7 +865,7 @@ function footEnter(){
 }
 // back in the driving seat (also when the car is moved from under you: map travel, back to road, the garage)
 function footEnd(){
-  if(!FOOT.on)return;workCancel();talkClose();sitEnd();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;
+  if(!FOOT.on)return;workCancel();talkClose();sitEnd();gymStop();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;
   if(FOOT_DEBUG.el)FOOT_DEBUG.el.style.display="none";
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
@@ -872,7 +876,7 @@ const DRIVE_KEYS=$("keys").innerHTML+" &nbsp; <kbd>F</kbd> get out";
 const FOOT_KEYS="<kbd>W</kbd><kbd>S</kbd> walk / back &nbsp; <kbd>A</kbd><kbd>D</kbd> turn &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>E</kbd> interact";
 let keysShown="";
 // not while sitting on a bench (js/life.js), which holds the pistol: FIRE was offered there (bug hunt B25)
-const gunReady=()=>save.armed&&state==="DRIVE"&&!BOAT.on&&(FOOT.on||(!ev&&!testDrive))&&!(FOOT.on&&typeof SIT!=="undefined"&&SIT.on);
+const gunReady=()=>save.armed&&state==="DRIVE"&&!BOAT.on&&(FOOT.on||(!ev&&!testDrive))&&!(FOOT.on&&typeof SIT!=="undefined"&&(SIT.on||gymBusy()));
 function keyHints(foot){const h=(foot?FOOT_KEYS:DRIVE_KEYS)+(gunReady()?" &nbsp; <kbd>G</kbd> fire":"");if(h!==keysShown){keysShown=h;$("keys").innerHTML=h}}
 function footHud(on){
   keyHints(on);
@@ -1166,6 +1170,9 @@ function footCam(dt,snap){
   camera.position.copy(FOOT.cp);camera.lookAt(FOOT.cl);
   camera.near=.25;camera.fov+=(60-camera.fov)*(snap?1:1-Math.exp(-dt*5));camera.updateProjectionMatrix();
 }
+// how fast you run: a fifth faster while you're Pumped from a workout (js/life.js), unless a low need or the police
+// have the better of you
+const footRun=()=>FOOT_V.run*(FEEL.id==="pumped"&&needsMood()==="Pumped"?1.2:1);
 function footUpdate(dt){
   // the car went somewhere without you (map travel, back to road): you're in it
   if(Math.hypot(P.x-FOOT.car[0],P.z-FOOT.car[1])>.5){footEnd();return}
@@ -1180,8 +1187,10 @@ function footUpdate(dt){
   const go=panel?0:stick||gasIn()>0?1:brakeIn()>0?-1:0,run=!locked&&(stick?stick.amount>=FOOT_STICK_RUN:keys.shift||kH());
   // on a bench (js/life.js), walking or turning gets you up first
   if(SIT.on&&!panel&&(go||Math.abs(steerIn())>.3))sitEnd();
+  if(gymBusy()&&!panel&&(go||Math.abs(steerIn())>.3))gymStop();
+  if(gymBusy()&&!document.hidden)gymTick(dt);
   if(SIT.on&&!document.hidden)sitTick(dt);   // movement and danger interrupt the final fraction of a rest interval too
-  const still=TALK.p||SIT.on||panel,want=still?0:go>0?(run?FOOT_V.run:FOOT_V.walk):go<0?-FOOT_V.back:0;
+  const still=TALK.p||SIT.on||gymBusy()||panel,want=still?0:go>0?(run?footRun():FOOT_V.walk):go<0?-FOOT_V.back:0;
   // After looking around, steer against the visible view during its bounded
   // return. Keep the camera target independent of that changing reference.
   if(!stick){
@@ -1199,7 +1208,7 @@ function footUpdate(dt){
   if(stickHeading!==null)FOOT.h=footTurn(FOOT.h,stickHeading,FOOT_TURN*dt);
   else if(!still)FOOT.h=wrapA(FOOT.h-steerIn()*FOOT_V.turn*dt);
   let strideSpeed=0;
-  if(SIT.on)FOOT.v=0;
+  if(SIT.on||gymBusy())FOOT.v=0;
   else if(Math.abs(FOOT.v)>.01){
     // Follow the stick immediately while the body turns. Stepping along the old facing
     // would take a forward step on a backward push and arc across the screen on turns.
@@ -1230,7 +1239,7 @@ function footUpdate(dt){
   const g=footGround(FOOT.x,FOOT.z,FOOT.y);
   FOOT.y=Math.max(g,FOOT.y+(g-FOOT.y)*Math.min(1,dt*14));
   FOOT.ph+=strideSpeed*dt*Math.PI/footStep(strideSpeed);if(strideSpeed<.05)FOOT.ph+=(Math.round(FOOT.ph/Math.PI)*Math.PI-FOOT.ph)*Math.min(1,dt*10);
-  if(SIT.on)sitPose(dt);else footPlace(dt,strideSpeed);
+  if(SIT.on)sitPose(dt);else if(gymBusy())gymPose(dt);else footPlace(dt,strideSpeed);
   gunFoot(dt,stickHeading!==null);
   footPrompt();
   // the car you left is switched off: its engine and tyres are silent (they used to hum on at whatever they were
@@ -1755,7 +1764,8 @@ function gunCar(dt){
 }
 // on foot, every frame: the pistol in your hand, the lock, firing, the right arm raised to aim
 function gunFoot(dt,followStick=false){
-  const on=save.armed&&FOOT.on;GUN.m.visible=on;GUN.cool-=dt;GUN.flashT-=dt;GUN.flash.visible=GUN.flashT>0&&save.flash;
+  const on=save.armed&&FOOT.on&&!gymBusy();GUN.m.visible=on;   // (put away while you work out: js/life.js)
+  GUN.cool-=dt;GUN.flashT-=dt;GUN.flash.visible=GUN.flashT>0&&save.flash;
   GUN.tracerT-=dt;if(GUN.tracer)GUN.tracer.visible=on&&GUN.tracerT>0;
   // talking or sitting on a bench (js/life.js) holds the pistol: no aim and no fire, and a fire button still held at
   // goodbye (or on getting up) waits to be let go

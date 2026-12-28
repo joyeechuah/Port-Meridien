@@ -416,6 +416,8 @@ const LIFE2_HYGIENE=window.__life2Hygiene===true,HYGIENE_START=80;
 const LIFE2_PIECES=window.__life2Pieces===true;
 // Life 2 step 3, off until it's released: walls, doors and archways in DESIGN HOME (js/home.js, js/homeview.js)
 const LIFE2_ROOMS=window.__life2Rooms===true;
+// Life 2 step 4, off until it's released: the day pass and workouts at the Harbour Iron Gym. It saves nothing new
+const LIFE2_GYM=window.__life2Gym===true;
 // what each piece does for you. wash: Hygiene comes up to that much, never past it, so a basin is a stopgap for a
 // shower. xp: Fitness, for its cost in energy (Hunger and Hygiene fall too: WORKOUT)
 const HOME_BODY={
@@ -514,7 +516,7 @@ function needsMood(){
 // NS.t, which stops in menus, the garage and Photo Mode). Only the latest counts. The police and a low need come first;
 // otherwise the feeling is your mood. This session only, like the needs' own clock
 const FEELINGS=/** @type {Object<string,{mood:string,secs:number}>} */ ({happy:{mood:"Happy",secs:240},confident:{mood:"Confident",secs:240},
-  inspired:{mood:"Inspired",secs:180},energised:{mood:"Energised",secs:240}});
+  inspired:{mood:"Inspired",secs:180},energised:{mood:"Energised",secs:240},pumped:{mood:"Pumped",secs:300}});
 const FEEL={id:/** @type {string|null} */ (null),why:"",until:0};
 function feel(id,why){
   const F=FEELINGS[id];if(!F)return false;
@@ -533,7 +535,7 @@ function feeling(){if(FEEL.id&&NS.t>=FEEL.until)FEEL.id=null;return FEEL.id}
 // what a mood does to the skills (js/core.js moodPercent), in words
 function moodEffect(mood){
   const one={Confident:"Driving",Inspired:"Photography",Energised:"Fitness"}[mood];
-  return mood==="Lonely"?"Charisma grows 50% faster · other skills grow 15% slower":one?one+" grows 50% faster":mood==="Happy"?"Skills grow 25% faster":
+  return mood==="Lonely"?"Charisma grows 50% faster · other skills grow 15% slower":one?one+" grows 50% faster":mood==="Happy"?"Skills grow 25% faster":mood==="Pumped"?"You run 20% faster":
     mood==="Content"||mood==="Fresh"?"Skills grow 15% faster":mood==="Okay"?"Skills grow at their usual rate":"Skills grow 15% slower";
 }
 // the one suggestion the pause menu makes: about the mood, or the need lowest now
@@ -542,7 +544,8 @@ function needsTip(){
   if(m==="Content")return"You're in good shape. Enjoy the city.";
   if(m==="Fresh")return"You're fresh and in good shape. Enjoy the city.";
   const lift={Happy:"You're happy: whatever you practise now comes on faster.",Confident:"You're feeling confident: a good time for a race.",
-    Inspired:"You're inspired: a good time to take some photos.",Energised:"You're full of energy: a good time for a run on foot."}[m];
+    Inspired:"You're inspired: a good time to take some photos.",Energised:"You're full of energy: a good time for a run on foot.",
+    Pumped:"You're pumped: you run faster on foot for a while."}[m];
   if(lift)return lift;
   if(NS.low)return NEED_TIP[NS.low];
   return NEED_TIP[NEED_ORDER.reduce((a,b)=>needOf(b)<needOf(a)?b:a)];
@@ -574,7 +577,7 @@ function needsTick(dt){
 function needsHints(){
   for(const k of NEED_ORDER){const v=needOf(k);if(v>=35){NS.armed[k]=true;NS.due[k]=false}else if(v<=25&&NS.armed[k]){NS.armed[k]=false;NS.due[k]=true}}
   const due=NEED_ORDER.filter(k=>NS.due[k]);
-  if(!due.length||WORK.panel||WORK.active||ev||job||testDrive||WANTED.lvl||TALK.p||SIT.on||locked||$("toasts").children.length)return;
+  if(!due.length||WORK.panel||WORK.active||ev||job||testDrive||WANTED.lvl||TALK.p||SIT.on||gymBusy()||locked||$("toasts").children.length)return;
   const k=due.reduce((a,b)=>needOf(b)<needOf(a)?b:a);for(const q of due)NS.due[q]=false;
   toast(MOOD_OF[k].toUpperCase(),NEED_HINT[k],"needHint");
 }
@@ -742,6 +745,157 @@ function sitPose(dt=0){
   m.knees[0].rotation.x=1.38;m.knees[1].rotation.x=1.45;
   m.arms[0].rotation.x=-.28;m.arms[1].rotation.x=-.34;
   m.elbows[0].rotation.x=-.72;m.elbows[1].rotation.x=-.82;
+}
+
+/* ---------- working out at the Harbour Iron Gym (Life 2 step 4) ---------- */
+// The desk sells a pass for one day of play (the needs' clock, NS.t). Each machine is a five-second session at its spot:
+// walking, turning, the police or getting hurt ends it early, free. Finishing one trains Fitness for its cost in energy
+// (Hunger and Hygiene fall too, and the next waits a minute: WORKOUT) and leaves you Pumped. The pass and the wait last
+// for this visit only: nothing here is saved
+const GYM_PASS={price:60,secs:720},GYM_SECS=5,GYM_SETS=/** @type {Object<string,{xp:number,energy:number,fun?:number,verb:string}>} */ ({
+  rack:{xp:14,energy:20,verb:"Squat"},bench:{xp:13,energy:18,verb:"Bench press"},rower:{xp:12,energy:16,verb:"Row"},
+  dumbbells:{xp:10,energy:14,verb:"Curl dumbbells"},bag:{xp:11,energy:15,fun:5,verb:"Hit the bag"},ring:{xp:12,energy:18,fun:8,verb:"Box in the ring"},
+});
+const GYM={id:/** @type {string|null} */ (null),t:0,hp:0,until:0};
+const gymBusy=()=>!!GYM.id,gymPass=()=>NS.t<GYM.until;
+const gymMinutes=()=>Math.ceil((GYM.until-NS.t)/60);
+// why a machine can't be used now ("" when it can)
+function gymWhy(id){
+  return !gymPass()?"Get a day pass at the desk":needOf("energy")<GYM_SETS[id].energy?"Too tired to work out":NS.t<workoutAt?"Catch your breath first":"";
+}
+function gymDesk(){
+  if(!LIFE2_GYM||!FOOT.on||gymBusy())return false;
+  if(gymPass()){toast("DAY PASS",gymMinutes()+" min left. Pick a machine");return false}
+  if(save.cr<GYM_PASS.price){toast("NOT ENOUGH CREDITS","A day pass is "+GYM_PASS.price+" CR","bad");return false}
+  save.cr-=GYM_PASS.price;GYM.until=NS.t+GYM_PASS.secs;persist();updateMoney();
+  toast("DAY PASS","The gym is yours for "+GYM_PASS.secs/60+" minutes","gold");return true;
+}
+function gymStart(id){
+  if(!LIFE2_GYM||!GYM_SETS[id]||!FOOT.on||gymBusy()||SIT.on||TALK.p||state!=="DRIVE")return false;
+  if(WANTED.lvl){wantedBlock();return false}
+  const why=gymWhy(id);if(why){toast("NOT YET",why);return false}
+  const s=QUAY.gym.spots[id],at=GYM_POSE[id](0).at,p=gymAt(at),far=Math.hypot(p.x-s.x,p.z-s.z)>.1;
+  Object.assign(GYM,{id,t:0,hp:HEALTH.hp});TALK.fireHold=true;
+  FOOT.v=0;FOOT.x=s.x;FOOT.z=s.z;FOOT.h=far?Math.atan2(p.x-s.x,p.z-s.z):s.h;
+  gymPose(0);footPrompt();return true;
+}
+function gymStop(){
+  if(!GYM.id)return;GYM.id=null;gymProps("");
+  if(FOOT.on&&FOOT.m)footPlace(0);
+  if(FOOT.on&&state==="DRIVE")footPrompt();
+}
+function gymTick(dt){
+  if(!GYM.id)return;
+  if(!FOOT.on||WANTED.lvl||HEALTH.hp<GYM.hp){gymStop();return}
+  GYM.hp=HEALTH.hp;if((GYM.t+=dt)<GYM_SECS)return;
+  const set=GYM_SETS[GYM.id];gymStop();
+  skillAward("fitness",set.xp);needsAdd("energy",-set.energy);needsAdd("hunger",-WORKOUT.hunger);
+  if(LIFE2_HYGIENE)needsAdd("hygiene",-WORKOUT.hygiene);if(set.fun)needsAdd("fun",set.fun);
+  workoutAt=NS.t+WORKOUT.wait;feel("pumped","A good workout");persist();
+}
+// what there is to do where you stand: the machine beside you, or the desk (from the door while you have no pass)
+function gymTarget(){
+  if(GYM.id)return{d:0,t:"Stop · "+Math.ceil(GYM_SECS-GYM.t)+" s left",a:gymStop};
+  if(!LIFE2_GYM||!inGym(FOOT.x,FOOT.z))return null;
+  let id="",d=Infinity;
+  for(const [k,s] of Object.entries(QUAY.gym.spots)){const r=Math.hypot(FOOT.x-s.x,FOOT.z-s.z);if(r<d&&r<=(k==="desk"&&!gymPass()?4.2:1.8)){d=r;id=k}}
+  if(!id)return null;
+  if(WANTED.lvl)return{d,t:"Lose the police first",a:wantedBlock};
+  if(id==="desk")return{d,t:gymPass()?"Day pass · "+gymMinutes()+" min left":"Buy a day pass · "+GYM_PASS.price+" CR",a:gymDesk};
+  const set=GYM_SETS[id];
+  return{d,t:gymWhy(id)||set.verb+(skillLevel("fitness")>=10?" · get Pumped":" · Fitness +"+set.xp),a:()=>gymStart(id)};
+}
+// How each session looks, k seconds in. at: where the hips are, in metres from the gym's door wall, its floor and its
+// middle; h: the way you face; lean: the body's tilt (lying is a quarter turn back); feet: each foot ahead of the hips and
+// its height over the gym's floor, right then left; arms: pitch, spread and elbow of each. The knees follow from the rest
+const gymBeat=(k,reps)=>.5-.5*Math.cos(k/GYM_SECS*reps*2*Math.PI);
+const gymBox=(k,at,h,floor)=>{
+  const s=Math.sin(k/GYM_SECS*14*Math.PI),jab=v=>Math.pow(Math.max(0,v),.6),arm=v=>[-.62-.9*jab(v),.12,-2.15+2*jab(v)],hop=.02*Math.abs(Math.cos(k*8));
+  return{at:[at[0],floor+.84+hop,at[1]],h,lean:.12,feet:[[-.2,floor],[.24,floor]],arms:[arm(s),arm(-s)],prop:""};
+};
+const GYM_POSE=/** @type {Object<string,(k:number)=>any>} */ ({
+  rack:k=>{const c=gymBeat(k,3);return{at:[9.65,.96-.42*c,-9.72+.12*c],h:Math.PI,lean:.42*c,feet:[[.02+.16*c,.08],[.02+.16*c,.08]],arms:[[-.7,.16,-2.2],[-.7,.16,-2.2]],prop:"barbell"}},
+  bench:k=>{const c=gymBeat(k,4),p=-1.55+1.2*c,a=[p,.3,-1.57-p];return{at:[12.6,.62,8.5],h:Math.PI,lean:-Math.PI/2,feet:[[.46,0],[.46,0]],arms:[a,a],prop:"barbell"}},
+  rower:k=>{const c=gymBeat(k,4),a=[-1.4+1.7*c,.08,-.12-1.8*c];return{at:[23,.54,10.72+.42*c],h:Math.PI,lean:.34-.62*c,feet:[[.4+.42*c,.2],[.4+.42*c,.2]],arms:[a,a],prop:"handle"}},
+  dumbbells:k=>{const s=Math.sin(k/GYM_SECS*6*Math.PI),arm=v=>[-.05-.3*Math.max(0,v),.12,-.25-2*Math.max(0,v)];return{at:[14.6,.92,12.05],h:0,lean:0,feet:[[.03,0],[-.03,0]],arms:[arm(s),arm(-s)],prop:"dumbbells"}},
+  bag:k=>gymBox(k,[20.84,-2.6],Math.PI/2,0),
+  ring:k=>gymBox(k,[11.2,.7],Math.PI/2,.99),
+});
+const gymAt=at=>{const g=QUAY.gym;return{x:g.x0+at[0],y:g.y+at[1],z:(g.z0+g.z1)/2+at[2]}};
+// the angles of a leg from the hips to a foot `ahead` of them and `down` below: the thigh's, from straight down, and the
+// knee's. Lengths k and s: the thigh and the shin
+function gymLeg(ahead,down,k,s){
+  const d=clamp(Math.hypot(ahead,down),Math.abs(k-s)+.05,(k+s)*.998),a=clamp((k*k+d*d-s*s)/(2*k*d),-1,1),b=clamp((k*k+s*s-d*d)/(2*k*s),-1,1);
+  return[-(Math.atan2(ahead,down)+Math.acos(a)),Math.PI-Math.acos(b)];
+}
+// the skinned character's limb bones turned from the Idle clip; charGlbUpdate puts them back before the clip's next step
+const GYM_RIG={root:/** @type {any} */ (null),b:/** @type {Record<string, any>} */ ({}),was:new Map()};
+function gymRigRest(){for(const [o,q] of GYM_RIG.was)o.quaternion.copy(q);GYM_RIG.was.clear()}
+function gymRig(){
+  if(GYM_RIG.root!==CHAR_GLB.root){GYM_RIG.root=CHAR_GLB.root;GYM_RIG.b={};CHAR_GLB.root.traverse(o=>{if(o.isBone||o.type==="Bone")GYM_RIG.b[o.name.replace(/\W/g,"")]=o})}
+  return GYM_RIG.b;
+}
+const GYM_V=[0,1,2,3].map(()=>new THREE.Vector3()),GYM_Q=[0,1].map(()=>new THREE.Quaternion()),GYM_X=new THREE.Vector3(1,0,0),GYM_Z=new THREE.Vector3(0,0,1);
+// turns a bone so the next one along lies in direction dir (world)
+function gymAim(bone,next,dir){
+  if(!bone||!next)return;
+  if(!GYM_RIG.was.has(bone))GYM_RIG.was.set(bone,bone.quaternion.clone());
+  const now=next.getWorldPosition(GYM_V[0]).sub(bone.getWorldPosition(GYM_V[1])).normalize();
+  const turn=GYM_Q[0].setFromUnitVectors(now,dir),up=bone.parent.getWorldQuaternion(GYM_Q[1]);
+  bone.quaternion.premultiply(up).premultiply(turn).premultiply(up.invert());bone.updateMatrixWorld(true);
+}
+function gymPose(dt=0){
+  const m=FOOT.m,p=GYM.id&&GYM_POSE[GYM.id](GYM.t);if(!m||!p)return;
+  const G=m.G,hip=gymAt(p.at),glb=typeof CHAR_GLB!=="undefined"&&CHAR_GLB.ready,hands=[GYM_V[2],GYM_V[3]];
+  charLookTick();
+  G.position.set(0,0,0);G.rotation.set(p.lean,p.h,0,"YXZ");
+  if(glb){
+    charGlbUpdate(dt,0);G.updateMatrixWorld(true);
+    const b=gymRig(),at=new THREE.Vector3(),dir=new THREE.Vector3(),q=G.quaternion;
+    const len=(x,y)=>x&&y?x.getWorldPosition(GYM_V[0]).distanceTo(y.getWorldPosition(GYM_V[1])):.44;
+    ["R","L"].forEach((s,i)=>{
+      const side=i?1:-1,K=len(b["Thigh"+s],b["Shin"+s]),S=len(b["Shin"+s],b["Foot"+s]),[a,k]=gymLeg(p.feet[i][0],p.at[1]-p.feet[i][1]-.09,K,S);
+      const foot=b["Foot"+s];if(foot&&!GYM_RIG.was.has(foot))GYM_RIG.was.set(foot,foot.quaternion.clone());
+      const sole=foot&&foot.getWorldQuaternion(new THREE.Quaternion());
+      for(const {bone,next,w} of [{bone:"Thigh",next:"Shin",w:a},{bone:"Shin",next:"Foot",w:a+k}])
+        gymAim(b[bone+s],b[next+s],dir.set(0,-1,0).applyAxisAngle(GYM_X,w-p.lean).applyQuaternion(q));
+      // the foot stays as it stands, flat on the floor (lying down, it was tilted with the body)
+      if(foot){const flat=new THREE.Quaternion().setFromAxisAngle(dir.set(1,0,0).applyQuaternion(q),-p.lean).multiply(sole);
+        foot.quaternion.copy(foot.parent.getWorldQuaternion(GYM_Q[1]).invert().multiply(flat))}
+      const [pitch,out,elbow]=p.arms[i],turn=v=>v.applyAxisAngle(GYM_Z,side*out).applyAxisAngle(GYM_X,pitch).applyQuaternion(q);
+      gymAim(b["UpperArm"+s],b["Forearm"+s],turn(dir.set(0,-1,0)));
+      gymAim(b["Forearm"+s],b["Hand"+s],turn(dir.set(0,-1,0).applyAxisAngle(GYM_X,elbow)));
+      if(b["Thigh"+s])at.addScaledVector(b["Thigh"+s].getWorldPosition(GYM_V[0]),.5);
+    });
+    G.position.set(hip.x-at.x,hip.y-at.y,hip.z-at.z);G.updateMatrixWorld(true);
+    ["R","L"].forEach((s,i)=>{const h=b["Hand"+s],f=b["Forearm"+s];if(h&&f){h.getWorldPosition(hands[i]);hands[i].addScaledVector(GYM_V[0].copy(hands[i]).sub(f.getWorldPosition(GYM_V[1])).normalize(),.07)}});
+  }else{
+    for(const i of [0,1]){
+      const [a,k]=gymLeg(p.feet[i][0],p.at[1]-p.feet[i][1]-.02,FOOT_SOLE.knee,FOOT_SOLE.below),[pitch,out,elbow]=p.arms[i];
+      m.legs[i].rotation.x=a-p.lean;m.knees[i].rotation.x=k;
+      m.arms[i].rotation.set(pitch,0,(i?1:-1)*out);m.elbows[i].rotation.x=elbow;
+    }
+    // about the hips, so they stay where the pose puts them however the body leans
+    const at=GYM_V[0].set(0,FOOT_LEG,0).applyQuaternion(G.quaternion);
+    G.position.set(hip.x-at.x,hip.y-at.y,hip.z-at.z);G.updateMatrixWorld(true);
+    for(const i of [0,1])m.elbows[i].localToWorld(hands[i].set(0,-.3,0));
+  }
+  gymProps(p.prop,hands,p.h);
+}
+// what you hold: made at the first session, shown only during one. A bar across both hands, or a dumbbell in each
+let gymKit=/** @type {any} */ (null);
+function gymProps(kind,hands,h){
+  if(!kind){if(gymKit)for(const o of Object.values(gymKit))o.visible=false;return}
+  if(!gymKit){
+    const steel=new THREE.MeshStandardMaterial({color:0xb9bec2,roughness:.35,metalness:.7}),iron=new THREE.MeshStandardMaterial({color:0x1d2021,roughness:.7,metalness:.2});
+    const rod=(r,w,x=0)=>{const g=new THREE.CylinderGeometry(r,r,w,16);g.rotateZ(Math.PI/2);g.translate(x,0,0);return g};
+    const make=(bar,ends)=>{const G=new THREE.Group();for(const [list,mat] of [[bar,steel],[ends,iron]])if(list.length){const o=new THREE.Mesh(mergeGeos(list),mat);o.castShadow=true;G.add(o)}G.visible=false;scene.add(G);return G};
+    const plates=[-1,1].flatMap(s=>[rod(.225,.055,s*.78),rod(.17,.05,s*.84)]),bell=()=>make([rod(.016,.2)],[-1,1].map(s=>rod(.07,.09,s*.12)));
+    gymKit={barbell:make([rod(.016,2.1)],plates),handle:make([rod(.018,.5)],[]),bellR:bell(),bellL:bell()};
+  }
+  for(const o of Object.values(gymKit))o.visible=false;
+  if(kind==="dumbbells")for(const [o,v] of [[gymKit.bellR,hands[0]],[gymKit.bellL,hands[1]]]){o.position.copy(v);o.rotation.y=h;o.visible=true}
+  else{const o=gymKit[kind];o.position.addVectors(hands[0],hands[1]).multiplyScalar(.5);o.rotation.y=h;o.visible=true}
 }
 
 /* ---------- the Needs screen, from the pause menu ---------- */
