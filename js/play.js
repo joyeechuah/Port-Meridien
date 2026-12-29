@@ -829,7 +829,7 @@ function mapMarkers(){
   // where your needs are seen to (js/life.js)
   if(QUAY.kitchen)list.push({x:QUAY.kitchen.sx,z:QUAY.kitchen.sz,name:"Market Kitchen",desc:"A free meal · hunger +35",kind:"kitchen"});
   list.push({x:QUAY.fountain[0],z:QUAY.fountain[1],name:"Benches by the fountain",desc:"Sit down to rest · energy up to +15",kind:"rest"});
-  if(typeof LIFE2_GYM!=="undefined"&&LIFE2_GYM&&QUAY.gym)list.push({x:QUAY.gym.door.x-3,z:QUAY.gym.door.z,name:"Harbour Iron Gym",desc:"Work out · Fitness, and a faster run",kind:"gym"});
+  if(typeof LIFE2_GYM!=="undefined"&&LIFE2_GYM&&QUAY.gym)list.push({x:QUAY.gym.door.x-3,z:QUAY.gym.door.z,name:"Harbour Iron Gym",desc:"Work out · Fitness, and a faster run",kind:"gym",act:"place"});
   if(typeof PIER!=="undefined")list.push({x:PIER.x0+20,z:0,name:"Harbour Pier",desc:"Walk onto the pier to board the harbour boat",kind:"pier"});
   if(typeof careerMarks==="function")list.push(...careerMarks());   // the jobs with working hours (js/careers.js)
   // landmarks show once found (the passport keeps the rest a secret)

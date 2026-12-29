@@ -1,8 +1,10 @@
 // Life 2 step 6 (docs/LIFE_2_PLAN.md): the Boatyard career and its Dock Check shifts (js/careers.js), at the boatbuilder's in
-// Old Quay. It stays off (window.__life2Careers) until it's released; its record is the save's Life 2 `careers` field.
+// Old Quay. Released on 29 Dec 2026; window.__life2Careers = false turns the jobs off again, as LIFE2_CAREERS would. Its record
+// is the save's Life 2 `careers` field.
 const { test, expect, SAVE_KEY } = require("./support/game");
 
-const on = (page, extra = {}) => page.addInitScript((x) => { Object.assign(window, { __life2Careers: true }, x); }, extra);
+// what a test wants set before the game loads
+const set = (page, flags) => page.addInitScript((x) => { Object.assign(window, x); }, flags);
 // on foot outside the boatyard at ten in the morning, with the page's own frames handing the game almost no time
 async function yard(game, needs = {}) {
   await game.open();
@@ -34,15 +36,33 @@ async function yard(game, needs = {}) {
 }
 const disk = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), SAVE_KEY);
 
-test("off: nothing at the boatyard, and the kitchen works as it did", async ({ game }) => {
+test("switched off again: nothing at the boatyard, and the kitchen works as it did", async ({ game, page }) => {
+  await set(page, { __life2Careers: false });
   await yard(game);
   const r = await game.eval(() => ({ prompt: footTarget()?.t || "", start: careerStart("boatyard"), extra: lifeExtra?.careers || null, kitchen: (Object.assign(FOOT, { x: QUAY.kitchen.x, z: QUAY.kitchen.z }), workOpen(), workStart()) }));
   expect(r).toEqual({ prompt: "", start: false, extra: null, kitchen: true });
   expect(game.errors).toEqual([]);
 });
 
+test("open to everyone: both jobs on the map and in its key, TRAVEL THERE leaves you close by, and the skills list names them", async ({ game, page }) => {
+  await yard(game);
+  const r = await game.eval(() => {
+    const marks = mapMarkers().filter((m) => m.kind === "job"), out = { names: marks.map((m) => m.name), key: !$("lgJobs").classList.contains("hide"), text: [SKILL_TEXT.handiness[0], SKILL_TEXT.fitness[0]], prompts: [] };
+    for (const id of ["boatyard", "lifeguard"]) {
+      const at = QUAY[id]; Object.assign(FOOT, { x: at.x, z: at.z, y: footGround(at.x, at.z), v: 0 }); driveUpdate(1 / 60); out.prompts.push(footTarget()?.t || "");
+    }
+    return out;
+  });
+  expect(r).toMatchObject({ names: ["Blue Keel Boatyard", "Lifeguard Tower"], key: true });
+  expect(r.prompts).toEqual(["Blue Keel Boatyard · a job going", "Lifeguard Tower · a job going"]);
+  expect(r.text[0]).toMatch(/boatyard/i);
+  expect(r.text[1]).toMatch(/lifeguard/i);
+  for (const name of r.names) expect(await game.travel(name), name).toBeLessThan(60);
+  expect(game.errors).toEqual([]);
+});
+
 test("a perfect shift: the job taken, every fault fixed, the pay, the skill and the cost, and it is still there after a reload", async ({ game, page }) => {
-  await on(page, { __life2Hygiene: true });
+  await set(page, { __life2Hygiene: true });
   await yard(game);
   const r = await game.eval(() => {
     const prompt = window.__go(), before = { open: SHIFT.panel, start: $("yaStart").textContent, rec: window.__rec() };
@@ -74,7 +94,6 @@ test("a perfect shift: the job taken, every fault fixed, the pay, the skill and 
 });
 
 test("mistakes only take from the bonus: a wrong tool or a fault left too long never ends the shift", async ({ game, page }) => {
-  await on(page);
   await yard(game);
   const r = await game.eval(() => {
     careerOpen("boatyard"); careerTake("boatyard"); const out = [];
@@ -92,7 +111,6 @@ test("mistakes only take from the bonus: a wrong tool or a fault left too long n
 });
 
 test("the five ranks: what each needs, asks of you and pays, with Handiness adding 3% a level", async ({ game, page }) => {
-  await on(page);
   await yard(game);
   const r = await game.eval(() => {
     careerOpen("boatyard"); careerTake("boatyard"); const out = [];
@@ -115,7 +133,6 @@ test("the five ranks: what each needs, asks of you and pays, with Handiness addi
 });
 
 test("open from 07:00 to 16:00; a shift begun before closing can be finished, and a stopped clock is explained", async ({ game, page }) => {
-  await on(page);
   await yard(game);
   const r = await game.eval(() => {
     careerOpen("boatyard"); careerTake("boatyard");
@@ -134,7 +151,6 @@ test("open from 07:00 to 16:00; a shift begun before closing can be finished, an
 });
 
 test("too tired, on a contract or wanted: no shift; and leaving, the police or getting hurt ends one unpaid", async ({ game, page }) => {
-  await on(page);
   await yard(game);
   const r = await game.eval(() => {
     careerOpen("boatyard"); careerTake("boatyard"); const cr = save.cr, out = {};
@@ -153,7 +169,6 @@ test("too tired, on a contract or wanted: no shift; and leaving, the police or g
 });
 
 test("one career at a time: the other keeps its rank, and either can be taken back", async ({ game, page }) => {
-  await on(page);
   await yard(game);
   const r = await game.eval(() => {
     save.work.completed = 9; careerOpen("boatyard"); careerTake("boatyard"); careerStart("boatyard"); window.__shift(); careerClose();
@@ -170,7 +185,6 @@ test("one career at a time: the other keeps its rank, and either can be taken ba
 });
 
 test("with no room left in the save the job is refused before it begins, and a wait running down isn't new progress", async ({ game, page }) => {
-  await on(page);
   await yard(game);
   const r = await game.eval(() => {
     const keep = lifeExtra, full = Object.assign(Object.create(null), lifeExtra, { later: { pad: "" } });
@@ -185,7 +199,6 @@ test("with no room left in the save the job is refused before it begins, and a w
 });
 
 test("on a phone held upright: one thumb reaches the three tools, and a held button fixes an amber fault", async ({ game, page }) => {
-  await on(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await yard(game);
   await game.eval(() => { careerOpen("boatyard"); careerTake("boatyard"); lifeExtra.careers.jobs.boatyard.shifts = 8; save.skills.handiness = 150; careerStart("boatyard"); SHIFT.list[0] = { ...SHIFT.list[0], kind: "hold", tool: 1 }; window.__tick(0.5); });

@@ -164,8 +164,9 @@ function copDrop(t){
   // (Codex's audit)
   if(typeof copStandDown==="function")copStandDown(t);
   return false}
-function resetToRoad(fade){
-  const go=()=>{const nr=nearestRoadGlobal(P.x,P.z,true);if(!nr)return;const f=fwdOf(P.h);placeOnRoad(nr,f.x*nr.dx+f.z*nr.dz>=0?1:-1);
+// lanes: the lane to the pier and the one to your house count too
+function resetToRoad(fade,lanes=false){
+  const go=()=>{const nr=nearestRoadGlobal(P.x,P.z,!lanes);if(!nr)return;const f=fwdOf(P.h);placeOnRoad(nr,f.x*nr.dx+f.z*nr.dz>=0?1:-1);
     clearTrafficAt(P.x,P.z,14);snapCam()};
   if(!fade){go();return}
   fadeThen(420,go);
@@ -183,7 +184,8 @@ function fastTravel(m){
     if(m.act==="home"){goGarage(true);return}
     if(m.act==="event"){const p=edgePos(m.E.route,6);P.x=p.x;P.z=p.z;P.h=Math.atan2(p.dx,p.dz)}
     else{P.x=m.x;P.z=m.z}
-    resetToRoad(false);
+    // (the lifeguard's tower is by the lane to the pier: the nearest other road is 200 m back)
+    resetToRoad(false,m.act==="place");
   });
 }
 
@@ -929,8 +931,8 @@ function pauseOn(){if(state!=="DRIVE")return;setState("PAUSE");clearInput();audi
   syncPause();$("pFb").classList.toggle("wide",[...document.querySelectorAll("#pause .mbtn")].filter(b=>b.id!=="pRes"&&!b.classList.contains("hide")).length%2===1);$("pause").inert=false;show("pause",true);hint("you")}
 // what builds each skill, and what each level of it gives (its rate from SKILL_RATE, as a percentage)
 const SKILL_TEXT={driving:["Clean road driving and races","race prizes","+"],cooking:["Kitchen shifts and home snacks","shift pay","+"],
-  charisma:["Talking to people","friendship from kind words","+"],fitness:["Walking, running and the gym","slower tiring on foot",""],
-  photography:["Photos, up to five a day","landmark rewards","+"],handiness:["Repairing real damage","off roadside repairs",""]};
+  charisma:["Talking to people","friendship from kind words","+"],fitness:["Walking, running, the gym and lifeguard shifts","slower tiring on foot",""],
+  photography:["Photos, up to five a day","landmark rewards","+"],handiness:["Repairing real damage and boatyard shifts","off roadside repairs",""]};
 let traitDraft=[];
 function traitsRender(){
   const box=$("skTraits");box.replaceChildren();

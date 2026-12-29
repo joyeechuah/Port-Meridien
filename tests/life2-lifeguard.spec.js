@@ -1,9 +1,10 @@
 // Life 2 step 7 (docs/LIFE_2_PLAN.md): the Lifeguard career and its Tide Watch shifts (js/careers.js), at a tower on the beach by
-// the pier (js/people.js buildTideTower). Off (window.__life2Careers) until it's released, and then there's no tower either.
+// the pier (js/people.js buildTideTower). Released on 29 Dec 2026; with window.__life2Careers = false there's no tower either.
 // What every career shares (mistakes, leaving, a full save) is in life2-boatyard.spec.js.
 const { test, expect, SAVE_KEY } = require("./support/game");
 
-const on = (page, extra = {}) => page.addInitScript((x) => { Object.assign(window, { __life2Careers: true }, x); }, extra);
+// what a test wants set before the game loads
+const set = (page, flags) => page.addInitScript((x) => { Object.assign(window, x); }, flags);
 // on foot at the foot of the tower at ten in the morning, with the page's own frames handing the game almost no time
 async function beach(game) {
   await game.open();
@@ -28,14 +29,15 @@ async function beach(game) {
   });
 }
 
-test("off: no tower on the beach, nothing to do there, and no jobs on the map", async ({ game }) => {
+test("switched off again: no tower on the beach, nothing to do there, and no jobs on the map", async ({ game, page }) => {
+  await set(page, { __life2Careers: false });
   await beach(game);
   expect(await game.eval(() => ({ at: QUAY.lifeguard, tower: !!scene.getObjectByName("tide tower"), prompt: footTarget()?.t || "", marks: mapMarkers().filter((m) => m.kind === "job").length, legend: $("lgJobs").classList.contains("hide") }))).toEqual({ at: null, tower: false, prompt: "", marks: 0, legend: true });
   expect(game.errors).toEqual([]);
 });
 
 test("a perfect Tide Watch: the job taken at the tower, every call right, the pay, Fitness and the needs, still there after a reload", async ({ game, page }) => {
-  await on(page, { __life2Hygiene: true });
+  await set(page, { __life2Hygiene: true });
   await beach(game);
   const r = await game.eval(() => {
     driveUpdate(1 / 60); const t = footTarget(), prompt = t?.t; t?.a();
@@ -65,7 +67,6 @@ test("a perfect Tide Watch: the job taken at the tower, every call right, the pa
 });
 
 test("the four ranks: what each needs and pays; false alarms from the second, and no colours to help from the third", async ({ game, page }) => {
-  await on(page);
   await beach(game);
   const r = await game.eval(() => {
     careerOpen("lifeguard"); careerTake("lifeguard"); const out = [], calls = {}, hints = {};
@@ -88,7 +89,6 @@ test("the four ranks: what each needs and pays; false alarms from the second, an
 });
 
 test("the words agree with the water: nobody in the shallows is too far out or past the buoys, and a splash is never out in the deep", async ({ game, page }) => {
-  await on(page);
   await beach(game);
   const seen = await game.eval(() => {
     careerOpen("lifeguard"); careerTake("lifeguard"); const out = {}, L = CAREERS.lifeguard;
@@ -100,7 +100,6 @@ test("the words agree with the water: nobody in the shallows is too far out or p
 });
 
 test("open from 08:00 to 18:00, two hours after the yard shuts", async ({ game, page }) => {
-  await on(page);
   await beach(game);
   const r = await game.eval(() => {
     careerOpen("lifeguard"); careerTake("lifeguard");
@@ -113,7 +112,6 @@ test("open from 08:00 to 18:00, two hours after the yard shuts", async ({ game, 
 });
 
 test("two jobs, one panel: each shows its own place, tools and rank, and both are marked on the map", async ({ game, page }) => {
-  await on(page);
   await beach(game);
   const r = await game.eval(() => {
     const shown = () => ["yaBoat", "yaBay"].filter((i) => $(i).getBoundingClientRect().width > 0), see = () => ({ scene: shown(), tools: ["ya0", "ya1", "ya2"].map((i) => $(i).textContent).join(), words: $("yard").textContent });
@@ -133,7 +131,6 @@ test("two jobs, one panel: each shows its own place, tools and rank, and both ar
 });
 
 test("one wait for every job: going from one to the next doesn't skip it, and the kitchen's counts too", async ({ game, page }) => {
-  await on(page);
   await beach(game);
   const r = await game.eval(() => {
     const at = (id) => { careerClose(); window.__stand(QUAY[id]); driveUpdate(1 / 60); NEEDS.energy = 90; }, out = {};
@@ -154,7 +151,6 @@ test("one wait for every job: going from one to the next doesn't skip it, and th
 });
 
 test("the tower stands on dry sand, in one draw, and is solid without shutting off the lane, the pier or its own foot", async ({ game, page }) => {
-  await on(page);
   await beach(game);
   const r = await game.eval(() => {
     const T = scene.getObjectByName("tide tower"), at = QUAY.lifeguard, b = new THREE.Box3().setFromObject(T), corners = [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.min.x, b.max.z], [b.max.x, b.max.z]].map(([x, z]) => groundH(x, z));
@@ -177,7 +173,6 @@ test("the tower stands on dry sand, in one draw, and is solid without shutting o
 });
 
 for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) test(`on a phone (${w}x${h}) the whole panel fits, with the three calls under a thumb and nothing cut off`, async ({ game, page }) => {
-  await on(page);
   await page.setViewportSize({ width: w, height: h });
   await beach(game);
   await game.eval(() => { careerOpen("lifeguard"); careerTake("lifeguard"); });
