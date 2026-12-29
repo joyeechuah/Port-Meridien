@@ -30,19 +30,16 @@ test("switched off: the gym is only a place to look round, and not on the map", 
   expect(game.errors).toEqual([]);
 });
 
-test("open to everyone: on the map and in its key, a fast trip leaves you near the doors, and the skills list names it", async ({ game }) => {
+test("open to everyone: on the map and in its key, TRAVEL THERE leaves you near the doors, and the skills list names it", async ({ game }) => {
   await inside(game);
-  const r = await game.eval(async () => {
+  const r = await game.eval(() => {
     const m = mapMarkers().filter((x) => x.kind === "gym"), d = QUAY.gym.door, out = { desk: window.__stand("desk"), marks: m.map((x) => x.name), key: !$("lgGym").classList.contains("hide"), text: SKILL_TEXT.fitness[0] };
-    out.mark = Math.hypot(m[0].x - d.x, m[0].z - d.z); out.inside = inGym(m[0].x, m[0].z);
-    // from across the island, by car (the trip begins after a short fade)
-    P.x = -900; P.z = 0; fastTravel(m[0]); for (let i = 0; i < 40 && P.x === -900; i++) await new Promise((ok) => setTimeout(ok, 100));
-    out.car = Math.hypot(P.x - d.x, P.z - d.z); return out;
+    out.mark = Math.hypot(m[0].x - d.x, m[0].z - d.z); out.inside = inGym(m[0].x, m[0].z); return out;
   });
   expect(r.desk).toContain("Buy a day pass");
   expect(r).toMatchObject({ marks: ["Harbour Iron Gym"], key: true, inside: false });
   expect(r.mark).toBeLessThan(6);
-  expect(r.car).toBeLessThan(60);
+  expect(await game.travel("Harbour Iron Gym")).toBeLessThan(60);
   expect(r.text).toMatch(/gym/i);
   expect(game.errors).toEqual([]);
 });

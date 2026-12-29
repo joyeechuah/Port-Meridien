@@ -12,9 +12,9 @@ The Market Kitchen in Old Quay is a career with five ranks. Your rank follows th
 
 Pay is the rank's rate times Cooking's bonus (+3% a level), rounded once. A shift is paid at the rank it was worked at. If finishing it, or the Cooking XP it teaches, reaches the next rank, a PROMOTED notice names the new rank and its pay, and a "Get a promotion" want is completed. The kitchen panel shows your rank and what the next one needs.
 
-## The Boatyard (Life 2, not released yet)
+## The Boatyard
 
-Built behind `LIFE2_CAREERS` (`js/careers.js`), which is off in every shipped build; tests turn it on with `window.__life2Careers`. It is at the boatbuilder's in Old Quay, BLUE KEEL, beside the gym. It uses Handiness and is open from 07:00 to 16:00.
+Released on 29 December 2026 with the Lifeguard. `LIFE2_CAREERS` (`js/careers.js`) can still turn both off, and tests do so with `window.__life2Careers = false`. A save that holds a job keeps it and goes on backing up. The Boatyard is at the boatbuilder's in Old Quay, BLUE KEEL, beside the gym. It uses Handiness and is open from 07:00 to 16:00.
 
 | Rank | Shifts finished | Handiness level | Pay per shift | Faults | Seconds each |
 |---|---:|---:|---:|---:|---:|
@@ -32,9 +32,9 @@ Built behind `LIFE2_CAREERS` (`js/careers.js`), which is off in every shipped bu
 - **Leaving**, the police or getting hurt ends a shift unpaid, at no cost.
 - **One career at a time.** Taking a job leaves the other, which keeps its rank for when you go back.
 
-## The Lifeguard (Life 2, not released yet)
+## The Lifeguard
 
-Behind the same switch, at a tower on the sand south of the Harbour Pier (`buildTideTower`, `js/people.js`), about 500 m down the harbour lane from Old Quay. With the switch off there is no tower. It uses Fitness and is open from 08:00 to 18:00.
+At a tower on the sand south of the Harbour Pier (`buildTideTower`, `js/people.js`), about 500 m down the harbour lane from Old Quay. With the switch off there is no tower. It uses Fitness and is open from 08:00 to 18:00.
 
 | Rank | Shifts finished | Fitness level | Pay per shift | Swimmers | Seconds each |
 |---|---:|---:|---:|---:|---:|
@@ -51,6 +51,6 @@ Behind the same switch, at a tower on the sand south of the Harbour Pier (`build
 
 ## Both new jobs
 
-Both are marked on the map once the switch is on. The wait after a shift holds at every job, the kitchen's included, so going from one to the next doesn't skip it.
+Both are marked on the map. The wait after a shift holds at every job, the kitchen's included, so going from one to the next doesn't skip it.
 
 They are saved in the Life 2 `careers` record: the job you hold, and each new job's shifts and wait. The wait isn't compared between devices, because it runs down by itself. A job is refused before it begins if the save has no room for it.

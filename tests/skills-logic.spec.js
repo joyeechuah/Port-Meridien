@@ -123,7 +123,7 @@ test("pause skills panel shows six level bars and restores focus through Escape 
   const note=i=>$("skRows").children[i].children[3].textContent;
   expect(note(0)).toBe("Clean road driving and races · 50 XP to level 1");
   run('skillsClose();save.skills.handiness=skillThreshold(3)+10');$("pSkills").onclick();
-  expect(note(5)).toBe("Repairing real damage · 9% off roadside repairs · 190 XP to level 4");
+  expect(note(5)).toBe("Repairing real damage and boatyard shifts · 9% off roadside repairs · 190 XP to level 4");
   g.k="escape";run(read("screens").split("\n").find(l=>l.includes('if(k==="escape")skillsClose()')).trim().replace(/^else /,""));
   expect($("skills").visible).toBe(false);expect(g.document.activeElement).toBe($("pSkills"));
   $("pSkills").onclick();g.hit=i=>i===1;

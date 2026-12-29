@@ -4,8 +4,9 @@
 "use strict";
 if(window.__gameOff)throw window.__gameOff;
 
-// Off in every shipped build until it's released (it writes the Life 2 `careers` record, so the Firestore rules come first)
-const LIFE2_CAREERS=window.__life2Careers===true;
+// Released. It writes the Life 2 `careers` record, which the published Firestore rules accept; false here takes the jobs back, and
+// a save that has the record keeps it and goes on backing up (tests: window.__life2Careers=false)
+const LIFE2_CAREERS=window.__life2Careers!==false;
 // wait: the seconds of play between shifts, longer with the clock stopped in the day, when the hours never close. bonus:
 // for no mistakes, less miss for each. gap: between faults. hold, double: how long to hold, and how soon the second tap
 const CAREER_RULES={wait:80,stoppedWait:120,bonus:.1,miss:.05,skill:.03,xp:25,gap:.4,hold:1.2,double:.7};
@@ -191,7 +192,7 @@ function careerTick(dt){
 }
 const careerOpenText=C=>String(C.open).padStart(2,"0")+":00 to "+C.close+":00";
 // where the jobs are, for the map (js/play.js mapMarkers)
-const careerMarks=()=>LIFE2_CAREERS?Object.keys(CAREERS).filter(careerAt).map(id=>({x:careerAt(id).x,z:careerAt(id).z,name:CAREERS[id].place,desc:CAREERS[id].shift+" · "+careerOpenText(CAREERS[id]),kind:"job"})):[];
+const careerMarks=()=>LIFE2_CAREERS?Object.keys(CAREERS).filter(careerAt).map(id=>({x:careerAt(id).x,z:careerAt(id).z,name:CAREERS[id].place,desc:CAREERS[id].shift+" · "+careerOpenText(CAREERS[id]),kind:"job",act:"place"})):[];
 const careerText=id=>CAREERS[id].place+(careerActive()===id?" · "+CAREERS[id].shift:" · a job going");
 
 /* ---------- the panel ---------- */

@@ -91,7 +91,19 @@ In your garage, a bed unlocks **SLEEP** from 20:00 until 05:00 with **TIME OF DA
 
 At the Harbour Iron Gym in Old Quay, buy a day pass at the desk (60 CR for 12 minutes of play), then stand at a machine and select its prompt. A workout takes five seconds, a minute apart. It trains Fitness by 10 to 14, costs 14 to 20 energy and 6 hunger, and leaves you Pumped: you run 20% faster for five minutes. The boxing ring and the heavy bag are fun too. Walking off early costs nothing. The pass isn't saved, so reloading the page ends it.
 
-The map shows the Market Kitchen, the benches and the gym. Nothing can be done about your needs while the police are after you.
+The map shows the Market Kitchen, the benches, the gym and both daytime jobs. Nothing can be done about your needs while the police are after you.
+
+## Jobs
+
+You hold one job at a time, and keep your rank in any you leave. Take one by walking up to it and selecting its prompt. The two daytime jobs are on the map, where **TRAVEL THERE** takes you close by.
+
+| Job | Where | Open | A shift |
+| --- | --- | --- | --- |
+| Market Kitchen | Old Quay's market | Always | Serve three orders |
+| Boatyard | Blue Keel, beside the gym in Old Quay | 07:00 to 16:00 | Find each marked fault on a boat and fix it with the right tool |
+| Lifeguard | The tower on the beach, by the Harbour Pier | 08:00 to 18:00 | Watch the bay and make the right call for each swimmer |
+
+A new boatyard hand earns 270 CR a shift and a new lifeguard 260 CR, and pay rises with your rank and skill. Mistakes only cost you the bonus. A day lasts about 12 minutes with **TIME OF DAY** on **AUTO**; if you've stopped the clock at night, the daytime jobs stay shut. [docs/CAREERS.md](docs/CAREERS.md) lists every rank.
 
 ## Friends who ride with you
 
@@ -197,7 +209,7 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 - **Life:** the sixteen people of Old Quay, each with a name and a personality, to talk to and make friends with (they take turns to be out, so you meet everyone on a phone too); friends who come for a ride, ask for lifts and come over to your place ([docs/FRIENDS_OVER.md](docs/FRIENDS_OVER.md)); a gift for anyone, once a day each ([docs/GIFTS.md](docs/GIFTS.md)); and four needs of your own with a mood (see [Needs](#needs)). The mood speeds up or slows down your skills, and a feeling from something that has just happened (a race won, a landmark found, a friend over, a rest in your bed) lifts it for a few minutes ([docs/MOODS.md](docs/MOODS.md)).
 - **Home:** **DESIGN HOME** in the garage furnishes the mezzanine: 25 pieces to buy, place on a half-metre grid, move, turn and sell, and wall and floor finishes. A fridge brings SNACK and a TV or computer PLAY. A friend can be asked over to hang out ([docs/FRIENDS_OVER.md](docs/FRIENDS_OVER.md)). **THROW A PARTY** has up to three friends over at once ([docs/PARTIES.md](docs/PARTIES.md)). In DESIGN HOME a chosen piece shows where it would stand; click or tap the floor, or move it with the arrow keys or the left stick, and press **BUY**. **GO UPSTAIRS** on the garage screen takes you straight into the room on foot, with the car you chose waiting out on the drive. On foot you can also walk into the house: the garage door opens as you come near, and the stairs beside the aquarium go up to the room you've furnished. Inside, **E** opens the garage screen. Upstairs, walk up to a piece of furniture and press **E**: the bed rests you (and at night sleeps you till 07:00), the fridge gives you a snack, the TV or computer plays, and a seat sits you down. A friend you've asked over waits in the room: walk up to them to hang out. A friend following you comes up the stairs with you.
 - **The gym:** a day pass and six machines at the Harbour Iron Gym. A workout trains Fitness and leaves you running faster for a while (see [Needs](#needs)).
-- **Getting better at things:** six skills that grow as you drive, cook, talk, walk, take photos and repair, each with a bonus ([docs/SKILLS.md](docs/SKILLS.md)); a career at the Market Kitchen from Dishwasher to Head chef ([docs/CAREERS.md](docs/CAREERS.md)), and one in the driving contracts from Trainee to Master driver ([docs/CONTRACT_CAREER.md](docs/CONTRACT_CAREER.md)); three wants at a time that pay credits ([docs/WANTS.md](docs/WANTS.md)); eight aspirations of three steps each ([docs/ASPIRATIONS.md](docs/ASPIRATIONS.md)); and up to two traits of eight, each speeding up a skill or changing how a need or your wants work ([docs/TRAITS.md](docs/TRAITS.md)). Skills, traits and aspirations are under **SKILLS** in the pause menu, wants under **NEEDS**.
+- **Getting better at things:** six skills that grow as you drive, cook, talk, walk, take photos and repair, each with a bonus ([docs/SKILLS.md](docs/SKILLS.md)); careers at the Market Kitchen, the boatyard and the beach (see [Jobs](#jobs)), and one in the driving contracts from Trainee to Master driver ([docs/CONTRACT_CAREER.md](docs/CONTRACT_CAREER.md)); three wants at a time that pay credits ([docs/WANTS.md](docs/WANTS.md)); eight aspirations of three steps each ([docs/ASPIRATIONS.md](docs/ASPIRATIONS.md)); and up to two traits of eight, each speeding up a skill or changing how a need or your wants work ([docs/TRAITS.md](docs/TRAITS.md)). Skills, traits and aspirations are under **SKILLS** in the pause menu, wants under **NEEDS**.
 - **Playing together:** **PLAY TOGETHER** in the pause menu starts a room with a four-letter code. Up to three friends join with it from their own phones or computers, and everyone sees each other drive, walk and take the boat, with a name above each player. Traffic, the police, races and the time of day stay each player's own.
 - **Saves** in the browser, with an optional cloud backup through Google sign-in on the game's own site (see [CLOUD_SETUP.md](CLOUD_SETUP.md)).
 
@@ -205,7 +217,6 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 
 | What you'll be able to do | State |
 | --- | --- |
-| Work at the boatyard, or as a lifeguard on the beach | Built, not switched on yet |
 | Put up walls and doors at home, and add a bathroom and exercise equipment | Built, not switched on yet |
 | Keep clean: hygiene as a fifth need | Built, not switched on yet |
 | Keep the looks you make in Wardrobe 2.0 | Built, not switched on yet |

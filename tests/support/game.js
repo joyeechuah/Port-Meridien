@@ -279,6 +279,22 @@ class Game {
     await this.page.keyboard.press(k);
   }
 
+  // from across the island: opens the map, clicks this place's mark and its TRAVEL THERE, as a player would. Returns how
+  // far from the mark the car is put down
+  async travel(name) {
+    const at = await this.eval((name) => {
+      P.x = -900; P.z = 0; P.v = P.vx = P.vz = 0;
+      openMap();
+      const m = mapMarkers().find((x) => x.name === name);
+      MV.z = 10; MV.cx = m.x; MV.cz = m.z; mapLayout();
+      return { x: MV.ox, y: MV.oy, to: [m.x, m.z] };
+    }, name);
+    await this.page.mouse.click(at.x, at.y);
+    await this.page.locator("#mapPop", { hasText: name }).getByRole("button", { name: "TRAVEL THERE" }).click({ timeout: 10_000 });
+    await this.waitState("DRIVE", 30_000);
+    return this.eval((to) => Math.hypot(P.x - to[0], P.z - to[1]), at.to);
+  }
+
   // record every on-screen message (toast) as it appears; messages leave after 3.2 s, so reading the screen
   // later would depend on timing
   watchToasts() {
