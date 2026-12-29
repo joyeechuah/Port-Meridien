@@ -192,12 +192,19 @@ test("lying down on the bench, you see trousers at the waist, not the underside 
   expect(game.errors).toEqual([]);
 });
 
-test("on a phone held sideways the map's key shows all of its lines at once", async ({ game, page }) => {
+test("on a phone held sideways the map's key shows all of its lines at once, whatever font the phone has", async ({ game, page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await game.open();
   await game.driveOut();
   await game.key("m");
   await expect(page.locator("#lgGym")).toBeVisible();
-  expect(await page.locator("#mapSide").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+  // as it is, then with wide letters, which wrap more of its lines; the jobs line, still switched off, has to fit too
+  for (const font of ["", 'Verdana,"DejaVu Sans",sans-serif']) {
+    const over = await page.locator("#mapSide").evaluate((e, f) => {
+      if (f) document.documentElement.style.setProperty("--f-body", f);
+      document.getElementById("lgJobs").classList.remove("hide"); return e.scrollHeight - e.clientHeight;
+    }, font);
+    expect(over, font || "the game's own font").toBeLessThanOrEqual(0);
+  }
   expect(game.errors).toEqual([]);
 });
