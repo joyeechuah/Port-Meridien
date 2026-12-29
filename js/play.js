@@ -755,7 +755,7 @@ function icon(c,kind,x,z,scale,big){
   else if(kind==="kitchen"){c.fillStyle="#e8846b";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#fff";c.beginPath();c.arc(0,-.5,4.6,0,Math.PI);c.closePath();c.fill();c.fillRect(-2.2,3.6,4.4,1.3)}
   else if(kind==="rest"){c.fillStyle="#8fc7e8";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.fillRect(-4.6,-1.4,9.2,2);c.fillRect(-3.8,.6,1.4,3.2);c.fillRect(2.4,.6,1.4,3.2)}
   // a job: a briefcase
-  else if(kind==="job"){c.fillStyle="#b9a3e3";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.fillRect(-4.6,-2,9.2,6);c.lineWidth=1.4;c.strokeRect(-2,-4,4,2.6)}
+  else if(kind==="job"){c.fillStyle="#b9a3e3";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.fillRect(-5.2,-2.2,10.4,6.2);c.lineWidth=1.2;c.strokeRect(-1.9,-3.7,3.8,1.6);c.fillStyle="#b9a3e3";c.fillRect(-5.2,.3,3.9,.9);c.fillRect(1.3,.3,3.9,.9)}
   else if(kind==="pier"){c.fillStyle="#46c4b8";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.beginPath();c.moveTo(-4.8,1);c.lineTo(4.8,1);c.lineTo(3,4.2);c.lineTo(-3,4.2);c.closePath();c.fill();c.beginPath();c.moveTo(0,-4.8);c.lineTo(3.4,.2);c.lineTo(0,.2);c.closePath();c.fill()}
   else if(kind==="flag"){c.fillStyle="#f2b33d";c.beginPath();c.moveTo(0,0);c.lineTo(0,-14);c.lineTo(9,-10);c.lineTo(0,-6);c.stroke();c.fill();c.fillRect(-1,-14,2,14)}
   c.restore();

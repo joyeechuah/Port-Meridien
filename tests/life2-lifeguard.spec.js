@@ -30,7 +30,7 @@ async function beach(game) {
 
 test("off: no tower on the beach, nothing to do there, and no jobs on the map", async ({ game }) => {
   await beach(game);
-  expect(await game.eval(() => ({ at: QUAY.lifeguard, tower: !!scene.getObjectByName("tide tower"), prompt: footTarget()?.t || "", marks: mapMarkers().filter((m) => m.kind === "job").length }))).toEqual({ at: null, tower: false, prompt: "", marks: 0 });
+  expect(await game.eval(() => ({ at: QUAY.lifeguard, tower: !!scene.getObjectByName("tide tower"), prompt: footTarget()?.t || "", marks: mapMarkers().filter((m) => m.kind === "job").length, legend: $("lgJobs").classList.contains("hide") }))).toEqual({ at: null, tower: false, prompt: "", marks: 0, legend: true });
   expect(game.errors).toEqual([]);
 });
 
@@ -126,6 +126,7 @@ test("two jobs, one panel: each shows its own place, tools and rank, and both ar
   expect(r.idle).not.toMatch(/yard|boat|slipway/i);
   expect(r.rec).toMatchObject({ active: "boatyard", jobs: { lifeguard: { shifts: 1 }, boatyard: { shifts: 0 } } });
   expect(r.cool).toEqual([true, 0]);
+  expect(await game.eval(() => $("lgJobs").classList.contains("hide"))).toBe(false);   // and explained in its legend
   expect(r.marks.map((m) => m[0]).sort()).toEqual(["Blue Keel Boatyard", "Lifeguard Tower"]);
   for (const m of r.marks) { expect(m[1]).toMatch(/0\d:00 to 1\d:00/); expect(m[2]).toBeLessThanOrEqual(1); }
   expect(game.errors).toEqual([]);

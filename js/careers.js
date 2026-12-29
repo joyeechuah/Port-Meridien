@@ -244,6 +244,7 @@ function careerPad(hit,down){
   else if(hit(0)&&i>=0){const tool=["ya0","ya1","ya2"].indexOf(bs[i].id);if(tool>=0)careerPress(tool);else bs[i].click()}
   if(!down&&SHIFT.held>=0)careerRelease();
 }
+show("lgJobs",LIFE2_CAREERS);
 $("yaStart").onclick=()=>{const id=SHIFT.id;if(careerActive()!==id)careerTake(id);else{SHIFT.done=null;careerStart(id)}};
 $("yaClose").onclick=careerClose;
 // the tools answer to the press, not the click, so that one can be held. A screen reader's own click has no press before it
