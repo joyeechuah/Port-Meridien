@@ -560,10 +560,30 @@ function startArrival(){
 // The flyover ends (or is skipped) on How to play (index.html #howto), shown after every opening over the street where
 // the flyover stops. Continue goes on into the Wardrobe room. The state stays ARRIVAL until then.
 let howOpen=false;
+// How to play is written for the device in hand. n: the browser's navigator; touch: played by touch; pad: a controller
+// is connected. Only the wording depends on the kind of device, never what the game does. An iPad calls itself a Mac, and
+// only its touch points give it away. Safari and other WebKit browsers, an iPhone's or iPad's, clear a site's saved data
+// after seven days without a visit (webkit.org/tracking-prevention), and ask before a page may read the tilt
+function howWords(n,touch,pad){
+  const ua=n.userAgent||"",mac=/Macintosh/.test(ua),ios=/iPhone|iPod/.test(ua)?"iPhone":/iPad/.test(ua)||mac&&n.maxTouchPoints>1?"iPad":"";
+  const clears=!!ios||mac&&/Safari/.test(ua)&&!/Chrome|Chromium|Edg|OPR/.test(ua),controls=pad?"pad":touch?"touch":"keys";
+  return {controls,
+    head:pad?"Controller buttons, by their Xbox names.":touch?"Touch controls for "+(ios?"your "+ios:/Android/.test(ua)?"your Android device":"this screen")+".":"Keyboard controls. Connect a controller and these change to match.",
+    save:clears?"The game saves on this device by itself, but your browser can clear it if you don’t play for 7 days.":"The game saves on this device by itself.",
+    tilt:"AUTO GAS and TILT STEERING are in here"+(ios?". Tap Allow when it asks about motion":"")};
+}
+// a phone shows the page in two halves (index.html #howTabs); a bigger screen has room for both at once
+function howPage(p){$("howto").dataset.page=p;$("howGrid").scrollTop=0;
+  for(const b of $("howTabs").querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.page===p))}
+let howShown="";
+function howFit(){
+  const w=howWords(navigator,isTouch,GP.on),k=JSON.stringify(w);if(k===howShown)return;howShown=k;
+  $("howto").dataset.controls=w.controls;$("howFor").textContent=w.head;$("howSave").textContent=w.save;$("howTilt").textContent=w.tilt;
+}
 function finishArrival(){
   if(state!=="ARRIVAL"||howOpen||tabIdle||clOverlayOpen())return;
-  howOpen=true;show("arrival",false);clearInput();arrivalCamera(7.6);show("howto",true);
-  $("howGrid").scrollTop=0;$("howGo").focus({preventScroll:true});
+  howOpen=true;show("arrival",false);clearInput();arrivalCamera(7.6);howFit();show("howto",true);
+  howPage("1");$("howGo").focus({preventScroll:true});
 }
 function leaveHowTo(){
   if(state!=="ARRIVAL"||!howOpen||tabIdle||clOverlayOpen())return;
@@ -657,6 +677,7 @@ function wearOutfit(){
 }
 $("arrivalSkip").onclick=finishArrival;
 $("howGo").onclick=leaveHowTo;
+for(const b of $("howTabs").querySelectorAll("button"))b.onclick=()=>howPage(b.dataset.page||"1");
 $("wardTurn").onclick=()=>{backView=!backView;wardTargetYaw+=Math.PI;if(matchMedia("(prefers-reduced-motion:reduce)").matches)wardYaw=wardTargetYaw};
 $("wardWear").onclick=wearOutfit;
 for(const b of $("wardCtrls").querySelectorAll("[data-zoom]"))/** @type {HTMLButtonElement} */(b).onclick=()=>setWardView(b.getAttribute("data-zoom"));

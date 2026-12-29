@@ -1155,7 +1155,7 @@ function padScroll(g,dt=1/60){
 function pollPad(){
   let g=null;try{const l=navigator.getGamepads?navigator.getGamepads():[];for(const x of l)if(x&&x.connected){g=x;break}}catch(e){}
   // (and the pause menu's scroll clock starts again: reconnected in a screen of the pause menu, the first move jumped)
-  if(!g){GP.on=false;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=GP.fire=false;GP.prev.length=0;GP.index=null;GP.t=0;GO.stick[0]=GO.stick[1]=0;return}
+  if(!g){GP.on=false;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=GP.fire=false;GP.prev.length=0;GP.index=null;GP.t=0;GO.stick[0]=GO.stick[1]=0;if(state==="ARRIVAL"&&howOpen)howFit();return}
   const ax=g.axes[0]||0,b=i=>g.buttons[i]||{pressed:false,value:0},v=i=>{const q=b(i);return typeof q.value==="number"&&q.value>0?q.value:q.pressed?1:0};
   GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.hb=b(0).pressed;GP.rear=b(4).pressed;
   // buttons pressed since the last frame
@@ -1176,7 +1176,7 @@ function pollPad(){
   // (the pause menu's scroll clock starts again on each visit: it kept the last one's time, and the first move jumped)
   // (nor while the passport is open over the map: started again every frame, it scrolled by the frame, not the second)
   if(state!=="PAUSE"&&!(state==="MAP"&&!$("passport").classList.contains("hide")))GP.t=0;
-  if(state==="ARRIVAL"){if(hit(0)||hit(1)||hit(9)){if(howOpen)leaveHowTo();else finishArrival()}return}
+  if(state==="ARRIVAL"){if(howOpen)howFit();if(hit(0)||hit(1)||hit(9)){if(howOpen)leaveHowTo();else finishArrival()}return}
   else if(state==="WARDROBE"){
     if(hit(14)||hit(12))moveLook(-1);
     else if(hit(15)||hit(13))moveLook(1);
