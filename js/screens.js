@@ -908,7 +908,7 @@ function pauseOn(){if(state!=="DRIVE")return;setState("PAUSE");clearInput();audi
   syncPause();$("pFb").classList.toggle("wide",[...document.querySelectorAll("#pause .mbtn")].filter(b=>b.id!=="pRes"&&!b.classList.contains("hide")).length%2===1);$("pause").inert=false;show("pause",true);hint("you")}
 // what builds each skill, and what each level of it gives (its rate from SKILL_RATE, as a percentage)
 const SKILL_TEXT={driving:["Clean road driving and races","race prizes","+"],cooking:["Kitchen shifts and home snacks","shift pay","+"],
-  charisma:["Talking to people","friendship from kind words","+"],fitness:["Walking and running","slower tiring on foot",""],
+  charisma:["Talking to people","friendship from kind words","+"],fitness:["Walking, running and the gym","slower tiring on foot",""],
   photography:["Photos, up to five a day","landmark rewards","+"],handiness:["Repairing real damage","off roadside repairs",""]};
 let traitDraft=[];
 function traitsRender(){

@@ -280,8 +280,9 @@ function footModel(){
   const ball=new THREE.SphereGeometry(1,16,12);
   const part=(par,g,m,x,y,z,sx=1,sy=sx,sz=sx)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;par.add(o);return o};
   const pivot=(par,x,y,z)=>{const p=new THREE.Group();p.position.set(x,y,z);par.add(p);return p};
-  // the seat sits up under the shirt's hem: lower, it showed as a pale lump between the legs
-  part(G,ball,trousers,0,.955,-.009,.168,.05,.089);
+  // the seat sits up under the shirt's hem: lower, it showed as a pale lump between the legs. Under it the trousers are
+  // closed flat at the belt, a ring: a solid one looked like dark underwear from below (on the gym's bench)
+  part(G,mergeGeos([ball.clone().scale(.168,.05,.089).translate(0,.955,-.009),new THREE.CircleGeometry(.192,24).rotateX(Math.PI/2).scale(1,1,.72).translate(0,.894,0)]),trousers,0,0,0);
   const cloth=document.createElement("canvas");cloth.width=512;cloth.height=256;
   const weave=new THREE.CanvasTexture(cloth);weave.encoding=THREE.sRGBEncoding;weave.anisotropy=4;
   const fabric=mat(0xffffff);fabric.map=weave;part(G,figureShape.shirt,fabric,0,0,0);
@@ -291,7 +292,7 @@ function footModel(){
   for(const s of [-1,1])part(G,ball,skin,s*.094,1.65,-.005,.016,.028,.017);
   part(G,sweptHair,hair,0,1.655,.003,.101,.12,.113);
   const beltM=mat(0x3a2c22,.65),buckleM=new THREE.MeshStandardMaterial({color:0xc8b896,roughness:.3,metalness:.85});
-  const belt=part(G,new THREE.CylinderGeometry(.188,.192,.028,24),beltM,0,.908,0,1,1,.72);
+  const belt=part(G,new THREE.CylinderGeometry(.188,.192,.028,24,1,true),beltM,0,.908,0,1,1,.72);
   part(G,new THREE.BoxGeometry(.044,.032,.014),buckleM,0,.908,.138);
   const collarM=mat(0x327e76);collarM.side=THREE.DoubleSide;
   const collars=[0,1].map(i=>part(G,COLLARS[0][i],collarM,0,0,0));

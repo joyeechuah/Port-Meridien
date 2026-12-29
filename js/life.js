@@ -416,8 +416,9 @@ const LIFE2_HYGIENE=window.__life2Hygiene===true,HYGIENE_START=80;
 const LIFE2_PIECES=window.__life2Pieces===true;
 // Life 2 step 3, off until it's released: walls, doors and archways in DESIGN HOME (js/home.js, js/homeview.js)
 const LIFE2_ROOMS=window.__life2Rooms===true;
-// Life 2 step 4, off until it's released: the day pass and workouts at the Harbour Iron Gym. It saves nothing new
-const LIFE2_GYM=window.__life2Gym===true;
+// Life 2 step 4, released: the day pass and workouts at the Harbour Iron Gym. It saves nothing new, so false here takes it
+// back safely (tests: window.__life2Gym=false)
+const LIFE2_GYM=window.__life2Gym!==false;if(!LIFE2_GYM)show("lgGym",false);
 // what each piece does for you. wash: Hygiene comes up to that much, never past it, so a basin is a stopgap for a
 // shower. xp: Fitness, for its cost in energy (Hunger and Hygiene fall too: WORKOUT)
 const HOME_BODY={

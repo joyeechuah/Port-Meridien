@@ -507,6 +507,7 @@ a.mbtn{color:inherit;text-decoration:none;box-sizing:border-box}
 #mapSide{position:absolute;top:calc(16px + var(--st));left:calc(16px + var(--sl));background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:14px 16px;width:220px;font-size:12px}
 #mapSide h3{margin:0 0 8px;font-size:10px;letter-spacing:.45em;color:var(--mute)}
 #mapSide .lg{display:flex;align-items:center;gap:8px;padding:3px 0;color:#d8dbde}
+@media(max-height:500px){#mapSide{padding:10px 16px}#mapSide .lg{padding:1px 0}}
 #mapSide .lg i{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none}
 #mapSide p{color:var(--mute);margin:10px 0 0;line-height:1.4}
 #mapKey{display:none;position:absolute;top:calc(16px + var(--st));left:calc(16px + var(--sl))}
@@ -977,10 +978,10 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="howPanel">
     <small>PORT MERIDIEN</small><h2 id="howTitle">How to play</h2>
     <div id="howNew"><h3>What's new</h3><ul>
+      <li><b>29 Dec</b>Work out at the Harbour Iron Gym in Old Quay</li>
       <li><b>28 Dec</b>Brighter home, easier to design on a phone</li>
       <li><b>28 Dec</b>New shapes for three Enhanced cars</li>
       <li><b>28 Dec</b>Traffic stops for you just past a sharp bend</li>
-      <li><b>28 Dec</b>Enhanced cars: the lamps sit flush with the bodywork</li>
     </ul></div>
     <div id="howGrid">
       <section><h3>Driving</h3><dl>
@@ -1011,7 +1012,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
       </dl></section>
       <section><h3>In the city</h3><ul>
         <li>Slow down at a race, a time trial, your house or the Auto Gallery, then <span class="kb">press <kbd>E</kbd></span><span class="tc">tap the prompt</span></li>
-        <li>The map shows events, landmarks, food and benches. Pick a marker for directions or fast travel</li>
+        <li>The map shows events, landmarks, food, benches and the gym. Pick a marker for directions or fast travel</li>
         <li>Earn credits in races and in contracts from the pause menu</li>
         <li>Crash, speed or fight in front of the police and they come after you. Get out of their reach to lose them, or pay a fine if they catch you</li>
       </ul></section>
@@ -1193,6 +1194,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
     <div class="lg"><i style="background:#7fd1c7;border-radius:2px;transform:rotate(45deg) scale(.8)"></i>Landmarks you've found</div>
     <div class="lg"><i style="background:#e8846b"></i>Market Kitchen: a free meal</div>
     <div class="lg"><i style="background:#8fc7e8"></i>Benches: sit down to rest</div>
+    <div class="lg" id="lgGym"><i style="background:#a9d25f"></i>Harbour Iron Gym: work out</div>
     <div class="lg"><i style="background:#46c4b8"></i>Harbour Pier: board the boat</div>
     <div class="lg hide" id="lgJobs"><i style="background:#b9a3e3"></i>Jobs with working hours</div>
     <button class="mbtn" id="mapPass">EXPLORER PASSPORT</button>
