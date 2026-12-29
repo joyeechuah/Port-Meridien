@@ -37,6 +37,8 @@ test("the flyover ends on How to play, and Continue goes on into the Wardrobe ro
   // a computer has room for all of it at once, so there are no pages to turn
   await expect(page.locator("#howTabs")).toBeHidden();
   await expect(page.locator("#howSave")).toBeVisible();
+  // W A S D stands in one row, as every row's keys do
+  expect(await page.locator("#howto dt:visible").evaluateAll((l) => Math.max(...l.map((e) => new Set([...e.children].map((k) => Math.round(k.getBoundingClientRect().top))).size)))).toBe(1);
   // on a laptop screen it all fits, Continue included, with nothing to scroll
   const fit = await layout(page);
   expect(fit.gridScroll).toBeLessThanOrEqual(1);

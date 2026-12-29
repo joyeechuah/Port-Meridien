@@ -4,12 +4,12 @@
 
 **[Play Port Meridien in your browser](https://joyeechuah.github.io/Port-Meridien/)**
 
-Race the coastal roads, explore Old Quay on foot, or take a boat across the harbour. Port Meridien is a 3D open-world browser game built with Three.js for desktop and mobile. It builds on [White Isle Drive](https://github.com/joyeechuah/white-isle-drive) with an original city, characters and activities.
+Race the coastal roads, explore Old Quay on foot, or take a boat across the harbour. Port Meridien is a 3D open-world game that runs in the browser, on a computer, a phone or a tablet, with a keyboard, touch or a controller. It's made with Three.js and grew out of [White Isle Drive](https://github.com/joyeechuah/white-isle-drive), with a new city, characters and things to do.
 
 ## Play
 
-1. Open the game and choose **Play as guest**. Progress saves in this browser. Watch the harbour flyover or select **Skip intro**. Reduced motion also skips the flyover. **How to play** follows every opening, with what's new and the controls for your device; select **Continue to the Wardrobe**, press Enter or press A on a controller.
-2. Choose **Harbour palms**, **Boardwalk stripe** or **Night shift**. Use **Turn around** to inspect the fit, then **Wear outfit & drive** to start in Old Quay. Left and right arrows or the controller D-pad change outfits. On a controller, Y turns the preview and A confirms.
+1. Open the game and choose **Play as guest**. Progress saves in this browser. Watch the harbour flyover or select **Skip intro**. Reduced motion also skips the flyover. **How to play** comes next, every time you open the game, with what's new and the controls for [what you're playing on](#on-your-device). Select **Continue to the Wardrobe**, press Enter or press A on a controller.
+2. Choose **Harbour palms**, **Boardwalk stripe** or **Night shift**. Use **Turn around** to inspect the fit, then **Wear outfit & drive** to start in Old Quay. Left and right arrows or the controller D-pad change outfits. On a controller, Y turns the preview and A confirms. **Preview Wardrobe 2.0** lets you try on the clothes being made for the new wardrobe; you can't keep them yet.
 3. Try a coastal drive. Accelerate with W, steer with A and D, and brake with S. To reverse after braking, stop, release the brake and press it again. On a phone, use the steering and pedal pads. The [driving assist](#driving-assist) is on at first: it keeps you in your lane and slows for bends and junctions.
 4. Stop near the harbour and select **Get out** to walk. Follow the pier to the motorboat and use the boarding prompt. To return to your car, walk up to it and select **Get in**.
 5. Open **Map** to plan a route. For a delivery or a race series, open **Pause → Contracts** or **Pause → Championships**. For car customisation or a free repair, choose **Pause → Go home**.
@@ -55,6 +55,18 @@ At a T-junction you have to turn one way or the other, so it slows for the turn.
 | DESIGN HOME: move the chosen piece, then BUY | Arrow keys, then BUY (or click the floor) | Tap the floor, then BUY | Left stick, then BUY with the D-pad and `A` |
 
 On smaller screens, **Map Key** opens the legend and Explorer Passport. Open the map and select **ME** to centre it on your current position. The arrow follows your position and heading while driving, walking or sailing. GPS routes follow the road network. On touchscreens, you can hold the walking stick or HANDBRAKE while tapping FIRE with another finger.
+
+## On your device
+
+**How to play** works out what you're playing on and shows only those controls. Connect or unplug a controller while it's open and it changes to match.
+
+| Playing on | Good to know |
+| --- | --- |
+| A computer | Play with the keyboard, or with any controller the browser recognises. The buttons above go by their Xbox names |
+| An iPhone or iPad | **TILT STEERING** asks to use motion the first time you turn it on: tap **Allow**. Browsers here can clear a guest save if you don't play for seven days, and so can Safari on a Mac. **SAVE MY PROGRESS** keeps a copy with your Google account |
+| An Android phone or tablet | **TILT STEERING** works straight away, with nothing to allow |
+
+On a phone, How to play has two pages: **Controls** and **What to do**.
 
 ## On foot
 
@@ -104,11 +116,11 @@ Players can opt into experimental Blender-generated GLB models from **Pause → 
 | **Enhanced World (Experimental)** | Everything in Enhanced Vehicles plus the experimental 19-bone rigged player character (`humanoid-proto-1.glb`). |
 
 - **URL override precedence & strict parsing:** URL parameters are parsed with `URLSearchParams`; decoded values are trimmed and compared case-insensitively using exact tokens: `?models=classic` (or `off`/`0`), `?models=glb`, and `?models=glb&char=glb` override the saved preference for the current tab/session only without overwriting `localStorage`. Any malformed `models` value (such as `?models=glb-disabled`) or conflicting duplicate `models` parameter falls back safely to **Classic**; any malformed or conflicting `char` parameter (such as `?models=glb&char=glb/typo` or `?models=glb&char=classic&char=glb`) leaves the character in **Classic** (Enhanced Vehicles only). Selecting an option in **MODEL DETAIL** stages the change without writing storage; clicking **SAVE & RELOAD** first attempts a full progress save (without overwriting existing time-trial ghost laps on failure; if storage is full, you can separately authorize removing ghost laps and then select **DELETE GHOSTS & RELOAD**), then saves the device preference, strips only `models`/`char` query parameters while preserving unrelated parameters and fragments, and restarts from your garage. Closing **MODEL DETAIL** discards any unconfirmed selection.
-- **Experimental limitations:** Vehicle liveries and contrast roofs automatically fall back to Classic procedural car bodies so custom looks are never lost. In **Enhanced World**, Old Quay NPCs, police officers, pedestrians, traffic drivers and multiplayer peers remain Classic procedural characters, and the Wardrobe preview (`#wardrobe`) continues showing the Classic preview until Character & Wardrobe 2.0. Real physical mobile GPU performance and live production Firebase cloud transport have not yet been benchmarked on hardware.
+- **Experimental limitations:** Vehicle liveries and contrast roofs automatically fall back to Classic procedural car bodies so custom looks are never lost. In **Enhanced World**, Old Quay NPCs, police officers, pedestrians, traffic drivers and multiplayer peers remain Classic procedural characters, and the Wardrobe opens on the Classic outfits. Real physical mobile GPU performance and live production Firebase cloud transport have not yet been benchmarked on hardware.
 - **Automatic fallback:** If any `.glb` asset fails to load or times out, identical gameplay physics, collisions and procedural fallback models remain active with a single status notice, without overwriting your saved preference.
 - **Manual rollback:** Open **Pause → MODEL DETAIL → Classic → SAVE & RELOAD**, open `?models=classic`, or run `localStorage.removeItem("port-meridien-models")` in browser DevTools.
 
-Character & Wardrobe 2.0 is in development. The two rigged body foundations, shirt palettes and animation controls are available in the local [Character Studio](http://127.0.0.1:4173/tools/character-preview/) after starting the development server. The live game still opens the Classic Wardrobe.
+Character & Wardrobe 2.0 is in development. In the game, the Wardrobe's **Preview Wardrobe 2.0** button shows the new bodies, hair and clothes; saving a look is built but not switched on. The same pieces, with their animation controls, are in the local [Character Studio](http://127.0.0.1:4173/tools/character-preview/) after starting the development server.
 
 See the [Blender pipeline](tools/blender/README.md) for asset generation and the [Character & Wardrobe 2.0 proposal](docs/CHARACTER_WARDROBE_2_PROPOSAL.md) for the rollout plan.
 
@@ -160,7 +172,7 @@ Take the pistol from the garage with **PISTOL**, top right under MUSIC (on a pho
 
 It locks onto the nearest target in front of you, shown by a red ring: a car, a police car, someone walking, or an officer. Walls and cars are cover. Fire with `G`, the **FIRE** pad, or the controller's right shoulder. A car stops after about nine hits; someone shot, an officer included, is knocked down and stays down while you're near or looking their way; once you've looked away they're gone (an officer's car with them), and people walk the town again later.
 
-The police see shooting as they see any crime: firing is one star, hitting a car or a person one, shooting at the police or running into an officer two. At three stars, an officer on foot fires back.
+The police see shooting as they see any crime: firing is one star, hitting a car or a person one, shooting at the police or running into an officer two. At three stars, an officer on foot fires back. From four, the nearest police cars fire too, which damages your car or hurts you on foot.
 
 Your **health** is 100, shown as a bar under the place and clock. After 6 s with nothing hurting you it comes back to 50; it's full again at the house. At 0 you're **knocked out** and wake at home, 10% of your credits poorer (at most 5,000). Caught by the police while carrying the pistol, you're **arrested**: the fine, the pistol back in the garage, and you start again outside the Harbour Hall.
 
@@ -178,23 +190,31 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 - **Driving:** 24 cars with made-up names, paint and customisation; collision damage and roadside repairs; keyboard, touch pads, tilt and game controllers.
 - **On foot:** walking and running, getting in and out, taking stopped traffic cars, and going back to cars you left.
 - **The boat:** a motorboat from the pier, with its own sound.
-- **The world:** an island with roads, traffic, day and night, a map with GPS, Photo Mode, the Old Quay district with people walking its streets, a gym to look round and a park, and walkers on the country roads.
+- **The world:** an island with roads, traffic, day and night, a map with GPS, Photo Mode, the Old Quay district with people walking its streets, the Harbour Iron Gym and a park, and walkers on the country roads.
 - **The police:** patrols, a wanted level of one to five stars, chases by car and on foot, fines, and losing them.
 - **The pistol:** lock-on aiming, health, being knocked out, arrest, and settings for violence and flashes.
 - **Things to do:** races, time trials, championships, delivery contracts, speed radars, an explorer passport of 18 landmarks, and twelve postcards to find on foot by the roadside, 12,000 CR for the set ([docs/POSTCARDS.md](docs/POSTCARDS.md)).
 - **Life:** the sixteen people of Old Quay, each with a name and a personality, to talk to and make friends with (they take turns to be out, so you meet everyone on a phone too); friends who come for a ride, ask for lifts and come over to your place ([docs/FRIENDS_OVER.md](docs/FRIENDS_OVER.md)); a gift for anyone, once a day each ([docs/GIFTS.md](docs/GIFTS.md)); and four needs of your own with a mood (see [Needs](#needs)). The mood speeds up or slows down your skills, and a feeling from something that has just happened (a race won, a landmark found, a friend over, a rest in your bed) lifts it for a few minutes ([docs/MOODS.md](docs/MOODS.md)).
 - **Home:** **DESIGN HOME** in the garage furnishes the mezzanine: 25 pieces to buy, place on a half-metre grid, move, turn and sell, and wall and floor finishes. A fridge brings SNACK and a TV or computer PLAY. A friend can be asked over to hang out ([docs/FRIENDS_OVER.md](docs/FRIENDS_OVER.md)). **THROW A PARTY** has up to three friends over at once ([docs/PARTIES.md](docs/PARTIES.md)). In DESIGN HOME a chosen piece shows where it would stand; click or tap the floor, or move it with the arrow keys or the left stick, and press **BUY**. **GO UPSTAIRS** on the garage screen takes you straight into the room on foot, with the car you chose waiting out on the drive. On foot you can also walk into the house: the garage door opens as you come near, and the stairs beside the aquarium go up to the room you've furnished. Inside, **E** opens the garage screen. Upstairs, walk up to a piece of furniture and press **E**: the bed rests you (and at night sleeps you till 07:00), the fridge gives you a snack, the TV or computer plays, and a seat sits you down. A friend you've asked over waits in the room: walk up to them to hang out. A friend following you comes up the stairs with you.
+- **The gym:** a day pass and six machines at the Harbour Iron Gym. A workout trains Fitness and leaves you running faster for a while (see [Needs](#needs)).
 - **Getting better at things:** six skills that grow as you drive, cook, talk, walk, take photos and repair, each with a bonus ([docs/SKILLS.md](docs/SKILLS.md)); a career at the Market Kitchen from Dishwasher to Head chef ([docs/CAREERS.md](docs/CAREERS.md)), and one in the driving contracts from Trainee to Master driver ([docs/CONTRACT_CAREER.md](docs/CONTRACT_CAREER.md)); three wants at a time that pay credits ([docs/WANTS.md](docs/WANTS.md)); eight aspirations of three steps each ([docs/ASPIRATIONS.md](docs/ASPIRATIONS.md)); and up to two traits of eight, each speeding up a skill or changing how a need or your wants work ([docs/TRAITS.md](docs/TRAITS.md)). Skills, traits and aspirations are under **SKILLS** in the pause menu, wants under **NEEDS**.
 - **Playing together:** **PLAY TOGETHER** in the pause menu starts a room with a four-letter code. Up to three friends join with it from their own phones or computers, and everyone sees each other drive, walk and take the boat, with a name above each player. Traffic, the police, races and the time of day stay each player's own.
 - **Saves** in the browser, with an optional cloud backup through Google sign-in on the game's own site (see [CLOUD_SETUP.md](CLOUD_SETUP.md)).
 
 ## What's next
 
-| Step | What you'll be able to do | State |
-| --- | --- | --- |
-| 2 | More districts, with people on their pavements | Country-road walkers done; districts not started |
-| 4 | More weapons, shooting from the boat, police cars that shoot, health pickups | Not decided yet |
-| Later | The full city as its own world, with the island kept as a second place to drive | Planned |
+| What you'll be able to do | State |
+| --- | --- |
+| Work at the boatyard, or as a lifeguard on the beach | Built, not switched on yet |
+| Put up walls and doors at home, and add a bathroom and exercise equipment | Built, not switched on yet |
+| Keep clean: hygiene as a fifth need | Built, not switched on yet |
+| Keep the looks you make in Wardrobe 2.0 | Built, not switched on yet |
+| Jog and have picnics in Olive Terrace Park, visit a café, and buy another home | Planned |
+| Visit more districts, with people on their pavements | Country-road walkers done; districts not started |
+| Carry more weapons, shoot from the boat, pick up health | Not decided yet |
+| Drive the full city as its own world, with the island kept as a second place to drive | Planned |
+
+[ROADMAP.md](ROADMAP.md) has the steps, and [docs/LIFE_2_PLAN.md](docs/LIFE_2_PLAN.md) the plan for the jobs, home and park.
 
 The opening sequence and audio have been tested on an Android phone. The AUTO resolution change and Old Quay junction traffic still need a driving check on a physical phone.
 
@@ -218,7 +238,7 @@ npm run test:physics                          # the driving assist scenarios in 
 npm run test:node                             # those and the handover regressions, as CI runs them
 ```
 
-GitHub Actions runs lint and both test projects on every pull request, in six shards at once, balanced by each test's measured time (`tests/support/ci-shards.js`; refresh the times with `tests/support/ci-weights.js`). The game is published to GitHub Pages by the **Pages** workflow, which copies `index.html`, `404.html`, `js/`, `audio/`, `fonts/`, `vendor/`, `assets/`, the parts of `tools/character-preview/` the Wardrobe loads and the picture for shared links, via `tests/support/stage-site.js` and stamps each script tag from its file (see [docs/SCRIPT_RELEASES.md](docs/SCRIPT_RELEASES.md)). The drawn tests can also be run on their own: Actions → **Drawn browser tests (WebGL)** → Run workflow.
+GitHub Actions runs lint and both test projects on every pull request, in six shards at once, balanced by each test's measured time (`tests/support/ci-shards.js`; refresh the times with `tests/support/ci-weights.js`). One more job tests the Firebase rules and the save client against local emulators. The game is published to GitHub Pages by the **Pages** workflow, which copies `index.html`, `404.html`, `js/`, `audio/`, `fonts/`, `vendor/`, `assets/`, the parts of `tools/character-preview/` the Wardrobe loads and the picture for shared links, via `tests/support/stage-site.js` and stamps each script tag from its file (see [docs/SCRIPT_RELEASES.md](docs/SCRIPT_RELEASES.md)). The drawn tests can also be run on their own: Actions → **Drawn browser tests (WebGL)** → Run workflow.
 
 Run one Playwright instance at a time: the test server uses port 4173 and reads `index.html` and `js/` from disk on each page load, so don't edit them during a run.
 
@@ -243,6 +263,8 @@ Run one Playwright instance at a time: the test server uses port 4173 and reads 
 | [docs/PIER_ROAD_CONNECTION_PLAN.md](docs/PIER_ROAD_CONNECTION_PLAN.md) | How the harbour lane joins the roads |
 | [docs/PEDESTRIAN_DESIGN.md](docs/PEDESTRIAN_DESIGN.md) | The full design for people in the city |
 | [docs/LIFE_DESIGN.md](docs/LIFE_DESIGN.md) | The plan for the life side: Old Quay's people, friendships, needs and home. Each part built has its own file: [gifts](docs/GIFTS.md), [friends over](docs/FRIENDS_OVER.md), [parties](docs/PARTIES.md), [moods and feelings](docs/MOODS.md), [skills](docs/SKILLS.md), [careers](docs/CAREERS.md), [aspirations](docs/ASPIRATIONS.md) |
+| [docs/LIFE_2_PLAN.md](docs/LIFE_2_PLAN.md) | The next life features: jobs, rooms at home, the gym, the park, and how saves carry them |
+| [docs/RULES_RELEASE.md](docs/RULES_RELEASE.md) | Publishing the Firestore rules for cloud saves, and checking them afterwards |
 | [docs/CITY_DESIGN.md](docs/CITY_DESIGN.md) | The design for the separate city world |
 | [docs/DISTRIBUTION_REVIEW.md](docs/DISTRIBUTION_REVIEW.md) | Stores, age ratings and selling |
 | [docs/CAR_TRADEMARK_SEARCH_WORKSHEET.md](docs/CAR_TRADEMARK_SEARCH_WORKSHEET.md) | Trademark checks for the 24 car names (none done yet) |
@@ -250,7 +272,7 @@ Run one Playwright instance at a time: the test server uses port 4173 and reads 
 
 ## Privacy
 
-The default build saves progress in this browser’s local storage. It has no ads. On the game's own site it counts visits with Cloudflare Web Analytics: page views, countries, devices and load times, with no cookies or storage and nothing about you or your progress. It doesn't count a browser that asks not to be tracked (Global Privacy Control or Do Not Track), or any copy of the game outside joyeechuah.github.io. three.js and the fonts come with the game. Deployments configured for optional Google sign-in can also back up progress to Firestore. If the game asks which save to keep, **Decide Later** postpones the choice. Reopen Cloud Save to compare the two copies. Ghost laps stay on the device. See [cloud save setup](CLOUD_SETUP.md).
+The game saves your progress in this browser’s own storage. It has no ads. On the game's own site it counts visits with Cloudflare Web Analytics: page views, countries, devices and load times, with no cookies or storage and nothing about you or your progress. It doesn't count a browser that asks not to be tracked (Global Privacy Control or Do Not Track), or any copy of the game outside joyeechuah.github.io. three.js and the fonts come with the game. If you choose **SAVE MY PROGRESS** on the game's own site, you sign in with Google and a copy of your progress is kept in Google's Firestore. The game's rules let only your account read it. If the game asks which save to keep, **Decide Later** postpones the choice. Reopen Cloud Save to compare the two copies. Ghost laps stay on the device. See [cloud save setup](CLOUD_SETUP.md).
 
 While you're signed in, this browser keeps your Google name and email to show who is signed in. Signing out clears them and keeps only your account's id, with no name or email, so if a different Google account signs in on this browser, the game asks before your progress goes to it.
 
