@@ -24,7 +24,7 @@ Something that has just happened lifts you for a few minutes of play. Only the l
 | Confident | Winning a race, a gold time or a cup | 4 min |
 | Inspired | A new landmark or a postcard | 3 min |
 | Energised | A rest at home with a bed | 4 min |
-| Pumped | A workout at the Harbour Iron Gym (Life 2, not released yet) | 5 min |
+| Pumped | A workout at the Harbour Iron Gym | 5 min |
 
 Pumped helps your legs, not your skills: you run 20% faster on foot while it is your mood (`footRun`, `js/people.js`).
 

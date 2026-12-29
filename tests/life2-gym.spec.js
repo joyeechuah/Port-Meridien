@@ -1,8 +1,9 @@
 // Life 2 step 4 (docs/LIFE_2_PLAN.md): the day pass and workouts at the Harbour Iron Gym, and the Pumped mood that makes
-// you run faster (js/life.js, js/people.js). It stays off (window.__life2Gym) until it's released, and saves nothing new.
+// you run faster (js/life.js, js/people.js). Released on 29 Dec 2026; window.__life2Gym = false turns it off again, as
+// LIFE2_GYM in js/life.js would for everyone. It saves nothing new.
 const { test, expect, SAVE_KEY } = require("./support/game");
 
-const on = (page, hygiene = false) => page.addInitScript((h) => { window.__life2Gym = true; if (h) window.__life2Hygiene = true; }, hygiene);
+const hygiene = (page) => page.addInitScript(() => { window.__life2Hygiene = true; });
 const MACHINES = ["rack", "bench", "rower", "dumbbells", "bag", "ring"];
 // on foot in the gym, with the page's own frames handing the game almost no time: only the test's steps count
 async function inside(game, needs = {}) {
@@ -21,15 +22,32 @@ async function inside(game, needs = {}) {
   }, needs);
 }
 
-test("off: the gym is only a place to look round", async ({ game }) => {
+test("switched off: the gym is only a place to look round, and not on the map", async ({ game, page }) => {
+  await page.addInitScript(() => { window.__life2Gym = false; });
   await inside(game);
-  const r = await game.eval((m) => ({ prompts: ["desk", ...m].map((k) => window.__stand(k)), cr: save.cr, run: footRun() / FOOT_V.run }), MACHINES);
-  expect(r).toEqual({ prompts: Array(7).fill(""), cr: 1000, run: 1 });
+  const r = await game.eval((m) => ({ prompts: ["desk", ...m].map((k) => window.__stand(k)), cr: save.cr, run: footRun() / FOOT_V.run, marks: mapMarkers().filter((x) => x.kind === "gym").length, key: !$("lgGym").classList.contains("hide") }), MACHINES);
+  expect(r).toEqual({ prompts: Array(7).fill(""), cr: 1000, run: 1, marks: 0, key: false });
   expect(game.errors).toEqual([]);
 });
 
-test("the desk sells a day pass once; without one the machines send you there", async ({ game, page }) => {
-  await on(page);
+test("open to everyone: on the map and in its key, a fast trip leaves you near the doors, and the skills list names it", async ({ game }) => {
+  await inside(game);
+  const r = await game.eval(async () => {
+    const m = mapMarkers().filter((x) => x.kind === "gym"), d = QUAY.gym.door, out = { desk: window.__stand("desk"), marks: m.map((x) => x.name), key: !$("lgGym").classList.contains("hide"), text: SKILL_TEXT.fitness[0] };
+    out.mark = Math.hypot(m[0].x - d.x, m[0].z - d.z); out.inside = inGym(m[0].x, m[0].z);
+    // from across the island, by car (the trip begins after a short fade)
+    P.x = -900; P.z = 0; fastTravel(m[0]); for (let i = 0; i < 40 && P.x === -900; i++) await new Promise((ok) => setTimeout(ok, 100));
+    out.car = Math.hypot(P.x - d.x, P.z - d.z); return out;
+  });
+  expect(r.desk).toContain("Buy a day pass");
+  expect(r).toMatchObject({ marks: ["Harbour Iron Gym"], key: true, inside: false });
+  expect(r.mark).toBeLessThan(6);
+  expect(r.car).toBeLessThan(60);
+  expect(r.text).toMatch(/gym/i);
+  expect(game.errors).toEqual([]);
+});
+
+test("the desk sells a day pass once; without one the machines send you there", async ({ game }) => {
   await inside(game);
   const r = await game.eval(() => {
     const before = window.__press("rack"), none = { ...window.__me(), busy: gymBusy() };
@@ -53,7 +71,7 @@ test("the desk sells a day pass once; without one the machines send you there", 
 });
 
 test("every machine trains you for its cost, once a minute, and leaving early costs nothing", async ({ game, page }) => {
-  await on(page, true);
+  await hygiene(page);
   await inside(game);
   const r = await game.eval((machines) => {
     const out = {}; window.__press("desk");
@@ -91,8 +109,7 @@ test("every machine trains you for its cost, once a minute, and leaving early co
   expect(game.errors).toEqual([]);
 });
 
-test("too tired, wanted or hurt: no workout, and one under way stops without its cost", async ({ game, page }) => {
-  await on(page);
+test("too tired, wanted or hurt: no workout, and one under way stops without its cost", async ({ game }) => {
   await inside(game);
   const r = await game.eval(() => {
     window.__press("desk");
@@ -108,8 +125,7 @@ test("too tired, wanted or hurt: no workout, and one under way stops without its
   expect(game.errors).toEqual([]);
 });
 
-test("Pumped: you run a fifth faster for five minutes, unless a low need or the police come first", async ({ game, page }) => {
-  await on(page);
+test("Pumped: you run a fifth faster for five minutes, unless a low need or the police come first", async ({ game }) => {
   await inside(game);
   const r = await game.eval(() => {
     // how far three seconds of running takes you, along the open pavement outside
@@ -128,7 +144,6 @@ test("Pumped: you run a fifth faster for five minutes, unless a low need or the 
 });
 
 test("the pass lasts a day of play, and neither it nor a workout adds anything new to the save", async ({ game, page }) => {
-  await on(page);
   await inside(game);
   const shape = (o) => Object.keys(o).sort().flatMap((k) => (o[k] && typeof o[k] === "object" && !Array.isArray(o[k]) ? [k, ...shape(o[k]).map((s) => k + "." + s)] : [k]));
   const disk = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), SAVE_KEY);
@@ -147,7 +162,7 @@ test("the pass lasts a day of play, and neither it nor a workout adds anything n
 });
 
 test("on a phone held upright every prompt in the gym fits the screen", async ({ game, page }) => {
-  await on(page, true);
+  await hygiene(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await inside(game);
   const fits = async (k, what) => {
@@ -160,5 +175,36 @@ test("on a phone held upright every prompt in the gym fits the screen", async ({
   for (const k of ["desk", "rack"]) await fits(k, k + " without a pass");
   await game.eval(() => window.__press("desk"));
   for (const k of ["desk", ...MACHINES]) await fits(k, k);
+  expect(game.errors).toEqual([]);
+});
+
+test("lying down on the bench, you see trousers at the waist, not the underside of the belt", async ({ game }) => {
+  await inside(game);
+  const r = await game.eval(() => {
+    // the Classic figure standing, looked at straight up from between its knees, and from a little to each side
+    const G = FOOT.m.G; G.updateMatrixWorld(true); let cloth = null; FOOT.m.legs[0].traverse((o) => { if (o.isMesh && !cloth) cloth = o.material; });
+    return [-0.09, 0, 0.09].map((x) => {
+      const at = G.localToWorld(new THREE.Vector3(x, 0.89, 0.06)), up = new THREE.Vector3(0, 1, 0).transformDirection(G.matrixWorld);
+      const hit = new THREE.Raycaster(at, up).intersectObjects(G.children.filter((o) => o.isMesh), false)[0]; return !!hit && hit.object.material === cloth;
+    });
+  });
+  expect(r).toEqual([true, true, true]);
+  expect(game.errors).toEqual([]);
+});
+
+test("on a phone held sideways the map's key shows all of its lines at once, whatever font the phone has", async ({ game, page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await game.open();
+  await game.driveOut();
+  await game.key("m");
+  await expect(page.locator("#lgGym")).toBeVisible();
+  // as it is, then with wide letters, which wrap more of its lines; the jobs line, still switched off, has to fit too
+  for (const font of ["", 'Verdana,"DejaVu Sans",sans-serif']) {
+    const over = await page.locator("#mapSide").evaluate((e, f) => {
+      if (f) document.documentElement.style.setProperty("--f-body", f);
+      document.getElementById("lgJobs").classList.remove("hide"); return e.scrollHeight - e.clientHeight;
+    }, font);
+    expect(over, font || "the game's own font").toBeLessThanOrEqual(0);
+  }
   expect(game.errors).toEqual([]);
 });

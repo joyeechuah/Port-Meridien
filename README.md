@@ -66,7 +66,7 @@ On foot you can also take any traffic car that has stopped: stand in its lane so
 
 At the Market Kitchen, choose **Eat** for a free meal or **Work a shift**. Serve bread, bowl and stew for 300 CR, with ten seconds between orders and two minutes of play before the next shift.
 
-Energy, hunger, fun and social each run from 0 to 100 and fall slowly while you play (not in menus, the garage or Photo Mode). See them, and your mood, under **NEEDS** in the pause menu. Low needs never slow or stop you: they only set your mood, a suggestion and a short hint. A feeling (Happy, Confident, Inspired or Energised) comes from something that has just happened and speeds up a skill for a few minutes; a low need comes first.
+Energy, hunger, fun and social each run from 0 to 100 and fall slowly while you play (not in menus, the garage or Photo Mode). See them, and your mood, under **NEEDS** in the pause menu. Low needs never slow or stop you: they only set your mood, a suggestion and a short hint. A feeling (Happy, Confident, Inspired, Energised or Pumped) comes from something that has just happened and speeds up a skill, or your running, for a few minutes; a low need comes first.
 
 | Need | What puts it back |
 | --- | --- |
@@ -77,7 +77,9 @@ Energy, hunger, fun and social each run from 0 to 100 and fall slowly while you 
 
 In your garage, a bed unlocks **SLEEP** from 20:00 until 05:00 with **TIME OF DAY** on **AUTO**. Press **N**, press **RB** on a controller, or select **SLEEP** beside **REST**. You wake at 07:00 with 100 energy, 15 less hunger and the Energised feeling. Rest is available again after 30 seconds of play. Sleeping leaves other players’ clocks and your snack and party waits alone.
 
-The map shows the Market Kitchen and the benches. Nothing can be done about your needs while the police are after you.
+At the Harbour Iron Gym in Old Quay, buy a day pass at the desk (60 CR for 12 minutes of play), then stand at a machine and select its prompt. A workout takes five seconds, a minute apart. It trains Fitness by 10 to 14, costs 14 to 20 energy and 6 hunger, and leaves you Pumped: you run 20% faster for five minutes. The boxing ring and the heavy bag are fun too. Walking off early costs nothing. The pass isn't saved, so reloading the page ends it.
+
+The map shows the Market Kitchen, the benches and the gym. Nothing can be done about your needs while the police are after you.
 
 ## Friends who ride with you
 
@@ -124,7 +126,7 @@ The port town on the east side has six blocks between its streets, and a park ne
 | South-east | The Auto Gallery, where you buy and test-drive cars |
 | East of the town | Olive Terrace Park: a stone court round a basin, olive trees and lavender, a lawn under pines, and a winding loop path |
 
-You can walk or drive into the market, the square, the garden and the lanes. The gym's doors are open: walk in and look round. Workouts are still to come.
+You can walk or drive into the market, the square, the garden and the lanes. The gym's doors are open: walk in and [work out](#needs).
 
 ### People
 

@@ -1,6 +1,6 @@
 # Milestone 6: Life 2 plan
 
-**Status: approved by the owner, and being built. Save changes agreed with Codex (with changes, below).** Steps 0 to 4, 6 and 7 are built and switched off, and the gym and the park can be visited; what each switch waits for is in [RULES_RELEASE.md](RULES_RELEASE.md#what-this-release-allows); the [roadmap](../ROADMAP.md) has the current state of each step. On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps.
+**Status: approved by the owner, and being built. Save changes agreed with Codex (with changes, below).** Step 4, the gym's workouts, is released. Steps 0 to 3, 6 and 7 are built and switched off, and the park can be visited; what each switch waits for is in [RULES_RELEASE.md](RULES_RELEASE.md#what-this-release-allows); the [roadmap](../ROADMAP.md) has the current state of each step. On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps.
 
 ## Decisions already made (owner, 17 Dec 2026)
 
@@ -33,7 +33,7 @@ Ordered so each step is playable on its own. Step 0 (save preservation, above) c
 | 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80 |
 | 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook. **Built, switched off:** see "Step 2 as built" |
 | 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone. **Built, switched off:** see "Step 3 as built" |
-| 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). **The day pass, workouts and mood are built**, switched off ([as built](#step-4-as-built)) |
+| 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). **The day pass, workouts and mood are released** ([as built](#step-4-as-built)) |
 | 5 | **Olive Terrace Park** | Antigravity, Claude Code | A jogging loop, benches, picnics, residents passing through. It must not overlap #243's villas and gardens or the country walkers' verges; the clearance test in `tests/old-quay-look.spec.js` covers it. **The place is built** (look and layout, `buildOliveTerracePark`, `js/world.js`; pictures in `docs/images/olive-terrace-park/`): `QUAY.park` holds the loop, benches and picnic tables for the actions, which are still to come |
 | 6 | **Boatyard career** | Claude Code, Codex (tests) | Five ranks; the "Dock Check" mini-game; a daily window (07:00–16:00). **Built**, switched off ([docs/CAREERS.md](CAREERS.md#the-boatyard-life-2-not-released-yet)) |
 | 7 | **Lifeguard career** | Claude Code, Codex (tests) | Four ranks; "Tide Watch" (renamed by the owner, 28 Dec 2026, from "Bay Watch"); 08:00–18:00. **Built**, switched off ([docs/CAREERS.md](CAREERS.md#the-lifeguard-life-2-not-released-yet)) |
@@ -118,7 +118,7 @@ Behind `LIFE2_ROOMS` (`window.__life2Rooms`, `js/life.js`), off in every shipped
 
 ## Step 4 as built
 
-Built behind `LIFE2_GYM` (`js/life.js`), which is off in every shipped build; tests turn it on with `window.__life2Gym`. Off, the gym is still a place to look round.
+Released on 29 December 2026, with a mark on the map. `LIFE2_GYM` (`js/life.js`) can still turn it off, and tests do so with `window.__life2Gym = false`. Off, the gym is a place to look round.
 
 - **Day pass:** 60 CR at the desk, for 720 s of the needs' clock (one day of play). Without one, the desk's prompt shows from the door and the machines send you there.
 - **Workouts:** five seconds at a machine, posed on it, with a barbell, dumbbells or the rower's handle in hand. Walking, turning, the police or getting hurt ends one early, free. A minute's wait between them, shared with the pieces at home.
