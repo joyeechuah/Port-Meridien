@@ -171,7 +171,8 @@ test.describe("the harbour boat drawn from a Blender model (?models=glb)", () =>
     await page.addInitScript(() => {
       // hold each of boot()'s steps after the harbour until the model has arrived, and count the scene's preparations
       const later = window.setTimeout;
-      window.__compiles = window.__held = 0;
+      window.__held = 0;
+      window.__builds = [];
       window.setTimeout = function (fn, ms, ...rest) {
         if (typeof fn !== "function" || !String(fn).includes("stepI++")) return later.call(window, fn, ms, ...rest);
         const step = () => {
@@ -179,7 +180,13 @@ test.describe("the harbour boat drawn from a Blender model (?models=glb)", () =>
             const compile = renderer.compile;
             renderer.__counted = true;
             // (the game's scene: three.js prepares small scenes of its own for the cars' reflections)
-            renderer.compile = function (...a) { if (a[0] === scene) window.__compiles++; return compile.apply(this, a); };
+            // The warm-up goes over it twice, once to start the programs and once to read them (js/main.js buildPrograms):
+            // what counts is how many of those built any, and with how many lights
+            renderer.compile = function (...a) {
+              const had = renderer.info.programs.length, out = compile.apply(this, a);
+              if (a[0] === scene && renderer.info.programs.length > had) { let n = 0; scene.traverse((o) => { if (o.isLight) n++; }); window.__builds.push(n); }
+              return out;
+            };
           }
           const f = MODELS.files.get(BOAT_MODEL);
           if (f && f.state === "loading") { window.__held++; return later.call(window, step, 20); }
@@ -192,11 +199,13 @@ test.describe("the harbour boat drawn from a Blender model (?models=glb)", () =>
     await waitModel(game, "ready");
     const r = await game.eval(() => {
       const f = __T.MODELS.files.get(__T.BOAT_MODEL);
-      return { held: window.__held, arrived: f.at, loaded: __T.MODELS.startedAt, changed: __T.BOAT.skin.at, compiles: window.__compiles };
+      let lights = 0;
+      __T.scene.traverse((o) => { if (o.isLight) lights++; });
+      return { held: window.__held, arrived: f.at, loaded: __T.MODELS.startedAt, changed: __T.BOAT.skin.at, builds: window.__builds, lights };
     });
     expect(r.held).toBeGreaterThan(0);
     expect(r.arrived).toBeLessThan(r.loaded);
-    expect(r.compiles).toBe(1);
+    expect(r.builds, "the programs are built once, with every light there").toEqual([r.lights]);
     expect(r.changed).toBeGreaterThanOrEqual(r.loaded);
     expect(await boatLook(game)).toMatchObject({ skin: true, wake: true });
     expect(await warmLeft(game)).toEqual([null, 0]);
