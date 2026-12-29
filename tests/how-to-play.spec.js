@@ -43,6 +43,22 @@ test("the flyover ends on How to play, and Continue goes on into the Wardrobe ro
   const fit = await layout(page);
   expect(fit.gridScroll).toBeLessThanOrEqual(1);
   expect(fit.goBottom).toBeLessThanOrEqual(fit.h);
+  // nor in a wider font, nor under a browser's own bars, which leave about 640 px of a 768 px screen
+  const over = [];
+  for (const [w, h] of [[1366, 768], [1280, 720], [1366, 640]]) for (const font of ["", "Verdana,'DejaVu Sans',sans-serif"]) for (const controls of ["keys", "pad"]) {
+    await page.setViewportSize({ width: w, height: h });
+    const px = await page.evaluate(({ font, controls }) => {
+      const root = document.documentElement, how = document.getElementById("howto"), grid = document.getElementById("howGrid"), was = how.dataset.controls;
+      if (font) root.style.setProperty("--f-body", font);
+      how.dataset.controls = controls;
+      const o = grid.scrollHeight - grid.clientHeight;
+      root.style.removeProperty("--f-body"); how.dataset.controls = was;
+      return o;
+    }, { font, controls });
+    if (px > 1) over.push(`${w}x${h} ${controls}${font ? " wide font" : ""}: ${px} px`);
+  }
+  expect(over).toEqual([]);
+  await page.setViewportSize({ width: 1366, height: 768 });
   // a controller connected while the page is open: its own buttons take the keys' place, and still fit; unplugged, the
   // keys come back
   await page.evaluate(() => {

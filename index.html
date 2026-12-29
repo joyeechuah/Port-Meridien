@@ -117,10 +117,10 @@ body.touch #lhint{display:none}
 /* How to play, over the street where the flyover ends. One flat sheet; the controls are drawn as they look on the device
    in hand (js/screens.js howFit): keycaps (.kb), the touch pads (.tc) or a controller's buttons (.pc) */
 #howto{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;padding:max(12px,var(--st)) max(12px,var(--sr)) max(12px,var(--sb)) max(12px,var(--sl));background:rgba(4,9,12,.45);color:#f3f1ea}
-#howPanel{width:min(1120px,100%);max-height:100%;display:flex;flex-direction:column;padding:26px 34px 24px;background:rgba(17,38,46,.97);border-radius:6px;font-size:14px;line-height:1.38}
+#howPanel{width:min(1200px,100%);max-height:100%;display:flex;flex-direction:column;padding:22px 34px 20px;background:rgba(17,38,46,.97);border-radius:6px;font-size:14px;line-height:1.38}
 #howPanel h2{font:700 34px/1.05 var(--f-body);letter-spacing:-.015em;margin:0}
 #howFor{margin:5px 0 0;color:#a9bfbf}
-#howGrid{min-height:0;margin-top:22px;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 40px}
+#howGrid{min-height:0;margin-top:18px;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px}
 #howPanel h3{margin:0 0 9px;font:700 17px/1.2 var(--f-body);color:var(--acc-hi)}
 #howPanel p{margin:0}
 #howGrid section p+p{margin-top:8px}
@@ -144,7 +144,13 @@ body.touch #lhint{display:none}
 #howGo{margin-top:20px;align-self:flex-end;min-width:min(270px,100%);min-height:46px;background:var(--acc);color:#16252a;border-radius:6px;font:700 15px/1.2 var(--f-body);letter-spacing:0}
 #howGo:hover{background:var(--acc-hi)}
 #howTabs{display:none}
-@media(max-width:900px){#howGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px}}
+@media(max-width:900px){#howGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px}}
+/* a laptop's browser window: about 640 px is left under its own bars */
+@media(min-width:901px) and (min-height:501px) and (max-height:700px){
+  #howPanel{padding:14px 30px;font-size:13px;line-height:1.3}#howPanel h2{font-size:28px}#howFor{margin-top:2px}
+  #howGrid{margin-top:12px;row-gap:14px}#howPanel h3{margin-bottom:6px;font-size:16px}
+  #howGrid dl{gap:4px}#howGrid section p+p{margin-top:5px}#howNew ul{gap:5px}#howGo{margin-top:10px;min-height:44px}
+}
 /* a phone gets it as two pages, turned with the two buttons by the title */
 @media(max-width:700px),(max-height:500px){
   #howPanel{height:100%;padding:16px 18px 14px;line-height:1.3}
