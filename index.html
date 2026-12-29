@@ -814,6 +814,13 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 #yaGame .yaCabin{fill:#e8e2d2}#yaGame .yaGlass{fill:#2c4552}#yaGame .yaRope{stroke:#b9a06a;stroke-width:2}
 #yaMark{visibility:hidden}.live #yaMark{visibility:visible}#yaGame .yaSpot{fill:rgba(5,6,8,.62)}#yaGame .yaBang{stroke:#fff;stroke-width:4}
 #yaGame #yaRing{stroke:#fff;stroke-width:5;stroke-dasharray:145}#yaGame.hold #yaRing,#yaGame.hold .yaBang{stroke:#ffb648}#yaGame.double #yaRing,#yaGame.double .yaBang{stroke:#7fd0ff}
+/* Tide Watch: the bay in three lanes, the one to watch lit. Up to Shore Guard the mark has the colour of its call's button */
+.yaScene,.yaSwim{display:none}.yaBoat #yaBoat,.yaBay #yaBay,.yaBay .yaSwim{display:inline}.yaBay .yaBang{display:none}
+.yaSky{fill:#4f8ea6}.yaL0{fill:#3d9aa0}.yaL1{fill:#25727f}.yaL2{fill:#184f66}.yaLane.on{filter:brightness(1.28)}#yaGame .yaSand{fill:#dcc99b}#yaGame .yaWave{stroke:rgba(255,255,255,.35);stroke-width:1.6}
+#yaGame .yaBay .yaRope,#yaBay .yaRope{stroke:rgba(255,255,255,.5)}#yaGame .yaBuoys{stroke:#ff7a5c;stroke-width:6}#yaBay text{font:700 9.5px var(--f-body);letter-spacing:.06em;fill:#fff}
+#yaGame .yaSwim path{stroke:#fff;stroke-width:2.6}#yaGame .yaSwim circle{fill:#fff}
+#yaGame.call0{--call:#ffb648}#yaGame.call1{--call:#ff7a66}#yaGame.call2{--call:#7fdc9a}#yaGame.hints #yaRing{stroke:var(--call,#fff)}#yaGame.hints #yaCue{color:var(--call,inherit)}
+#yaGame.hints #ya0{box-shadow:inset 0 -4px #ffb648}#yaGame.hints #ya1{box-shadow:inset 0 -4px #ff7a66}#yaGame.hints #ya2{box-shadow:inset 0 -4px #7fdc9a}
 #yaCue{min-height:1.4em;margin:2px 0 10px;text-align:center;font-size:19px;font-weight:600}#yaGame.ok #yaCue{color:#7fdc9a}#yaGame.no #yaCue{color:#ff8f7a}#yaGame.hold #yaCue{color:#ffb648}#yaGame.double #yaCue{color:#7fd0ff}
 .yaTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#yard .yaTools .mbtn{min-height:72px;margin:0;padding:6px 2px;font-size:14px;letter-spacing:.03em;touch-action:none;user-select:none;-webkit-user-select:none}
 @media (max-width:560px){#yard{align-items:flex-end}}
@@ -1319,10 +1326,14 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <div id="yaGame" class="hide" tabindex="-1">
     <div class="yaTop"><span id="yaCount"></span><span id="yaBonus"></span></div>
     <svg viewBox="0 0 320 150" aria-hidden="true" focusable="false">
-      <path class="yaGround" d="M0 136H320"/><path class="yaProp" d="M74 136L84 112M96 136L86 112M214 136L224 110M236 136L226 110"/>
+      <g id="yaBoat" class="yaScene"><path class="yaGround" d="M0 136H320"/><path class="yaProp" d="M74 136L84 112M96 136L86 112M214 136L224 110M236 136L226 110"/>
       <path class="yaHull" d="M26 60L38 98Q50 116 100 118H206Q262 112 296 48Q232 62 150 63Q80 64 26 60Z"/><path class="yaLine" d="M34 86Q120 96 204 92Q250 88 279 74"/>
-      <path class="yaCabin" d="M92 62L100 32H164L182 61Z"/><path class="yaGlass" d="M107 55L111 40H130V55ZM137 55V40H158L167 55Z"/><path class="yaRope" d="M283 52Q300 84 314 134M36 64Q18 92 8 134M132 32V8M132 12L178 58"/>
-      <g id="yaMark"><circle class="yaSpot" r="21"/><circle id="yaRing" r="23" transform="rotate(-90)"/><path class="yaBang" d="M0 -9V3M0 9V9.5"/></g>
+      <path class="yaCabin" d="M92 62L100 32H164L182 61Z"/><path class="yaGlass" d="M107 55L111 40H130V55ZM137 55V40H158L167 55Z"/><path class="yaRope" d="M283 52Q300 84 314 134M36 64Q18 92 8 134M132 32V8M132 12L178 58"/></g>
+      <g id="yaBay" class="yaScene"><rect class="yaSky" width="320" height="24"/><rect class="yaLane yaL0" y="100" width="320" height="46"/><rect class="yaLane yaL1" y="62" width="320" height="38"/><rect class="yaLane yaL2" y="22" width="320" height="40"/>
+        <path class="yaSand" d="M0 138Q80 132 160 138T320 137V150H0Z"/><path class="yaRope" d="M0 62H320"/><path class="yaBuoys" d="M20 62h.1M60 62h.1M100 62h.1M140 62h.1M180 62h.1M220 62h.1M260 62h.1M300 62h.1"/>
+        <path class="yaWave" d="M150 33q5-4 10 0t10 0M232 52q5-4 10 0t10 0M58 73q5-4 10 0t10 0M172 93q5-4 10 0t10 0M212 128q6-4 12 0t12 0M46 128q6-4 12 0t12 0"/>
+        <text x="8" y="123">SHALLOWS</text><text x="8" y="85">REEF</text><text x="8" y="46">DEEP</text></g>
+      <g id="yaMark"><circle class="yaSpot" r="21"/><circle id="yaRing" r="23" transform="rotate(-90)"/><path class="yaBang" d="M0 -9V3M0 9V9.5"/><g class="yaSwim"><circle cx="5" cy="-5" r="3.6"/><path d="M-10 2L-2 -4L3 3M-11 8q3.7-3 7.3 0t7.3 0t7.3 0"/></g></g>
     </svg>
     <p id="yaCue" role="status"></p>
     <div class="yaTools"><button class="mbtn" id="ya0">Tighten</button><button class="mbtn" id="ya1">Patch</button><button class="mbtn" id="ya2">Clear</button></div>

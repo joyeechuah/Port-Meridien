@@ -22,9 +22,11 @@ function workCancel(){
 }
 // working somewhere else (js/careers.js): the shift button takes your job here back first
 const workAway=()=>typeof careerActive==="function"&&careerActive()!=="kitchen";
+// and the wait after a shift there holds here too
+const workWait=()=>Math.max(WORK.cool,typeof careerWait==="function"?careerWait():0);
 function workStart(){
   if(WORK.panel&&workAway()){careerTake("kitchen");workRender();return false}
-  if(!WORK.panel||WORK.active||WORK.cool>0||!workAvailable())return false;
+  if(!WORK.panel||WORK.active||workWait()>0||!workAvailable())return false;
   WORK.active=true;WORK.served=WORK.wait=0;WORK.hp=HEALTH.hp;
   workRender();$("wk0").focus();return true;
 }
@@ -84,7 +86,7 @@ function workOpen(){
   show("work",true);workRender();$(WORK.active?"wk0":"wkEat").focus();hint("kitchen");return true;
 }
 function workRender(){
-  const a=WORK.active,w=Math.ceil(WORK.wait),c=Math.ceil(WORK.cool);
+  const a=WORK.active,w=Math.ceil(WORK.wait),c=Math.ceil(workWait());
   const text=a?(w?"Next order in "+w+" s":"Order "+(WORK.served+1)+" of 3: "+WORK_ITEMS[WORK.served]):"Eat here or take a short shift.";
   const available=workAvailable(),rank=workRankText(),away=workAway(),key=[a,text,c,available,rank,away].join("|");
   if(key===WORK.label)return;

@@ -158,7 +158,7 @@ test("one career at a time: the other keeps its rank, and either can be taken ba
   const r = await game.eval(() => {
     save.work.completed = 9; careerOpen("boatyard"); careerTake("boatyard"); careerStart("boatyard"); window.__shift(); careerClose();
     const K = QUAY.kitchen, Y = QUAY.boatyard; Object.assign(FOOT, { x: K.x, z: K.z, y: footGround(K.x, K.z) });
-    workOpen(); const kitchen = $("wkStart").textContent, first = workStart(), active = window.__rec().active, ready = $("wkStart").textContent, second = workStart(); workCancel();
+    workOpen(); const kitchen = $("wkStart").textContent; SHIFT.cool.boatyard = 0; /* (one wait for every job: life2-lifeguard.spec.js) */ const first = workStart(), active = window.__rec().active, ready = $("wkStart").textContent, second = workStart(); workCancel();
     Object.assign(FOOT, { x: Y.x, z: Y.z, y: footGround(Y.x, Y.z) }); careerOpen("boatyard"); SHIFT.cool.boatyard = 0; NEEDS.energy = 90;
     const away = careerStart("boatyard"), back = careerTake("boatyard"), then = careerStart("boatyard");
     return { kitchen, first, active, ready, second, done: save.work.completed, away, back, then, shifts: window.__rec().jobs.boatyard.shifts };

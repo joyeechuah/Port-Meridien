@@ -32,4 +32,25 @@ Built behind `LIFE2_CAREERS` (`js/careers.js`), which is off in every shipped bu
 - **Leaving**, the police or getting hurt ends a shift unpaid, at no cost.
 - **One career at a time.** Taking a job leaves the other, which keeps its rank for when you go back.
 
-It is saved in the Life 2 `careers` record: the job you hold, and each new job's shifts and wait. The wait isn't compared between devices, because it runs down by itself. A job is refused before it begins if the save has no room for it.
+## The Lifeguard (Life 2, not released yet)
+
+Behind the same switch, at a tower on the sand south of the Harbour Pier (`buildTideTower`, `js/people.js`), about 500 m down the harbour lane from Old Quay. With the switch off there is no tower. It uses Fitness and is open from 08:00 to 18:00.
+
+| Rank | Shifts finished | Fitness level | Pay per shift | Swimmers | Seconds each |
+|---|---:|---:|---:|---:|---:|
+| Beach Spotter | 0 | 0 | 260 CR | 4 | 5 |
+| Shore Guard | 3 | 1 | 340 CR | 5 | 4.5 |
+| Surf Rescuer | 8 | 3 | 440 CR | 5 | 3.8 |
+| Head Lifeguard | 15 | 5 | 540 CR | 6 | 3.2 |
+
+- **A shift, Tide Watch:** a swimmer is marked on a drawing of the bay, with a two- or three-word cue, and you make the call: Whistle for a rule-breaker, Throw Buoy for someone in trouble, All Clear for a safe swimmer.
+- **All Clear** starts at Shore Guard. Every call a rank has comes up at least once a shift.
+- **Colours** match the mark to its button for the first two ranks. From Surf Rescuer you go by the words.
+- **Each shift** gives 25 Fitness XP and 8 Social, and costs 14 Energy, 8 Hunger, and 6 Hygiene once Hygiene is on.
+- **Mistakes, pay, the wait, leaving and closing time** work as at the Boatyard. Nobody drowns: after a wrong call the swimmer gets clear.
+
+## Both new jobs
+
+Both are marked on the map once the switch is on. The wait after a shift holds at every job, the kitchen's included, so going from one to the next doesn't skip it.
+
+They are saved in the Life 2 `careers` record: the job you hold, and each new job's shifts and wait. The wait isn't compared between devices, because it runs down by itself. A job is refused before it begins if the save has no room for it.

@@ -2234,6 +2234,43 @@ function buildHarbour(){
   BOAT.wake.renderOrder=10;BOAT.wake.position.y=.1;B.add(BOAT.wake);
   scene.add(B);BOAT.m=B;boatPlace(0);
   if(MODELS.on){boatWarm();boatModel()}
+  if(typeof LIFE2_CAREERS!=="undefined"&&LIFE2_CAREERS)buildTideTower();
+}
+// The Lifeguard's tower (js/careers.js), on the sand south of the pier, facing the sea: a boarded cabin on splayed legs, with steps
+// at the back, where you report for a shift. One mesh: the sign is in the same small picture whose first corner is plain white
+const TIDE_TOWER={x:1170,z:17};
+function buildTideTower(){
+  const {x:X,z:Z}=TIDE_TOWER,Y=Math.min(groundH(X-2,Z),groundH(X+2,Z))-.25,D=2.55,parts=[],board=0xf1ece0,teal=0x2c8c8a,wood=0xb08a5c,coral=0xdf5a43;
+  const cv=document.createElement("canvas");cv.width=256;cv.height=64;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,256,64);
+  c.fillStyle="#1f6f70";c.font="800 38px Barlow,Arial";c.textAlign="center";c.textBaseline="middle";c.fillText("LIFEGUARD",132,34,226);
+  // plain: every corner on the picture's white; else the whole picture, on the box's two broad faces
+  const put=(g,col,x,y,z,ry=0,rx=0,rz=0,sign=false)=>{const u=g.attributes.uv;for(let i=0;i<u.count;i++)if(!sign||Math.abs(g.attributes.normal.getZ(i))<.5)u.setXY(i,.008,.97);
+    parts.push({g,m:mat(X+x,Y+y,Z+z,ry,1,1,1,rx,rz),c:col})};
+  const box=(w,h,d,col,x,y,z,ry,rx,rz)=>put(new THREE.BoxGeometry(w,h,d),col,x,y,z,ry,rx,rz);
+  // four legs that splay outwards, braced on each side, under the deck
+  for(const sx of[-1,1])for(const sz of[-1,1])box(.17,D+.15,.17,wood,sx*1.38,D/2,sz*1.38,0,-sz*.09,sx*.09);
+  for(const s of[-1,1]){box(3.1,.1,.08,wood,0,D*.52,s*1.42,0,0,.62);box(3.1,.1,.08,wood,0,D*.52,s*1.45,0,0,-.62);box(.08,.1,3.1,wood,s*1.42,D*.52,0,0,.62)}
+  box(3.5,.16,3.3,wood,0,D+.08,0);
+  // the cabin: open to the sea above a low wall, a window each side, the doorway at the back
+  const f=D+.16,wall=(w,h,d,x,y,z)=>{box(w,h,d,board,x,f+y+h/2,z)};
+  wall(.08,.85,2.3,1.05,0,0);for(const s of[-1,1]){wall(2.1,.85,.08,0,0,s*1.15);wall(.5,.95,.08,-.8,.85,s*1.15);wall(.12,.95,.08,1,.85,s*1.15);box(2.16,.09,.1,teal,0,f+.88,s*1.15)}
+  for(const s of[-1,1])wall(.08,1.8,.72,-1.05,0,s*.8);box(.1,.09,2.36,teal,1.05,f+.88,0);
+  box(2.2,.14,2.4,teal,0,f+1.87,0);
+  // boards show as darker lines round the walls, and a coral band at the foot
+  for(const s of[-1,1]){for(const y of[.32,.56])box(2.12,.02,.09,0xd3cbb9,0,f+y,s*1.152);box(2.12,.16,.092,coral,0,f+.1,s*1.152)}box(.092,.16,2.32,coral,1.052,f+.1,0);
+  // a shallow hipped roof with deep eaves
+  {const r=new THREE.ConeGeometry(2.42,.85,4,1).toNonIndexed();r.rotateY(Math.PI/4);r.computeVertexNormals();put(r,teal,0,f+2.36,0)}
+  // steps up the back, with a handrail
+  for(let i=0;i<7;i++)box(.3,.07,1.05,wood,-1.9-i*.24,f-.2-i*.36,0);
+  for(const s of[-1,1]){box(3.15,.13,.07,wood,-2.62,f-1.28,s*.55,0,0,.983);box(3.05,.07,.06,board,-2.62,f-.35,s*.55,0,0,.983);box(.07,.95,.07,board,-1.72,f+.4,s*.55)}
+  // the sign hangs from the eaves towards the lane and over the steps; the ring on the wall; a rescue board against the legs; the flag
+  put(new THREE.BoxGeometry(2.1,.5,.06),0xffffff,0,f+1.78,-1.7,0,0,0,true);put(new THREE.BoxGeometry(2.1,.5,.06),0xffffff,-1.7,f+1.78,0,Math.PI/2,0,0,true);
+  for(const s of[-1,1])put(new THREE.TorusGeometry(.27,.075,6,14),coral,.25,f+.5,s*1.24);
+  {const b=new THREE.CylinderGeometry(.3,.3,.07,14);b.scale(1,1,4.2);put(b,0xf4d35e,1.95,1.32,-.85,0,-Math.PI/2+.02,.28)}
+  box(.06,2.2,.06,board,.9,f+3,.95);box(.03,.3,.85,coral,.9,f+3.92,1.4);box(.03,.3,.85,0xf4d35e,.9,f+3.62,1.4);
+  const m=new THREE.Mesh(merge(parts),new THREE.MeshLambertMaterial({vertexColors:true,map:new THREE.CanvasTexture(cv)}));
+  m.material.map.encoding=THREE.sRGBEncoding;m.name="tide tower";m.castShadow=m.receiveShadow=true;scene.add(m);
+  addBox(X-.55,Z,2.25,1.62,0);QUAY.lifeguard={x:X-4.1,z:Z};
 }
 // ?models=glb: the boat drawn from the Blender model (tools/blender/harbour_boat.py). Only its look changes: BOAT.m
 // stays the same group, placed by boatPlace, with the same wake, footprint and physics. It arrives whenever it
