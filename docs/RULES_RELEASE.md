@@ -2,6 +2,19 @@
 
 **Owner only, after approval.** This release publishes [firestore.rules](../firestore.rules) to Cloud Firestore for **Save my progress**. It covers the wardrobe and Life 2 writer checks together. The Pages workflow does not publish rules. Keep protected publishing, Wardrobe Apply and new Life 2 writes off throughout. Each needs a separate go-ahead.
 
+## What this release allows
+
+Publishing the rules changes nothing in the game by itself. It lets these features be switched on later, each in its own pull request:
+
+| Feature (switch) | What it waits for |
+| --- | --- |
+| Gym workouts (`LIFE2_GYM`) | Nothing. It saves no new data, so it can go on before or after this release |
+| Boatyard and Lifeguard (`LIFE2_CAREERS`), Hygiene (`LIFE2_HYGIENE`) | This release, checked in two browsers |
+| Bathroom and fitness pieces (`LIFE2_PIECES`), rooms (`LIFE2_ROOMS`) | This release, and the decision on protecting furniture from older builds ([#267](https://github.com/joyeechuah/Port-Meridien/pull/267)). If that decision adds guard fields of its own, it needs a second rules release |
+| Wardrobe Apply (`WARD_APPLY`) | This release, protected publishing (`CL_PROTECTED_PUBLISH`) and the 5B checks in the [roadmap](../ROADMAP.md) |
+
+**The rules go first.** With the rules from before this work, one shift at a new job makes the account refuse every later backup, credits included (see "What was checked locally").
+
 ## Before publishing
 
 1. Open the [Firebase console](https://console.firebase.google.com/) with the owner account. Select the existing game project. Compare the **Project ID** in Project settings → General with `FIREBASE_CONFIG.projectId` in [js/screens.js](../js/screens.js). [CLOUD_SETUP.md](../CLOUD_SETUP.md) uses `port-meridien` as an example. The checked-in client uses **`port-meridien-cc723`**.
@@ -12,7 +25,7 @@
 
 ## Publish
 
-1. Open the [reviewed file at bcfbc8b](https://github.com/joyeechuah/Port-Meridien/blob/bcfbc8b2b377cf8d62289679499a88978d320d53/firestore.rules). Use **Copy raw file**. The first line declares version 2. Check that both `validWriter` and `validLifeWriter` and the final deny rule are present.
+1. Open the [reviewed file at bcfbc8b](https://github.com/joyeechuah/Port-Meridien/blob/bcfbc8b2b377cf8d62289679499a88978d320d53/firestore.rules). It is still the same as the file on `main` (checked at `07ae610`, 29 December 2026). Use **Copy raw file**. The first line declares version 2. Check that both `validWriter` and `validLifeWriter` and the final deny rule are present.
 2. Recheck the project and database at the top of **Rules**. Replace the editor contents with the whole file. Review the difference against the backup. If validation reports an error, stop and keep the old release. Do not relax a rule to get past an error.
 3. Select **Publish** once and confirm if prompted. Record the time and verify the newly published version. Allow up to **one minute** for new queries and listeners and **ten minutes** for active listeners. Use fresh pages for testing. See [Firebase console publishing](https://firebase.google.com/docs/rules/manage-deploy) and [Firestore propagation](https://firebase.google.com/docs/firestore/security/get-started).
 
@@ -23,17 +36,17 @@ Use a dedicated Google test account and two **clean** browser profiles or device
 1. In A, choose **Save my progress → Sign in with Google**. In the garage, phones may put the button under **Options**. Allow the sign-in popup. Verify the account and first backup.
 2. Make a recognizable change, such as earning credits. Note the total and car. Open the cloud panel and choose **Back up now**. Look for **Backed up** and a recent time. Reload A and verify progress remains.
 3. In B, sign in with the same account before playing. Let it restore and reload. Compare credits and car with A. Ghost laps stay local. If offered conflicting progress, stop and check the profiles before choosing anything.
-4. If A says **Not backed up**, check the panel and B. On builds before the Auto-time fix, the garage clock can queue another backup during a successful transaction with **Time of day → Auto**. Repeat once with **Morning** selected in the pause menu. A local reload alone cannot prove a cloud write. If a normal backup or restore still fails, keep both copies, record the time and message, pause rollout and use the rollback criteria below.
+4. If A says **Not backed up**, check the panel and B. Refresh both browsers first: a tab opened before 22 December 2026 can queue another backup by itself while the clock runs. A local reload alone cannot prove a cloud write. If a normal backup or restore still fails, keep both copies, record the time and message, pause rollout and use the rollback criteria below.
 
 Only this live check can confirm production Google sign-in, the selected database, propagation and a real second-device restore. Do not create protected saves in production to test the rules.
 
 ## Roll back
 
-If ordinary accounts can no longer back up or restore after propagation, stop further releases. Check the target, connectivity and quota first. Keep all three switches off. If protected saves might already exist, **pause and consult Claude Code before reverting**. An older policy may reject proofs or let an old writer strip them.
+If ordinary accounts can no longer back up or restore after propagation, stop further releases. Check the target, connectivity and quota first. Keep protected publishing, Wardrobe Apply and the Life 2 switches off. If protected saves might already exist, **pause and consult Claude Code before reverting**. An older policy refuses every backup that carries a proof, so those accounts would stop backing up. Once a Life 2 feature is live, switch the feature off in the game instead: its data stays in the save and backups go on.
 
 During the agreed window, reopen the same project's **Firestore Database → (default) → Rules**. Verify nobody published another change. Replace the entire editor with the verified private backup, compare, **Publish**, allow the same propagation time and repeat the two-browser check. Record the rollback time. This changes access going forward. It neither rewinds saved progress nor recovers overwritten data.
 
-While writes are denied, players may see **Not backed up** or **Cloud save: Check**. Local play can continue while another device still sees the previous backup. Ask players to keep the original browser data, refresh to the latest version and retry once the policy is confirmed. Avoid choosing a stale copy or clearing storage.
+While writes are denied, players may see **Not backed up**, or **CLOUD SAVE: CHECK** in the pause menu. Local play can continue while another device still sees the previous backup. Ask players to keep the original browser data, refresh to the latest version and retry once the policy is confirmed. Avoid choosing a stale copy or clearing storage.
 
 ## What was checked locally
 
@@ -44,6 +57,8 @@ The [successful Pages run](https://github.com/joyeechuah/Port-Meridien/actions/r
 | First backup and current build without proofs | A new owner backup accepts revision 1, then revision 2 with the ordinary five fields. The correct credits and cars return after browser storage is cleared. The phone layout also completes the first write with automatic time. |
 | Previously saved progress | An existing pre-guard save remains accessible to its owner. Signed-out, anonymous and different-account access is denied. |
 | Cached build against a protected document | The pre-guard client at `6909554` reads revision 2. A subsequent unguarded transaction for either proof gets HTTP 403. The account stays at revision 2 and the local edits remain. |
+| A shift at a new job, these rules | With the jobs switched on, a finished Boatyard shift backs up with both Life 2 fields and each later backup advances the proof. A clean device gets the job, its shift and the credits. With the jobs switched off again, the record stays and backups go on. |
+| A shift at a new job, earlier rules | The rules at `fb94c3a` refuse that backup and the two tried after it with HTTP 403. The account keeps the save from before the shift, and the game shows **NOT BACKED UP**. Run once by hand on 29 December 2026; the row above runs in CI. |
 | Same account, mixed writers | Both devices can save before protection. After one adds either proof or both, full and partial writes that drop, repeat or advance only one required proof fail. A server read after every denial confirms the original fields. Advancing every required proof succeeds. |
 
 **What an old browser can tell the player.** In [the cached client](https://github.com/joyeechuah/Port-Meridien/blob/690955406b3a2eba39a7caf1b414b82120452704/js/screens.js#L1766-L1775), `clUpload` catches rejection. [`clLine` and `clRender`](https://github.com/joyeechuah/Port-Meridien/blob/690955406b3a2eba39a7caf1b414b82120452704/js/screens.js#L1865-L1897) show **NOT BACKED UP** and the SDK message in the panel. The failure is visible, but the detail can be technical. A rules release cannot add an upgrade prompt to cached JavaScript. In the [current client](../js/screens.js), `clReconcile` checks saves before applying them, `clUpload` explains protected progress or a protected look when it blocks an upload, and `clLine` / `clRender` show the failure. Tell affected players to retain local data and update the game before retrying.
