@@ -281,8 +281,11 @@ function footModel(){
   const part=(par,g,m,x,y,z,sx=1,sy=sx,sz=sx)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;par.add(o);return o};
   const pivot=(par,x,y,z)=>{const p=new THREE.Group();p.position.set(x,y,z);par.add(p);return p};
   // the seat sits up under the shirt's hem: lower, it showed as a pale lump between the legs. Under it the trousers are
-  // closed flat at the belt, a ring: a solid one looked like dark underwear from below (on the gym's bench)
-  part(G,mergeGeos([ball.clone().scale(.168,.05,.089).translate(0,.955,-.009),new THREE.CircleGeometry(.192,24).rotateX(Math.PI/2).scale(1,1,.72).translate(0,.894,0)]),trousers,0,0,0);
+  // closed flat at the belt, a ring: a solid one looked like dark underwear from below (on the gym's bench). That flat
+  // piece takes the light as the front of the thighs does, or it stood out as a darker patch between them
+  const under=new THREE.CircleGeometry(.192,24).rotateX(Math.PI/2).scale(1,1,.72).translate(0,.894,0),lit=under.attributes.normal;
+  for(let i=0;i<lit.count;i++)lit.setXYZ(i,0,-.2,.98);
+  part(G,mergeGeos([ball.clone().scale(.168,.05,.089).translate(0,.955,-.009),under]),trousers,0,0,0);
   const cloth=document.createElement("canvas");cloth.width=512;cloth.height=256;
   const weave=new THREE.CanvasTexture(cloth);weave.encoding=THREE.sRGBEncoding;weave.anisotropy=4;
   const fabric=mat(0xffffff);fabric.map=weave;part(G,figureShape.shirt,fabric,0,0,0);
