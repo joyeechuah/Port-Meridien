@@ -233,6 +233,8 @@ function camWant(dt,at){
 function snapCam(){if(!pc)return;camYaw=P.h;camBoom=null;if(camMode<2){const c=camWant(0,new V3(P.x,P.y,P.z));camP.copy(c.pos);camL.copy(c.look)}}
 function updateCam(dt){
   const v=Math.abs(speedF());
+  // in every view: it used to stand still behind you, so the shake of a crash came when you let go of REAR
+  shake*=Math.pow(.02,dt);
   const rear=!!(keys.b||pad.rear||GP.rear);
   if(rear!==lookingBehind){
     lookingBehind=rear;$("chRear").setAttribute("aria-pressed",String(rear));
@@ -274,7 +276,6 @@ function updateCam(dt){
   if(camMode<2){crownCar.value.copy(pc.G.position);crownCar.value.y+=.9}
   else crownCar.value.copy(crownCam.value);
   camera.updateProjectionMatrix();
-  shake*=Math.pow(.02,dt);
 }
 function cycleCam(){camMode=(camMode+1)%4;save.cam=camMode;persist();$("chCam").textContent="CAM: "+CAMS[camMode];snapCam();toast("CAMERA",CAMS[camMode].toLowerCase())}
 
@@ -1249,7 +1250,7 @@ $("pAssist").onclick=()=>{save.assist=!save.assist;syncPause();persist()};
 // SPEED ASSIST: the assist slowing for bends and junctions, which keeps lane keeping when it is off (slowdown report, Dec 2026)
 $("pSpeed").onclick=()=>{if(!save.assist)return;save.speedAssist=save.speedAssist===false;syncPause();persist()};
 // which side traffic keeps to; the cars on the road move over to it straight away, and the stop lines and signs with them
-$("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";roadSides();for(const t of TRAFFIC)if(t.e){const ln=RT[t.e.type].lanes;t.off=ln[Math.min(t.lane,ln.length-1)]*SIDE();t.offCur=t.off;t.passT=0}
+$("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";roadSides();trafficSides();P.laneT=null;
   syncPause();persist();toast("DRIVE ON THE "+(save.side==="R"?"RIGHT":"LEFT"),"Traffic keeps to the "+(save.side==="R"?"right":"left")+(ev?" · the race's grid changes from the next start":""))};
 $("pSteer").onclick=()=>{save.steer=(save.steer+1)%3;syncPause();persist()};
 // iPhones only send tilt after the player allows it, which must be asked from a tap

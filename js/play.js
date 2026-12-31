@@ -16,7 +16,7 @@ function streakReset(){FR.pts=0;FR.mult=1;FR.timer=0}
 function streakCrash(){if(FR.pts>200)toast("STREAK LOST","Crashed with "+fmtCr(FR.pts)+" pts on the line","bad");streakReset()}
 function updateStreak(dt){
   if(ev||job){streakReset();return}
-  const kph=kphNow();
+  const kph=carKph();
   if(kph>150&&!P.air)streakAction("SPEED",(kph-150)*.9*dt,false);
   const nr=P.nr;
   if(nr&&P.onRoad&&nr.e.type!=="drive"&&kph>70){
@@ -526,6 +526,9 @@ function clearGPS(){gps.t=null;gps.route=null;gps.job=false;$("gpsTxt").textCont
 // half a kilometre away; Codex's audit). A contract's stays with the car, which does the driving
 const gpsMe=()=>gps.job?P:typeof BOAT!=="undefined"&&BOAT.on?BOAT:typeof FOOT!=="undefined"&&FOOT.on?FOOT:P;
 // (aboard, from the boat: a waypoint set at sea was routed from where the car was parked; Codex's audit)
+// the line on the map: at sea straight there from the boat, as the distance is. It showed the roads' route from the last
+// place on land
+const gpsLine=()=>gps.t&&!gps.job&&typeof BOAT!=="undefined"&&BOAT.on?{pts:[BOAT,gps.t]}:gps.route;
 function recalcGPS(){if(!gps.t)return;const me=gpsMe();gps.route=routeBetween(me.x,me.z,gps.t.x,gps.t.z)}
 function updateGPS(dt){
   // at sea, straight there: the roads' route from out on the water was a point on the shore, so the boat was always
@@ -778,7 +781,7 @@ function drawMini(){
   c.translate(R,py);c.rotate(rot);c.scale(sc,sc);c.translate(-P.x,-P.z);
   c.globalAlpha=.78;c.imageSmoothingEnabled=true;c.drawImage(mapImg,-MAPX,-MAPX,MAPX*2,MAPX*2);c.globalAlpha=1;
   strokeRoads(c,sc,3);
-  const route=ev?ev.R:gps.route;if(route)drawRoute(c,route,sc,"#f2b33d",5);
+  const route=ev?ev.R:gpsLine();if(route)drawRoute(c,route,sc,"#f2b33d",5);
   for(const t of TRAFFIC)if(t.c.G.visible&&!t.cop)dotAt(c,t.wx,t.wz,2,"rgba(255,255,255,.6)",sc);
   // the police, on top: blue on patrol, flashing red and blue when they're after you
   for(const t of TRAFFIC)if(t.cop&&t.e&&(t.c.G.visible||t.chase))dotAt(c,t.wx,t.wz,3.4,t.chase?(copClock%.5<.25?"#e2483d":"#3d7bf2"):"#3d7bf2",sc,true);
@@ -843,7 +846,7 @@ function drawMap(){
   c.save();c.translate(MV.ox,MV.oy);c.scale(s,s);c.translate(-MV.cx,-MV.cz);
   c.imageSmoothingEnabled=true;c.drawImage(mapImg,-MAPX,-MAPX,MAPX*2,MAPX*2);
   strokeRoads(c,s,MV.z>3?3:2);
-  const route=ev?ev.R:gps.route;if(route)drawRoute(c,route,s,"#f2b33d",5);
+  const route=ev?ev.R:gpsLine();if(route)drawRoute(c,route,s,"#f2b33d",5);
   c.font=`700 ${12/s}px Barlow,Arial`;c.textAlign="center";c.textBaseline="middle";
   for(const Z of ZONES){const lx=Z.lx??Z.x,lz=Z.lz??Z.z;c.fillStyle="rgba(13,26,34,.6)";const tw=c.measureText(Z.n).width;c.fillRect(lx-tw/2-5/s,lz-26/s,tw+10/s,16/s);c.fillStyle="#fff";c.fillText(Z.n,lx,lz-18/s)}
   for(const m of mapMarkers())icon(c,m.kind,m.x,m.z,s,true);
