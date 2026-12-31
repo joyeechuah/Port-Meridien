@@ -1157,11 +1157,13 @@ function pollPad(){
   // (and the pause menu's scroll clock starts again: reconnected in a screen of the pause menu, the first move jumped)
   if(!g){GP.on=false;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=GP.fire=false;GP.prev.length=0;GP.index=null;GP.t=0;GO.stick[0]=GO.stick[1]=0;if(state==="ARRIVAL"&&howOpen)howFit();return}
   const ax=g.axes[0]||0,b=i=>g.buttons[i]||{pressed:false,value:0},v=i=>{const q=b(i);return typeof q.value==="number"&&q.value>0?q.value:q.pressed?1:0};
-  GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.hb=b(0).pressed;GP.rear=b(4).pressed;
+  GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.rear=b(4).pressed;
   // buttons pressed since the last frame
   const now=g.buttons.map(q=>!!(q&&q.pressed)),was=g.index===GP.index?GP.prev:[],hit=i=>now[i]&&!was[i];GP.index=g.index;GP.prev=now;
   // RB may be held through a menu. Only a press in play can start continuous fire.
   GP.fire=state==="DRIVE"&&!!now[5]&&(GP.fire||hit(5));
+  // nor the handbrake: A pressed on RESUME, still down as the game carried on, pulled it at speed
+  GP.hb=state==="DRIVE"&&!!now[0]&&(GP.hb||hit(0));
   // the cloud save's screens sit over the garage or the pause menu: B closes them, and nothing behind them reacts
   // a stopped tab, or the cloud save's screens open: the garage view's stick stops too (it kept turning behind them)
   if(tabIdle||clOverlayOpen())GO.stick[0]=GO.stick[1]=0;
@@ -1215,22 +1217,42 @@ function pollPad(){
   else if(state==="RESULT"){if(hit(0)&&resNext)$("rNext").onclick();else if(hit(0)||hit(1))$("rOk").onclick()}
 }
 addEventListener("gamepadconnected",e=>{if(typeof toast==="function")toast("CONTROLLER CONNECTED","Stick to steer, triggers for gas and brake, A handbrake, Start pause")});
-// tilt-to-steer on phones: the phone is a steering wheel. Its turn in the screen's own plane is worked out from the
-// up direction (from the tilt angles), so it works however far back the phone is held; the angle it's held at when
-// tilt is switched on, or the game is resumed, is straight ahead. About 26 degrees is full lock
-const TILT={phi:null,zero:null};
-function tiltPhi(e){
-  if(e.beta==null||e.gamma==null)return null;
-  const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
-  const a=((screen.orientation&&typeof screen.orientation.angle==="number"?screen.orientation.angle:+window.orientation||0))*Math.PI/180;
-  const sx=ux*Math.cos(a)-uy*Math.sin(a),sy=ux*Math.sin(a)+uy*Math.cos(a);
-  // lying flat there's no clear up within the screen: no steering from tilt
-  return Math.hypot(sx,sy)<.3?null:Math.atan2(-sx,sy);
+// tilt-to-steer on phones, upright or sideways: one side lowered, or the phone turned like a wheel, from the pull of gravity.
+// 31 Dec 2026, Jo Yee: "completely inaccurate". Three things were wrong. Straight ahead was wherever the phone happened to be
+// at each RESUME (8 degrees off put the car 5 m to the side in 2 s), also with the phone still on its way round. The same movement counted 1.5 to 4 times as much with the phone leaning
+// back, and not at all nearly flat. And the wheel followed the hand slowly at speed.
+// raw: the last reading, in degrees (null: none since the screen turned). phi: the tilt, positive to the right. zero: what
+// counts as straight ahead for each way up of the screen: level, unless the driver has tapped RECENTRE there. wait: the
+// screen has turned and the phone hasn't been held to match it yet
+const TILT={raw:/** @type {{b:number,g:number}|null} */(null),phi:/** @type {number|null} */(null),at:0,wait:false,zero:/** @type {Record<number,number>} */({}),lo:0,hi:0,cal:0};
+const scrAngle=()=>screen.orientation&&typeof screen.orientation.angle==="number"?screen.orientation.angle:+window.orientation||0;
+const tiltZero=()=>TILT.zero[scrAngle()]||0;
+// the up direction in the screen's own axes, for the phone's tilt angles and the way up of the screen (degrees)
+function tiltUp(beta,gamma,angle){
+  const b=beta*Math.PI/180,g=gamma*Math.PI/180,a=angle*Math.PI/180,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
+  return{x:ux*Math.cos(a)-uy*Math.sin(a),y:ux*Math.sin(a)+uy*Math.cos(a),z:Math.cos(b)*Math.cos(g)};
 }
-addEventListener("deviceorientation",e=>{TILT.phi=tiltPhi(e);if(TILT.zero===null&&TILT.phi!==null)TILT.zero=TILT.phi});
-const tiltSteer=()=>{if(!save.tilt||!isTouch||TILT.phi===null||TILT.zero===null)return 0;const d=wrapA(TILT.phi-TILT.zero);return Math.abs(d)<.03?0:clamp(d/.45,-1,1)};
+// How far the phone is tipped to one side. Turned like a wheel, gravity shows it all with the phone standing up and little
+// of it lying down; tipped over sideways, the other way round. Measured against the larger of the two it reads much the same
+// for both at every way of holding it, and nothing jumps
+const tiltPhi=u=>Math.asin(clamp(-u.x/Math.max(Math.hypot(u.x,u.y),Math.abs(u.z)),-1,1));
+addEventListener("deviceorientation",e=>{
+  const t=performance.now();
+  // a reading without angles now and then changes nothing; none for half a second is no reading
+  if(e.beta==null||e.gamma==null){if(t-TILT.at>500)TILT.raw=TILT.phi=null;return}
+  const u=tiltUp(e.beta,e.gamma,scrAngle()),p=tiltPhi(u);
+  TILT.raw={b:e.beta,g:e.gamma};TILT.phi=p;TILT.at=t;TILT.lo=Math.min(TILT.lo,p);TILT.hi=Math.max(TILT.hi,p);
+  // held the way the picture is, and about straight: steering starts
+  if(TILT.wait&&Math.abs(p-tiltZero())<.12&&(u.y>Math.abs(u.x)*2||Math.hypot(u.x,u.y)<.17))TILT.wait=false;
+});
+// TILT SENSITIVITY: the degrees that do nothing, and full lock
+const TILT_SENS=/** @type {[string,number,number][]} */([["LOW",3,45],["NORMAL",3,35],["HIGH",2,25]]);
+const tiltCurve=(phi,sens=1)=>{const[,dead,full]=TILT_SENS[sens],d=Math.abs(phi)*180/Math.PI;return Math.sign(phi)*Math.pow(clamp((d-dead)/(full-dead),0,1),1.25)};
+const tiltSteer=()=>!save.tilt||!isTouch||TILT.wait||TILT.phi===null?0:tiltCurve(TILT.phi-tiltZero(),save.tiltSens)||0;
 // steering, -1 (full left) to 1 (full right): keys and on-screen pads win, then the controller's stick, then tilt
-function steerIn(){if(locked)return 0;const k=((keys.arrowright||keys.d||pad.R)?1:0)-((keys.arrowleft||keys.a||pad.L)?1:0);if(k)return k;if(GP.on&&GP.steer)return GP.steer;return tiltSteer()}
+function steerIn(){return locked?0:steerHeld()||tiltSteer()}
+// steering you do with your hands: keys, on-screen pads or the controller's stick, not the way the phone is held
+const steerHeld=()=>locked?0:((keys.arrowright||keys.d||pad.R)?1:0)-((keys.arrowleft||keys.a||pad.L)?1:0)||(GP.on?GP.steer:0);
 const gasIn=()=>locked?0:(keys.arrowup||keys.w||pad.G)?1:GP.gas>.05?GP.gas:0;
 const brakeIn=()=>locked?0:(keys.arrowdown||keys.s||pad.B)?1:GP.brake>.05?GP.brake:0;
 const kL=()=>steerIn()<-.3;
@@ -1238,7 +1260,13 @@ const kR=()=>steerIn()>.3;
 const kB=()=>brakeIn()>0;
 // auto gas waits after the car is placed at a standstill (map travel, reset, leaving the dealer)
 // until the player touches a control, so the car doesn't roll away from where it was put
-const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()||kH()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()))};
+// (the handbrake isn't a go-ahead, and AUTO GAS lets go of the gas while it is held: the car pulled away against it, and on
+// the move sped up from 80 to 108 km/h in 2 s. GAS you hold yourself still pulls)
+const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()&&!kH()))};
+// the brake let go, noted as it happens: let go and pressed again before the next physics step, it still counted as held,
+// so a standing car didn't reverse
+// (a finger still on BRAKE while another has gone to GAS hasn't let go of it: it reversed the car when GAS was let go)
+const brakeUp=()=>{if(!kB()&&!pad.onB)P.brkHold=false};
 const kH=()=>!locked&&(keys[" "]||pad.H||GP.hb);
 // how far the pedals are pressed: keys, pads and auto gas are all the way; a controller's triggers anywhere between
 const gasAmt=()=>{const g=gasIn();return g>0?g:kG()?1:0};
@@ -1358,6 +1386,9 @@ function laneNear(e,x){
   let best=x,bd=1e9;for(const l of RT[e.type].lanes)for(const c of [l,-l]){const d=Math.abs(x-c);if(d<bd){bd=d;best=c}}
   return best;
 }
+// sliding, more sideways than along its nose, at over 2 m/s: the car isn't standing, so the brake slows it and doesn't put
+// it in reverse
+const slidingAcross=()=>{const s=Math.abs(P.vz*Math.sin(P.h)-P.vx*Math.cos(P.h));return s>2&&s>Math.abs(speedF())};
 const REVERSE_STOP=.03; // allow for tiny residual movement, but brake a car that is still creeping forwards
 function stepPlayer(dt){
   const cd=curCar();
@@ -1419,7 +1450,7 @@ function stepPlayer(dt){
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
   const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=!gas||brake?0:t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
   // Holding the brake from a crawl must stop the car. Check motion before this step's slope force.
-  const bHeld=pedB;if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP)P.brkHold=true;
+  const bHeld=pedB,across=slidingAcross();if(!bHeld)brakeUp();else if(vF>REVERSE_STOP||across)P.brkHold=true;
   const still=!gas&&!brake&&Math.abs(vF)<=REVERSE_STOP;
   if(!P.air&&!still){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
   // the brake builds up while it's held: gentle at first (6 m/s²), full (13 m/s²) after a second, so a quick press
@@ -1443,11 +1474,14 @@ function stepPlayer(dt){
   // the steering input can be anywhere from -1 to 1 (a controller's stick, tilt); STEERING sensitivity scales how fast
   // the wheel turns in
   const tgt=si,on=Math.abs(tgt)>=.05,sp=Math.abs(vF),dirV=vF>=0?1:-1,vNs=clamp(sp/HD.steerV,0,1);
-  const rate=!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(HD.rUp,HD.rUpHi,vNs)*STEER_SENS[save.steer]);
+  // Tilt has its own build-up already, the hand's: the wheel follows it at once. Eased like a key press it took half a
+  // second at 140 km/h to turn in
+  const byTilt=tgt!==0&&!steerHeld();
+  const rate=byTilt?HD.rCounter:!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(HD.rUp,HD.rUpHi,vNs)*STEER_SENS[save.steer]);
   P.steer+=clamp(tgt-P.steer,-rate*dt,rate*dt);
   // a short easing on top rounds off the start and end of each key press so the turn builds and lets go smoothly
   P.steerS=(P.steerS||0)+(P.steer-(P.steerS||0))*(1-Math.exp(-dt*HD.steerEase));
-  const s=Math.sign(P.steerS)*Math.pow(Math.abs(P.steerS),lerp(1,HD.expHi,vNs));
+  const s=Math.sign(P.steerS)*Math.pow(Math.abs(P.steerS),byTilt?1:lerp(1,HD.expHi,vNs));   // (tilt has its own curve, tiltCurve)
   // at low speed a full key press would spin the car on the spot, so the
   // tightest circle grows with speed (about 12 m at 30 km/h, 20 m at 60 km/h)
   const rGeo=sp*Math.tan(.62)/2.6,rLat=aLat/Math.max(sp,2.5),rLow=sp/(HD.rMin0+sp*HD.rMinV),rCap=Math.min(rGeo,rLat,rLow);
@@ -1488,7 +1522,7 @@ function stepPlayer(dt){
       // already on the edge at speed: steering further towards it is softened, more the closer it gets
       else if(onRoad&&sp>15&&gap<.6&&Math.sign(rT)===Math.sign(sideDrv))rT*=lerp(1,.5,aw*(1-Math.max(0,gap)/.6));
     }
-  }else if(!nr||nr.d>nr.e.half+5||sp<=4)P.laneT=null;
+  }else P.laneT=null;   // whenever it isn't holding a line it forgets it: switched off and on again, it steered back to the old lane
   P.r+=(rT-P.r)*(1-Math.exp(-dt*HD.yawResp));
   P.vx=fx*vF+rx*vS;P.vz=fz*vF+rz*vS;
   P.h-=P.r*dt;                       // positive steer = right = heading decreases

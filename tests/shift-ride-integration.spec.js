@@ -24,7 +24,7 @@ test("automatic GET OUT ends the passenger ride and keeps the walking prompt on 
     skillMetres:{driving:0},skillDistance:noop,updatePrompt:()=>log.push("drive prompt"), rideTick:noop, needsTick:noop,
     tickDamage:noop, stepPlayer:noop, collidePlayer:noop, updateTraffic:noop, updateStreak:noop,
     updateRadars:noop, updatePassport:noop, jobTick:noop, updateGPS:noop, gunCar:noop,
-    showDamageSmoke:noop, updateCam:noop, updateHUD:noop, drawMini:noop, waterT:0
+    showDamageSmoke:noop, updateCam:noop, updateHUD:noop, drawMini:noop, tiltHud:noop, waterT:0
   };
   vm.runInNewContext(source("people","function footBlocked(","function footEnter(") +
     source("main","function driveUpdate(","let prevTs=") + "\ndriveUpdate(1/60)",globals);
