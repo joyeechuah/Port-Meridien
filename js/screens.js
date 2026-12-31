@@ -63,6 +63,7 @@ function carLights(){
 const CAR_DMG=new Map();
 function attachCar(id,temp){
   const swap=id!==curId;
+  if(swap)TYRE_FX.reset();
   if(swap){if(pc)showDamageSmoke(pc,0);if(curId&&save.owned.includes(curId))CAR_DMG.set(curId,P.damage||0);P.damage=P.damageT=0;repairWarnLevel=0}
   curId=id;if(!temp&&!STREET.has(id))save.cur=id;   // a taken car is never the car the save names as yours (ending a test drive begun in one used to store its made-up id)
   pc=getCar(id);pc.G.visible=true;
@@ -83,10 +84,150 @@ function underBox(c){
   const x=Math.min(-b.min.x,b.max.x)*.97;
   return{y:b.min.y,c:[[-x,b.max.z*.97],[x,b.max.z*.97],[-x,b.min.z*.97],[x,b.min.z*.97],[-x,0],[x,0]]};
 }
+/* ---- Tyre effects. Read the rear contacts from placeCarMesh. No input, physics or scoring changes.
+   Two fixed buffers for the whole car. The tracks sit on the surface and the puffs face the current
+   camera, even when the photo camera moves around a frozen slide. */
+const TYRE_FX=(()=>{
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+  const pairs=isTouch?80:160,limit=isTouch?32:56;
+  function batch(name,count,map){
+    const geo=new THREE.BufferGeometry(),ix=new Uint16Array(count*6);
+    const pos=new THREE.BufferAttribute(new Float32Array(count*12),3).setUsage(THREE.DynamicDrawUsage);
+    const col=new THREE.BufferAttribute(new Float32Array(count*16),4).setUsage(THREE.DynamicDrawUsage);
+    const uv=new Float32Array(count*8);
+    for(let i=0;i<count;i++){
+      const k=4*i;ix.set([k,k+1,k+2,k+2,k+1,k+3],i*6);uv.set([0,0,1,0,0,1,1,1],i*8);
+    }
+    geo.setAttribute("position",pos);geo.setAttribute("color",col);geo.setAttribute("uv",new THREE.BufferAttribute(uv,2));
+    geo.setIndex(new THREE.BufferAttribute(ix,1));geo.setDrawRange(0,0);
+    const mat=new THREE.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+    const mesh=new THREE.Mesh(geo,mat);mesh.name=name;mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
+    function finish(n){
+      mesh.visible=n>0;geo.setDrawRange(0,n*6);
+      if(n){pos.needsUpdate=true;col.needsUpdate=true}
+    }
+    return {mesh,pos,col,finish};
+  }
+  // A feathered strip for rubber, a soft disc for smoke and dust. No image downloads.
+  function mask(round){
+    const n=32,rgba=new Uint8Array(n*n*4);
+    for(let i=0;i<n*n;i++){
+      const x=(i%n+.5)*2/n-1,y=(Math.floor(i/n)+.5)*2/n-1;
+      const grain=.88+.06*Math.sin(13*x+4*y)+.06*Math.cos(7*y-9*x*x);
+      const a=round?Math.max(0,1-x*x-y*y)**1.6*grain:1-smooth(.68,1,Math.abs(x));
+      rgba.set([255,255,255,Math.round(255*a)],4*i);
+    }
+    const tex=new THREE.DataTexture(rgba,n,n,THREE.RGBAFormat);
+    tex.magFilter=tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
+  }
+  const tracks=batch("Tyre marks",pairs*2,mask(false)),mist=batch("Tyre mist",limit,mask(true));
+  tracks.mesh.renderOrder=1;mist.mesh.renderOrder=2;
+  const strips=Array.from({length:pairs},()=>({age:5,alpha:0,points:new Float32Array(24)}));
+  const puffs=Array.from({length:limit},()=>({age:1,life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,g:0,size:0,alpha:0,tint:0,dx:0,dz:0,stretch:0}));
+  const prev=new Float32Array(12),right=new V3(),up=new V3();
+  const colours=[[.69,.72,.75],[.54,.34,.16]];
+  let head=0,next=0,carry=0,link=false,lastX=0,lastZ=0,placed=false,seed=0,live=false;
+  function reset(){
+    for(const s of strips)s.age=5;
+    for(const p of puffs)p.life=0;
+    head=next=carry=0;link=placed=live=false;tracks.finish(0);mist.finish(0);
+  }
+  function step(dt,tr,wb,ch,sh,y0,y1){
+    const x=P.x-wb*sh,z=P.z-wb*ch;
+    if(placed&&Math.hypot(x-lastX,z-lastZ)>6)reset();
+    placed=true;lastX=x;lastZ=z;
+    if(live){
+      live=false;
+      for(const s of strips)if(s.age<5){s.age+=dt;live=true}
+      for(const p of puffs)if(p.age<p.life){
+        p.age+=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=(p.vy-.5*p.g*dt)*dt;p.vy-=p.g*dt;live=true;
+      }
+    }
+    const speed=Math.hypot(P.vx,P.vz);
+    if(P.air||P.water||speed<5||P.hitT>0||("knocked" in P&&P.knocked)){link=false;carry=0;return}
+    const slip=Math.atan2(Math.abs(P.vz*sh-P.vx*ch),Math.abs(speedF()))*57.3;
+    const low=isTouch||save.gfx===2;
+    const drift=P.onRoad?smooth(12,26,slip)*smooth(40,65,speed*3.6):0;
+    // Keep adjacent endpoints identical, including on hills. Break both strips at a gap.
+    if(drift>.015){
+      if(!link||Math.hypot(x-(prev[0]+prev[9])*.5,z-(prev[2]+prev[11])*.5)>(low?1:.55)){
+        const s=strips[head];
+        // Each wheel uses two old vertices followed by the two new ones.
+        for(let i=0;i<4;i++){
+          const k=i*3,j=k+(i<2?0:6),off=(i<2?-tr:tr)+(i%2?.105:-.105);
+          if(link){s.points[j]=prev[k];s.points[j+1]=prev[k+1];s.points[j+2]=prev[k+2]}
+          prev[k]=x+off*ch;prev[k+1]=(i<2?y0:y1)+.014;prev[k+2]=z-off*sh;
+          if(link){s.points[j+6]=prev[k];s.points[j+7]=prev[k+1];s.points[j+8]=prev[k+2]}
+        }
+        if(link){s.age=0;s.alpha=.54*Math.sqrt(drift);head=(head+1)%pairs;live=true}
+        link=true;
+      }
+    }else link=false;
+    if(reduce.matches){carry=0;return}
+    const verge=P.nr&&P.nr.e.type==="town"&&P.nr.d<=P.nr.e.half+WALK_W;
+    const dust=P.onRoad||verge||inTown(P.x,P.z)?0:smooth(5,17,speed);
+    const strength=Math.max(drift,dust);
+    if(strength<.02){carry=0;return}
+    const tint=dust>0?1:0;
+    // Space puffs by travel. Interpolate their birth positions when the frame spans two emissions.
+    const rate=Math.min(low?28:36,8+speed*.85)*(.65+.35*strength);
+    carry=Math.min(2,carry+dt*rate);
+    while(carry>=1){
+      carry-=1;
+      const age=carry/rate,behind=.46/rate+age*.86;
+      for(let i=0;i<2;i++){
+        const p=puffs[next],side=i?1:-1,spread=side*(.35+rnd(++seed,1));
+        next=(next+1)%limit;p.age=age;p.life=low?.54:tint===1?.64:.75;
+        p.x=x+side*tr*ch-P.vx*behind;p.z=z-side*tr*sh-P.vz*behind;
+        p.vx=P.vx*.14+spread*ch;p.vz=P.vz*.14-spread*sh;
+        p.vy=.56+rnd(seed,2)*.46;p.g=tint===1?1.6:.35;
+        p.y=(i?y1:y0)+.12+(p.vy-.5*p.g*age)*age;p.vy-=p.g*age;
+        p.size=.62+rnd(seed,3)*.23;p.alpha=strength*.32;p.tint=tint;live=true;
+        p.dx=P.vx/speed;p.dz=P.vz/speed;p.stretch=Math.min(3,1.25*speed/rate);
+      }
+    }
+  }
+  function view(){
+    // The parked car is still placed every frame on foot. Never replay a trail after boarding.
+    if(placed&&(FOOT.on||BOAT.on||state==="GARAGE"||state==="DEALER"))reset();
+    if(!live||(state!=="DRIVE"&&state!=="PAUSE"&&state!=="PHOTO")){
+      tracks.finish(0);mist.finish(0);return;
+    }
+    let n=0;
+    for(let i=0;i<pairs;i++){
+      const s=strips[(head+i)%pairs];if(s.age>=5)continue;
+      tracks.pos.array.set(s.points,n*12);
+      // If a long slide fills the pool, soften the oldest end before overwriting it.
+      const alpha=s.alpha*(1-smooth(2,5,s.age))*smooth(0,8,i+1);
+      for(let k=0;k<8;k++)tracks.col.setXYZW(n*4+k,.012,.011,.01,alpha);
+      n+=2;
+    }
+    tracks.finish(n);n=0;
+    right.set(1,0,0).applyQuaternion(camera.quaternion);up.set(0,1,0).applyQuaternion(camera.quaternion);
+    const light=1-.82*night;
+    for(const p of puffs)if(p.age<p.life&&!reduce.matches){
+      const d=Math.hypot(camera.position.x-p.x,camera.position.y-p.y,camera.position.z-p.z);
+      if(d<1)continue;
+      const t=p.age/p.life,size=.18+p.size*Math.sqrt(t),c=colours[p.tint],a=p.alpha*(1-t)*smooth(1,2.4,d);
+      // Stretch along the motion projected into the camera plane, never towards the lens.
+      const dx=p.dx*right.x+p.dz*right.z,dy=p.dx*up.x+p.dz*up.z;
+      for(let k=0;k<4;k++){
+        const x=k%2?1:-1,y=k<2?-1:1,ext=p.stretch*(x*dx+y*dy);
+        const u=x*size+dx*ext,v=y*size+dy*ext;
+        mist.pos.setXYZ(n*4+k,p.x+u*right.x+v*up.x,p.y+u*right.y+v*up.y,p.z+u*right.z+v*up.z);
+        mist.col.setXYZW(n*4+k,c[0]*light,c[1]*light,c[2]*light,a);
+      }
+      n++;
+    }
+    mist.finish(n);
+  }
+  return {step,view,reset};
+})();
 function placeCarMesh(dt){
   const G=pc.G,vF=speedF(),ch=Math.cos(P.h),sh=Math.sin(P.h),wb=pc.wb||1.45,tr=pc.tr||.92;
   // the ground under each wheel, in the order the wheels were built: (-tr,+wb) (+tr,+wb) (-tr,-wb) (+tr,-wb)
   const W=[[-tr,wb],[tr,wb],[-tr,-wb],[tr,-wb]],h=W.map(([lx,lz])=>surfH(P.x+lx*ch+lz*sh,P.z-lx*sh+lz*ch));
+  if(dt>0&&state==="DRIVE"&&!FOOT.on&&!BOAT.on)TYRE_FX.step(dt,tr,wb,ch,sh,h[2],h[3]);
   const front=(h[0]+h[1])/2,rear=(h[2]+h[3])/2,left=(h[1]+h[3])/2,right=(h[0]+h[2])/2;
   // tilt follows the ground but within what a car body would plausibly do
   const slopeF=clamp((front-rear)/(2*wb),-.2,.2),slopeL=clamp((left-right)/(2*tr),-.13,.13);
@@ -133,6 +274,7 @@ function updateLampLights(){
     l.position.set(L.x,L.y-.4,L.z);l.intensity=(gym?1.15:night*1.9)*(1-smooth(9,21,Math.sqrt(d2)))});
 }
 function placeOnRoad(nr,dirSign){
+  TYRE_FX.reset();
   const ux=nr.dx*dirSign,uz=nr.dz*dirSign,off=RT[nr.e.type].lanes[0]*SIDE();
   P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.steer=0;P.steerS=0;P.thr=0;P.brkT=0;P.brkHold=false;P.aBrk=false;P.aCut=false;P.air=false;
   P.ty=surfH(P.x,P.z);P.y=P.ty;P.pitch=0;P.roll=0;streakReset();autoHold=true;
