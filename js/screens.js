@@ -67,6 +67,8 @@ function attachCar(id,temp){
   curId=id;if(!temp&&!STREET.has(id))save.cur=id;   // a taken car is never the car the save names as yours (ending a test drive begun in one used to store its made-up id)
   pc=getCar(id);pc.G.visible=true;
   if(swap&&save.owned.includes(id)&&CAR_DMG.get(id)){P.damage=CAR_DMG.get(id);repairWarnLevel=damageWarnTier(P.damage);showDamageSmoke(pc,P.damage)}
+  // from here on its damage is P.damage. Left on the list, it was repaired once more at home after a roadside repair
+  if(swap)CAR_DMG.delete(id);
   carLights();
   pc.G.add(headLight);pc.G.add(headLight.target);headLight.position.set(0,.7,pc.front_z+.35);headLight.target.position.set(0,-.6,30);
   // behind the car at about its own height, between it and the chase camera: keeps the car readable at
