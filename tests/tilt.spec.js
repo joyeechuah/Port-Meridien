@@ -146,7 +146,7 @@ test.describe("tilt steering", () => {
     expect(seen.NORMAL[0], "3 degrees").toBeLessThan(0.001);
     expect(seen.NORMAL[3], "35 degrees").toBeCloseTo(1, 3);
     await game.eval(() => pauseOff());
-    expect((await game.readSave()).tiltSens).toBe(1);
+    expect("tiltSens" in (await game.readSave()), "NORMAL is not written: saves from before keep their exact bytes").toBe(false);
   });
 
   for (const fps of [30, 60, 120])

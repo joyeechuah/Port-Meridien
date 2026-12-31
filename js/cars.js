@@ -1247,7 +1247,7 @@ addEventListener("deviceorientation",e=>{
 });
 // TILT SENSITIVITY: the degrees that do nothing, and full lock
 const TILT_SENS=/** @type {[string,number,number][]} */([["LOW",3,45],["NORMAL",3,35],["HIGH",2,25]]);
-const tiltCurve=(phi,sens)=>{const[,dead,full]=TILT_SENS[sens],d=Math.abs(phi)*180/Math.PI;return Math.sign(phi)*Math.pow(clamp((d-dead)/(full-dead),0,1),1.25)};
+const tiltCurve=(phi,sens=1)=>{const[,dead,full]=TILT_SENS[sens],d=Math.abs(phi)*180/Math.PI;return Math.sign(phi)*Math.pow(clamp((d-dead)/(full-dead),0,1),1.25)};
 const tiltSteer=()=>!save.tilt||!isTouch||TILT.wait||TILT.phi===null?0:tiltCurve(TILT.phi-tiltZero(),save.tiltSens)||0;
 // steering, -1 (full left) to 1 (full right): keys and on-screen pads win, then the controller's stick, then tilt
 function steerIn(){return locked?0:steerHeld()||tiltSteer()}

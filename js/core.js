@@ -939,7 +939,7 @@ function char2MirrorRecover() {
   return result;
 }
 
-const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gifted:/** @type {number[]} */ ([]),traits:traitsClean(null),aspire:{v:1,claimed:{}},wants:wantsClean(null),home:{v:1,wall:"plaster",floor:"oak",items:[]},homeWait:{snack:0,play:0},work:workClean(null),v:2,outfit:"palms",nick:"",cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,tiltSens:1,champ:{},side:"L",armed:false,flash:true,violence:1,mods:{},rel:{},skills:skillsClean(null),photoDay:photoDayClean(null),needs:Object.assign({v:1},NEEDS_START)};
+const save={gen:0,postcards:/** @type {string[]} */ ([]),gift:giftClean(null),gifted:/** @type {number[]} */ ([]),traits:traitsClean(null),aspire:{v:1,claimed:{}},wants:wantsClean(null),home:{v:1,wall:"plaster",floor:"oak",items:[]},homeWait:{snack:0,play:0},work:workClean(null),v:2,outfit:"palms",nick:"",cr:120000,xp:0,owned:STARTERS.slice(),cur:"golf",paint:{},rec:{},radar:{},auto:false,assist:true,sound:true,music:true,gfx:0,cam:0,todMode:0,tod:16.6,found:{},passBonus:false,jobs:{},jobActive:null,diff:1,ghost:{},ghostOn:true,steer:1,tilt:false,tiltSens:/** @type {number|undefined} */ (undefined),champ:{},side:"L",armed:false,flash:true,violence:1,mods:{},rel:{},skills:skillsClean(null),photoDay:photoDayClean(null),needs:Object.assign({v:1},NEEDS_START)};
 // Life 2 step 0. Only the serializer sees extensions. Gameplay still uses the
 // existing allowlist and cleaners. Capturing before cleaning also covers records
 // rebuilt from scratch (for example needsCommit and work cooldown updates).
@@ -1380,7 +1380,7 @@ try{
   for(const k of Object.keys(save.ghost)){const g=save.ghost[k];save.ghost[k]={c:g.c,t:g.t,d:g.d}}
   if(typeof save.ghostOn!=="boolean")save.ghostOn=true;
   // steering sensitivity (0 LOW, 1 NORMAL, 2 HIGH) and tilt-to-steer on phones (off unless switched on)
-  save.steer=Math.round(num(save.steer,1,0,2));if(typeof save.tilt!=="boolean")save.tilt=false;save.tiltSens=Math.round(num(save.tiltSens,1,0,2));
+  save.steer=Math.round(num(save.steer,1,0,2));if(typeof save.tilt!=="boolean")save.tilt=false;{const n=Math.round(num(save.tiltSens,1,0,2));if(n===1)delete save.tiltSens;else save.tiltSens=n} // NORMAL isn't written, so an existing save keeps its exact bytes
   // which side of the road traffic keeps to: L (the default, as in Malaysia or the UK) or R (as in Spain)
   save.side=save.side==="R"?"R":"L";
   // the pistol: whether you took it from the garage, and how violence is shown (0 LOW, 1 STANDARD, 2 STRONG)
