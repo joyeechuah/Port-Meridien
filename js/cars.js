@@ -1157,11 +1157,13 @@ function pollPad(){
   // (and the pause menu's scroll clock starts again: reconnected in a screen of the pause menu, the first move jumped)
   if(!g){GP.on=false;GP.steer=GP.gas=GP.brake=0;GP.hb=GP.rear=GP.fire=false;GP.prev.length=0;GP.index=null;GP.t=0;GO.stick[0]=GO.stick[1]=0;if(state==="ARRIVAL"&&howOpen)howFit();return}
   const ax=g.axes[0]||0,b=i=>g.buttons[i]||{pressed:false,value:0},v=i=>{const q=b(i);return typeof q.value==="number"&&q.value>0?q.value:q.pressed?1:0};
-  GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.hb=b(0).pressed;GP.rear=b(4).pressed;
+  GP.on=true;GP.steer=Math.abs(ax)<.12?0:Math.sign(ax)*(Math.abs(ax)-.12)/.88;GP.gas=v(7);GP.brake=v(6);GP.rear=b(4).pressed;
   // buttons pressed since the last frame
   const now=g.buttons.map(q=>!!(q&&q.pressed)),was=g.index===GP.index?GP.prev:[],hit=i=>now[i]&&!was[i];GP.index=g.index;GP.prev=now;
   // RB may be held through a menu. Only a press in play can start continuous fire.
   GP.fire=state==="DRIVE"&&!!now[5]&&(GP.fire||hit(5));
+  // nor the handbrake: A pressed on RESUME, still down as the game carried on, pulled it at speed
+  GP.hb=state==="DRIVE"&&!!now[0]&&(GP.hb||hit(0));
   // the cloud save's screens sit over the garage or the pause menu: B closes them, and nothing behind them reacts
   // a stopped tab, or the cloud save's screens open: the garage view's stick stops too (it kept turning behind them)
   if(tabIdle||clOverlayOpen())GO.stick[0]=GO.stick[1]=0;
@@ -1228,9 +1230,12 @@ function tiltPhi(e){
   return Math.hypot(sx,sy)<.3?null:Math.atan2(-sx,sy);
 }
 addEventListener("deviceorientation",e=>{TILT.phi=tiltPhi(e);if(TILT.zero===null&&TILT.phi!==null)TILT.zero=TILT.phi});
-const tiltSteer=()=>{if(!save.tilt||!isTouch||TILT.phi===null||TILT.zero===null)return 0;const d=wrapA(TILT.phi-TILT.zero);return Math.abs(d)<.03?0:clamp(d/.45,-1,1)};
+// (the first 1.7 degrees do nothing, and steering grows from nothing after them: it began at 7% and made the car twitch)
+const tiltSteer=()=>{if(!save.tilt||!isTouch||TILT.phi===null||TILT.zero===null)return 0;const d=wrapA(TILT.phi-TILT.zero);return Math.sign(d)*clamp((Math.abs(d)-.03)/(.45-.03),0,1)};
 // steering, -1 (full left) to 1 (full right): keys and on-screen pads win, then the controller's stick, then tilt
-function steerIn(){if(locked)return 0;const k=((keys.arrowright||keys.d||pad.R)?1:0)-((keys.arrowleft||keys.a||pad.L)?1:0);if(k)return k;if(GP.on&&GP.steer)return GP.steer;return tiltSteer()}
+function steerIn(){return locked?0:steerHeld()||tiltSteer()}
+// steering you do with your hands: keys, on-screen pads or the controller's stick, not the way the phone is held
+const steerHeld=()=>locked?0:((keys.arrowright||keys.d||pad.R)?1:0)-((keys.arrowleft||keys.a||pad.L)?1:0)||(GP.on?GP.steer:0);
 const gasIn=()=>locked?0:(keys.arrowup||keys.w||pad.G)?1:GP.gas>.05?GP.gas:0;
 const brakeIn=()=>locked?0:(keys.arrowdown||keys.s||pad.B)?1:GP.brake>.05?GP.brake:0;
 const kL=()=>steerIn()<-.3;
@@ -1238,7 +1243,11 @@ const kR=()=>steerIn()>.3;
 const kB=()=>brakeIn()>0;
 // auto gas waits after the car is placed at a standstill (map travel, reset, leaving the dealer)
 // until the player touches a control, so the car doesn't roll away from where it was put
-const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()||kH()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()))};
+// (the handbrake isn't a go-ahead, and holds a standing car against it: with AUTO GAS on the car pulled away at 30 km/h)
+const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()&&!(kH()&&Math.hypot(P.vx,P.vz)<3)))};
+// the brake let go, noted as it happens: let go and pressed again before the next physics step, it still counted as held,
+// so a standing car didn't reverse
+const brakeUp=()=>{if(!kB())P.brkHold=false};
 const kH=()=>!locked&&(keys[" "]||pad.H||GP.hb);
 // how far the pedals are pressed: keys, pads and auto gas are all the way; a controller's triggers anywhere between
 const gasAmt=()=>{const g=gasIn();return g>0?g:kG()?1:0};
@@ -1358,6 +1367,9 @@ function laneNear(e,x){
   let best=x,bd=1e9;for(const l of RT[e.type].lanes)for(const c of [l,-l]){const d=Math.abs(x-c);if(d<bd){bd=d;best=c}}
   return best;
 }
+// sliding, more sideways than along its nose, at over 2 m/s: the car isn't standing, so the brake slows it and doesn't put
+// it in reverse
+const slidingAcross=()=>{const s=Math.abs(P.vz*Math.sin(P.h)-P.vx*Math.cos(P.h));return s>2&&s>Math.abs(speedF())};
 const REVERSE_STOP=.03; // allow for tiny residual movement, but brake a car that is still creeping forwards
 function stepPlayer(dt){
   const cd=curCar();
@@ -1419,7 +1431,7 @@ function stepPlayer(dt){
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
   const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=!gas||brake?0:t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
   // Holding the brake from a crawl must stop the car. Check motion before this step's slope force.
-  const bHeld=pedB;if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP)P.brkHold=true;
+  const bHeld=pedB,across=slidingAcross();if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP||across)P.brkHold=true;
   const still=!gas&&!brake&&Math.abs(vF)<=REVERSE_STOP;
   if(!P.air&&!still){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
   // the brake builds up while it's held: gentle at first (6 m/s²), full (13 m/s²) after a second, so a quick press
@@ -1488,7 +1500,7 @@ function stepPlayer(dt){
       // already on the edge at speed: steering further towards it is softened, more the closer it gets
       else if(onRoad&&sp>15&&gap<.6&&Math.sign(rT)===Math.sign(sideDrv))rT*=lerp(1,.5,aw*(1-Math.max(0,gap)/.6));
     }
-  }else if(!nr||nr.d>nr.e.half+5||sp<=4)P.laneT=null;
+  }else P.laneT=null;   // whenever it isn't holding a line it forgets it: switched off and on again, it steered back to the old lane
   P.r+=(rT-P.r)*(1-Math.exp(-dt*HD.yawResp));
   P.vx=fx*vF+rx*vS;P.vz=fz*vF+rz*vS;
   P.h-=P.r*dt;                       // positive steer = right = heading decreases

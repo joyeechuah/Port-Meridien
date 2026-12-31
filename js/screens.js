@@ -514,7 +514,7 @@ function exitSeq(dt){
   audioUpd(.2+u*.4,1,1,0);
   if(u>=1){
     const h=pc.G.rotation.y,v=exitLen*1.65/dur;
-    Object.assign(P,{x:p.x,z:p.z,h,vx:Math.sin(h)*v,vz:Math.cos(h)*v,vy:0,r:0,steer:0,steerS:0,air:false,pitch,roll:0});
+    Object.assign(P,{x:p.x,z:p.z,h,vx:Math.sin(h)*v,vz:Math.cos(h)*v,vy:0,r:0,slide:0,steer:0,steerS:0,thr:0,brkT:0,brkHold:false,aBrk:false,aCut:false,air:false,pitch,roll:0});
     P.ty=surfH(p.x,p.z);P.y=P.ty;camYaw=h;
     beginFreeRide();
   }
@@ -1414,7 +1414,8 @@ addEventListener("keydown",e=>{
 // keyup "=", so "+" stayed held and Photo Mode kept zooming (bug hunt B10)
 /** @type {Record<string,string>} */
 const keyOfCode={};
-addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;if(e.code&&keyOfCode[e.code]){keys[keyOfCode[e.code]]=false;delete keyOfCode[e.code]}});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;if(e.code&&keyOfCode[e.code]){keys[keyOfCode[e.code]]=false;delete keyOfCode[e.code]}brakeUp()});
+const PAD_STICK=8;
 // the pedals, and the two steering pads, each work as one strip: a thumb can roll from BRAKE onto GAS (or from left
 // to right) without lifting, and with two fingers down the one that landed or moved there last counts. Before, a
 // press stayed with the button it started on, and BRAKE held by one finger beat GAS pressed by another, so pulling
@@ -1423,12 +1424,14 @@ for(const grp of [[["bL","L"],["bR","R"]],[["bG","G"],["bB","B"]],[["bH","H"]],[
   const els=grp.map(([id,k])=>({el:$(id),k})),own=new Map();PAD_OWN.push(own);
   // Pointer events can share the same clock tick, so rank controls by their event order.
   let order=0;
-  const keyAt=(x,y)=>{let best=null,bd=1e9;for(const o of els){const r=o.el.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));if(d<bd){bd=d;best=o.k}}return best};
-  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}};
+  // the button nearest the finger, but it stays with the one it is on (was) until another is PAD_STICK px nearer. A pressed
+  // button shrinks a little, which moved the line between the two: a finger there switched back and forth at every move
+  const keyAt=(x,y,was)=>{let best=null,bd=1e9;for(const o of els){const r=o.el.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom))-(o.k===was?PAD_STICK:0);if(d<bd){bd=d;best=o.k}}return best};
+  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}brakeUp()};
   for(const o of els){
     o.el.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType!=="touch"&&e.button!==0)return;   // a right or middle click pressed GAS (bug hunt B17)
       try{o.el.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k:o.k,order:++order});sync()});
-    o.el.addEventListener("pointermove",e=>{const v=own.get(e.pointerId);if(!v||els.length<2)return;const k=keyAt(e.clientX,e.clientY);if(k!==v.k){v.k=k;v.order=++order;sync()}});
+    o.el.addEventListener("pointermove",e=>{const v=own.get(e.pointerId);if(!v||els.length<2)return;const k=keyAt(e.clientX,e.clientY,v.k);if(k!==v.k){v.k=k;v.order=++order;sync()}});
     const off=e=>{if(own.delete(e.pointerId))sync()};
     ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>o.el.addEventListener(ev,off));
     o.el.addEventListener("contextmenu",e=>e.preventDefault());

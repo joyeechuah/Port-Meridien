@@ -174,6 +174,7 @@ test("stepPlayer() engages post-finish auto-braking when crossing the finish lin
       kB: () => false,
       kG: () => false,
       kH: () => false,
+      slidingAcross: () => false,
       gasAmt: () => 0,
       gasAnalog: () => false,
       brakeIn: () => 0,
