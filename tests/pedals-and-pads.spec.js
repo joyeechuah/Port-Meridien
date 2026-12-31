@@ -59,6 +59,50 @@ test.describe("pedals", () => {
   });
 
   for (const fps of [30, 60, 120])
+    test(`with AUTO GAS on, the handbrake slows a moving car: it sped up from 80 to 108 km/h (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval(
+        ([put, fps]) => {
+          const T = __T,
+            P = T.P,
+            step = (s) => {
+              for (let i = 0; i < s * fps; i++) T.stepPlayer(1 / fps);
+              return fwd();
+            },
+            out = {};
+          for (const assist of [false, true])
+            for (const kph of [10, 11, 40, 80]) {
+              new Function("return " + put)()(kph);
+              T.save.auto = true;
+              T.save.assist = assist;
+              // a press of the gas starts it after the reset, as in play
+              T.keys.w = true;
+              T.stepPlayer(1 / fps);
+              T.keys.w = false;
+              T.keys[" "] = true;
+              const held = step(2);
+              T.keys[" "] = false;
+              out[`${kph} km/h, assist ${assist}`] = { kph, held, after: step(2) };
+            }
+          // gas you hold yourself still pulls against it, for a drift
+          new Function("return " + put)()(60);
+          T.save.assist = T.save.auto = false;
+          T.keys.w = T.keys[" "] = true;
+          step(0.5);
+          out.own = P.thr;
+          T.keys.w = T.keys[" "] = false;
+          return out;
+        },
+        [PUT.toString(), fps]
+      );
+      const { own, ...rest } = r;
+      for (const [name, x] of Object.entries(rest)) {
+        expect(x.held, `${name}: km/h after 2 s of handbrake`).toBeLessThan(Math.max(1, x.kph - 10));
+        expect(x.after, `${name}: km/h 2 s after letting go of it`).toBeGreaterThan(x.held + 15);
+      }
+      expect(own, "throttle with GAS and the handbrake held").toBeGreaterThan(0.9);
+    });
+
+  for (const fps of [30, 60, 120])
     test(`the brake slows a car sliding sideways, and doesn't put it in reverse (${fps} steps a second)`, async ({ game }) => {
       const r = await game.eval((fps) => {
         const T = __T,
@@ -257,6 +301,55 @@ test.describe("on-screen buttons", () => {
     });
     expect(changes).toBe(0);
   });
+
+  for (const fps of [30, 60, 120])
+    test(`BRAKE held to a stop doesn't reverse after a touch on GAS until it is let go (${fps} steps a second)`, async ({ game }) => {
+      const r = await game.eval((fps) => {
+        const T = __T,
+          P = T.P,
+          g = mid("bG"),
+          b = mid("bB"),
+          two = { pointerId: 6 },
+          step = (n) => {
+            for (let i = 0; i < n; i++) T.stepPlayer(1 / fps);
+            return (P.vx * Math.sin(P.h) + P.vz * Math.cos(P.h)) * 3.6;
+          },
+          out = {};
+        T.save.auto = false;
+        P.vx = (Math.sin(P.h) * 20) / 3.6;
+        P.vz = (Math.cos(P.h) * 20) / 3.6;
+        finger("bB", "pointerdown", b.x, b.y);
+        out.stopped = step(fps * 3);
+        out.touch = finger("bG", "pointerdown", g.x, g.y, two);
+        step(1);
+        out.back = finger("bG", "pointerup", g.x, g.y, two);
+        out.held = step(fps * 2);
+        finger("bB", "pointerup", b.x, b.y);
+        step(1);
+        finger("bB", "pointerdown", b.x, b.y);
+        out.again = step(fps);
+        // going backwards, a touch on GAS doesn't take the reverse away either
+        finger("bG", "pointerdown", g.x, g.y, two);
+        step(1);
+        finger("bG", "pointerup", g.x, g.y, two);
+        out.still = step(fps);
+        // the finger sliding from BRAKE to GAS and back has let go of it
+        finger("bB", "pointerup", b.x, b.y);
+        finger("bB", "pointerdown", b.x, b.y);
+        finger("bB", "pointermove", g.x, g.y);
+        step(fps);
+        finger("bB", "pointermove", b.x, b.y);
+        out.slid = step(fps * 3);
+        finger("bB", "pointerup", b.x, b.y);
+        return out;
+      }, fps);
+      expect(r.touch + r.back, "the last finger counts").toBe("GB");
+      expect(Math.abs(r.stopped), "km/h, stopped").toBeLessThan(0.5);
+      expect(Math.abs(r.held), "km/h, BRAKE still held after the touch on GAS").toBeLessThan(0.5);
+      expect(r.again, "km/h, let go and pressed again").toBeLessThan(-10);
+      expect(r.still, "km/h, in reverse after a touch on GAS").toBeLessThan(-10);
+      expect(Math.abs(r.slid), "km/h, moving again and braked to a stop").toBeLessThan(0.5);
+    });
 });
 
 test.describe("tilt steering", () => {

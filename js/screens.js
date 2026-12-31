@@ -1427,7 +1427,8 @@ for(const grp of [[["bL","L"],["bR","R"]],[["bG","G"],["bB","B"]],[["bH","H"]],[
   // the button nearest the finger, but it stays with the one it is on (was) until another is PAD_STICK px nearer. A pressed
   // button shrinks a little, which moved the line between the two: a finger there switched back and forth at every move
   const keyAt=(x,y,was)=>{let best=null,bd=1e9;for(const o of els){const r=o.el.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom))-(o.k===was?PAD_STICK:0);if(d<bd){bd=d;best=o.k}}return best};
-  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}brakeUp()};
+  const sync=()=>{let top=null;for(const v of own.values())if(!top||v.order>top.order)top=v;for(const o of els){const on=!!top&&top.k===o.k;pad[o.k]=on;o.el.classList.toggle("on",on)}
+    if(els.some(o=>o.k==="B"))pad.onB=[...own.values()].some(v=>v.k==="B");brakeUp()};
   for(const o of els){
     o.el.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType!=="touch"&&e.button!==0)return;   // a right or middle click pressed GAS (bug hunt B17)
       try{o.el.setPointerCapture(e.pointerId)}catch(_){}own.set(e.pointerId,{k:o.k,order:++order});sync()});

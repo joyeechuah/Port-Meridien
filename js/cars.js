@@ -1243,11 +1243,13 @@ const kR=()=>steerIn()>.3;
 const kB=()=>brakeIn()>0;
 // auto gas waits after the car is placed at a standstill (map travel, reset, leaving the dealer)
 // until the player touches a control, so the car doesn't roll away from where it was put
-// (the handbrake isn't a go-ahead, and holds a standing car against it: with AUTO GAS on the car pulled away at 30 km/h)
-const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()&&!(kH()&&Math.hypot(P.vx,P.vz)<3)))};
+// (the handbrake isn't a go-ahead, and AUTO GAS lets go of the gas while it is held: the car pulled away against it, and on
+// the move sped up from 80 to 108 km/h in 2 s. GAS you hold yourself still pulls)
+const kG=()=>{if(locked)return false;if(autoHold&&(gasIn()||kB()||kL()||kR()))autoHold=false;return !!(gasIn()||(save.auto&&!autoHold&&!kB()&&!kH()))};
 // the brake let go, noted as it happens: let go and pressed again before the next physics step, it still counted as held,
 // so a standing car didn't reverse
-const brakeUp=()=>{if(!kB())P.brkHold=false};
+// (a finger still on BRAKE while another has gone to GAS hasn't let go of it: it reversed the car when GAS was let go)
+const brakeUp=()=>{if(!kB()&&!pad.onB)P.brkHold=false};
 const kH=()=>!locked&&(keys[" "]||pad.H||GP.hb);
 // how far the pedals are pressed: keys, pads and auto gas are all the way; a controller's triggers anywhere between
 const gasAmt=()=>{const g=gasIn();return g>0?g:kG()?1:0};
@@ -1431,7 +1433,7 @@ function stepPlayer(dt){
   // and pulling back afterwards let a light trigger build up to full throttle at a crawl, where the ramp is quickest
   const tT=Math.min(thrCap,gA),t0=P.thr||0;P.thr=!gas||brake?0:t0<tT?Math.min(tT,t0+thrUp*dt):Math.max(tT,t0-8*dt);
   // Holding the brake from a crawl must stop the car. Check motion before this step's slope force.
-  const bHeld=pedB,across=slidingAcross();if(!bHeld)P.brkHold=false;else if(vF>REVERSE_STOP||across)P.brkHold=true;
+  const bHeld=pedB,across=slidingAcross();if(!bHeld)brakeUp();else if(vF>REVERSE_STOP||across)P.brkHold=true;
   const still=!gas&&!brake&&Math.abs(vF)<=REVERSE_STOP;
   if(!P.air&&!still){const sl=(surfH(P.x+fx*2,P.z+fz*2)-surfH(P.x-fx*2,P.z-fz*2))/4;vF-=9.81*sl*.75*dt}
   // the brake builds up while it's held: gentle at first (6 m/s²), full (13 m/s²) after a second, so a quick press
