@@ -1542,13 +1542,15 @@ function showDamageSmoke(model,damage,dt=0){
 }
 const CAR_CORNERS=[[-.55,-1.8],[.55,-1.8],[-.55,1.8],[.55,1.8]];
 function collidePlayer(){
-  const fx=Math.sin(P.h),fz=Math.cos(P.h);let impact=0;const pvx=P.vx,pvz=P.vz;
-  let touch=false,cn=null;
+  const fx=Math.sin(P.h),fz=Math.cos(P.h);let impact=0;
+  let touch=false,cn=null,drove=0;   // drove: how hard you drove into the traffic car being touched, m/s
   // push out of the obstacle; the speed into it bounces back a little, and the speed
   // along it is only trimmed by friction, so the car slides along a wall or guardrail
   const resolve=(nx,nz,pen,npc,sn,cs)=>{P.x+=nx*pen;P.z+=nz*pen;touch=true;
     const along=npc?nx*sn+nz*cs:0,speed=npc?.v||0,closing=speed*along-P.vx*nx-P.vz*nz;
     if(closing>0){
+      // your own speed into it, no more than the speed the two met at: standing or rolling away from it, you hit nobody
+      if(npc)drove=Math.max(drove,Math.min(closing,-P.vx*nx-P.vz*nz));
       const impulse=closing*(npc ? .72 : closing>6 ? 1.25 : 1.05);P.vx+=impulse*nx;P.vz+=impulse*nz;
       // NPCs follow lanes, so the impact changes the part of their speed along the lane.
       if(npc){npc.v=Math.max(0,speed-impulse*along);damageVehicle(npc,closing)}
@@ -1585,7 +1587,7 @@ function collidePlayer(){
       else boxHit(cx,cz,r,o.x,o.z,o.hx,o.hz,o.cs,o.sn);
     });
     for(const t of TRAFFIC){if(Math.abs(t.wx-cx)>7||Math.abs(t.wz-cz)>7)continue;
-      if(boxHit(cx,cz,r,t.wx,t.wz,.95,t.c.len,Math.cos(t.yaw),Math.sin(t.yaw),t)){t.hitT=1.5;copBump(t,Math.hypot(pvx-Math.sin(t.yaw)*t.v,pvz-Math.cos(t.yaw)*t.v))}}
+      drove=0;if(boxHit(cx,cz,r,t.wx,t.wz,.95,t.c.len,Math.cos(t.yaw),Math.sin(t.yaw),t)){t.hitT=1.5;copBump(t,drove)}}
     for(const l of LEFT)if(Math.abs(l.x-cx)<7&&Math.abs(l.z-cz)<7)boxHit(cx,cz,r,l.x,l.z,.95,2.3,Math.cos(l.h),Math.sin(l.h));
     if(ev)for(const a of ev.ai){if(Math.abs(a.x-cx)>7||Math.abs(a.z-cz)>7)continue;
       if(boxHit(cx,cz,r,a.x,a.z,1.0,2.3,Math.cos(a.yaw),Math.sin(a.yaw),a))a.lat+=Math.sign(a.lat-P.lat||1)*.05}
