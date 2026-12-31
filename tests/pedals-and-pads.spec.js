@@ -361,9 +361,8 @@ test.describe("tilt steering", () => {
     await game.park();
     const r = await game.eval(() => {
       save.tilt = true;
-      TILT.zero = 0;
       const at = (d) => ((TILT.phi = d), steerIn());
-      const out = { still: at(0.029), just: at(0.032), left: at(-0.032), full: at(0.46), over: at(0.8) };
+      const out = { still: at(0.052), just: at(0.056), left: at(-0.056), full: at(0.62), over: at(0.8) };
       footExit();
       const b = { x: FOOT.x, z: FOOT.z, y: FOOT.y, a: 0 };
       TILT.phi = 0.4;

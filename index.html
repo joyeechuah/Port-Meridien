@@ -433,6 +433,15 @@ body.walking #hud>#prompt{left:auto;right:calc(14px + var(--sr));top:calc(62px +
 #footStick.on #footStickThumb{background:rgba(90,176,184,.8)}
 body.walking #footStick{display:grid}
 body.walking :is(#bL,#bR,#bH),body.walking #pads>.pz:last-child{display:none}
+/* tilt steering: where the wheel is now, and a tap makes the way the phone is held straight ahead */
+#tiltBar{position:absolute;left:calc(200px + var(--sl));bottom:calc(16px + var(--sb));width:148px;height:48px;padding:0;border:1px solid var(--line);border-radius:12px;background:rgba(10,14,18,.78);color:#fff;cursor:pointer;touch-action:manipulation}
+#tiltBar::before{content:"";position:absolute;left:8px;right:8px;top:15px;height:4px;border-radius:2px;background:linear-gradient(90deg,transparent calc(50% - 1px),#fff calc(50% - 1px),#fff calc(50% + 1px),transparent calc(50% + 1px)),rgba(255,255,255,.28)}
+#tiltDot{position:absolute;left:50%;top:9px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--acc)}
+#tiltBar.wait #tiltDot{opacity:.35}
+#tiltTxt{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+@media (orientation:landscape) and (max-width:720px){#tiltBar{left:calc(188px + var(--sl));width:104px}#tiltTxt{font-size:9px;letter-spacing:.02em}}
+@media (orientation:portrait) and (max-width:560px){#tiltBar{left:calc(16px + var(--sl));bottom:calc(108px + var(--sb))}}
+#tiltLog{position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:90;margin:0;padding:8px 10px;background:rgba(0,0,0,.78);color:#fff;font:11px/1.45 ui-monospace,monospace;white-space:pre;pointer-events:none}
 
 /* overlays */
 /* the cloud save's dialog and chooser over everything but the "playing in another tab" screen: opened from the loading
@@ -1172,7 +1181,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 </div>
 
 <div id="pads" class="hide">
-  <div class="pz"><div class="pb" id="bL">&#9664;</div><div class="pb" id="bR">&#9654;</div><div id="footStick" aria-hidden="true"><div id="footStickThumb"></div></div></div>
+  <div class="pz"><div class="pb" id="bL">&#9664;</div><div class="pb" id="bR">&#9654;</div><button type="button" id="tiltBar" class="hide" aria-label="Tilt steering: tap to make the way you hold the phone straight ahead"><i id="tiltDot"></i><span id="tiltTxt">TAP TO RECENTRE</span></button><div id="footStick" aria-hidden="true"><div id="footStickThumb"></div></div></div>
   <div class="pz"><div class="pb hide" id="bF">FIRE</div><div class="pb" id="bH">HAND<br>BRAKE</div></div>
   <div class="pz" style="flex-direction:column-reverse;gap:10px"><div class="pb" id="bG">GAS</div><div class="pb" id="bB">BRAKE</div></div>
 </div>
@@ -1219,6 +1228,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <button class="mbtn" id="pCloud">SAVE MY PROGRESS</button>
   <button class="mbtn" id="pSteer">STEERING: NORMAL</button>
   <button class="mbtn hide" id="pTilt">TILT STEERING: OFF</button>
+  <button class="mbtn hide" id="pTiltSens">TILT SENSITIVITY: NORMAL</button>
   <button class="mbtn" id="pSide">DRIVE ON: LEFT</button>
   <a class="mbtn" id="pFb" href="https://forms.gle/bPk18BbmhaGLNJtD9" target="_blank" rel="noopener">SEND FEEDBACK &#8599;</a>
 </div></div>

@@ -1217,21 +1217,38 @@ function pollPad(){
   else if(state==="RESULT"){if(hit(0)&&resNext)$("rNext").onclick();else if(hit(0)||hit(1))$("rOk").onclick()}
 }
 addEventListener("gamepadconnected",e=>{if(typeof toast==="function")toast("CONTROLLER CONNECTED","Stick to steer, triggers for gas and brake, A handbrake, Start pause")});
-// tilt-to-steer on phones: the phone is a steering wheel. Its turn in the screen's own plane is worked out from the
-// up direction (from the tilt angles), so it works however far back the phone is held; the angle it's held at when
-// tilt is switched on, or the game is resumed, is straight ahead. About 26 degrees is full lock
-const TILT={phi:null,zero:null};
-function tiltPhi(e){
-  if(e.beta==null||e.gamma==null)return null;
-  const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
-  const a=((screen.orientation&&typeof screen.orientation.angle==="number"?screen.orientation.angle:+window.orientation||0))*Math.PI/180;
-  const sx=ux*Math.cos(a)-uy*Math.sin(a),sy=ux*Math.sin(a)+uy*Math.cos(a);
-  // lying flat there's no clear up within the screen: no steering from tilt
-  return Math.hypot(sx,sy)<.3?null:Math.atan2(-sx,sy);
+// tilt-to-steer on phones, upright or sideways: one side lowered, or the phone turned like a wheel, from the pull of gravity.
+// 31 Dec 2026, Jo Yee: "completely inaccurate". Three things were wrong. Straight ahead was wherever the phone happened to be
+// at each RESUME (8 degrees off put the car 5 m to the side in 2 s), also with the phone still on its way round. The same movement counted 1.5 to 4 times as much with the phone leaning
+// back, and not at all nearly flat. And the wheel followed the hand slowly at speed.
+// raw: the last reading, in degrees (null: none since the screen turned). phi: the tilt, positive to the right. zero: what
+// counts as straight ahead for each way up of the screen: level, unless the driver has tapped RECENTRE there. wait: the
+// screen has turned and the phone hasn't been held to match it yet
+const TILT={raw:/** @type {{b:number,g:number}|null} */(null),phi:/** @type {number|null} */(null),at:0,wait:false,zero:/** @type {Record<number,number>} */({}),lo:0,hi:0,cal:0};
+const scrAngle=()=>screen.orientation&&typeof screen.orientation.angle==="number"?screen.orientation.angle:+window.orientation||0;
+const tiltZero=()=>TILT.zero[scrAngle()]||0;
+// the up direction in the screen's own axes, for the phone's tilt angles and the way up of the screen (degrees)
+function tiltUp(beta,gamma,angle){
+  const b=beta*Math.PI/180,g=gamma*Math.PI/180,a=angle*Math.PI/180,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
+  return{x:ux*Math.cos(a)-uy*Math.sin(a),y:ux*Math.sin(a)+uy*Math.cos(a),z:Math.cos(b)*Math.cos(g)};
 }
-addEventListener("deviceorientation",e=>{TILT.phi=tiltPhi(e);if(TILT.zero===null&&TILT.phi!==null)TILT.zero=TILT.phi});
-// (the first 1.7 degrees do nothing, and steering grows from nothing after them: it began at 7% and made the car twitch)
-const tiltSteer=()=>{if(!save.tilt||!isTouch||TILT.phi===null||TILT.zero===null)return 0;const d=wrapA(TILT.phi-TILT.zero);return Math.sign(d)*clamp((Math.abs(d)-.03)/(.45-.03),0,1)};
+// How far the phone is tipped to one side. Turned like a wheel, gravity shows it all with the phone standing up and little
+// of it lying down; tipped over sideways, the other way round. Measured against the larger of the two it reads much the same
+// for both at every way of holding it, and nothing jumps
+const tiltPhi=u=>Math.asin(clamp(-u.x/Math.max(Math.hypot(u.x,u.y),Math.abs(u.z)),-1,1));
+addEventListener("deviceorientation",e=>{
+  const t=performance.now();
+  // a reading without angles now and then changes nothing; none for half a second is no reading
+  if(e.beta==null||e.gamma==null){if(t-TILT.at>500)TILT.raw=TILT.phi=null;return}
+  const u=tiltUp(e.beta,e.gamma,scrAngle()),p=tiltPhi(u);
+  TILT.raw={b:e.beta,g:e.gamma};TILT.phi=p;TILT.at=t;TILT.lo=Math.min(TILT.lo,p);TILT.hi=Math.max(TILT.hi,p);
+  // held the way the picture is, and about straight: steering starts
+  if(TILT.wait&&Math.abs(p-tiltZero())<.12&&(u.y>Math.abs(u.x)*2||Math.hypot(u.x,u.y)<.17))TILT.wait=false;
+});
+// TILT SENSITIVITY: the degrees that do nothing, and full lock
+const TILT_SENS=/** @type {[string,number,number][]} */([["LOW",3,45],["NORMAL",3,35],["HIGH",2,25]]);
+const tiltCurve=(phi,sens)=>{const[,dead,full]=TILT_SENS[sens],d=Math.abs(phi)*180/Math.PI;return Math.sign(phi)*Math.pow(clamp((d-dead)/(full-dead),0,1),1.25)};
+const tiltSteer=()=>!save.tilt||!isTouch||TILT.wait||TILT.phi===null?0:tiltCurve(TILT.phi-tiltZero(),save.tiltSens)||0;
 // steering, -1 (full left) to 1 (full right): keys and on-screen pads win, then the controller's stick, then tilt
 function steerIn(){return locked?0:steerHeld()||tiltSteer()}
 // steering you do with your hands: keys, on-screen pads or the controller's stick, not the way the phone is held
@@ -1457,11 +1474,14 @@ function stepPlayer(dt){
   // the steering input can be anywhere from -1 to 1 (a controller's stick, tilt); STEERING sensitivity scales how fast
   // the wheel turns in
   const tgt=si,on=Math.abs(tgt)>=.05,sp=Math.abs(vF),dirV=vF>=0?1:-1,vNs=clamp(sp/HD.steerV,0,1);
-  const rate=!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(HD.rUp,HD.rUpHi,vNs)*STEER_SENS[save.steer]);
+  // Tilt has its own build-up already, the hand's: the wheel follows it at once. Eased like a key press it took half a
+  // second at 140 km/h to turn in
+  const byTilt=tgt!==0&&!steerHeld();
+  const rate=byTilt?HD.rCounter:!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(HD.rUp,HD.rUpHi,vNs)*STEER_SENS[save.steer]);
   P.steer+=clamp(tgt-P.steer,-rate*dt,rate*dt);
   // a short easing on top rounds off the start and end of each key press so the turn builds and lets go smoothly
   P.steerS=(P.steerS||0)+(P.steer-(P.steerS||0))*(1-Math.exp(-dt*HD.steerEase));
-  const s=Math.sign(P.steerS)*Math.pow(Math.abs(P.steerS),lerp(1,HD.expHi,vNs));
+  const s=Math.sign(P.steerS)*Math.pow(Math.abs(P.steerS),byTilt?1:lerp(1,HD.expHi,vNs));   // (tilt has its own curve, tiltCurve)
   // at low speed a full key press would spin the car on the spot, so the
   // tightest circle grows with speed (about 12 m at 30 km/h, 20 m at 60 km/h)
   const rGeo=sp*Math.tan(.62)/2.6,rLat=aLat/Math.max(sp,2.5),rLow=sp/(HD.rMin0+sp*HD.rMinV),rCap=Math.min(rGeo,rLat,rLow);

@@ -973,7 +973,7 @@ function skillsOpen(){
 }
 function skillsClose(){show("skills",false);$("pause").inert=false;$("pSkills").focus()}
 $("pSkills").onclick=skillsOpen;$("skClose").onclick=skillsClose;
-function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");audioOn(true);TILT.zero=TILT.phi}}
+function pauseOff(){show("pause",false);if(state==="PAUSE"){setState("DRIVE");audioOn(true)}}
 /** @type {[string, number|null][]} */
 const TODS=[["AUTO",null],["MORNING",8.5],["NOON",13],["SUNSET",17.75],["NIGHT",22.5]];
 const VIOL=["LOW","STANDARD","STRONG"];
@@ -1234,7 +1234,7 @@ $("models").addEventListener("keyup",e=>{
     };
   });
 }
-function syncPause(){$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pSpeed").textContent="SPEED ASSIST: "+(save.assist&&save.speedAssist!==false?"ON":"OFF");$("pSpeed").disabled=!save.assist;$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[MODEL_STATE.mode].short+(MODEL_STATE.source==="url"?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
+function syncPause(){$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pSpeed").textContent="SPEED ASSIST: "+(save.assist&&save.speedAssist!==false?"ON":"OFF");$("pSpeed").disabled=!save.assist;$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[MODEL_STATE.mode].short+(MODEL_STATE.source==="url"?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pTiltSens").textContent="TILT SENSITIVITY: "+TILT_SENS[save.tiltSens][0];show("pTiltSens",isTouch&&save.tilt);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}endEvent();pauseOff();toast("EVENT CANCELLED","Back to free ride")};
@@ -1252,10 +1252,44 @@ $("pSpeed").onclick=()=>{if(!save.assist)return;save.speedAssist=save.speedAssis
 $("pSide").onclick=()=>{save.side=save.side==="R"?"L":"R";roadSides();for(const t of TRAFFIC)if(t.e){const ln=RT[t.e.type].lanes;t.off=ln[Math.min(t.lane,ln.length-1)]*SIDE();t.offCur=t.off;t.passT=0}
   syncPause();persist();toast("DRIVE ON THE "+(save.side==="R"?"RIGHT":"LEFT"),"Traffic keeps to the "+(save.side==="R"?"right":"left")+(ev?" · the race's grid changes from the next start":""))};
 $("pSteer").onclick=()=>{save.steer=(save.steer+1)%3;syncPause();persist()};
+// The picture turned: what the phone said before means something else now, and the phone may still be on its way round (PLAY
+// turns the picture first). Tilting steers again once the phone is held to match the picture, about level
+function tiltTurned(){TILT.raw=TILT.phi=null;TILT.wait=true;clearTimeout(TILT.cal);TILT.cal=0}
+if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener("change",tiltTurned);
+else addEventListener("orientationchange",tiltTurned);
+// RECENTRE: the way the phone is held becomes straight ahead, for this way up of the screen. It takes the middle of 0.3 s in
+// which the phone moved less than 4 degrees, so a tap that shakes it doesn't count, and gives up after five tries
+function tiltRecentre(){
+  if(TILT.cal||TILT.phi===null)return;
+  let tries=0;
+  const look=()=>{TILT.lo=TILT.hi=TILT.phi;TILT.cal=setTimeout(()=>{TILT.cal=0;if(TILT.phi===null)return;
+    const mid=(TILT.lo+TILT.hi)/2;
+    if(TILT.hi-TILT.lo<.07&&Math.abs(mid)<.8){TILT.zero[scrAngle()]=mid;TILT.wait=false;toast("STRAIGHT AHEAD SET","Hold the phone like this to drive straight","good")}
+    else if(++tries<5)look();else toast("COULDN'T RECENTRE","Hold the phone still and about level, then tap again","bad")},300)};
+  look();
+}
+// the tilt bar while driving: the dot is where the wheel is
+let tiltShown="";
+function tiltHud(){
+  const on=save.tilt&&isTouch&&!FOOT.on;show("tiltBar",on);if(TILT_LOG)tiltLog();if(!on)return;
+  const none=TILT.phi===null,txt=none?"NO TILT DATA":TILT.cal?"HOLD STILL":TILT.wait?innerHeight>innerWidth?"HOLD UPRIGHT":"HOLD SIDEWAYS":"TAP TO RECENTRE";
+  if(txt!==tiltShown){tiltShown=txt;$("tiltTxt").textContent=txt;$("tiltBar").classList.toggle("wait",none||TILT.wait)}
+  $("tiltDot").style.left=(50+clamp(BOAT.on?steerIn():P.steerS||0,-1,1)*39).toFixed(1)+"%";
+}
+// ?tiltDebug=1: every number between the sensor and the car, to read off a real phone
+const TILT_LOG=/[?&]tiltDebug=1\b/.test(location.search)?document.body.appendChild(Object.assign(document.createElement("pre"),{id:"tiltLog"})):null;
+function tiltLog(){
+  const f=(x,n=1)=>(x<0?"":" ")+x.toFixed(n),d=180/Math.PI,R=TILT.raw,z=tiltZero();
+  TILT_LOG.textContent=["beta  "+(R?f(R.b):"none")+"   gamma "+(R?f(R.g):"none")+"   screen "+scrAngle(),
+    "tilt  "+(TILT.phi===null?"none":f(TILT.phi*d))+"   centre "+f(z*d)+"   from centre "+(TILT.phi===null?"none":f((TILT.phi-z)*d)),
+    "input "+f(tiltSteer(),2)+"   used "+f(steerIn(),2)+"   wheel "+f(P.steer,2)+" "+f(P.steerS||0,2),
+    "turning "+f(P.r*d)+" deg/s   "+kphNow().toFixed(0)+" km/h",
+    "last reading "+(TILT.at?Math.round(performance.now()-TILT.at)+" ms ago":"never")+(TILT.wait?"   WAITING":"")+"   "+TILT_SENS[save.tiltSens][0]].join("\n");
+}
 // iPhones only send tilt after the player allows it, which must be asked from a tap
 $("pTilt").onclick=()=>{
   if(save.tilt){save.tilt=false;syncPause();persist();return}
-  const on=()=>{save.tilt=true;TILT.zero=TILT.phi;syncPause();persist();toast("TILT STEERING","Hold the phone the way you want to drive straight, then resume")};
+  const on=()=>{save.tilt=true;syncPause();persist();toast("TILT STEERING","Level is straight ahead. Tap the tilt bar while driving to set your own")};
   // requestPermission only exists in Safari on iPhones and iPads
   const D=/** @type {any} */ (window.DeviceOrientationEvent);
   if(D&&typeof D.requestPermission==="function")D.requestPermission().then(r=>{if(r==="granted")on();else toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad")}).catch(()=>toast("TILT NOT ALLOWED","Allow motion and orientation access to steer by tilting","bad"));
@@ -1263,6 +1297,10 @@ $("pTilt").onclick=()=>{
 // off: no muzzle flash, and no red flash at the screen edges when you are hit (only a steady tint while health is low)
 $("pFlash").onclick=()=>{save.flash=!save.flash;syncPause();persist()};
 $("pViol").onclick=()=>{save.violence=(save.violence+1)%3;syncPause();persist();toast("VIOLENCE: "+VIOL[save.violence],["Nobody falls: someone hit stands still a moment","People hit fall and stay down, no blood","People hit fall and stay down, and bleed"][save.violence])};
+$("pTiltSens").onclick=()=>{save.tiltSens=(save.tiltSens+1)%3;syncPause();persist()};
+// (iPhones forget the permission each time the page is opened: with nothing coming in, a tap asks again)
+$("tiltBar").onclick=()=>{const D=/** @type {any} */ (window.DeviceOrientationEvent);
+  if(TILT.phi===null&&D&&typeof D.requestPermission==="function")D.requestPermission().catch(()=>{});else tiltRecentre()};
 $("pGhost").onclick=()=>{save.ghostOn=!save.ghostOn;syncPause();persist();if(!save.ghostOn)ghostHide()};
 $("pSnd").onclick=()=>{save.sound=!save.sound;if(save.sound)audioInit();syncPause();persist()};
 $("pMus").onclick=$("gMus").onclick=()=>{save.music=!save.music;audioInit();musicInit();syncPause();persist()};
@@ -1548,7 +1586,7 @@ function fbLoad(f){
 // used to ask which to keep), the car picked, a note about a contract under way, your needs (js/life.js). They're
 // backed up too, but don't count as a difference worth asking about. Ghost laps stay on each device (they can pass
 // Firestore's 1 MB limit)
-const CL_PREFS=["outfit","nick","auto","assist","speedAssist","sound","music","gfx","cam","todMode","tod","steer","tilt","side","diff","cur","jobActive","ghost","ghostOn","needs","homeWait","flash","violence","armed"];
+const CL_PREFS=["outfit","nick","auto","assist","speedAssist","sound","music","gfx","cam","todMode","tod","steer","tilt","tiltSens","side","diff","cur","jobActive","ghost","ghostOn","needs","homeWait","flash","violence","armed"];
 function clCanon(v){if(Array.isArray(v))return "["+v.map(clCanon).join(",")+"]";if(v&&typeof v==="object")return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+clCanon(v[k])).join(",")+"}";return JSON.stringify(v===undefined?null:v)}
 function clHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)+":"+str.length}
 // today's allowances in a save (who has had a gift, how many photos counted, the rerolls): a restore from the same account adds
