@@ -1397,11 +1397,15 @@ function kphNow(){return Math.abs(speedF())*3.6}
 // Junction turns with the assist (Jo Yee's video, 24 Nov 2026): a right-angle turn is planned as an arc of jR m. A
 // steering key held into a junction sets how much room the turn has from where it began (its distance to the
 // junction's middle plus jIn, at least jMin) and brakes at up to csTurn m/s² to suit
+// Dec 2026: held into a junction, the key made the assist brake at the full csTurn from the first step, however far off
+// the turn was. It now brakes as hard as the distance left needs, spread into the first part of the turn (csRoom).
+// Junctions are planned at jPlan, a little earlier and more gently than bends (White Isle Drive uses 3; here that held
+// the car back a quarter longer and missed two late turns)
 // Slowdown report, 11 Dec 2026: with GAS held the assist had the throttle cut half the time at speed, which read as a
 // broken car. It now takes bends at 95% of the tyres' grip (csGrip, was .83) and plans its braking at 5 m/s² (csPlan,
 // was 4), and the HUD says when it is holding the car back (P.aCut). Braking later than 5 misses country T-junctions
 const STEER_SENS=[.7,1,1.35];
-const HD={latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
+const HD={jPlan:4,csRoom:.5,latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
   asK:2.6,asLim:.9,csGrip:.95,csBrake:5,csPlan:5,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.65,offDragV:.048,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,thrKey0:2,jR:18,jIn:4,jMin:10,csTurn:10};
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
@@ -1410,20 +1414,20 @@ const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rM
 // than the arc a car drives across the junction: it counts as an arc of HD.jR m for a right angle (tighter for a sharper
 // turn). Counted as the kink it was, a right-angle turn asked for about 22 km/h, and the car braked from 130 km/h to
 // a crawl 120 m before an Old Quay T-junction with only the throttle held (Jo Yee's video, 24 Nov 2026)
-function limitFromAngles(ang,sp,aC,jn){
+function limitFromAngles(ang,sp,aC,jn,jPlan=HD.csPlan){
   let lim=1e9;
   for(let i=1;i<ang.length-1;i++){
-    let k=Math.abs(wrapA(ang[i+1]-ang[i-1]))/16+1e-4;
+    let k=Math.abs(wrapA(ang[i+1]-ang[i-1]))/16+1e-4,atJ=false;
     if(jn&&jn.length)for(const j of jn)if(i>=j-1&&i<=j+2){
       const turn=Math.abs(wrapA(ang[Math.min(ang.length-1,j+3)]-ang[Math.max(0,j-2)]));
-      k=Math.min(k,Math.max(turn,.2)/(Math.PI/2)/HD.jR+1e-4);break}
+      k=Math.min(k,Math.max(turn,.2)/(Math.PI/2)/HD.jR+1e-4);atJ=true;break}
     const vc=vCorner(k,aC),dd=i*8;
-    lim=Math.min(lim,Math.sqrt(vc*vc+2*HD.csPlan*Math.max(0,dd-sp*.35)));
+    lim=Math.min(lim,Math.sqrt(vc*vc+2*(atJ?jPlan:HD.csPlan)*Math.max(0,dd-sp*.35)));
   }
   return lim;
 }
 // Include reaction travel and braking distance. The cap bounds each plan to 63 eight-metre samples.
-const lookAhead=sp=>Math.min(480,Math.max(24+sp*2.4,sp*.35+sp*sp/(2*HD.csPlan)));
+const lookAhead=sp=>Math.min(480,Math.max(24+sp*2.4,sp*.35+sp*sp/(2*Math.min(HD.csPlan,HD.jPlan))));
 function cornerLimit(nr,dir,sp,aC){
   // the fastest speed at which the car can still take the bends coming up,
   // braking at a comfortable rate before each one. The look-ahead carries on
@@ -1453,21 +1457,21 @@ function cornerLimit(nr,dir,sp,aC){
         if(minTurn>Math.PI/4){
           const radius=HD.jR/Math.max(1,Math.tan(maxTurn/2));
           const vc=vCorner(1/radius,aC);
-          jLimit=Math.min(jLimit,Math.sqrt(vc*vc+2*HD.csPlan*Math.max(0,d-over-HD.jR-sp*.35)));
+          jLimit=Math.min(jLimit,Math.sqrt(vc*vc+2*HD.jPlan*Math.max(0,d-over-HD.jR-sp*.35)));
         }
       }
       if(!best)break;
       e=best.e;dir=best.dir;s=dir>0?Math.min(over,e.len):Math.max(0,e.len-over);
     }else s=ns;
   }
-  return{lim:Math.min(jLimit,limitFromAngles(ang,sp,aC,jn)),jD,jN};
+  return{lim:Math.min(jLimit,limitFromAngles(ang,sp,aC,jn,HD.jPlan)),jD,jN};
 }
 // the same along a known route (an event, or the GPS line), which knows which way it turns at junctions
-function pathLimit(R,s0,sp,aC){
+function pathLimit(R,s0,sp,aC,jPlan){
   const look=lookAhead(sp),ang=[],jn=[];let last=null;
   for(let d=0;d<=look+16&&s0+d<=R.len;d+=8){const q=edgePos(R,s0+d);ang.push(Math.atan2(q.dx,q.dz));
     const n=junctionAt(q.x,q.z);if(n&&n!==last&&n.adj.length>2)jn.push(ang.length-1);last=n}
-  return limitFromAngles(ang,sp,aC,jn);
+  return limitFromAngles(ang,sp,aC,jn,jPlan);
 }
 // the middle of the nearest lane, on either side of the road, for a position across it (0 = the centre line);
 // a position beyond the road's edge is left as it is
@@ -1512,7 +1516,7 @@ function stepPlayer(dt){
     if(ev&&ev.phase==="run"&&ev.d<14){path=ev.R;ps=ev.sNow}
     else if(!ev&&gps.route&&gps.route.len>40){const tr=trackRoute(gps.route,P.x,P.z,0);if(tr.d<14){path=gps.route;ps=tr.s}}
     if(path){const q=edgePos(path,ps);if(q.dx*f0.x+q.dz*f0.z<.5)path=null}
-    if(path)over=vF-pathLimit(path,ps,vF,aC);
+    if(path)over=vF-pathLimit(path,ps,vF,aC,ev?HD.csPlan:HD.jPlan);
     else if(alongRoad){const c=cornerLimit(nr,rdir,vF,aC);over=vF-c.lim;jD=c.jD;jN=c.jN}
     // a steering key held into a junction: slow enough to make the turn from where it began. Begun about a turning
     // circle out, the car goes round on an arc of HD.jR m; begun later it needs a tighter one, so it brakes harder,
@@ -1520,8 +1524,10 @@ function stepPlayer(dt){
     // It was a 16 m arc wherever the turn began: late turns ran wide, so the plan ahead had to be a crawl
     const jx=P.holdT>.2&&Math.abs(P.steer)>.7?junctionAt(P.x,P.z)||(jD<32?jN:null):null;
     if(jx){
-      if(P.turnRoom==null)P.turnRoom=clamp((jx.x-P.x)*f0.x+(jx.z-P.z)*f0.z+HD.jIn,HD.jMin,HD.jR);
-      over=Math.max(over,vF-vCorner(1/P.turnRoom,aC));brkMax=HD.csTurn;
+      const ahead=(jx.x-P.x)*f0.x+(jx.z-P.z)*f0.z;
+      if(P.turnRoom==null)P.turnRoom=clamp(ahead+HD.jIn,HD.jMin,HD.jR);
+      const vT=vCorner(1/P.turnRoom,aC),room=Math.max(1.5,ahead-HD.csRoom*P.turnRoom-vF*.1),need=1.1*(vF*vF-vT*vT)/(2*room);
+      over=Math.max(over,vF-vT);brkMax=clamp(need,HD.csBrake,HD.csTurn);
     }else P.turnRoom=null;
   }
   // the assist is already turning the car as hard as the tyres allow and the road wants more: lift off rather than

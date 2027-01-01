@@ -1,4 +1,4 @@
-const { measureBends, measureJunctions } = require("./support/drive-scenarios");
+const { measureBends, measureJunctions, measureJunctionBraking } = require("./support/drive-scenarios");
 // Driving: the car responds to the controls, the sea puts you back on the road, travel and menus leave the car in
 // a sane state. Simulation steps run inside the page (game.steps), so results don't depend on the machine's speed.
 const { test, expect } = require("./support/game");
@@ -384,6 +384,21 @@ test.describe("driving", () => {
     for (const x of r.filter((x) => x.lead === 1)) {
       expect(x.vMin, `T-junction ${x.n}, ${x.turn}°: slowest km/h`).toBeGreaterThanOrEqual(50);
       expect(x.slow, `T-junction ${x.n}, ${x.turn}°: seconds below 60 km/h`).toBeLessThan(2);
+    }
+  });
+
+  // Held into a junction, a steering key made the assist brake at 10 m/s² and more from the first step, however far off the
+  // turn was. It now brakes as hard as the distance left needs
+  test("with driving assist, steering into a turn in good time slows the car gently, and as many turns are made", async ({ game }) => {
+    test.setTimeout(300_000);
+    const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+    // turns made of 28, held from 25 m and begun late, from 12 m: the same as before the change
+    for (const [press, most, made] of [[25, 9.5, 28], [12, 12.5, 23]]) {
+      const r = await game.page.evaluate(`(${measureJunctionBraking})(__T, ${press}, true)`);
+      test.info().annotations.push({ type: `key held from ${press} m before, m/s²`, description: JSON.stringify(r) });
+      expect(r.length, "turns tried").toBeGreaterThanOrEqual(20);
+      expect(median(r.map((x) => x.peak)), `hardest slowing with the key held from ${press} m, m/s²`).toBeLessThan(most);
+      expect(r.filter((x) => x.made).length, `turns made of ${r.length}, held from ${press} m`).toBeGreaterThanOrEqual(made);
     }
   });
 
