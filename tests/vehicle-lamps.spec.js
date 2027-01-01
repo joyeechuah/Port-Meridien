@@ -43,3 +43,59 @@ test("every Enhanced car's lamps lie on the bodywork, front and back", async ({ 
     expect.soft(r.sunk, `${shape}: lit faces hidden under the paint`).toBe(0);
   }
 });
+
+// Jo Yee, 1 Jan 2027, on a picture of four Enhanced cars: "the design has bugs". A white spike beside the far headlamp, the
+// rear wing in front of its own posts, paint shining out between tyre and arch, and the splitter a plank ahead of the nose
+test("an Enhanced car's lamp glow follows its corners, its wing stands on its posts, and the wheel openings are dark", async ({ game, page }) => {
+  await game.open({ path: "/index.html?models=glb", save: { mods: { huracan: { wing: 0 } } } });
+  await page.waitForFunction(() => Object.keys(CAR_GLB.models).length === Object.keys(CAR_GLB_SPECS).length, null, { timeout: 60000 });
+  const r = await game.eval(() => {
+    const out = {}, ray = new THREE.Raycaster(), o = new V3(), mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    for (const id of ["golf", "mx5", "mustang", "m3", "huracan", "urus"]) {
+      const c = getCar(id), model = CAR_GLB.models[c.shape], solid = [model.bodyGeo, model.trimGeo].map((g) => new THREE.Mesh(g, mat));
+      solid.forEach((m) => m.updateMatrixWorld());
+      // the lamps' glow: how far any corner of it is from the bodywork
+      const P0 = model.bodyGeo.attributes.position, I0 = model.bodyGeo.index, tri = new THREE.Triangle(), near = new V3();
+      const off = (p) => {
+        let best = 9;
+        for (let i = 0; i < I0.count; i += 3) {
+          tri.a.fromBufferAttribute(P0, I0.getX(i));
+          tri.b.fromBufferAttribute(P0, I0.getX(i + 1));
+          tri.c.fromBufferAttribute(P0, I0.getX(i + 2));
+          best = Math.min(best, tri.closestPointToPoint(p, near).distanceTo(p));
+        }
+        return best;
+      };
+      let glow = 0;
+      for (const lamp of c.shell.children.filter((m) => m.material === c.headM || m.material === c.tailM)) {
+        lamp.updateMatrix();
+        const P = lamp.geometry.attributes.position;
+        for (let i = 0; i < P.count; i++) glow = Math.max(glow, off(o.fromBufferAttribute(P, i).applyMatrix4(lamp.matrix)));
+      }
+      // looking up into the wheel openings from the road: how bright the bodywork there is
+      let bright = 0;
+      const g = model.bodyGeo, I = g.index, col = g.attributes.color;
+      for (const z of [PROF[c.shape].wb, -PROF[c.shape].wb])
+        for (const x of [0.6, 0.7, 0.78]) {
+          ray.set(o.set(x, -0.5, z).clone(), new V3(0, 1, 0));
+          const hit = ray.intersectObject(solid[0])[0];
+          if (hit) bright = Math.max(bright, col.getX(I.getX(hit.faceIndex * 3)) / 255);
+        }
+      out[id] = { glow: +(glow * 1000).toFixed(0), bright: +bright.toFixed(2) };
+    }
+    // the big wing: the blade against its end plates, front to back
+    const box = (m) => { m.updateMatrix(); m.geometry.computeBoundingBox(); return m.geometry.boundingBox.clone().applyMatrix4(m.matrix); };
+    const c = getCar("huracan"), high = c.shell.children.filter((m) => m.isMesh && m.geometry.type !== "BufferGeometry" && box(m).min.y > 1.2 && box(m).max.z < -1).map(box);
+    const blade = high.find((b) => b.max.x - b.min.x > 1.5), plates = high.filter((b) => b.max.x - b.min.x < 0.03 && b.max.z - b.min.z > 0.3);
+    out.wing = { plates: plates.length, over: Math.max(...plates.map((p) => Math.max(Math.abs(p.min.z - blade.min.z), Math.abs(p.max.z - blade.max.z)))) };
+    return out;
+  });
+  console.log("DETAILS " + JSON.stringify(r));
+  const { wing, ...cars } = r;
+  for (const [id, c] of Object.entries(cars)) {
+    expect.soft(c.glow, `${id}: mm a corner of a lamp's glow is off the car`).toBeLessThan(60);
+    expect.soft(c.bright, `${id}: paint in the wheel openings`).toBeLessThan(0.1);
+  }
+  expect(wing.plates, "end plates").toBe(2);
+  expect(wing.over, "metres the blade starts or ends away from its end plates").toBeLessThan(0.08);
+});

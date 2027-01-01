@@ -45,6 +45,9 @@ SLOT_COP_BLUE = 14   # Police lightbar blue lens (emissive)
 SLOT_RUBBER = 15     # Matte rubber / skid plate / step bumper
 
 
+UNDERSIDE = 0x1C1E20   # the paint's colour is multiplied by it: near black whatever the car's colour
+
+
 def clamp(v, lo, hi):
     return lo if v < lo else hi if v > hi else v
 
@@ -252,6 +255,7 @@ class MeshBuilder:
         smooth=True,
         bonnet=None,
         round_ends=False,
+        underside=False,
     ):
         """Build a closed symmetric loft around X=0 from half-sections [(x>=0, y), ...]."""
         rings = []
@@ -292,6 +296,8 @@ class MeshBuilder:
             rb = rings[r + 1]
             for i in range(n):
                 ni = (i + 1) % n
+                # the floor, and the roof of each wheel opening: bright paint showed between the tyre and the arch
+                under = underside and (i < 2 or i >= n - 2)
                 v0 = ra[i][0]
                 v1 = ra[ni][0]
                 v2 = rb[ni][0]
@@ -303,8 +309,8 @@ class MeshBuilder:
                         co = lp.vert.co
                         gx, gy, gz = co.x, co.z, -co.y
                         ao = ao_fn(gx, gy, gz) if ao_fn else clamp(0.68 + 0.32 * smoothstep(0.18, 1.05, gy), 0.68, 1.0)
-                        lp[self.col] = hex_rgba_linear(base_hex, ao)
-                        lp[self.uv].uv = (u, 0.5)
+                        lp[self.col] = hex_rgba_linear(UNDERSIDE if under else base_hex, ao)
+                        lp[self.uv].uv = (slot_u(SLOT_RUBBER) if under else u, 0.5)
                 except ValueError:
                     pass
 
@@ -676,7 +682,8 @@ class MeshBuilder:
             return hit.x, -hit.y
 
         def plan(deg):
-            (x0, z0), (x1, z1), (x, z) = outline(deg - 1.5), outline(deg + 1.5), outline(deg)
+            # (past 90 degrees lies the wheel opening)
+            (x0, z0), (x1, z1), (x, z) = outline(max(-90, deg - 1.5)), outline(min(90, deg + 1.5)), outline(deg)
             nx, nz = (z0 - z1), (x1 - x0)
             if nx * math.sin(math.radians(deg)) + nz * sign * math.cos(math.radians(deg)) < 0:
                 nx, nz = -nx, -nz
@@ -690,7 +697,7 @@ class MeshBuilder:
             return levels[0][1]
 
         half = [0]
-        for d1 in (18, 34, 46, 55, 62, 69, 77, 86):
+        for d1 in (18, 34, 46, 55, 62, 69, 77, 90):
             d0 = half[-1]
             (x0, z0), (x1, z1) = outline(d0), outline(d1)
             far, at = 0.004, None
@@ -702,18 +709,26 @@ class MeshBuilder:
             half += [d1] if at is None else [at, d1]
         angles = [-d for d in half[:0:-1]] + half
         rings = []
+        splitter, shelf = max(o for _, o in levels) > 0.02, []
         for deg in angles:
             x, z, nx, nz = plan(deg)
-            ring = [(x + nx * o, y, z + nz * o) for y, o in levels]
+            # a splitter runs back into the car before the wheel, and a shelf closes its top where the nose falls away
+            # behind it: it was a plank in front of the car, with a sharp end beside the tyre
+            flush = 1.0 - smoothstep(52, 84, abs(deg))
+            ring = [(x + nx * o, y, z + nz * o) for y, o in ((y, min(o + 0.004 * (k == 0), 0.010) + max(0.0, o - 0.010) * flush) for k, (y, o) in enumerate(levels))]
+            if splitter:
+                shelf.append([(x - nx * 0.11, levels[0][0] - 0.006, z - nz * 0.11), ring[0]])
             ring.append((x - nx * 0.16, levels[-1][0] + 0.004, z - nz * 0.16))
             rings.append(ring)
         mid = len(half) - 1
         a, b, d = Vector(rings[mid][0]), Vector(rings[mid][1]), Vector(rings[mid + 1][0])
         flip = (b - a).cross(d - a).dot(Vector((0, 0, sign))) < 0
         self.add_open_loft(rings[::-1] if flip else rings, u_slot, color_hex, ao, smooth=False)
+        if splitter:   # matt as well: where it lies on the paint, its thin edge glittered
+            self._faced_loft(shelf, (0, 1, 0), SLOT_RUBBER, 0x0C0E10, 0.7, smooth=False)
         # close the two ends, inside the wheel openings
         for ring in (rings[0], rings[-1]):
-            self._cap(ring, (0, 0, -sign), u_slot, color_hex, ao)
+            self._cap(ring, (0, 0, -sign), SLOT_RUBBER, 0x0C0E10, 0.7)   # matt: a glossy end caught the sky as a white corner
         for d0, d1, lo, hi, slot, colour in strips:
             steps = max(2, int(abs(d1 - d0) / 9) + 1)
             band = []
@@ -788,10 +803,11 @@ class MeshBuilder:
                     gy = wr + math.sin(ang) * ra
                     outer_ring.append((s * (track_x + 0.025), gy, gz))
                     inner_ring.append((s * inner_x, gy, gz))
-                if s > 0:
-                    self.add_open_loft([outer_ring, inner_ring], SLOT_TRIM_BLK, 0x0C0E10, ao=0.70, smooth=True, double_sided=True)
-                else:
-                    self.add_open_loft([inner_ring, outer_ring], SLOT_TRIM_BLK, 0x0C0E10, ao=0.70, smooth=True, double_sided=True)
+                # seen from the wheel's side only: the body closes it from above
+                mid = segs // 2
+                p0, p1, q0 = Vector(outer_ring[mid]), Vector(outer_ring[mid + 1]), Vector(inner_ring[mid])
+                pair = [outer_ring, inner_ring] if (p1 - p0).cross(q0 - p0).y < 0 else [inner_ring, outer_ring]
+                self.add_open_loft(pair, SLOT_TRIM_BLK, 0x0C0E10, ao=0.70, smooth=True)
                 self.add_box(s * inner_x, wr + ra * 0.34, wz, 0.03, ra * 0.90, ra * 1.55, SLOT_TRIM_BLK, 0x0A0C0E, ao=0.65)
 
     def add_cabin_lining(self, stations, section):

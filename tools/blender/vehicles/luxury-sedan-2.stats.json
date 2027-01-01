@@ -1,16 +1,16 @@
 {
   "asset": "luxury-sedan-2.glb",
   "blender_version": "5.3.1",
-  "bytes": 151252,
-  "sha256": "2b991242c27a31c7b8032f8fb274aea2fe5b58530e05bfc7f37be953894f21e8",
+  "bytes": 156652,
+  "sha256": "1ba35145054da68afad66e51c2ebd4273676724e8daf4aa230758f19444ae8f5",
   "meshes": 3,
-  "triangles": 4904,
+  "triangles": 4936,
   "triangles_by_mesh": {
     "Body": 2344,
-    "Trim": 2400,
+    "Trim": 2432,
     "Glass": 160
   },
-  "vertices": 3228,
+  "vertices": 3248,
   "bounds_gltf_m": {
     "x": [
       -1.032,

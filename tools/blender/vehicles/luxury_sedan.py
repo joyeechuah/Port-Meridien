@@ -116,7 +116,7 @@ def build():
     # 1. Tapered lower body with a raised rear shoulder
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-1.24, -0.36, 0.50, 0.84))
     body.add_symmetric_loft(body_zs, _sedan_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_sedan_body_ao,
-                            round_ends=True, bonnet=(0.75, 2.17))
+                            round_ends=True, underside=True, bonnet=(0.75, 2.17))
 
     trim.wrap_onto(body)
 
