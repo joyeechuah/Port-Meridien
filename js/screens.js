@@ -308,7 +308,7 @@ function fadeThen(ms,fn){
   setState("FADE");$("fade").style.opacity=1;
   // (a tab hidden meanwhile comes back to the pause menu, as hiding it while driving does: the fade went on into the
   // drive unseen; Codex's audit)
-  setTimeout(()=>{if(tabIdle)return;fn();$("fade").style.opacity=0;if(state==="FADE"){setState("DRIVE");if(document.hidden)pauseOn()}},ms);
+  setTimeout(()=>{if(tabIdle)return;fn();$("fade").style.opacity=0;if(state==="FADE"){setState("DRIVE");if(document.hidden||glLost)pauseOn()}},ms);
 }
 // where a chasing police car goes when you're set down beside it: 25 m back along its road (or further back, or as far
 // ahead), on the road itself and a car's length clear of you and of every other car; with nowhere clear, it's put out of
@@ -1620,7 +1620,7 @@ document.addEventListener("focusin",e=>{kbFocusEl=lastKeyT>=lastPtrT?e.target:nu
 function kbFocusedButton(){const el=document.activeElement;return !!el&&el===kbFocusEl&&(el.tagName==="BUTTON"||el.tagName==="A")}
 addEventListener("keydown",e=>{
   const k=e.key.toLowerCase();
-  if(tabIdle)return;
+  if(tabIdle||glLost)return;
   // the cloud save's screens stand over everything, repairs included: their keys come first (Escape over repairs used to
   // close repairs and drive on, with the cloud's choice still on screen)
   if(clOverlayOpen()){if(k==="escape"&&!e.repeat)clEscape();return}

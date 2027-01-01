@@ -153,9 +153,30 @@ function placeSun(focus){
   sun.position.copy(target).addScaledVector(MOON,220);sun.target.updateMatrixWorld();
   if(sun.castShadow&&renderer.shadowMap.enabled)updateShadowTiles(target,shadowRight,shadowUp,c.right,c.top);
 }
+/* The picture has stopped: a browser can take the graphics away from a page (the driver restarts, or a phone needs the
+   memory) and usually gives them back a moment later. Until then nothing can be drawn, so nothing runs either: the car
+   drove on unseen, 188 m in 5 s, without a word (ported from White Isle Drive, 2 Jan 2027). Afterwards the pause menu
+   waits for RESUME */
+renderer.domElement.addEventListener("webglcontextlost",()=>{glLost=true;
+  // what was on the graphics card is gone. three.js starts new records when it comes back, so it lets go of the old
+  // ones here; each loss used to leave a clean-up listener, and the records behind it, on every shape and picture
+  scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();
+    for(const m of [].concat(o.material||[]))for(const t of matPictures(m))t.dispose()});
+  if(state==="DRIVE")pauseOn();clearInput();audioOn(false);
+  // the message itself takes the focus, not its button: a key held down for the car would press it
+  show("glGone",true);try{$("ggCard").focus({preventScroll:true})}catch(e){}});
+renderer.domElement.addEventListener("webglcontextrestored",()=>{
+  // three.js sends the models, pictures and programs again by itself, but the reflections were drawn on the graphics
+  // card and are gone: draw them again
+  CAR_ENV.pm=CAR_ENV.rt=null;STUDIO_ENV.tex=null;
+  if(CAR_ENV.tex){updateCarEnv(true);const tex=curCarEnv();for(const m of CAR_ENV.mats){m.envMap=tex;m.needsUpdate=true}}
+  glLost=false;if(state==="EXIT")audioOn(true);
+  // two frames on, the first picture has been drawn
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!glLost)show("glGone",false)}))});
+$("glRe").onclick=()=>location.reload();
 function frame(ts){
   requestAnimationFrame(frame);
-  if(tabIdle){prevTs=ts;return}
+  if(tabIdle||glLost){prevTs=ts;return}
   pollPad();
   const raw=(ts-prevTs)/1000||.016,dt=Math.min(.05,raw);prevTs=ts;if(state==="WARDROBE"&&fittingScene){drawFitting(dt);return}resStill(state==="GARAGE"||state==="DEALER");if(!RES.held&&state!=="MAP"&&state!=="PAUSE"&&state!=="PHOTO")adaptRes(raw);const pt0=perfStart();
   // automatic time: an hour every 30 s by day, and the night passes about twice as fast
