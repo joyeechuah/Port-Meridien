@@ -51,6 +51,13 @@ const HOME_ITEMS=[
   homeItem("yoga-mat","Yoga mat","fitness",200,2,4,.3,2,"workout")
 ];
 const homeById=new Map(HOME_ITEMS.map(item=>[item.id,item]));
+// The marker of a home with new furniture: every kind added since the first 25 pieces (a new kind goes in this list). A build
+// from before a piece drops it, and its next backup wiped it from the account with no refund. With the marker the whole home
+// is a Life 2 record (js/core.js lifeExtra), which builds since 18 Dec 2026 keep and lock. It stays when the last such piece
+// is sold: an account under the Life 2 guard only takes a save with the fields it has
+const HOME_KIT=1, HOME_KIT_GROUPS=["bath","fitness"];
+/** @param {HomePlan} home @returns {HomePlan} */
+const homeMarked=home=>home.kit||!home.items.some(p=>HOME_KIT_GROUPS.includes(homeById.get(p.id).group))?home:{...home,kit:HOME_KIT};
 function homeRect(id,x,z,r){
   const item=homeById.get(id);
   return {x,z,w:r%2?item.d:item.w,d:r%2?item.w:item.d};
@@ -234,6 +241,7 @@ function homeClean(raw,lost=null){
   if(HOME_FLOORS.includes(raw.floor))plan.floor=raw.floor;
   // (a home that never had a wall doesn't gain the field, and keeps its bytes)
   if(homeRoomsOn()&&"walls" in raw)plan.walls=wallsClean(raw.walls)||[];
+  if(raw.kit===HOME_KIT)plan.kit=HOME_KIT;
   // A save holds at most HOME_CAP pieces, so twice that many entries are looked at and no more (an imported list can
   // be any length), and the old back-row pieces count towards the cap
   let seen=0;
@@ -258,11 +266,12 @@ function homeClean(raw,lost=null){
   return plan;
 }
 const homeRefund=lost=>lost.reduce((sum,id)=>sum+homeById.get(id).price,0);
-// A home with walls is a Life 2 record, kept whole in lifeExtra (js/core.js). It opens only if these rules give back exactly
-// what it holds. Any other (a loft, pieces in storage, a wall of a kind they don't know) is locked: kept, and not drawn or changed
+// A home with walls or new furniture is a Life 2 record, kept whole in lifeExtra (js/core.js). It opens only if these rules give
+// back exactly what it holds. Any other (a loft, pieces in storage, a wall or a piece of a kind they don't know, walls while
+// rooms are off) is locked: kept, and not drawn or changed
 let homeKnownOf=/** @type {any} */ (null),homeKnownIs=false;
 function homeKnown(raw){
-  if(!homeRoomsOn()||!raw)return false;
+  if(!raw||!homeRoomsOn()&&raw.kit!==HOME_KIT)return false;
   if(raw!==homeKnownOf){homeKnownOf=raw;homeKnownIs=clCanon(homeClean(raw))===clCanon(raw)}
   return homeKnownIs;
 }
@@ -293,6 +302,7 @@ function homeProgress(raw){
   if(raw===save.home&&homeLocked())raw=lifeExtra.home;
   const plan=homeClean(raw);
   if(plan.walls&&!plan.walls.length)delete plan.walls;
+  delete plan.kit;   // (the pieces are the progress, not their marker)
   if(!plan.walls&&!plan.items.length&&plan.wall===HOME_WALLS[0]&&plan.floor===HOME_FLOORS[0])return null;
   // Selection indices are local to the editor. Placement order has no bearing on the layout.
   plan.items.sort((a,b)=>a.z-b.z||a.x-b.x);
@@ -325,13 +335,13 @@ function homeWallsSet(walls){
   if(!homeRoomsOn()||!homeEditable()||wallsWhy(walls,save.home.items)||!homeKeeps({...save.home,walls}))return false;
   save.home.walls=walls;homeChanged();return true;
 }
-// The whole layout into the Life 2 record (js/core.js lifeExtra) once the home has had a wall, and from then on always, even
-// with none left: an account's copy that carries the Life 2 guard takes only a save that has the same fields. An older
-// build keeps such a home as it is and locks it, where it would have dropped the walls
-const homeRecorded=home=>homeRoomsOn()&&typeof lifeExtra!=="undefined"&&!(typeof lifeBlocked!=="undefined"&&lifeBlocked)&&!homeLocked()&&!!home.walls;
+// The whole layout into the Life 2 record (js/core.js lifeExtra) once the home has had a wall or a new piece, and from then on
+// always, even with none left: an account's copy that carries the Life 2 guard takes only a save that has the same fields. An
+// older build keeps such a home as it is and locks it, where it would have dropped them
+const homeRecorded=home=>typeof lifeExtra!=="undefined"&&!(typeof lifeBlocked!=="undefined"&&lifeBlocked)&&!homeLocked()&&!!(home.walls||homeMarked(home).kit);
 // the record with this layout in it, or null if it hasn't the room (js/core.js lifeCheck)
 function homeRecord(home){
-  const extra=Object.assign(Object.create(null),lifeExtra);extra.home=JSON.parse(JSON.stringify(home));
+  const extra=Object.assign(Object.create(null),lifeExtra);extra.home=JSON.parse(JSON.stringify(homeMarked(home)));
   try{return lifeCheck(extra)}catch(e){return null}
 }
 // Whether a layout can be saved. Every change asks before it's made, so a piece and its price are saved together or not at
@@ -341,7 +351,7 @@ const homeKeeps=home=>!homeRecorded(home)||!!homeRecord(home);
 let homeUnsaved=false;
 function homeStore(){
   if(!homeRecorded(save.home))return true;
-  const extra=homeRecord(save.home);if(extra)lifeExtra=extra;
+  const extra=homeRecord(save.home);if(extra){lifeExtra=extra;if(homeMarked(save.home)!==save.home)save.home.kit=HOME_KIT}
   homeUnsaved=!extra;return !homeUnsaved;
 }
 // Finishes are free, but count as progress even in an unfurnished room.
