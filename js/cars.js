@@ -1789,6 +1789,20 @@ function clearTrafficAt(x,z,r){
     if(t.chase){if(t.free&&typeof copRejoin==="function")copRejoin(t);copDrop(t);continue}
     t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.lost=!spawnTraffic(t,220,560,true)}
 }
+// DRIVE ON changed: traffic is put on its new side of the road at once. Near you, your car or a rival, or on top of another
+// car there, it goes somewhere else instead: one could land where you stood, at full speed. Police after you start again
+// further off, still after you; one off the road stays where it is
+function trafficSides(){
+  const clear=(x,z,r)=>{for(const t of TRAFFIC)if(t.e&&!t.free&&Math.abs(t.wx-x)<r&&Math.abs(t.wz-z)<r){
+    if(t.chase){if(!copPlace(t,170,340))copDrop(t);continue}
+    t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.lost=!spawnTraffic(t,220,560,true)}};
+  for(const t of TRAFFIC)if(t.e&&!t.free){const ln=RT[t.e.type].lanes,q=edgePos(t.e,t.s),ux=q.dx*t.dir,uz=q.dz*t.dir;
+    t.off=ln[Math.min(t.lane,ln.length-1)]*SIDE();t.offCur=t.off;t.passT=t.waitT=0;t.pa=null;
+    t.wx=q.x-uz*t.off;t.wz=q.z+ux*t.off;t.yaw=Math.atan2(ux,uz)}
+  const me=activePlayer();clear(me.x,me.z,150);if(me!==P)clear(P.x,P.z,20);
+  if(ev)for(const a of ev.ai)clear(a.x,a.z,60);
+  for(const t of TRAFFIC)if(t.e&&!t.free&&TRAFFIC.some(o=>o!==t&&o.e&&Math.hypot(o.wx-t.wx,o.wz-t.wz)<8))clear(t.wx,t.wz,.1);
+}
 // at the start of an event: every car driving against the race on its route goes somewhere else, out of sight
 // (a car with nowhere to go for now tries again every half second)
 function clearOncoming(){
@@ -1871,7 +1885,7 @@ function updateTraffic(dt){
       // One in view stays until it leaves the view, so the cap is a target rather than a hard limit
       if(townN>=TOWN_CAP&&(dx*cf.x+dz*cf.z)/Math.max(d,1)<.2&&d>25){t.e=null;t.c.G.visible=false;t.wx=t.wz=1e6;t.lost=!spawnTraffic(t,220,560,true);if(!nearTown(t))continue}
       townN++}}
-  const pf=fwdOf(P.h),kph=kphNow();
+  const pf=fwdOf(P.h),kph=carKph();
   for(const t of TRAFFIC){
     // (a police car beyond the two patrols waits off the road until it is called: copDispatch places it)
     if(!t.e){if(bubble&&t.lost&&(!t.cop||t.patrol))t.lost=!spawnTraffic(t,220,560,true);continue}

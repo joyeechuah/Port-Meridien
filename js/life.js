@@ -565,7 +565,7 @@ function needsTick(dt){
   for(const k of NEED_ORDER)NEEDS[k]=Math.max(0,NEEDS[k]-NEED_LOSS[k]*traitLoss(k)*dt/NEED_HOUR*(k==="energy"&&FOOT.on&&!BOAT.on?skillFactor("fitness"):1));
   // a point of fun for every 5 s on end at 80 km/h or more in a car, or 3 m/s on the boat; slowing down, or getting
   // out or aboard, starts the 5 s again
-  const mode=BOAT.on?"boat":FOOT.on?"foot":"car",fast=mode==="car"?kphNow()>=80:mode==="boat"&&Math.abs(BOAT.v)>=3;
+  const mode=BOAT.on?"boat":FOOT.on?"foot":"car",fast=mode==="car"?carKph()>=80:mode==="boat"&&Math.abs(BOAT.v)>=3;
   if(!fast||mode!==NS.mode){NS.fast=0;NS.mode=mode}
   if(fast&&(NS.fast+=dt)>=5){NS.fast-=5;needsAdd("fun",1)}
   // a bench visit is over once you've walked out of its reach (or driven off)
