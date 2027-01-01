@@ -616,9 +616,10 @@ function plateMat(text){text=text||MOD_STOCK.plate;
     const byT={};for(const k in PLATE_TEX)byT[k]={t:PLATE_TEX[k].lastUse,x:PLATE_TEX[k]};
     trimCache(byT,8,used,o=>o.x.dispose());for(const k in PLATE_TEX)if(!byT[k])delete PLATE_TEX[k]}
   return new THREE.MeshStandardMaterial({map:PLATE_TEX[text],roughness:.4,metalness:0})}
-// a wing: an aerofoil across the car, with end plates
+// a wing: an aerofoil across the car, its nose at 0 and its tail chord metres behind (it lay the other way round, in front
+// of its own posts and end plates)
 function aeroGeo(chord,thick,span){const s=new THREE.Shape();s.moveTo(0,0);s.quadraticCurveTo(chord*.25,thick*1.4,chord,thick*.2);s.lineTo(chord,0);s.quadraticCurveTo(chord*.3,-thick*.25,0,0);
-  const g=new THREE.ExtrudeGeometry(s,{depth:span,bevelEnabled:false,curveSegments:10});g.rotateY(Math.PI/2);g.translate(-span/2,0,0);g.rotateY(Math.PI);return g}
+  const g=new THREE.ExtrudeGeometry(s,{depth:span,bevelEnabled:false,curveSegments:10});g.rotateY(Math.PI/2);g.translate(-span/2,0,0);return g}
 // paint finishes: METALLIC (stock), GLOSS, MATTE, PEARL. The paint texture holds the stock values; these scale them
 const FINISH=[
   {m:1,r:1,cc:.84,cr:.14,e:.8},                   // metallic
@@ -882,44 +883,57 @@ function rebuildCarModels(){
   for(const id in showMeshes){const o=showMeshes[id];if(o.q===q)continue;disposeHeroCar(o);delete showMeshes[id]}
   if(state==="DEALER")dPick(dSel);
 }
+// head, tail: the middle of the lamp on the left side of the car, and headZ, tailZ how far forward its glow lies at five places from
+// the inner end to the outer, 12 mm off the bodywork there (flat, it stood out past the corner of the car like a white spike)
 const CAR_GLB_SPECS={
   gt:{url:"assets/models/vehicles/sports-coupe-2.glb",
     plates:[[0,.32,2.3],[0,.56,-2.328]],
-    head:[[.62,.65,2.303],[-.62,.65,2.303]],headSize:[.30,.075],
-    tail:[[.6,.86,-2.35],[-.6,.86,-2.35]],tailSize:[.36,.065],tipY:.31},
+    head:[.62,.65],headZ:[2.292,2.292,2.292,2.285,2.205],headSize:[.3,.075],
+    tail:[.6,.86],tailZ:[-2.332,-2.332,-2.332,-2.332,-2.331],tailSize:[.36,.065],tipY:.31},
   sedan:{url:"assets/models/vehicles/luxury-sedan-2.glb",
     plates:[[0,.33,2.368],[0,.62,-2.368]],
-    head:[[.6,.65,2.37],[-.6,.65,2.37]],headSize:[.28,.08],
-    tail:[[.58,.81,-2.39],[-.58,.81,-2.39]],tailSize:[.36,.075]},
+    head:[.6,.65],headZ:[2.352,2.352,2.352,2.352,2.292],headSize:[.28,.08],
+    tail:[.58,.81],tailZ:[-2.372,-2.372,-2.372,-2.372,-2.318],tailSize:[.36,.075]},
   suv:{url:"assets/models/vehicles/suv-2.glb",
-    plates:[[0,.49,2.454],[0,.74,-2.468]],
-    head:[[.7,.85,2.45],[-.7,.85,2.45]],headSize:[.34,.09],
-    tail:[[.68,1.05,-2.49],[-.68,1.05,-2.49]],tailSize:[.40,.08]},
+    plates:[[0,.49,2.446],[0,.74,-2.468]],
+    head:[.7,.85],headZ:[2.432,2.432,2.432,2.432,2.33],headSize:[.34,.09],
+    tail:[.68,1.05],tailZ:[-2.472,-2.472,-2.472,-2.472,-2.405],tailSize:[.4,.08]},
   super:{url:"assets/models/vehicles/supercar-2.glb",
     plates:[[0,.31,2.305],[0,.54,-2.368]],
-    head:[[.64,.58,2.306],[-.64,.58,2.306]],headSize:[.32,.07],
-    tail:[[.66,.84,-2.39],[-.66,.84,-2.39]],tailSize:[.38,.07],tipY:.31},
+    head:[.64,.58],headZ:[2.292,2.292,2.292,2.274,2.151],headSize:[.32,.07],
+    tail:[.66,.84],tailZ:[-2.372,-2.372,-2.372,-2.372,-2.344],tailSize:[.38,.07],tipY:.31},
   hatch:{url:"assets/models/vehicles/hatchback-1.glb",
     plates:[[0,.31,2.002],[0,.61,-2.008]],
-    head:[[.6,.66,2.01],[-.6,.66,2.01]],headSize:[.34,.12],
-    tail:[[.68,.8,-2.03],[-.68,.8,-2.03]],tailSize:[.3,.17],tipY:.282},
+    head:[.6,.66],headZ:[1.992,1.992,1.992,1.992,1.89],headSize:[.34,.12],
+    tail:[.68,.8],tailZ:[-2.012,-2.012,-2.012,-2.012,-1.849],tailSize:[.3,.17],tipY:.282},
   muscle:{url:"assets/models/vehicles/muscle-coupe-1.glb",
     plates:[[0,.325,2.423],[0,.59,-2.448]],
-    head:[[.62,.68,2.43],[-.62,.68,2.43]],headSize:[.32,.12],
-    tail:[[.585,.81,-2.47],[-.585,.81,-2.47]],tailSize:[.4,.13],tipY:.345},
+    head:[.62,.68],headZ:[2.412,2.412,2.412,2.412,2.412],headSize:[.32,.12],
+    tail:[.585,.81],tailZ:[-2.452,-2.452,-2.452,-2.452,-2.452],tailSize:[.4,.13],tipY:.345},
   roadster:{url:"assets/models/vehicles/roadster-1.glb",
     plates:[[0,.295,2.151],[0,.575,-2.168]],
-    head:[[.6,.61,2.16],[-.6,.61,2.16]],headSize:[.32,.09],
-    tail:[[.62,.77,-2.19],[-.62,.77,-2.19]],tailSize:[.38,.1],tipY:.315},
+    head:[.6,.61],headZ:[2.142,2.142,2.142,2.136,2.021],headSize:[.32,.09],
+    tail:[.62,.77],tailZ:[-2.172,-2.172,-2.172,-2.172,-1.945],tailSize:[.38,.1],tipY:.315},
   police:{url:"assets/models/vehicles/police-cruiser-2.glb",
     beacons:[[-.28,1.48,-.30],[.28,1.48,-.30]],beaconScale:[.40,.068,.18]},
   van:{url:"assets/models/vehicles/delivery-van-2.glb",
     plates:[[0,.43,2.344],[0,.48,-2.377]],
-    head:[[.68,.82,2.26],[-.68,.82,2.26]],headSize:[.30,.14],
-    tail:[[.78,.86,-2.362],[-.78,.86,-2.362]],tailSize:[.16,.34]}
+    head:[.68,.82],headZ:[2.332,2.332,2.332,2.332,2.214],headSize:[.3,.14],
+    tail:[.78,.86],tailZ:[-2.372,-2.372,-2.372,-2.372,-2.355],tailSize:[.16,.34]}
 };
 const CAR_GLB={ready:false,models:/** @type {Record<string, any>} */({}),warm:null,lightTex:null,lampGeo:null,geos:new Set(),mats:new Set(),texs:new Set()};
 const GLB_TINT_OP=[.36,.56,.78];
+// the glow of a pair of lamps, in one piece, bent round the corners of the car
+function carGlbGlow([x,y],zs,[w,h],back){
+  const pos=[],uv=[],ix=[];
+  for(const s of [1,-1]){
+    const o=pos.length/3;
+    zs.forEach((z,k)=>{for(const v of [0,1]){pos.push(s*(x+(k/4-.5)*w),y+(v-.5)*h,z);uv.push(k/4,v)}});
+    for(let k=0;k<4;k++){const a=o+k*2,b=a+1,c=a+2,d=a+3;if((s>0)!==back)ix.push(a,c,d,a,d,b);else ix.push(a,d,c,a,b,d)}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);
+  CAR_GLB.geos.add(g);return g;
+}
 function carGlbTint(mat,t){
   const idx=clamp(t|0,0,GLB_TINT_OP.length-1);
   mat.color.setHex(MOD_TINT[idx]||0x0d141c);
@@ -996,9 +1010,9 @@ function carGlbApply(car){
   // Keep dynamic night headlights & brake lights alive via the car's existing additive headM/tailM materials
   const lt=carGlbLightTex();
   if(car.headM){car.headM.map=lt;car.headM.needsUpdate=true;
-    for(const [x,y,z] of P.spec.head){const q=new THREE.Mesh(CAR_GLB.lampGeo,car.headM);q.position.set(x,y,z);q.scale.set(P.spec.headSize[0],P.spec.headSize[1],1);car.shell.add(q)}}
+    car.shell.add(new THREE.Mesh(P.headGeo||(P.headGeo=carGlbGlow(P.spec.head,P.spec.headZ,P.spec.headSize,false)),car.headM))}
   if(car.tailM){car.tailM.map=lt;car.tailM.needsUpdate=true;
-    for(const [x,y,z] of P.spec.tail){const q=new THREE.Mesh(CAR_GLB.lampGeo,car.tailM);q.position.set(x,y,z);q.rotation.y=Math.PI;q.scale.set(P.spec.tailSize[0],P.spec.tailSize[1],1);car.shell.add(q)}}
+    car.shell.add(new THREE.Mesh(P.tailGeo||(P.tailGeo=carGlbGlow(P.spec.tail,P.spec.tailZ,P.spec.tailSize,true)),car.tailM))}
   // Clear procedural cabin overlay children (tintMesh, roof livery) and give this car its own cloned glass material
   if(car.glass){
     for(const ch of [...car.glass.children]){

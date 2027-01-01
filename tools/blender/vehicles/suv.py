@@ -118,7 +118,7 @@ def build():
     # 1. Sculpted tall SUV lower body
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-1.18, -0.16, 0.82, 1.18))
     body.add_symmetric_loft(body_zs, _suv_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_suv_body_ao,
-                            round_ends=True, bonnet=(1.18, 2.24))
+                            round_ends=True, underside=True, bonnet=(1.18, 2.24))
 
     trim.wrap_onto(body)
 
@@ -189,7 +189,8 @@ def build():
     # Rugged lower bumpers with brushed skid plates, round to the wheel arches
     ARCH = WB + WR + ARCH_PAD
     trim.add_bumper(1, ARCH, 0.60, [(0.575, 0.003), (0.545, 0.018), (0.415, 0.018), (0.360, -0.012)], SLOT_RUBBER, 0x1B1F24,
-                    strips=[(-38, 38, 0.420, 0.468, SLOT_CHROME, 0xB8C0CA)])
+                    strips=[(-38, 38, 0.392, 0.430, SLOT_CHROME, 0xB8C0CA)]   # below the number plate, not through it
+                    )
     trim.add_bumper(-1, ARCH, 0.64, [(0.615, 0.003), (0.585, 0.018), (0.430, 0.018), (0.360, -0.020)], SLOT_RUBBER, 0x1B1F24,
                     strips=[(-38, 38, 0.436, 0.480, SLOT_CHROME, 0xB8C0CA), (-59, -47, 0.528, 0.556, SLOT_TAIL, 0xB51512), (47, 59, 0.528, 0.556, SLOT_TAIL, 0xB51512)])
 

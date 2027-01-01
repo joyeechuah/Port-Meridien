@@ -1,16 +1,16 @@
 {
   "asset": "suv-2.glb",
   "blender_version": "5.3.1",
-  "bytes": 152300,
-  "sha256": "5b8f22d9a5a8179f26b5346b9b37881853a1c7f5d0a630d07d6d38fd4ffa6c5f",
+  "bytes": 157464,
+  "sha256": "77f0e04bfc11aea389da6bcbee41acf998b74101234c64d84941c38b6a9d48be",
   "meshes": 3,
-  "triangles": 4918,
+  "triangles": 4934,
   "triangles_by_mesh": {
     "Body": 1992,
-    "Trim": 2766,
+    "Trim": 2782,
     "Glass": 160
   },
-  "vertices": 3156,
+  "vertices": 3166,
   "bounds_gltf_m": {
     "x": [
       -1.13,
@@ -40,7 +40,7 @@
       "front_plate": [
         0.0,
         0.49,
-        2.454
+        2.446
       ],
       "rear_plate": [
         0.0,
