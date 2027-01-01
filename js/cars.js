@@ -730,11 +730,10 @@ function buildLook(cd,color,env,q,mods){
   // open-top cars: low seats in the recessed cockpit, with hoops behind them
   if(pr.open)addOpenCockpit(add);
   // contact shadow
-  const sh=new THREE.Mesh(new THREE.PlaneGeometry(pr.w+.7,K.z1-K.z0+.8),shadowMat());sh.rotation.x=-Math.PI/2;sh.position.set(0,.02,(K.z0+K.z1)/2);sh.renderOrder=-1;G.add(sh);
+  const tw=wheelTrack(pr,K),sh=new THREE.Mesh(contactGeometry(pr,K,tw),shadowMat());sh.rotation.x=-Math.PI/2;sh.position.y=.02;sh.renderOrder=-1;G.add(sh);
   // wheels (with subtle rear tyre stagger on performance coupés/supercars/muscle cars for planted chase stance)
   const rimMeshes=[],W=wheelParts(MOD_RIMS[M.rim]||S.rim),rimM=Mt.rims[M.rimC]||Mt.rim,calM=envMat(new THREE.MeshStandardMaterial({color:M.cal>0?MOD_CAL[M.cal]:S.cal,roughness:.35,metalness:.2,envMap:env,envMapIntensity:.8}));
   const wheels=[],front=[],sc=pr.wr/.36,stagger=cd.shape==="super"||cd.shape==="gt"||cd.shape==="muscle"?1.07:1;
-  const tw=wheelTrack(pr,K);
   [[-tw,pr.wb,1],[tw,pr.wb,1],[-tw,-pr.wb,0],[tw,-pr.wb,0]].forEach(([x,z,f])=>{
     const st=new THREE.Group();st.position.set(x,pr.wr,z);if(x<0)st.scale.x=-1;
     const wSc=f?1:stagger;
@@ -745,14 +744,35 @@ function buildLook(cd,color,env,q,mods){
     const fixed=new THREE.Group();fixed.scale.set(sc*wSc,sc,sc);fixed.add(new THREE.Mesh(W.disc,Mt.disc),new THREE.Mesh(W.hub,Mt.rimIn));
     const cal=new THREE.Mesh(W.cal,calM);cal.position.x=.02;cal.rotation.x=z>0?0:Math.PI*.1;fixed.add(cal);
     st.add(fixed,spin);G.add(st);wheels.push(spin);if(f)front.push(st)});
+  // Include windows, stripes and wheel finishes, leaving the additive lamps alone.
+  G.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial)o.receiveShadow=true});
   return{G,shell,glass,body,bodyM,cabM,headM,tailM,wheels,front,K,mods:M,refs:{parts,env,hi,Mt,S,tintMesh,livMats,tips,bores,rimMeshes,calM,plates:[pf,pb]},
     paint(c){bodyM.color.setHex(c);if(MOD_ROOF[M.roof]===null&&!screen)cabM.color.setHex(c)}};
 }
+// One shared mask and one draw per car. Its inner four vertices sit on the
+// wheel centres even when front and rear overhangs differ.
+function contactGeometry(pr,K,track){
+  const g=new THREE.PlaneGeometry(1,1,3,3),a=g.attributes;
+  const x=[-pr.w/2-.35,-track,track,pr.w/2+.35],z=[K.z0-.4,-pr.wb,pr.wb,K.z1+.4],uv=[0,.2,.8,1];
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+    a.position.setXYZ(j*4+i,x[i],-z[j],0);a.uv.setXY(j*4+i,uv[i],1-uv[j]);
+  }
+  return g;
+}
 let shadowM=null;
-function shadowMat(){if(shadowM)return shadowM;const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
-  const g=x.createRadialGradient(64,64,10,64,64,64);g.addColorStop(0,"rgba(0,0,0,.75)");g.addColorStop(.55,"rgba(0,0,0,.45)");g.addColorStop(1,"rgba(0,0,0,0)");
-  x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);
-  return shadowM=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8})}
+function shadowMat(){
+  if(shadowM)return shadowM;
+  const n=128,rgba=new Uint8Array(n*n*4);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=Math.abs((i+.5)/n-.5),z=Math.abs((j+.5)/n-.5);
+    const base=.70*(1-smooth01(.15,.49,Math.sqrt(Math.hypot(x*x,z*z))));
+    const tyre=.85*(1-smooth01(.02,.13,Math.hypot(x-.3,(z-.3)*1.35)));
+    rgba[(j*n+i)*4+3]=Math.round(255*(base+(1-base)*tyre));
+  }
+  const t=new THREE.DataTexture(rgba,n,n,THREE.RGBAFormat);
+  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;
+  return shadowM=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
+}
 
 // how detailed car models are: SMOOTH graphics, and AUTO on phones and tablets, get the simpler paint (no clear coat) and
 // less detailed shapes; SHARP always gets the detailed ones
@@ -1079,7 +1099,7 @@ function buildTrafficCar(color,shape){
   const cabM=envMat(new THREE.MeshStandardMaterial({color,map:parts.ct.col,roughnessMap:parts.ct.rm,metalnessMap:parts.ct.rm,roughness:1,metalness:1,envMap:env,envMapIntensity:.8}));
   TRAFFIC_MATS.add(bodyM);
   const b=new THREE.Mesh(parts.body,bodyM),c=new THREE.Mesh(parts.cabin,cabM),w=new THREE.Mesh(tGeoCache[key],trafficWheelM);
-  b.castShadow=c.castShadow=true;G.add(b,c,w);
+  b.castShadow=c.castShadow=true;b.receiveShadow=c.receiveShadow=w.receiveShadow=true;G.add(b,c,w);
   return{G,damageSmoke:createDamageSmoke(G),wheels:[],len:TPROF[shape].len,bodyMesh:b,cabMesh:c,bodyM,cabM,shape,wheelMesh:w,glbActive:false};
 }
 const trafficWheelM=new THREE.MeshLambertMaterial({vertexColors:true});

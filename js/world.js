@@ -2931,15 +2931,26 @@ function buildVegetation(){
   const shadowOnly=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
   shadowOnly.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\ngl_Position=vec4(0.,0.,2.,1.);")};
   const col=new THREE.Color();
+  const instanceBox=new THREE.Box3();
   const make=(t,layer,shadow)=>{
     const a=t.L[layer];if(!a||!a.length)return;const n=a.length/10,g=VGEO[layer].clone(),m=new THREE.InstancedMesh(g,shadow?shadowOnly:M[layer],n);
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
+    const bounds=shadow?new THREE.Box3():null;
+    if(bounds)g.computeBoundingBox();
     const crush=layer==="shrub"||layer==="grass";
-    for(let i=0;i<n;i++){const o=i*10;m.setMatrixAt(i,mat(a[o],a[o+1],a[o+2],a[o+3],a[o+4],a[o+5],a[o+6],a[o+8],a[o+9]));m.setColorAt(i,col.setHex(a[o+7]));
+    for(let i=0;i<n;i++){const o=i*10;const matrix=mat(a[o],a[o+1],a[o+2],a[o+3],a[o+4],a[o+5],a[o+6],a[o+8],a[o+9]);
+      m.setMatrixAt(i,matrix);
+      if(bounds)bounds.union(instanceBox.copy(g.boundingBox).applyMatrix4(matrix));
+      else m.setColorAt(i,col.setHex(a[o+7]));
       if(crush)crushAdd(m,i,a[o],a[o+2],Math.max(a[o+4],a[o+6])*(layer==="grass"?.4:.75),layer==="grass",shadow);
       x0=Math.min(x0,a[o]);x1=Math.max(x1,a[o]);y0=Math.min(y0,a[o+1]);y1=Math.max(y1,a[o+1]+a[o+5]);z0=Math.min(z0,a[o+2]);z1=Math.max(z1,a[o+2])}
     // skipped while out of view, by the sphere of its own tile (three.js has that switched off for instanced meshes)
-    g.boundingSphere=new THREE.Sphere(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.hypot(x1-x0,y1-y0,z1-z0)/2+8);
+    if(bounds){
+      bounds.expandByScalar(crush?1:.1);
+      const centre=bounds.getCenter(new V3()),half=bounds.getSize(new V3()).multiplyScalar(.5);
+      m.userData.shadowBounds={x:centre.x,y:centre.y,z:centre.z,hx:half.x,hy:half.y,hz:half.z};
+      g.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
+    }else g.boundingSphere=new THREE.Sphere(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.hypot(x1-x0,y1-y0,z1-z0)/2+8);
     m.frustumCulled=true;m.castShadow=!!shadow;m.receiveShadow=!shadow;m.userData.layer=shadow?"shadow":layer;scene.add(m);t.M.push(m);if(layer!=="crown"||shadow)t.L[layer]=null;
   };
   for(const t of VTL.values()){const cr=t.L.crown;for(const l of ["trunk","crown","shrub","rock"])make(t,l);
@@ -2959,7 +2970,24 @@ function updateVegetation(dt){
   const cx=camera.position.x,cz=camera.position.z;
   for(const t of VTL.values()){const d=Math.hypot(t.cx-cx,t.cz-cz)-VT*.71;for(const m of t.M){const l=m.userData.layer;m.visible=l==="crownFar"?d>=VRANGE.crown&&d<VRANGE.crownFar:d<VRANGE[l]}}
   for(const t of GTL.values()){const d=Math.hypot(t.cx-cx,t.cz-cz)-GT*.71,v=d<VRANGE.grass;for(const m of t.M)m.visible=v}
-  const me=activePlayer(),px=me.x,pz=me.z;for(const t of STL.values()){const v=Math.hypot(t.cx-px,t.cz-pz)-ST*.71<120;for(const m of t.M)m.visible=v}
+}
+// Test batches against the light. A tree behind the driver
+// can still shade the road ahead. Bounds include rotated instances and crushed shrubs.
+function shadowOverlap(b,p,axis,limit){
+  const d=(b.x-p.x)*axis.x+(b.y-p.y)*axis.y+(b.z-p.z)*axis.z;
+  return Math.abs(d)<=limit+b.hx*Math.abs(axis.x)+b.hy*Math.abs(axis.y)+b.hz*Math.abs(axis.z);
+}
+function updateShadowTiles(p,right,up,w,h){
+  const range=120+ST*.71;
+  for(const t of STL.values()){
+    const dx=t.cx-p.x,dz=t.cz-p.z,near=dx*dx+dz*dz<range*range;
+    if(!near&&!t.shadowNear)continue;
+    t.shadowNear=near;
+    for(const m of t.M){
+      const b=m.userData.shadowBounds;
+      m.visible=near&&shadowOverlap(b,p,right,w)&&shadowOverlap(b,p,up,h);
+    }
+  }
 }
 
 /* ================================================================ SEA
