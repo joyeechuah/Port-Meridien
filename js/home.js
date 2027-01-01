@@ -271,7 +271,7 @@ const homeRefund=lost=>lost.reduce((sum,id)=>sum+homeById.get(id).price,0);
 // rooms are off) is locked: kept, and not drawn or changed
 let homeKnownOf=/** @type {any} */ (null),homeKnownIs=false;
 function homeKnown(raw){
-  if(!raw)return false;
+  if(!raw||!homeRoomsOn()&&raw.kit!==HOME_KIT)return false;
   if(raw!==homeKnownOf){homeKnownOf=raw;homeKnownIs=clCanon(homeClean(raw))===clCanon(raw)}
   return homeKnownIs;
 }
