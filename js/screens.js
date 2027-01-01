@@ -1455,10 +1455,11 @@ function createSpeedBlur(){
   quad.frustumCulled=false;screen.add(quad);
   return {screen,quad,eye:new THREE.Camera(),uniforms,origin:new THREE.Vector2(),point:new V3()};
 }
+function warmSpeedBlur(){if(!blurEnabled||!blurAllowed())return;blurPass=blurPass||createSpeedBlur();renderer.render(blurPass.screen,blurPass.eye)}   // (behind the loading screen)
 function drawSpeedBlur(){
   if(!blurEnabled||!blurAllowed()){
     if(blurPass){
-      blurPass.uniforms.frameMap.value.dispose();
+      if(blurPass.uniforms.frameMap.value)blurPass.uniforms.frameMap.value.dispose();
       blurPass.quad.geometry.dispose();blurPass.quad.material.dispose();blurPass=null;
     }
     return;
@@ -1473,7 +1474,7 @@ function drawSpeedBlur(){
   let tex=u.frameMap.value;
   if(!tex||tex.image.width!==w||tex.image.height!==h){
     if(tex)tex.dispose();
-    tex=u.frameMap.value=new THREE.DataTexture(null,w,h,THREE.RGBAFormat);
+    tex=u.frameMap.value=new THREE.DataTexture(null,w,h,THREE.RGBFormat);   // the canvas has no alpha: copied as RGBA the copy failed, and the edges were black
     tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;
   }
   v.set(P.vx,0,P.vz).add(camera.position).project(camera);

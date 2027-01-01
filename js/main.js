@@ -226,6 +226,7 @@ async function warmUp(){
   const glbWarm=carGlbWarm();
   scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image&&!seen.has(t)){seen.add(t);try{renderer.initTexture(t)}catch(e){WARM.failed++}}}});
   await buildPrograms();
+  try{warmSeaMirror();warmSpeedBlur()}catch(e){WARM.failed++}
   if(glbWarm){scene.remove(glbWarm);CAR_GLB.warm.tg.dispose();if(CAR_GLB.warm.lampWarmM){CAR_GLB.warm.lampWarmM.dispose();CAR_GLB.warm.lampWarmM=null}}
   WARM.textures=seen.size;WARM.ms=Math.round(performance.now()-t0);
   // a failure here is not fatal (the surface is prepared when first drawn instead) but it should not pass unseen

@@ -3122,12 +3122,7 @@ function updateSeaMirror(){
   const inland=coastR(p.x,p.z)-Math.hypot(p.x,p.z);
   if(inland>=180)return;
   if(r.aim.set(0,0,-1).applyQuaternion(camera.quaternion).y>Math.sin(camera.fov*Math.PI/360)+.1)return;
-  const now=performance.now(),eye=r.eye;
-  if(!r.target||r.target.width!==size){
-    if(r.target)r.target.dispose();
-    r.target=new THREE.WebGLRenderTarget(size,size,{depthBuffer:true,stencilBuffer:false});
-    r.map.value=r.target.texture;r.last=-Infinity;
-  }
+  const now=performance.now(),eye=r.eye;if(!r.target||r.target.width!==size)r.last=-Infinity;
   r.weight.value=1-smooth(70,180,inland);
   // Keep the last capture's projection between updates. Reprojecting the
   // surface avoids sliding the image across waves as the camera moves.
@@ -3135,6 +3130,15 @@ function updateSeaMirror(){
     Math.hypot(p.x-eye.position.x,p.y+eye.position.y,p.z-eye.position.z)<8&&
     r.aim.dot(r.forward)>.98)return;
   r.forward.copy(r.aim);
+  captureSeaMirror(size);r.last=now;
+}
+function captureSeaMirror(size){
+  const r=seaMirror,eye=r.eye;
+  if(!r.target||r.target.width!==size){
+    if(r.target)r.target.dispose();
+    r.target=new THREE.WebGLRenderTarget(size,size,{depthBuffer:true,stencilBuffer:false});
+    r.map.value=r.target.texture;
+  }
   mirrorSeaCamera(camera,eye,r.aim);
   eye.layers.set(SEA_LAYER);
   r.vp.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
@@ -3146,12 +3150,19 @@ function updateSeaMirror(){
     renderer.clippingPlanes=r.clip;
     renderer.setRenderTarget(r.target);
     renderer.render(scene,eye);
-    r.last=now;
   }finally{
     renderer.setRenderTarget(old);
     renderer.clippingPlanes=planes;renderer.shadowMap.enabled=shadows;renderer.toneMapping=tone;
     sky.position.copy(camera.position);
   }
+}
+// The picture in the water is drawn with a clipping plane and into a texture, which makes other programs of the same
+// surfaces. Left to the first sight of the sea, they were built on the road
+function warmSeaMirror(){
+  const r=seaMirror,size=seaReflectionSize(save.gfx,isTouch,1);if(!size||!water)return;
+  const all=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.layers.mask&1<<SEA_LAYER){o.frustumCulled=false;all.push(o)}});
+  try{captureSeaMirror(size)}finally{for(const o of all)o.frustumCulled=true}
+  r.last=-Infinity;r.weight.value=0;
 }
 function seaReflectionShader(s){
   Object.assign(s.uniforms,{seaImage:seaMirror.map,seaVP:seaMirror.vp,seaWeight:seaMirror.weight});
