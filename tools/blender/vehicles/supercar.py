@@ -74,8 +74,12 @@ def _super_body_section(z):
     arch = wheel_arch_height(z, WB, WR, arch_pad=ARCH_PAD)
     # The wings rise over the wheels and sink again before the screen and the nose. Raised only as far as the round of
     # the wheel opening, each was a lump on the bonnet.
-    crest = max((WR + WR + ARCH_PAD + 0.090 - _body_bounds(wz)[1]) * (1.0 - smoothstep(0.10, reach, abs(z - wz)))
-                for wz, reach in ((WB, 0.92), (-WB, 0.80)))
+    # (At the front only from 0.2 m behind the axle: the windscreen stands on the bonnet there.)
+    def over(wz, ahead, behind):
+        fade = smoothstep(0.0 if behind < 0.3 else 0.10, behind, wz - z) if z < wz else smoothstep(0.10, ahead, z - wz)
+        return (WR + WR + ARCH_PAD + 0.090 - _body_bounds(wz)[1]) * (1.0 - fade)
+
+    crest = max(over(WB, 0.92, 0.20), over(-WB, 0.80, 0.80))
     top_s = max(top + max(0.0, crest), arch + 0.070 if arch > 0.0 else 0.0)
     sill_y = max(bot, min(top_s - 0.080, arch)) if arch > 0.0 else bot
 
