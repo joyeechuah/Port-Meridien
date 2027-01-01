@@ -19,7 +19,7 @@ function updateHUD(dt){
     damage.classList.toggle("high",amount>=60);damage.classList.toggle("critical",amount>=90);
     damage.setAttribute("aria-label","Vehicle damage "+amount+" percent. Open repair options.");}
   const cd=curCar(),vF=speedF(),kph=Math.abs(vF)*3.6,gi=gearInfo(kph,cd.top,vF<-.5);
-  const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB())&&!(kG()&&kB()),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
+  const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB())&&!(kG()&&kB())&&!slidingAcross(),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
   drawSpeedo(kph,gi.rpm*8,gi.g);
   // the assist cutting the throttle or braking with GAS held: the car isn't broken, so the HUD says who is slowing it
@@ -1192,8 +1192,9 @@ function footUpdate(dt){
   const stick=FOOT_TOUCH.stick?.amount>FOOT_STICK_DEAD?FOOT_TOUCH.stick:null;
   const go=panel?0:stick||gasIn()>0?1:brakeIn()>0?-1:0,run=!locked&&(stick?stick.amount>=FOOT_STICK_RUN:keys.shift||kH());
   // on a bench (js/life.js), walking or turning gets you up first
-  if(SIT.on&&!panel&&(go||Math.abs(steerIn())>.3))sitEnd();
-  if(gymBusy()&&!panel&&(go||Math.abs(steerIn())>.3))gymStop();
+  // (steering by hand: with TILT STEERING on, a phone held a little askew ended the rest or the workout by itself)
+  if(SIT.on&&!panel&&(go||Math.abs(steerHeld())>.3))sitEnd();
+  if(gymBusy()&&!panel&&(go||Math.abs(steerHeld())>.3))gymStop();
   if(gymBusy()&&!document.hidden)gymTick(dt);
   if(SIT.on&&!document.hidden)sitTick(dt);   // movement and danger interrupt the final fraction of a rest interval too
   const still=TALK.p||SIT.on||gymBusy()||panel,want=still?0:go>0?(run?footRun():FOOT_V.walk):go<0?-FOOT_V.back:0;
