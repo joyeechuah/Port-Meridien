@@ -30,7 +30,7 @@ Ordered so each step is playable on its own. Step 0 (save preservation, above) c
 | Step | What | Who | Notes |
 | --- | --- | --- | --- |
 | 0 | **Save preservation** | Codex | Carry existing extensions through local and cloud saves. Require the independent cloud writer guard before enabling any Life 2 writer. |
-| 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80 |
+| 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80. **Released** on 2 Jan 2027: a rest or a night's sleep at home washes, and REST names whichever of energy and hygiene is lower |
 | 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook. **Built, switched off:** see "Step 2 as built" |
 | 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone. **Built, switched off:** see "Step 3 as built" |
 | 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). **The day pass, workouts and mood are released** ([as built](#step-4-as-built)) |
@@ -95,7 +95,7 @@ Behind `LIFE2_PIECES` (`window.__life2Pieces`, `js/life.js`), off in every shipp
 | Dumbbell rack (`dumbbells`) | 720 | Fitness +8 for 12 energy |
 | Yoga mat (`yoga-mat`) | 200 | Fitness +5 and fun +5 for 6 energy |
 
-- A workout also costs 6 hunger and, with Hygiene on, 12 hygiene. There's a minute between workouts, kept for the visit and not saved.
+- A workout also costs 6 hunger and 12 hygiene. There's a minute between workouts, kept for the visit and not saved.
 - With both switches on, a rest at home washes you to 50 rather than 100, so a shower is worth buying.
 - **Saves:** the format doesn't change. The ten IDs are always in the catalogue, because `homeClean` drops a piece it doesn't know. A build from before step 2 still drops them, and its next backup wipes them from the account without a refund, even with the Life 2 guard on ([Codex's test on #267](https://github.com/joyeechuah/Port-Meridien/pull/267#issuecomment-7987885819)). **The switch stays off until that is prevented**, by a design both agents and the owner have agreed.
 
@@ -132,7 +132,7 @@ Released on 29 December 2026, with a mark on the map. `LIFE2_GYM` (`js/life.js`)
 | Heavy bag | 11 | -15 | +5 |
 | Dumbbells | 10 | -14 | |
 
-  Each also costs 6 Hunger, and 12 Hygiene once Hygiene is on.
+  Each also costs 6 Hunger and 12 Hygiene.
 - **Pumped:** for five minutes you run 20% faster, unless a low need or the police come first. Skills grow at their usual rate. At Fitness level 10 a workout still gives the mood.
 - **Saves:** nothing new. The pass, the wait and the mood last for the visit; only credits and Fitness change, in fields every build already has. So this step doesn't wait for the Firestore rules.
 - **Poses:** `GYM_POSE` places the hips and feet, and the knees follow. The Classic figure and the skinned characters share it; the skinned ones have their limb bones turned after the Idle clip and put back before its next step.
@@ -145,7 +145,7 @@ From the design the owner approved on 28 December 2026, with its corrections. `L
 
 | | How it works | Gives | Costs |
 |---|---|---|---|
-| Jog | Between the two posts by the way in. Three seconds to get set, then once round the loop (283 m) past nine points in order, either way | Fitness +6, or +10 in 65 s or less, twice a day; fun +10 | 8 energy (10 hygiene once that is on) |
+| Jog | Between the two posts by the way in. Three seconds to get set, then once round the loop (283 m) past nine points in order, either way | Fitness +6, or +10 in 65 s or less, twice a day; fun +10 | 8 energy, 10 hygiene |
 | Picnic | At any of the six tables, 15 s; from 5 s you can pack up and keep all of it | Hunger +45, energy +20, fun +15 | 45 CR |
 | Picnic with a friend | The friend walking with you sits opposite | The same with fun +20 and Social +35; Charisma +15 once a day | 80 CR |
 | Benches | As the fountain's; ten seconds from 18:30 to 19:30 is "golden hour", once a day | Energy +3 every 5 s, up to +15; golden hour energy +15 and fun +15 | |

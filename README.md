@@ -78,7 +78,7 @@ On foot you can also take any traffic car that has stopped: stand in its lane so
 
 At the Market Kitchen, choose **Eat** for a free meal or **Work a shift**. Serve bread, bowl and stew for 300 CR, with ten seconds between orders and two minutes of play before the next shift.
 
-Energy, hunger, fun and social each run from 0 to 100 and fall slowly while you play (not in menus, the garage or Photo Mode). See them, and your mood, under **NEEDS** in the pause menu. Low needs never slow or stop you: they only set your mood, a suggestion and a short hint. A feeling (Happy, Confident, Inspired, Energised or Pumped) comes from something that has just happened and speeds up a skill, or your running, for a few minutes; a low need comes first.
+Energy, hunger, fun, social and hygiene each run from 0 to 100 and fall slowly while you play (not in menus, the garage or Photo Mode). See them, and your mood, under **NEEDS** in the pause menu. Low needs never slow or stop you: they only set your mood, a suggestion and a short hint. (One exception: with hygiene below 25, company lifts Social half as much.) A feeling (Happy, Confident, Inspired, Energised or Pumped) comes from something that has just happened and speeds up a skill, or your running, for a few minutes; a low need comes first.
 
 | Need | What puts it back |
 | --- | --- |
@@ -86,6 +86,7 @@ Energy, hunger, fun and social each run from 0 to 100 and fall slowly while you 
 | Hunger | A free meal at the Market Kitchen, the yellow and white stall in Old Quay's market (+35), or a picnic in the park (+45) |
 | Fun | Finishing a race or time trial (+15), driving at 80 km/h or more (or 3 m/s on the boat), and a friend over or a party at home |
 | Social | A friendly word with someone in Old Quay (+8 a conversation), a friend over (+30) or a party at home |
+| Hygiene | **REST** in your garage or a night's sleep: you wash as you rest. Workouts, a jog and a shift at the boatyard use it up faster |
 
 In your garage, a bed unlocks **SLEEP** from 20:00 until 05:00 with **TIME OF DAY** on **AUTO**. Press **N**, press **RB** on a controller, or select **SLEEP** beside **REST**. You wake at 07:00 with 100 energy, 15 less hunger and the Energised feeling. Rest is available again after 30 seconds of play. Sleeping leaves other players’ clocks and your snack and party waits alone.
 
@@ -227,7 +228,6 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 | What you'll be able to do | State |
 | --- | --- |
 | Put up walls and doors at home, and add a bathroom and exercise equipment | Built, not switched on yet |
-| Keep clean: hygiene as a fifth need | Built, not switched on yet |
 | Keep the looks you make in Wardrobe 2.0 | Built, not switched on yet |
 | Visit a café, and buy another home | Planned |
 | Visit more districts, with people on their pavements | Country-road walkers done; districts not started |

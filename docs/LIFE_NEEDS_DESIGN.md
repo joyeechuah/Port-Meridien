@@ -1,6 +1,6 @@
 # Step 5, part 2: needs and moods
 
-**Status: approved by Jo Yee (23 Nov 2026) and built** (`js/life.js`). Needs give free play a reason to stop at home, spend time at the quay or call on a friend. All numbers below are starting values for playtesting. How the build settled the points this page left open is under [Built](#built) at the end.
+**Status: approved by Jo Yee (23 Nov 2026) and built** (`js/life.js`). Needs give free play a reason to stop at home, spend time at the quay or call on a friend. All numbers below are starting values for playtesting. A fifth need, Hygiene, was added in January 2027: see step 1 of [LIFE_2_PLAN.md](LIFE_2_PLAN.md). How the build settled the points this page left open is under [Built](#built) at the end.
 
 | Need (100 is full) | Start | Loss per active game hour | Recovery |
 | --- | ---: | ---: | --- |

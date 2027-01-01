@@ -619,11 +619,11 @@ function houseWay(x,z,y){
 // what a piece of furniture does when you walk up to it: the prompt and its action (null for one that does nothing)
 const HOUSE_SEATS=new WeakMap();
 function houseUse(p,it){
-  if(it.effect==="rest"){const e=needOf("energy");
+  if(it.effect==="rest"){const e=needOf("energy"),{full,need}=restShows();
     // (Sleep only when you can: a friend waiting, a party on or the police after you left the bed offering a Sleep that
     // refused, with REST out of reach; Codex's audit)
     if(typeof sleepNight==="function"&&sleepNight()&&!sleepReason())return{t:"Sleep until 07:00 · energy "+e,a:needsSleep};
-    return{t:e>=100?"Energy full":NS.t<NS.restAt?"Rested · energy "+e:"Rest · energy "+e,a:needsRest}}
+    return{t:full?"Energy full":(NS.t<NS.restAt?"Rested · ":"Rest · ")+need,a:needsRest}}
   if(it.effect==="snack"||it.effect==="play"){const k=it.effect==="snack"?"hunger":"fun",v=needOf(k),wait=NS.t<homeUntil[it.effect];
     return{t:v>=100?(k==="hunger"?"Not hungry":"Fun full"):wait?(it.effect==="snack"?"Snack again soon":"Play again soon"):(it.effect==="snack"?"Snack":"Play")+" · "+k+" "+v,a:()=>homeUse(it.effect)}}
   const body=HOME_BODY[p.id];

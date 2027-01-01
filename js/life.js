@@ -408,11 +408,10 @@ function lifeUpdate(dt){
 // Needs never stop you, slow you or cost you: a low one sets your mood, one suggestion in the pause menu and one
 // short hint, and a need at zero just stays there until you see to it
 // (hunger was 5 an hour as first approved: Hungry after 5 minutes of play. Jo Yee chose 2 on 24 Nov, after Codex's tuning note)
-// Life 2 step 1 (docs/LIFE_2_PLAN.md): Hygiene, the fifth need. It is off in every shipped build until the Firestore
-// rules that guard Life 2 saves are live (the plan's release gate); tests turn it on with window.__life2Hygiene before
-// the scripts load. Off, it doesn't show, tick or reach the save. It drops 3 an hour: from a wash (100) to Low (25)
-// in 25 hours, about one wash a 12-minute day
-const LIFE2_HYGIENE=window.__life2Hygiene===true,HYGIENE_START=80;
+// Life 2 step 1 (docs/LIFE_2_PLAN.md), released: Hygiene, the fifth need. It drops 3 an hour: from a wash (100) to Low
+// (25) in 25 hours, about one wash a 12-minute day. It's saved, so to take it back set this to false and leave the code:
+// it then doesn't show or tick, and a save that has it keeps it (tests: window.__life2Hygiene=false)
+const LIFE2_HYGIENE=window.__life2Hygiene!==false,HYGIENE_START=80;
 // Life 2 step 2, off until it's released: the bathroom and fitness pieces are sold and used (js/home.js homeSold)
 const LIFE2_PIECES=window.__life2Pieces===true;
 // Life 2 step 3, off until it's released: walls, doors and archways in DESIGN HOME (js/home.js, js/homeview.js)
@@ -592,9 +591,16 @@ const homeOnFoot=()=>typeof FOOT!=="undefined"&&FOOT.on&&!BOAT.on&&state==="DRIV
 // Rest at home: the garage's REST, +40 energy, then not again for 30 s of play. Going home because you were knocked
 // out or chose GO HOME is no rest in itself
 function needsRest(){
-  if(!(homeEditable()||typeof homeOnFoot==="function"&&homeOnFoot())||document.hidden||WANTED.lvl||NS.t<NS.restAt||needOf("energy")>=100&&!(LIFE2_HYGIENE&&needOf("hygiene")<REST_WASH))return false;
-  needsAdd("energy",homeGain("rest"));if(LIFE2_HYGIENE)NEEDS.hygiene=Math.max(NEEDS.hygiene,REST_WASH);if(homeHas(save.home,"rest")&&typeof feel==="function")feel("energised","A rest in your own bed");
+  if(!(homeEditable()||typeof homeOnFoot==="function"&&homeOnFoot())||document.hidden||WANTED.lvl||NS.t<NS.restAt||restShows().full)return false;
+  needsAdd("energy",homeGain("rest"));restWash();if(homeHas(save.home,"rest")&&typeof feel==="function")feel("energised","A rest in your own bed");
   NS.restAt=NS.t+30;persist();restSync();return true;
+}
+// a rest or a night's sleep at home washes you too
+function restWash(){if(LIFE2_HYGIENE)NEEDS.hygiene=Math.max(NEEDS.hygiene,REST_WASH)}
+// what REST and the bed say: whichever need is lower, of the two a rest helps; full when it would help neither
+function restShows(){
+  const e=needOf("energy"),h=LIFE2_HYGIENE?needOf("hygiene"):100,wash=h<REST_WASH;
+  return{full:e>=100&&!wash,wash,need:wash&&h<e?"hygiene "+h:"energy "+e};
 }
 // Sleep advances the local island clock only. Active-play timers keep their remaining waits.
 function sleepNight(){return save.todMode===0&&(save.tod>=20||save.tod<5)}
@@ -625,7 +631,7 @@ function needsSleep(){
   // Commit in one turn, so hiding the tab or starting another action during the
   // visual transition cannot leave a deferred write or an unfinished game state.
   $("fade").animate([{opacity:0},{opacity:1,offset:.4},{opacity:1,offset:.55},{opacity:0}],650);
-  save.tod=7;NEEDS.energy=100;needsAdd("hunger",-15);NS.restAt=NS.t+30;
+  save.tod=7;NEEDS.energy=100;restWash();needsAdd("hunger",-15);NS.restAt=NS.t+30;
   feel("energised","A good night's sleep");sleepNotice("07:00 · A good night's sleep");persist();restSync();return true;
 }
 function homeGain(action){
@@ -692,9 +698,9 @@ function restSync(){
     const button=$(id);show(id,homeHas(save.home,action));button.disabled=needOf(k)>=100||NS.t<homeUntil[action];
     button.textContent=action.toUpperCase()+" · "+k.toUpperCase()+" "+needOf(k);
   }
-  const b=$("gRest"),e=needOf("energy"),wait=NS.t<NS.restAt,full=e>=100&&!(LIFE2_HYGIENE&&needOf("hygiene")<REST_WASH);
-  b.textContent=full?"ENERGY FULL":(wait?"RESTED":"REST")+" · ENERGY "+e;b.disabled=full||wait;
-  b.setAttribute("aria-label",full?"Your energy is full":wait?"Rested. Energy "+e+" of 100. Go out for a while before resting again":"Rest: energy +"+Math.round(homeGain("rest"))+". Energy "+e+" of 100")}
+  const b=$("gRest"),e=needOf("energy"),wait=NS.t<NS.restAt,{full,wash,need}=restShows();
+  b.textContent=full?"ENERGY FULL":(wait?"RESTED":"REST")+" · "+need.toUpperCase();b.disabled=full||wait;
+  b.setAttribute("aria-label",full?"Your energy is full":wait?"Rested. Energy "+e+" of 100. Go out for a while before resting again":"Rest: energy +"+Math.round(homeGain("rest"))+(wash?", and a wash. Energy "+e+", hygiene "+needOf("hygiene"):". Energy "+e)+" of 100")}
 // The Market Kitchen (js/world.js): a free meal, +35 hunger, at any balance, even none; then not again for 30 s of play
 function needsEat(){return job?kitchenMeal():workOpen()}
 function kitchenMeal(){
