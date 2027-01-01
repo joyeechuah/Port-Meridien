@@ -2426,16 +2426,20 @@ function clLifeMissing(doc){
 // Once the account holds Life 2 data every upload must carry it too. A device that never moved Hygiene off its
 // starting 80 doesn't store it, so its uploads were refused for good. When Hygiene is all that's missing here,
 // this device's own value is written out (switched off: the account's is kept). Anything else is still refused
-// A home that has never had a wall is the same: the layouts have been compared by now, so this device's own is written
-// out with no walls in it, if the account's is one this build can show whole (js/home.js homeKnown)
+// A home that has never had a wall, or new furniture, is the same: the layouts have been compared by now, so this device's own
+// is written out with no walls in it, or with the furniture's marker, as the account's has them. Only if the account's is one
+// this build can show whole (js/home.js homeKnown), and a home already written out here lacks nothing else
 function clHygieneSeed(doc){
   if(typeof hygieneOf!=="function"||typeof lifeExtra==="undefined"||lifeBlocked)return;
   const missing=clLifeMissing(doc),rooms=missing.filter(k=>k!=="needs.hygiene");if(!missing.length)return;
   try{
     const theirs=lifeRead(JSON.parse(doc.save));
-    if(rooms.length&&(lifeExtra?.home||!rooms.every(k=>k.startsWith("home."))||!homeKnown(theirs.home)))return;
+    if(rooms.length&&(homeLocked()||!rooms.every(k=>lifeExtra?.home?k==="home.walls"||k==="home.kit":k.startsWith("home."))||!homeKnown(theirs.home)))return;
     if(missing.length>rooms.length)lifeExtra=lifeCheck({...lifeExtra,needs:{...lifeExtra?.needs,hygiene:LIFE2_HYGIENE?needOf("hygiene"):theirs.needs.hygiene}});
-    if(rooms.length&&homeKeeps({...save.home,walls:[]})){save.home.walls=[];homeStore()}
+    if(rooms.length){
+      const add=/** @type {Partial<HomePlan>} */({});if(theirs.home.walls&&!save.home.walls)add.walls=[];if(theirs.home.kit)add.kit=theirs.home.kit;
+      if(homeKeeps({...save.home,...add})){Object.assign(save.home,add);homeStore()}
+    }
     persist();
   }catch(e){}   // left as it was: the upload is refused below, and both saves are kept
 }
@@ -2566,8 +2570,10 @@ function clSignOut(){if(!CL.ad||CL.signingOut||CL.applying||CL.transferBlocked)r
   });
   clRender();
 }
-function clRow(sv,at,other){const m=clSummary(sv),li=t=>"<li>"+t+"</li>",p=clPeople(sv,other);
-  return li("<b>"+fmtCr(m.cr)+"</b> credits")+li(m.cars+" car"+(m.cars===1?"":"s")+(m.mods?" · "+m.mods+" customised":""))+li("Driver level "+m.lvl)+li(m.found+" landmark"+(m.found===1?"":"s")+" · "+m.cups+" cup"+(m.cups===1?"":"s")+" won")+(p?li(p):"")+(at?li("Saved "+clAgo(at)):"")}
+function clRow(sv,at,other){const m=clSummary(sv),li=t=>"<li>"+t+"</li>",p=clPeople(sv,other),n=clPieces(sv);
+  return li("<b>"+fmtCr(m.cr)+"</b> credits")+li(m.cars+" car"+(m.cars===1?"":"s")+(m.mods?" · "+m.mods+" customised":"")+(n?" · "+n+" piece"+(n===1?"":"s")+" of furniture":other&&clPieces(other)?" · no furniture":""))+li("Driver level "+m.lvl)+li(m.found+" landmark"+(m.found===1?"":"s")+" · "+m.cups+" cup"+(m.cups===1?"":"s")+" won")+(p?li(p):"")+(at?li("Saved "+clAgo(at)):"")}
+// how much furniture a save's home has, of any kind: this device's own may be locked (js/home.js), and then isn't in save.home
+const clPieces=sv=>{const h=sv===save&&typeof homeLocked==="function"&&homeLocked()?lifeExtra.home:sv?.home;return Array.isArray(h?.items)?h.items.length:0};
 // the people met and friends made (js/life.js) on a choice card; where the two saves' friendships differ, the first
 // person they differ on and where you stand with them, since the rest of the two cards can be the same
 function clPeople(sv,other){
