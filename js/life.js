@@ -493,7 +493,7 @@ function needsLoad(n){
 // save is still written, but it says NOT SAVED (persist) and why (saveWhy), and the stored data is left as it was
 let hygieneUnsaved=false;
 function hygieneStore(){
-  if(!LIFE2_HYGIENE||lifeBlocked)return;
+  if(!LIFE2_HYGIENE||typeof lifeBlocked==="undefined"||lifeBlocked)return;
   const h=needOf("hygiene"),n=lifeExtra?.needs,had=!!n&&"hygiene" in n;
   if(had?n.hygiene===h:h===HYGIENE_START){hygieneUnsaved=false;return}
   const extra=Object.assign(Object.create(null),lifeExtra);
