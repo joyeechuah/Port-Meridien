@@ -2860,11 +2860,23 @@ function crownDither(shader){
 
 function grassTex(){
   const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
-  for(let i=0;i<46;i++){const bx=6+Math.random()*116,h=50+Math.random()*74,bend=(Math.random()-.5)*34,v=165+Math.random()*90|0;
-    x.strokeStyle=`rgb(${v},${v},${Math.max(0,v-18)})`;x.lineWidth=1.3+Math.random()*2.2;x.lineCap="round";
-    x.beginPath();x.moveTo(bx,128);x.quadraticCurveTo(bx+bend*.3,128-h*.6,bx+bend,128-h);x.stroke();
-    if(Math.random()<.25){x.fillStyle=`rgb(${v+10},${v},${v-30})`;x.beginPath();x.ellipse(bx+bend,128-h,2,5,0,0,TAU);x.fill()}}
-  const t=new THREE.CanvasTexture(c);return t;
+  // Keep tips inside the cutout. Shorter outer leaves fan away from a darker, denser base.
+  for(let i=0;i<46;i++){
+    const u=rnd(i,17)*2-1,bx=64+Math.round(u*6)*7+(rnd(i,43)-.5)*3,h=(51+rnd(i,31)*68)*(1-.32*Math.abs(u));
+    const tip=Math.max(4,Math.min(124,bx+u*18+(rnd(i,52)-.5)*34)),y=128-h;
+    // Slightly wider blades keep the pale grass visible as the mip chain averages in transparent gaps.
+    const w=1.38+rnd(i,71)*1.48,k=bx+(tip-bx)*.24,v=153+Math.floor(rnd(i,84)*71);
+    const g=x.createLinearGradient(0,128,0,y),mid=100+Math.round(v*.68);
+    g.addColorStop(0,"#bfba88");g.addColorStop(.54,`rgb(${mid-5},${mid},${mid-35})`);
+    g.addColorStop(1,`rgb(${v+26},${v+14},${v-21})`);
+    x.fillStyle=g;x.beginPath();x.moveTo(bx-w*.53,128);
+    x.quadraticCurveTo(k-w,128-h*.74,tip,y);x.quadraticCurveTo(k+w,128-h*.74,bx+w*.53,128);x.fill();
+    if(rnd(i,95)<.16){
+      x.fillStyle=`rgb(${v+28},${v+7},${v-45})`;x.beginPath();
+      x.ellipse(tip,y,1.45,4.7,Math.atan2(tip-k,h*.26),0,TAU);x.fill();
+    }
+  }
+  return new THREE.CanvasTexture(c);
 }
 const grassT={value:0};
 // bushes and grass the car drives into are flattened (crushed), not driven through
@@ -2922,7 +2934,7 @@ function buildVegetation(){
   // materials and instanced meshes
   const lam=()=>new THREE.MeshLambertMaterial();
   const crownM=lam(),M={trunk:lam(),crown:crownM,crownFar:crownM,shrub:lam(),rock:lam(),
-    grass:new THREE.MeshLambertMaterial({map:grassTex(),alphaTest:.5})};
+    grass:new THREE.MeshLambertMaterial({map:grassTex(),alphaTest:.36})};
   crownM.onBeforeCompile=crownDither;
   M.grass.onBeforeCompile=sh=>{sh.uniforms.gT=grassT;
     sh.vertexShader="uniform float gT;\n"+sh.vertexShader.replace("#include <begin_vertex>",
