@@ -21,11 +21,12 @@ function updateHUD(dt){
   const cd=curCar(),vF=speedF(),kph=Math.abs(vF)*3.6,gi=gearInfo(kph,cd.top,vF<-.5);
   const bB=$("bB"),rev=vF<=REVERSE_STOP&&!(P.brkHold&&kB())&&!(kG()&&kB())&&!slidingAcross(),lbl=rev?"REVERSE":"BRAKE";if(bB.textContent!==lbl){bB.textContent=lbl;bB.classList.toggle("rev",rev)}
   if(rev&&pad.B&&vF<-.5&&!padRevShown&&!ev){padRevShown=true;toast("REVERSING","Stopped, press REVERSE again to back up. While you're moving forward the same button brakes")}
-  drawSpeedo(kph,gi.rpm*8,gi.g);
+  // the gears go by the speed along its nose (kph), the dials by the speed over the ground
+  drawSpeedo(carKph(),gi.rpm*8,gi.g);
   // the assist cutting the throttle or braking with GAS held: the car isn't broken, so the HUD says who is slowing it
   assistCueT=P.aCut?.6:Math.max(0,assistCueT-dt);
   assistCue(assistCueT>0);
-  if(camMode===3)drawGauges(kph,gi.rpm*8,gi.g);
+  if(camMode===3)drawGauges(carKph(),gi.rpm*8,gi.g);
   const fr=$("streak");fr.classList.toggle("off",!(FR.pts>0&&!ev));
   if(FR.pts>0){$("frLab").textContent=FR.label;$("frPts").textContent=fmtCr(FR.pts);$("frMul").textContent="x"+FR.mult.toFixed(2).replace(/0$/,"");$("frBar").style.width=clamp(FR.timer/4,0,1)*100+"%"}
   hudT-=dt;if(hudT<=0){hudT=.4;$("zone").textContent=zoneAt(P.x,P.z);hudClock();if($("toasts").children.length)toastFit();
