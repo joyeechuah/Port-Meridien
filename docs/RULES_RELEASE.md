@@ -13,7 +13,7 @@ Publishing the rules changes nothing in the game by itself. It lets these featur
 | Gym workouts (`LIFE2_GYM`) | Nothing. It saves no new data, so it was released on its own (29 December 2026) |
 | Boatyard and Lifeguard (`LIFE2_CAREERS`) | This release, checked in two browsers. Both are done, so the jobs were released on 29 December 2026 |
 | Hygiene (`LIFE2_HYGIENE`) | Nothing more: this release is done. It needs its own pull request |
-| Bathroom and fitness pieces (`LIFE2_PIECES`), rooms (`LIFE2_ROOMS`) | This release, and the decision on protecting furniture from older builds ([#267](https://github.com/joyeechuah/Port-Meridien/pull/267)). If that decision adds guard fields of its own, it needs a second rules release |
+| Bathroom and fitness pieces (`LIFE2_PIECES`), rooms (`LIFE2_ROOMS`) | This release, then a few weeks with the furniture marker live, so that old tabs are gone ([why](LIFE_2_PLAN.md#step-2-as-built)). No second rules release. The owner says when |
 | Wardrobe Apply (`WARD_APPLY`) | This release, protected publishing (`CL_PROTECTED_PUBLISH`) and the 5B checks in the [roadmap](../ROADMAP.md) |
 
 **The rules go first.** With the rules from before this work, one shift at a new job makes the account refuse every later backup, credits included (see "What was checked locally").
