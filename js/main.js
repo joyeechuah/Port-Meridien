@@ -191,7 +191,7 @@ function frame(ts){
   netTick(raw);   // playing together: send where I am, move my friends
   syncRenderView();
   const ptR=perfStart();
-  if(state!=="MAP")renderer.render(scene,camera);
+  if(state!=="MAP"){updateSeaMirror();renderer.render(scene,camera)}
   perfEnd(pt0,ptR,raw);
 }
 
