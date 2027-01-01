@@ -6,10 +6,10 @@ The Needs panel shows the current mood and its effect. The game checks mood when
 | --- | --- |
 | Happy (a feeling) | 125 |
 | Confident, Inspired or Energised (feelings) | 150 in Driving, Photography or Fitness, 100 in each other skill |
-| Content | 115 |
+| Content or Fresh | 115 |
 | Pumped (a feeling) | 100 |
 | Okay | 100 |
-| Tired, Hungry, Bored or Tense | 85 |
+| Tired, Hungry, Bored, Grubby or Tense | 85 |
 | Lonely | 150 Charisma, 85 in each other skill |
 
 Each skill keeps its own fractional XP until it reaches a whole point. The fraction survives mood changes and clears at the level cap or when the page reloads. Only whole points enter the save and cloud progress. Credit rewards and existing level perks keep using the earned skill level.

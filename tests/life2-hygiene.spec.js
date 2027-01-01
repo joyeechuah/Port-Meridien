@@ -69,6 +69,8 @@ test("grubby below 25 halves Social from company; Fresh above 80 grows skills li
   await game.open();
   await load(game, { energy: 90, hunger: 90, fun: 90, social: 50, hygiene: 20 });
   expect(await game.eval(() => [__T.needsMood(), __T.needsAdd("social", 8)])).toEqual(["Grubby", 4]);
+  // and skills grow more slowly, as with any other low need, which the Needs screen says
+  expect(await game.eval(() => [__T.moodPercent("Grubby", "fitness"), __T.moodEffect("Grubby")])).toEqual([85, "Skills grow 15% slower"]);
   await load(game, { social: 10, hygiene: 30 });
   expect(await game.eval(() => __T.needsAdd("social", 8))).toBe(8);
   await load(game, { energy: 90, hunger: 90, fun: 90, social: 90, hygiene: 90 });

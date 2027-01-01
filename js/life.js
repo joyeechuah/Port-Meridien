@@ -502,7 +502,7 @@ function hygieneStore(){
 }
 function needsCommit(){save.homeWait=homeWaitClean({rest:NS.restAt-NS.t,meal:NS.mealAt-NS.t,snack:homeUntil.snack-NS.t,play:homeUntil.play-NS.t,party:homeUntil.party-NS.t,partyAt:homeUntil.partyAt});save.needs={v:1,energy:needOf("energy"),hunger:needOf("hunger"),fun:needOf("fun"),social:needOf("social")};hygieneStore()}
 // adds to a need (never past 100) and returns how much it really went up
-// (feeling grubby, below 25 hygiene, company lifts Social half as much: the only cost of a low hygiene)
+// (feeling grubby, below 25 hygiene, company lifts Social half as much. As with any low need, skills also grow 15% slower: js/core.js moodPercent)
 function needsAdd(k,v){if(k==="social"&&v>0&&LIFE2_HYGIENE&&needOf("hygiene")<25)v/=2;const was=NEEDS[k];NEEDS[k]=clamp(was+v,0,100);if(k==="hunger"&&(state==="GARAGE"||typeof homeOnFoot==="function"&&homeOnFoot())&&NEEDS[k]>was)skillAward("cooking",hasTrait("handy")?10:5);return NEEDS[k]-was}
 // your mood: Tense while the police are after you; otherwise the lowest need at 25 or under (the first in the list on
 // a tie) gives Tired, Hungry, Bored or Lonely, kept until that need is back to 35, unless another drops to 15 or under

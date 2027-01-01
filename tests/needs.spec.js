@@ -1,4 +1,4 @@
-// Needs and moods (js/life.js, docs/LIFE_NEEDS_DESIGN.md): energy, hunger, fun and social fall with play, on the
+// Needs and moods (js/life.js, docs/LIFE_NEEDS_DESIGN.md): energy, hunger, fun, social and hygiene fall with play, on the
 // game's own clock and nothing else; a bench, home, the Market Kitchen, races, speed and company put them back, each
 // once per press and then not again for a while; they set your mood, a suggestion in the pause menu and one hint; they
 // are saved as whole numbers, and a broken save gets the starting values.
@@ -519,10 +519,12 @@ test.describe("needs: the save", () => {
     await steps(game, 600);
     const r = await game.eval(() => { __T.persist(); return { live: __T.NEEDS.energy, saved: JSON.parse(localStorage.getItem(__T.SAVE_KEY)).needs }; });
     expect(r.live).toBeCloseTo(79, 5);
-    expect(r.saved).toEqual({ v: 1, energy: 79, hunger: 74, fun: 64, social: 64 });
-    await game.eval(() => { __T.needsLoad({ v: 1, energy: 0, hunger: 100, fun: 0, social: 100 }); __T.persist(); });
-    await game.reload();
-    expect(await needs(game)).toEqual({ energy: 0, hunger: 100, fun: 0, social: 100 });
+    expect(r.saved).toEqual({ v: 1, energy: 79, hunger: 74, fun: 64, social: 64, hygiene: 79 });
+    for (const hygiene of [0, 100]) {
+      await game.eval((hygiene) => { __T.needsLoad({ v: 1, energy: 0, hunger: 100, fun: 0, social: 100, hygiene }); __T.persist(); }, hygiene);
+      await game.reload();
+      expect({ ...(await needs(game)), hygiene: await game.eval(() => Math.round(__T.NEEDS.hygiene)) }).toEqual({ energy: 0, hunger: 100, fun: 0, social: 100, hygiene });
+    }
   });
 
   for (const [what, stored, want] of [
@@ -552,7 +554,7 @@ test.describe("needs: the pause menu's Needs screen", () => {
       state: __T.state,
     }));
 
-  test("four labelled bars with their numbers and a word for each colour, the mood and one suggestion; Escape goes back to the NEEDS button", async ({ game, page }) => {
+  test("five labelled bars with their numbers and a word for each colour, the mood and one suggestion; Escape goes back to the NEEDS button", async ({ game, page }) => {
     await out(game);
     await setNeeds(game, { energy: 20, hunger: 90, fun: 50, social: 10 });
     await game.eval(() => __T.pauseOn());
@@ -560,7 +562,7 @@ test.describe("needs: the pause menu's Needs screen", () => {
     await page.locator("#pNeeds").click();
     const r = await read(game);
     expect(r).toMatchObject({ open: true, mood: "Lonely", focus: "ndClose", state: "PAUSE" });
-    expect(r.rows).toEqual([["Energy", "20", "Low", "20"], ["Hunger", "90", "Good", "90"], ["Fun", "50", "Okay", "50"], ["Social", "10", "Very low", "10"]]);
+    expect(r.rows).toEqual([["Energy", "20", "Low", "20"], ["Hunger", "90", "Good", "90"], ["Fun", "50", "Okay", "50"], ["Social", "10", "Very low", "10"], ["Hygiene", "80", "Good", "80"]]);
     expect(r.tip).toMatch(/talk/);
     await game.key("Escape");
     expect(await read(game)).toMatchObject({ open: false, focus: "pNeeds", state: "PAUSE" });
