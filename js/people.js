@@ -2206,6 +2206,13 @@ function buildHarbour(){
   for(let x=PIER.x0+8;x<PIER.x1-4;x+=14)for(const z of[PIER.z0+.28,PIER.z1-.28])add(new THREE.BoxGeometry(.55,.1,.14),metal,x,PIER.y+.24,z);
   // a mast with a marker at the far end, to find the pier from the road
   add(new THREE.CylinderGeometry(.09,.12,7,8),metal,PIER.x1-1,PIER.y+3.5,0);add(new THREE.BoxGeometry(.9,.9,.9),new THREE.MeshBasicMaterial({color:0xe2483d}),PIER.x1-1,PIER.y+7.3,0);
+  // The pier never moves. Batch its planks, posts and fittings into one
+  // reflection draw while keeping the normal view's individual materials.
+  const pierMirror=new THREE.Mesh(merge(G.children.map(o=>{
+    o.updateMatrix();
+    return {g:o.geometry,m:o.matrix,c:o.material.color.clone().convertLinearToSRGB().getHex()};
+  })),new THREE.MeshLambertMaterial({vertexColors:true}));
+  pierMirror.layers.set(SEA_LAYER);G.add(pierMirror);
   scene.add(G);
   // the kerbs are solid: nothing drives onto the deck from the side, and you step off only at the landward end
   addBox(cx,PIER.z0+.1,L/2,.12,0);addBox(cx,PIER.z1-.1,L/2,.12,0);addBox(PIER.x1-.1,0,.12,Wd/2,0);
@@ -2236,6 +2243,7 @@ function buildHarbour(){
   const fade=document.createElement("canvas");fade.width=4;fade.height=64;{const x=fade.getContext("2d"),g=x.createLinearGradient(0,0,0,64);g.addColorStop(0,"#fff");g.addColorStop(.55,"#555");g.addColorStop(1,"#000");x.fillStyle=g;x.fillRect(0,0,4,64)}
   BOAT.wake=new THREE.Mesh(wk,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,alphaMap:new THREE.CanvasTexture(fade)}));// just above the water and drawn after it, or the sea's surface hides it
   BOAT.wake.renderOrder=10;BOAT.wake.position.y=.1;B.add(BOAT.wake);
+  B.children.forEach(o=>{if(o!==BOAT.wake)o.layers.enable(SEA_LAYER)});
   scene.add(B);BOAT.m=B;boatPlace(0);
   if(MODELS.on){boatWarm();boatModel()}
   if(typeof LIFE2_CAREERS!=="undefined"&&LIFE2_CAREERS)buildTideTower();
@@ -2310,6 +2318,7 @@ function boatSkin(g){
     for(const t of blank)t.dispose();s.geometry.dispose()});
   scene.remove(warm);BOAT.warm=null;
   hull.castShadow=true;glass.castShadow=false;
+  hull.layers.enable(SEA_LAYER);glass.layers.enable(SEA_LAYER);
   B.remove(...old);B.add(hull,glass);
   BOAT.skin={hull,glass,at:t0,ms:0};MODELS.files.get(BOAT_MODEL).state="ready";
   // friends' copies of the boat change with it, so nothing draws the old shapes now. They are freed, with the
