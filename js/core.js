@@ -1763,7 +1763,7 @@ function applyDayNight(){
   stars.material.opacity=night*.9;
   renderer.toneMappingExposure=.92+.2*night;
   if(poolMat){poolMat.opacity=night*.5;poolMat.visible=night>.02}
-  if(lampMat)lampMat.color.setRGB(lerp(.62,1,night),lerp(.62,.93,night),lerp(.58,.78,night)).convertSRGBToLinear();
+  if(lampMat)setLampGlow(lampMat,lampHalo,night);
   if(winGlowMat)winGlowMat.emissiveIntensity=night*1.15;
   if(e>-.06)MOON.copy(SUN);else MOON.copy(SUN).negate();
   if(MOON.y<.25){MOON.y=.25;MOON.normalize()}

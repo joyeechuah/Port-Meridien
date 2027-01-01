@@ -444,7 +444,7 @@ function photoFrame(dt){
   }else camera.position.set(x,y,z);
   camera.lookAt(t);camera.fov=PH.fov;camera.updateProjectionMatrix();
   // lights that normally follow the drive: on for a night look, as they would be
-  if(headLight){headLight.intensity=night*4.6;fillLight.intensity=night*.9}pc.tailM.color.setHex(night>.3?0xd01800:0x9a0e00);
+  if(headLight){headLight.intensity=night*4.6;fillLight.intensity=night*.9}setRearLights(pc.tailM,night,false);
 }
 // ---- pointer: drag orbits, two fingers or the wheel move closer or further away
 const phPad=$("phPad");

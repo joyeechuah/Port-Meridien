@@ -741,6 +741,7 @@ function palm(x,z,y,s,out){const t=out||tileOf(x,z).solid,a=rnd(x,z)*TAU,dx=Math
   addCircle(x,z,.45*s);}
 // street lamps; their heads are kept for the light pools on the road and the lamp lights near the car
 const LAMPS=[];
+let lampHalo=null;
 function lamp(x,z,y,ax,az,r){const t=tileOf(x,z);LAMPS.push({x:x+ax*2.1,z:z+az*2.1,y:y+6.95,r:r||10});
   t.solid.push({g:GEO.pole,m:mat(x,y+3.6,z,0,1,7.2,1),c:0x5d6268});
   t.solid.push({g:GEO.box,m:mat(x+ax*1.1,y+7.1,z+az*1.1,Math.atan2(ax,az),.14,.14,2.2),c:0x5d6268});
@@ -2481,9 +2482,61 @@ function buildScenery(){
     scene.add(fallback);harbourSquareModel(fallback);
   }
 }
+// One depth-tested batch for all street lamps. Expand in view space so the
+// glow keeps its world size. Bias only enough to clear the lamp casing.
+function buildLampHalos(lamps){
+  const pos=[],uv=[],idx=[];
+  for(const l of lamps){
+    const i=pos.length/3;
+    for(let j=0;j<4;j++)pos.push(l.x,l.y,l.z);
+    uv.push(-1,-1,1,-1,1,1,-1,1);
+    idx.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  const mat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{strength:{value:0}},
+    vertexShader:`
+      varying vec2 offset;
+      varying float fade;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        float dist=length(p.xyz);
+        fade=smoothstep(.6,2.,dist)*(1.-smoothstep(65.,150.,dist));
+        p.xyz*=1.-.33/max(1.,dist);
+        p.xy+=uv*1.45;
+        offset=uv;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      uniform float strength;
+      varying vec2 offset;
+      varying float fade;
+      void main(){
+        float r2=dot(offset,offset);
+        float glow=max(0.,1.-r2)/(1.+22.*r2);
+        gl_FragColor=vec4(1.,.74,.41,strength*fade*glow);
+      }`
+  });
+  const mesh=new THREE.Mesh(g,mat);
+  mesh.visible=false;mesh.renderOrder=3;
+  return mesh;
+}
+function setLampGlow(bulb,halo,level){
+  bulb.color.setRGB(.342+2.15*level,.342+1.27*level,.296+.42*level);
+  if(halo){
+    halo.visible=level>.02;
+    halo.material.uniforms.strength.value=.66*level;
+  }
+}
 // a pool of warm light on the ground under every lamp: a soft additive patch that follows the surface,
 // faded in at dusk (applyDayNight sets its opacity)
 function buildLampPools(){
+  lampHalo=buildLampHalos(LAMPS);
+  scene.add(lampHalo);
   const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
   const gr=x.createRadialGradient(64,64,0,64,64,64);
   gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.3,"rgba(255,255,255,.62)");gr.addColorStop(.65,"rgba(255,255,255,.18)");gr.addColorStop(1,"rgba(255,255,255,0)");

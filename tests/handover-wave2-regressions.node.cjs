@@ -421,6 +421,48 @@ test("guestHangOut() returns false without mutating state while CL.applying is t
   assert.equal(persisted, 1);
 });
 
+test("street lamps share a depth-tested halo batch that switches off by day", () => {
+  const THREE = require("../vendor/three.min.js");
+  const src = read("js/world.js");
+  const { buildLampHalos, setLampGlow } = vm.runInNewContext(
+    extractFunction(src, "function buildLampHalos(") + "\n" +
+    extractFunction(src, "function setLampGlow(") + "\n({buildLampHalos,setLampGlow})", { THREE });
+  const lamps = [{ x: 1, y: 6, z: -3 }, { x: 8, y: 7, z: 11 }];
+  const halo = buildLampHalos(lamps);
+  assert.equal(halo.geometry.index.count, 12);
+  assert.equal(halo.geometry.attributes.position.count, 8);
+  assert.equal(halo.geometry.attributes.position.getX(4), 8);
+  assert.equal(halo.material.depthTest, true);
+  assert.equal(halo.material.depthWrite, false);
+  assert.equal(halo.material.blending, THREE.AdditiveBlending);
+  const bulb = new THREE.MeshBasicMaterial();
+  setLampGlow(bulb, halo, 0.5);
+  const dusk = halo.material.uniforms.strength.value;
+  assert.ok(dusk > 0);
+  setLampGlow(bulb, halo, 1);
+  assert.ok(halo.visible && halo.material.uniforms.strength.value > dusk);
+  assert.ok(bulb.color.r > 1 && bulb.color.r > bulb.color.b);
+  setLampGlow(bulb, halo, 0);
+  assert.equal(halo.visible, false);
+  assert.equal(halo.material.uniforms.strength.value, 0);
+});
+
+test("braking stands out at night and releasing restores the running lights", () => {
+  const THREE = require("../vendor/three.min.js");
+  const src = read("js/screens.js");
+  const setLights = vm.runInNewContext("(" + extractFunction(src, "function setRearLights(") + ")");
+  const tail = new THREE.MeshBasicMaterial();
+  setLights(tail, 0, false);
+  const day = tail.color.r;
+  setLights(tail, 1, false);
+  const running = tail.color.clone();
+  assert.ok(running.r > day);
+  setLights(tail, 1, true);
+  assert.ok(tail.color.r > 3 * running.r && tail.color.g < 0.1);
+  setLights(tail, 1, false);
+  assert.ok(tail.color.equals(running));
+});
+
 test("package.json and package-lock.json agree on engines.node >=20 and ROADMAP reflects vendored assets", () => {
   const pkg = JSON.parse(read("package.json"));
   const lock = JSON.parse(read("package-lock.json"));

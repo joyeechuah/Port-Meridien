@@ -271,8 +271,13 @@ function placeCarMesh(dt){
   });
   const d=-P.steer*lerp(.62,.085,Math.pow(clamp(Math.abs(vF)/70,0,1),.6));pc.front.forEach(f=>f.rotation.y=d);
   pc.steerWheel.rotation.z=P.steer*2.2;
-  pc.tailM.color.setHex((kB()&&(vF>.5||P.brkHold))||(P.aBrk&&vF>.5)?0xff3018:night>.3?0xd01800:0x9a0e00);
+  setRearLights(pc.tailM,night,(kB()&&(vF>.5||P.brkHold))||(P.aBrk&&vF>.5));
   headLight.intensity=night*4.6;fillLight.intensity=night*.9;
+}
+// The lens map is already red. Clipping its red channel alone hides braking.
+function setRearLights(material,level,braking){
+  if(braking)material.color.setRGB(3.8,.068,.014);
+  else material.color.setRGB(.19+.36*level,.004+.012*level,0);
 }
 function updateLampLights(){
   const on=night>.02&&pc&&state!=="GARAGE"&&state!=="LOAD"&&state!=="DEALER"&&state!=="EXIT";
@@ -283,7 +288,7 @@ function updateLampLights(){
   [[a,da],[b,db]].forEach(([L,d2],i)=>{const l=LAMP_LIGHTS[i];
     if(!(on||gym)||!L){l.intensity=0;return}
     // fades out before the next lamp takes over, so the light never jumps between poles
-    l.position.set(L.x,L.y-.4,L.z);l.intensity=(gym?1.15:night*1.9)*(1-smooth(9,21,Math.sqrt(d2)))});
+    l.position.set(L.x,L.y-.4,L.z);l.intensity=(gym?1.15:night*.46)*(1-smooth(9,21,Math.sqrt(d2)))});
 }
 function placeOnRoad(nr,dirSign){
   TYRE_FX.reset();
