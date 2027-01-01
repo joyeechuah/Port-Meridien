@@ -1393,7 +1393,114 @@ $("models").addEventListener("keyup",e=>{
     };
   });
 }
-function syncPause(){$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pSpeed").textContent="SPEED ASSIST: "+(save.assist&&save.speedAssist!==false?"ON":"OFF");$("pSpeed").disabled=!save.assist;$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[MODEL_STATE.mode].short+(MODEL_STATE.source==="url"?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
+// Single-frame shutter along the projected travel direction. No history to
+// smear across camera cuts, and the DOM instruments stay outside the pass.
+const blurPreference=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):null;
+const blurKey=SAVE_KEY+":speed-blur";
+let blurEnabled=!isTouch;
+try{const setting=localStorage.getItem(blurKey);if(setting==="on"||setting==="off")blurEnabled=setting==="on"}catch{}
+let blurPass=null;
+function blurAllowed(){
+  return save.gfx!==2&&!(blurPreference&&blurPreference.matches);
+}
+function syncBlurButton(){
+  const button=$("pBlur");
+  button.disabled=!blurAllowed();
+  button.textContent="MOTION BLUR: "+(button.disabled?"OFF ("+(save.gfx===2?"SMOOTH":"REDUCED MOTION")+")":blurEnabled?"ON":"OFF");
+  button.setAttribute("aria-pressed",String(!button.disabled&&blurEnabled));
+}
+$("pBlur").onclick=()=>{
+  blurEnabled=!blurEnabled;
+  try{localStorage.setItem(blurKey,blurEnabled?"on":"off")}catch{}
+  syncBlurButton();
+};
+if(blurPreference&&blurPreference.addEventListener)blurPreference.addEventListener("change",syncBlurButton);
+function speedBlurStrength(speed){
+  const t=Math.min(1,Math.max(0,(speed-22)/36));
+  return t*t*(3-2*t);
+}
+function createSpeedBlur(){
+  const uniforms={frameMap:{value:null},focus:{value:new THREE.Vector2()},guard:{value:new THREE.Vector4()},amount:{value:0}};
+  const material=new THREE.ShaderMaterial({
+    uniforms,depthTest:false,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      varying vec2 st;
+      void main(){
+        st=uv;
+        gl_Position=vec4(position.xy,0.,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D frameMap;
+      uniform vec2 focus;
+      uniform vec4 guard;
+      uniform float amount;
+      varying vec2 st;
+      void main(){
+        vec2 ray=st-focus;
+        vec2 edge=abs(st-.5)*2.;
+        float weight=smoothstep(.38,1.,max(edge.x,edge.y));
+        vec2 outside=max(guard.xy-st,st-guard.zw);
+        weight*=smoothstep(.005,.075,max(outside.x,outside.y));
+        if(weight<.01)discard;
+        vec2 stepUV=ray*min(.8,length(ray))*amount*weight*.012;
+        vec3 colour=texture2D(frameMap,st).rgb*2.;
+        for(int i=1;i<=3;i++){
+          colour+=texture2D(frameMap,st+float(i)*stepUV).rgb;
+          colour+=texture2D(frameMap,st-float(i)*stepUV).rgb;
+        }
+        gl_FragColor=vec4(colour*.125,1.);
+      }`
+  });
+  const screen=new THREE.Scene(),quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),material);
+  quad.frustumCulled=false;screen.add(quad);
+  return {screen,quad,eye:new THREE.Camera(),uniforms,origin:new THREE.Vector2(),point:new V3()};
+}
+function drawSpeedBlur(){
+  if(!blurEnabled||!blurAllowed()){
+    if(blurPass){
+      blurPass.uniforms.frameMap.value.dispose();
+      blurPass.quad.geometry.dispose();blurPass.quad.material.dispose();blurPass=null;
+    }
+    return;
+  }
+  if(state!=="DRIVE"||!pc||lookingBehind||camMode===3||P.water||FOOT.on||BOAT.on||
+    (save.gfx===0&&prNow<PR_MAX*.9))return;
+  const strength=speedBlurStrength(speedF());
+  if(!strength)return;
+  const {width:w,height:h}=renderer.domElement;
+  if(!w||!h||w*h>4194304)return;
+  const pass=blurPass||(blurPass=createSpeedBlur()),u=pass.uniforms,v=pass.point;
+  let tex=u.frameMap.value;
+  if(!tex||tex.image.width!==w||tex.image.height!==h){
+    if(tex)tex.dispose();
+    tex=u.frameMap.value=new THREE.DataTexture(null,w,h,THREE.RGBAFormat);
+    tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;
+  }
+  v.set(P.vx,0,P.vz).add(camera.position).project(camera);
+  u.focus.value.set(clamp(.5+.5*v.x,.25,.75),clamp(.5+.5*v.y,.32,.68));
+  // Limit sample spacing on high-density displays.
+  u.amount.value=strength*Math.min(1,1152/Math.max(w,h));
+  // Protect the car even on a narrow portrait screen or while drifting.
+  const box=u.guard.value;
+  box.set(2,2,-1,-1);
+  if(camMode<2){
+    const corners=pc.under&&pc.under.c;
+    if(!corners)return;
+    for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+      v.set(corners[i][0]*1.15,j*2.35-.08,corners[i][1]*1.06).applyMatrix4(pc.G.matrixWorld).project(camera);
+      const x=v.x*.5+.5,y=v.y*.5+.5;
+      box.x=Math.min(box.x,x);box.y=Math.min(box.y,y);
+      box.z=Math.max(box.z,x);box.w=Math.max(box.w,y);
+    }
+  }
+  renderer.copyFramebufferToTexture(pass.origin,tex);
+  const clear=renderer.autoClear,reset=renderer.info.autoReset;
+  try{
+    renderer.autoClear=false;renderer.info.autoReset=false;
+    renderer.render(pass.screen,pass.eye);
+  }finally{renderer.autoClear=clear;renderer.info.autoReset=reset}
+}
+function syncPause(){syncBlurButton();$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pSpeed").textContent="SPEED ASSIST: "+(save.assist&&save.speedAssist!==false?"ON":"OFF");$("pSpeed").disabled=!save.assist;$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[MODEL_STATE.mode].short+(MODEL_STATE.source==="url"?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}endEvent();pauseOff();toast("EVENT CANCELLED","Back to free ride")};

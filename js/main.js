@@ -192,6 +192,7 @@ function frame(ts){
   syncRenderView();
   const ptR=perfStart();
   if(state!=="MAP"){updateSeaMirror();renderer.render(scene,camera)}
+  drawSpeedBlur();
   perfEnd(pt0,ptR,raw);
 }
 
