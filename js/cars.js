@@ -1405,8 +1405,17 @@ function kphNow(){return Math.abs(speedF())*3.6}
 // broken car. It now takes bends at 95% of the tyres' grip (csGrip, was .83) and plans its braking at 5 m/s² (csPlan,
 // was 4), and the HUD says when it is holding the car back (P.aCut). Braking later than 5 misses country T-junctions
 const STEER_SENS=[.7,1,1.35];
-const HD={jPlan:4,csRoom:.5,latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,
+const HD={jPlan:4,csRoom:.5,latBase:1.2,latGrip:.6,latLow:.25,rUp:6,rUpHi:2,rBack:10,rBackHi:7,rCounter:14,steerEase:25,expHi:1.6,steerV:39,rUpTop:5,topV:70,aero:.4,aeroV:83,
   asK:2.6,asLim:.9,csGrip:.95,csBrake:5,csPlan:5,csBand:3,thrUp:3.2,pBase:3.7,pAcc:9.2,offDrag:2.65,offDragV:.048,yawResp:10,rMin0:5,rMinV:.7,laneK:3,laneMax:.15,antT:.15,antMax:12,satAt:.97,satLift:2,brk0:6,brk1:13,brkUp:1,revMax:8,thrUp0:9,thrKey0:2,jR:18,jIn:4,jMin:10,csTurn:10};
+// Very high speed (Jo Yee, 2 Jan 2027, on a computer with driving assist off: above all at top speed, holding left or right
+// did next to nothing, STEERING HIGH or not; found in White Isle Drive, the same here). At 300 km/h a held key had turned the
+// car 1.2 degrees after half a second, 12 cm to the side over 42 m of road, and all of the wheel was a circle of over 400 m.
+// Two causes: a key went on turning the wheel in as slowly as at 140 km/h (rUpHi), and the grip only ever fell with speed.
+// From steerV (140 km/h) up the key now turns the wheel in faster again, rUpTop from topV (250 km/h) on, and the air presses
+// the car down, as it does a real one: aero (40%) more grip at aeroV (300 km/h), growing with the square of the speed. That
+// counts for the driver's own steering. Driving assist still plans its speeds without it, and nothing changes below 140 km/h
+// or with the handbrake on
+const downforce=v=>1+HD.aero*Math.max(0,v*v-HD.steerV*HD.steerV)/(HD.aeroV*HD.aeroV-HD.steerV*HD.steerV);
 // fastest speed for a bend of curvature k: limited by grip, and in tight
 // corners by the smallest circle the car turns at that speed
 const vCorner=(k,aC)=>Math.min(Math.sqrt(aC/k),Math.max(4,(.92/k-HD.rMin0)/HD.rMinV));
@@ -1570,7 +1579,7 @@ function stepPlayer(dt){
   // the steering input can be anywhere from -1 to 1 (a controller's stick, tilt); STEERING sensitivity scales how fast
   // the wheel turns in
   const tgt=si,on=Math.abs(tgt)>=.05,sp=Math.abs(vF),dirV=vF>=0?1:-1,vNs=clamp(sp/HD.steerV,0,1);
-  const rate=!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(HD.rUp,HD.rUpHi,vNs)*STEER_SENS[save.steer]);
+  const rate=!on?lerp(HD.rBack,HD.rBackHi,vN):(P.steer*tgt<0?HD.rCounter:lerp(lerp(HD.rUp,HD.rUpHi,vNs),HD.rUpTop,hb?0:clamp((sp-HD.steerV)/(HD.topV-HD.steerV),0,1))*STEER_SENS[save.steer]);
   P.steer+=clamp(tgt-P.steer,-rate*dt,rate*dt);
   // a short easing on top rounds off the start and end of each key press so the turn builds and lets go smoothly
   P.steerS=(P.steerS||0)+(P.steer-(P.steerS||0))*(1-Math.exp(-dt*HD.steerEase));
@@ -1578,7 +1587,9 @@ function stepPlayer(dt){
   // at low speed a full key press would spin the car on the spot, so the
   // tightest circle grows with speed (about 12 m at 30 km/h, 20 m at 60 km/h)
   const rGeo=sp*Math.tan(.62)/2.6,rLat=aLat/Math.max(sp,2.5),rLow=sp/(HD.rMin0+sp*HD.rMinV),rCap=Math.min(rGeo,rLat,rLow);
-  let rT=s*rCap*dirV;
+  // (what the downforce adds comes in with the wheel: a little of it, by tilt or a stick, steers as finely as it did)
+  const rDown=Math.min(rGeo,rLat*downforce(sp),rLow)-rCap;
+  let rT=s*(rCap+rDown*Math.abs(s))*dirV;
   if(hb&&sp>6)rT=s*Math.min(rGeo,rLat*2)*dirV;
   // steering assist: follows the road and holds your line. With no key pressed
   // it keeps the car at the spot across the road where you last let go of
