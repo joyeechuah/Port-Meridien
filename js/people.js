@@ -1322,7 +1322,9 @@ function crime(kind,x,z){
   toast(first?"WANTED":"MORE POLICE",why+(first?" · get out of their reach to lose them":" · "+"★".repeat(lvl)),"bad");
   copDispatch();wantedHud();return true;
 }
-// you hit a car: a crash if it was hard enough (a nudge isn't), a worse one if it was the police
+// you hit a car: a crash if you drove into it hard enough to do damage (a nudge isn't), a worse one if it was the police.
+// rel is your own speed into it, m/s (js/cars.js): hit from behind while standing, or scraping along another car, was a
+// crime, and driving into a standing one at 50 km/h wasn't
 function copBump(t,rel){
   if(rel<4||copClock-(t.bumpAt||-9)<2)return;t.bumpAt=copClock;
   crime(t.cop?"cop":"crash",t.wx,t.wz);
@@ -1472,7 +1474,7 @@ function copPose(t,dt){
 function copUpdate(dt){
   copClock+=dt;const W=WANTED,me=copMe(),driving=!FOOT.on&&!BOAT.on;
   // speeding past a patrol, when you aren't wanted already
-  if(!W.lvl&&driving&&kphNow()>COP_V.speedKph&&TRAFFIC.some(t=>t.cop&&t.e&&Math.hypot(t.wx-P.x,t.wz-P.z)<COP_V.speedNear))crime("speed",P.x,P.z);
+  if(!W.lvl&&driving&&carKph()>COP_V.speedKph&&TRAFFIC.some(t=>t.cop&&t.e&&Math.hypot(t.wx-P.x,t.wz-P.z)<COP_V.speedNear))crime("speed",P.x,P.z);
   // the light bars: flashing red and blue on a chase, dark otherwise
   const ph=copClock%.5<.25;
   for(const t of TRAFFIC)if(t.cop){t.lights[0].color.setHex(t.chase&&ph?0xff2a2a:0x4a1010);t.lights[1].color.setHex(t.chase&&!ph?0x2a6bff:0x10204a)}
