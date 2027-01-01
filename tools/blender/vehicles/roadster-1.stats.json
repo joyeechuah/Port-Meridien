@@ -1,16 +1,16 @@
 {
   "asset": "roadster-1.glb",
   "blender_version": "5.3.1",
-  "bytes": 134776,
-  "sha256": "ff96bc15d8351f1ee39b23daa3c611162b451ea90300853fa428c04bfd055ba7",
+  "bytes": 141732,
+  "sha256": "928caa0d86f4a618f19a7f363cf0219531bf3391de400238912d0d4856025959",
   "meshes": 3,
-  "triangles": 4054,
+  "triangles": 4112,
   "triangles_by_mesh": {
     "Body": 1880,
-    "Trim": 2134,
+    "Trim": 2192,
     "Glass": 40
   },
-  "vertices": 2739,
+  "vertices": 2772,
   "bounds_gltf_m": {
     "x": [
       -1.007,

@@ -55,7 +55,7 @@ def _body_bounds(z):
         haunch = smoothstep(0.05, -0.75, z)
         top = 0.94 + 0.075 * haunch
         # Sculpted waist tuck before dramatic mid-engine rear haunches
-        waist = -0.059 * math.exp(-((z - 0.10) / 0.45) ** 2)
+        waist = -0.034 * math.exp(-((z - 0.10) / 0.45) ** 2)
         hw = 0.995 + waist + 0.032 * haunch
     else:
         t = smoothstep(-0.75, Z_REAR, z)
@@ -72,14 +72,18 @@ def _body_bounds(z):
 def _super_body_section(z):
     bot, top, hw = _body_bounds(z)
     arch = wheel_arch_height(z, WB, WR, arch_pad=ARCH_PAD)
-    top_s = max(top, arch + 0.090) if arch > 0.0 else top
+    # The wings rise over the wheels and sink again before the screen and the nose. Raised only as far as the round of
+    # the wheel opening, each was a lump on the bonnet.
+    crest = max((WR + WR + ARCH_PAD + 0.090 - _body_bounds(wz)[1]) * (1.0 - smoothstep(0.10, reach, abs(z - wz)))
+                for wz, reach in ((WB, 0.92), (-WB, 0.80)))
+    top_s = max(top + max(0.0, crest), arch + 0.070 if arch > 0.0 else 0.0)
     sill_y = max(bot, min(top_s - 0.080, arch)) if arch > 0.0 else bot
 
     # Dramatic deep mid-body side air-channel scallop between axles
     mid_flank = (1.0 - smoothstep(WB - WR - 0.16, WB - WR + 0.08, z)) * smoothstep(-WB + WR - 0.14, -WB + WR + 0.16, z)
-    rock_in = 0.092 * mid_flank if arch <= 0.0 else 0.0
+    rock_in = 0.050 * mid_flank if arch <= 0.0 else 0.0
     # Slight sunken front bonnet aero channel (twin fender crests)
-    hood_dip = -0.043 * smoothstep(1.22, 1.59, z) * (1.0 - smoothstep(1.85, 2.22, z))
+    hood_dip = -0.022 * smoothstep(0.95, 1.55, z) * (1.0 - smoothstep(1.70, 2.22, z))
 
     floor_x = min(hw * 0.72, TR - 0.36) if arch > 0.0 else hw * 0.72
     h = max(0.08, top_s - sill_y)
@@ -120,7 +124,7 @@ def build():
     # 1. Sculpted wedge lower body
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-2.17, -0.82, -0.30, 0.25, 0.68, 1.19, 1.28))
     body.add_symmetric_loft(body_zs, _super_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_super_body_ao,
-                            round_ends=True, bonnet=(1.23, 2.13))
+                            round_ends=True, underside=True, bonnet=(1.23, 2.13))
 
     trim.wrap_onto(body)
 
@@ -193,7 +197,7 @@ def build():
 
     # 3. Sculpted mirrors, dramatic mid-engine side air intakes & carbon side blades
     for s in (-1.0, 1.0):
-        trim.add_mirror_pod(s, x_root=0.84, y_root=0.975, z_root=0.64, reach=0.177, cap_w=0.161, cap_h=0.084, cap_l=0.175, body_builder=body)
+        trim.add_mirror_pod(s, x_root=0.84, y_root=0.975, z_root=0.64, reach=0.118, cap_w=0.161, cap_h=0.084, cap_l=0.175, body_builder=body)
         # Side intake: a swept opening behind the door, with a lit lower lip and slats across it
         def low(z):
             return lerp(0.655, 0.475, smoothstep(-0.44, -0.90, z))

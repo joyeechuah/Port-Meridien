@@ -87,7 +87,7 @@ def _start(name, section, z_rear, z_front, wb, wr, extra, bonnet):
     mats = build_shared_materials(name)
     body, trim, glass = MeshBuilder("Body"), MeshBuilder("Trim"), MeshBuilder("Glass")
     zs = build_adaptive_zs(z_rear, z_front, wb, wr, arch_pad=ARCH_PAD, extra_zs=extra)
-    body.add_symmetric_loft(zs, section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_shade, round_ends=True, bonnet=bonnet)
+    body.add_symmetric_loft(zs, section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_shade, round_ends=True, underside=True, bonnet=bonnet)
     trim.wrap_onto(body)
     return mats, body, trim, glass
 

@@ -115,7 +115,7 @@ def build():
     # 1. Sculpted lower body shell
     body_zs = build_adaptive_zs(Z_REAR, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(-0.92, -0.35, 0.36, 0.78))
     body.add_symmetric_loft(body_zs, _gt_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_gt_body_ao,
-                            round_ends=True, bonnet=(0.74, 2.13))
+                            round_ends=True, underside=True, bonnet=(0.74, 2.13))
 
     trim.wrap_onto(body)
 

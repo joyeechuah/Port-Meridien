@@ -122,13 +122,13 @@ def build():
     cargo_zs = [z for z in cargo_zs if z <= 0.96]
     if cargo_zs[-1] < 0.96:
         cargo_zs.append(0.96)
-    body.add_symmetric_loft(cargo_zs, _van_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_van_body_ao)
+    body.add_symmetric_loft(cargo_zs, _van_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_van_body_ao, underside=True)
 
     # Lower cab & short nose loft from z=0.92 -> Z_FRONT
     cab_zs = [z for z in build_adaptive_zs(0.92, Z_FRONT, WB, WR, arch_pad=ARCH_PAD, extra_zs=(1.05, 1.56, 1.98)) if z >= 0.92]
     if cab_zs[0] > 0.92:
         cab_zs.insert(0, 0.92)
-    body.add_symmetric_loft(cab_zs, _van_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_van_body_ao)
+    body.add_symmetric_loft(cab_zs, _van_body_section, u_slot=SLOT_PAINT, base_hex=0xFFFFFF, cap_ends=True, ao_fn=_van_body_ao, underside=True)
 
     trim.wrap_onto(body)
 
