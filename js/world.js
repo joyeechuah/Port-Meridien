@@ -3112,7 +3112,7 @@ function mirrorSeaCamera(src,eye,aim){
   eye.updateMatrixWorld();
 }
 function updateSeaMirror(){
-  const r=seaMirror,p=camera.position,size=seaReflectionSize(save.gfx,isTouch,prNow/PR_MAX);
+  const r=seaMirror,p=camera.position,size=seaReflectionSize(save.gfx,isTouch,resLow());
   r.weight.value=0;
   if(!size){
     if(r.target){r.target.dispose();r.target=null;r.map.value=null}

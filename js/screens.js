@@ -1468,7 +1468,7 @@ function drawSpeedBlur(){
     return;
   }
   if(state!=="DRIVE"||!pc||lookingBehind||camMode===3||P.water||FOOT.on||BOAT.on||
-    (save.gfx===0&&prNow<PR_MAX*.9))return;
+    (save.gfx===0&&resLow()<.9))return;
   const strength=speedBlurStrength(speedF());
   if(!strength)return;
   const {width:w,height:h}=renderer.domElement;
@@ -1782,6 +1782,28 @@ addEventListener("storage",e=>{if(e.key===TAB_KEY&&e.newValue){try{if(JSON.parse
 addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 $("tiHere").onclick=()=>location.reload();
 tabHello();
+
+/* The picture has stopped: a browser can take the graphics away from a page (the driver restarts, or a phone needs the
+   memory) and usually gives them back a moment later. Until then nothing can be drawn, so nothing runs either: the car
+   drove on unseen, 188 m in 5 s, without a word (ported from White Isle Drive, 2 Jan 2027). Afterwards the pause menu
+   waits for RESUME */
+renderer.domElement.addEventListener("webglcontextlost",()=>{glLost=true;
+  // what was on the graphics card is gone. three.js starts new records when it comes back, so it lets go of the old
+  // ones here; each loss used to leave a clean-up listener, and the records behind it, on every shape and picture
+  scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();
+    for(const m of [].concat(o.material||[]))for(const t of matPictures(m))t.dispose()});
+  if(state==="DRIVE")pauseOn();clearInput();audioOn(false);
+  // the message itself takes the focus, not its button: a key held down for the car would press it
+  show("glGone",true);try{$("ggCard").focus({preventScroll:true})}catch(e){}});
+renderer.domElement.addEventListener("webglcontextrestored",()=>{
+  // three.js sends the models, pictures and programs again by itself, but the reflections were drawn on the graphics
+  // card and are gone: draw them again
+  CAR_ENV.pm=CAR_ENV.rt=null;STUDIO_ENV.tex=null;
+  if(CAR_ENV.tex){updateCarEnv(true);const tex=curCarEnv();for(const m of CAR_ENV.mats){m.envMap=tex;m.needsUpdate=true}}
+  glLost=false;if(state==="EXIT")audioOn(true);
+  // two frames on, the first picture has been drawn
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!glLost)show("glGone",false)}))});
+$("glRe").onclick=()=>location.reload();
 
 /* ================================================================ CLOUD SAVE (optional sign-in)
    Guests play with the save in this browser, as always. SAVE MY PROGRESS signs in with Google and backs the save up to

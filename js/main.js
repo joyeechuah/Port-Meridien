@@ -36,13 +36,18 @@ let prevTs=0,fishT=0,doorOpen=1;
 // again, step back up. Steps are small and spaced out so the picture never pumps.
 // A level that turned out too slow right after stepping up to it is not retried for 30 s, so a phone on the
 // edge doesn't flip back and forth.
-const RES={frames:[],elapsed:0,baseline:0,previous:0,retry:0,raiseWait:0,sinceRaise:Infinity,held:false,drive:0};
+const RES={frames:[],elapsed:0,baseline:0,previous:0,retry:0,raiseWait:0,sinceRaise:Infinity,held:false,drive:0,low:1,was:1};
+// The sea's reflection and the motion blur are left out of a picture that had to step down. They went by the scale of the
+// moment, so on a computer at the edge of its speed, where the scale is tried higher for 3 s in every 33, the sea changed
+// colour each time. Now they go by the lowest scale it needed since GRAPHICS or the window last changed (a step down that
+// turned out not to help doesn't count)
+const resLow=()=>Math.min(prNow/PR_MAX,RES.low);
 // The garage and the dealer's showroom are stills to look at closely, not a road to react on: there AUTO holds the
 // picture at full sharpness (a heavy room on a phone used to run its frames slow enough to step the picture down to
 // three quarters, which looked blurred). Back out, the picture returns to where driving had it and adapts again
 function resStill(on){
   if(on===RES.held)return;RES.held=on;
-  if(on){RES.drive=prNow;if(RES.baseline)RES.drive=RES.previous}
+  if(on){RES.drive=prNow;if(RES.baseline){RES.drive=RES.previous;RES.low=RES.was}}
   const next=on?PR_MAX:Math.min(PR_MAX,Math.max(PR_MIN,RES.drive||PR_MAX));
   // the frames timed in the other scene go, and a trial of a lower scale with them; the waits before trying a scale
   // again carry on where they were (cleared, a lower scale that had just been tried and given up was tried again
@@ -51,7 +56,7 @@ function resStill(on){
   if(next!==prNow){prNow=next;renderer.setPixelRatio(next);renderer.setSize(W,H,false)}
 }
 function resetResolutionSample(){
-  RES.frames.length=0;RES.elapsed=0;RES.baseline=0;RES.retry=0;RES.raiseWait=0;RES.sinceRaise=Infinity;
+  RES.frames.length=0;RES.elapsed=0;RES.baseline=0;RES.retry=0;RES.raiseWait=0;RES.sinceRaise=Infinity;RES.low=1;
 }
 function adaptRes(dt){
   if(document.hidden||PR_MIN>=PR_MAX||!(dt>0))return;
@@ -64,12 +69,13 @@ function adaptRes(dt){
   let next=prNow;
   if(RES.baseline){
     // A cheaper picture should earn its loss of detail. Roll back a fruitless trial.
-    if(median>RES.baseline*.95){next=RES.previous;RES.retry=60}
+    if(median>RES.baseline*.95){next=RES.previous;RES.retry=60;RES.low=RES.was}
     RES.baseline=0;
   }
   if(next===prNow){
     if(median>1/36&&prNow>PR_MIN&&RES.retry===0){
       RES.previous=prNow;RES.baseline=median;next=Math.max(PR_MIN,prNow-.25);
+      RES.was=RES.low;RES.low=Math.min(RES.low,next/PR_MAX);
       RES.raiseWait=RES.sinceRaise<8?30:6;
     }else if(median<1/50&&prNow<PR_MAX&&RES.raiseWait===0){
       next=Math.min(PR_MAX,prNow+.25);RES.sinceRaise=0;
@@ -153,27 +159,6 @@ function placeSun(focus){
   sun.position.copy(target).addScaledVector(MOON,220);sun.target.updateMatrixWorld();
   if(sun.castShadow&&renderer.shadowMap.enabled)updateShadowTiles(target,shadowRight,shadowUp,c.right,c.top);
 }
-/* The picture has stopped: a browser can take the graphics away from a page (the driver restarts, or a phone needs the
-   memory) and usually gives them back a moment later. Until then nothing can be drawn, so nothing runs either: the car
-   drove on unseen, 188 m in 5 s, without a word (ported from White Isle Drive, 2 Jan 2027). Afterwards the pause menu
-   waits for RESUME */
-renderer.domElement.addEventListener("webglcontextlost",()=>{glLost=true;
-  // what was on the graphics card is gone. three.js starts new records when it comes back, so it lets go of the old
-  // ones here; each loss used to leave a clean-up listener, and the records behind it, on every shape and picture
-  scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();
-    for(const m of [].concat(o.material||[]))for(const t of matPictures(m))t.dispose()});
-  if(state==="DRIVE")pauseOn();clearInput();audioOn(false);
-  // the message itself takes the focus, not its button: a key held down for the car would press it
-  show("glGone",true);try{$("ggCard").focus({preventScroll:true})}catch(e){}});
-renderer.domElement.addEventListener("webglcontextrestored",()=>{
-  // three.js sends the models, pictures and programs again by itself, but the reflections were drawn on the graphics
-  // card and are gone: draw them again
-  CAR_ENV.pm=CAR_ENV.rt=null;STUDIO_ENV.tex=null;
-  if(CAR_ENV.tex){updateCarEnv(true);const tex=curCarEnv();for(const m of CAR_ENV.mats){m.envMap=tex;m.needsUpdate=true}}
-  glLost=false;if(state==="EXIT")audioOn(true);
-  // two frames on, the first picture has been drawn
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!glLost)show("glGone",false)}))});
-$("glRe").onclick=()=>location.reload();
 function frame(ts){
   requestAnimationFrame(frame);
   if(tabIdle||glLost){prevTs=ts;return}
