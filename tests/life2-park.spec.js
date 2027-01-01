@@ -250,6 +250,50 @@ test("on an afternoon a painted pebble waits on one of the benches", async ({ ga
   expect(game.errors).toEqual([]);
 });
 
+// how far someone is from the middle of the loop's path
+const offLoop = (game) => game.eval(() => { window.__off = (p) => { const L = QUAY.park.loop; let m = 1e9; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], dx = b.x - a.x, dz = b.z - a.z, k = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(a.x + dx * k - p.x, a.z + dz * k - p.z)); } return m; }; });
+
+test("people of Old Quay walk the loop while you're there, come and go unseen, and are back in town after", async ({ game }) => {
+  await inside(game);
+  await offLoop(game);
+  const r = await game.eval(() => {
+    const out = { all: PEDS.length, jumps: 0, far: 0 }, was = new Map(), here = () => PEDS.filter((p) => inPark(p.x, p.z));
+    const play = (secs) => { for (let i = 0; i < secs * 20; i++) { const seen = new Map(PEDS.map((p) => [p, pedSeen(p, FOOT)])); driveUpdate(.05);
+      for (const p of PEDS) { const w = was.get(p); if (w && Math.hypot(p.x - w[0], p.z - w[1]) > .6 && (seen.get(p) || pedSeen(p, FOOT))) { out.jumps++; (out.who ||= []).push([w, [p.x, p.z], !!p.e.park, p.st].flat().map((v) => +v.toFixed?.(1) || v)); } was.set(p, [p.x, p.z]); if (p.e.park) out.far = Math.max(out.far, window.__off(p)); } } };
+    window.__at(852, 66); play(20); out.n = here().length; const at = here().map((p) => [p.x, p.z]); play(4); out.walked = here().filter((p, i) => at[i] && Math.hypot(p.x - at[i][0], p.z - at[i][1]) > 1).length;
+    out.same = PEDS.length; out.town = PEDS.length - here().length;
+    window.__at(630, 36); was.clear(); play(6); out.after = here().length; out.lost = PEDS.filter((p) => p.e.park).length; return out;
+  });
+  expect(r.n).toBe(3);
+  expect(r.walked).toBeGreaterThan(1);
+  expect(r).toMatchObject({ jumps: 0, after: 0, lost: 0 });
+  expect(r.same).toBe(r.all);
+  expect(r.town).toBeGreaterThanOrEqual(7);
+  expect(r.far).toBeLessThan(1.65);
+  expect(game.errors).toEqual([]);
+});
+
+test("someone you meet in the park walks along with you, however far off the car is, and carries on strolling after", async ({ game }) => {
+  await inside(game);
+  await offLoop(game);
+  const r = await game.eval(() => {
+    const out = {}; window.__at(852, 66); window.__play(12); const p = PEDS.find((p) => p.e.park); relSet(personOf(p).id, 90, 3);
+    window.__at(p.x + 1, p.z + 1); out.prompt = footTarget()?.t; footTarget().a(); TALK.busy = 0; out.label = $("tkRide").textContent; out.shown = !$("tkRide").classList.contains("hide"); out.car = Math.hypot(P.x - FOOT.x, P.z - FOOT.z);
+    out.ok = talkRide(); window.__at(852, 70); window.__play(18); out.follows = RIDE.st; out.beside = Math.hypot(p.x - FOOT.x, p.z - FOOT.z);
+    const from = [p.x, p.z], off = window.__off(p); rideEnd("drop"); driveUpdate(1 / 60); out.jump = Math.hypot(p.x - from[0], p.z - from[1]); let step = 0, q = [p.x, p.z];
+    for (let i = 0; i < 1500; i++) { driveUpdate(1 / 60); step = Math.max(step, Math.hypot(p.x - q[0], p.z - q[1])); q = [p.x, p.z]; }
+    out.step = step; out.off = [off > 3, window.__off(p) < 1.65]; return out;
+  });
+  expect(r.prompt).toContain("Talk");
+  expect(r.car).toBeGreaterThan(40);
+  expect(r).toMatchObject({ shown: true, ok: true, follows: "follow", off: [true, true] });
+  expect(r.label).toContain("Walk with me");
+  expect(r.beside).toBeLessThan(4);
+  expect(r.jump).toBeLessThan(.2);
+  expect(r.step).toBeLessThan(.3);
+  expect(game.errors).toEqual([]);
+});
+
 for (const [name, width, height, touch] of [["a phone held upright", 390, 844, true], ["a phone on its side", 844, 390, true], ["a computer", 1366, 680, false]]) {
   test.describe(name, () => {
     test.use({ viewport: { width, height }, isMobile: touch, hasTouch: touch });

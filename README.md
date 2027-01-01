@@ -94,7 +94,7 @@ At the Harbour Iron Gym in Old Quay, buy a day pass at the desk (60 CR for 12 mi
 Olive Terrace Park, east of Old Quay, has three things to do. Walk up to one and select its prompt:
 
 - **Jog a lap.** The start is between two posts by the way in from the avenue. Go once round the gravel loop (283 m), either way. A lap costs 8 energy and gives 10 fun, with 6 Fitness, or 10 for a lap of 65 seconds or less. Two laps a day train Fitness; after that it's for the time. The gold dot on the small map shows the way.
-- **Have a picnic** at any of the six tables: 45 CR for 45 hunger, 20 energy and 15 fun in fifteen seconds. Pack up from five seconds on and you still get all of it. With a friend it's 80 CR, and also lifts Social by 35. Talk to a friend, ask them for a ride and park beside the park: they get out with you.
+- **Have a picnic** at any of the six tables: 45 CR for 45 hunger, 20 energy and 15 fun in fifteen seconds. Pack up from five seconds on and you still get all of it. With a friend it's 80 CR, and also lifts Social by 35. People from Old Quay stroll the loop: if one is a friend, talk to them and choose **Walk with me**. Or give a friend a ride and park beside the park: they get out with you.
 - **Sit on a bench.** Rest for ten seconds between 18:30 and 19:30 for 15 more energy and fun, once a day. From 14:00 to 17:00, look for a painted pebble on one of them.
 
 A day is 12 minutes of play. Lap times last until you reload the page.

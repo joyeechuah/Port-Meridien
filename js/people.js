@@ -2057,6 +2057,9 @@ const pedRnd=p=>{p.seed=(p.seed*16807+11)%2147483647;return p.seed/2147483647};
 // where a person is on their stretch of pavement or crossing, before anything pushes them aside
 function pedSpot(p){
   const e=p.e,a=p.from,b=a===e.a?e.b:e.a,k=clamp(p.s/e.len,0,1);
+  // on the park's loop (js/park.js) aside follows the bend, and someone well off the path walks back to it at a slant
+  if(e.park){const ix=lerp(a.nx,b.nx,k),iz=lerp(a.nz,b.nz,k),d=p.off-p.o,w=Math.abs(d)>.3?Math.sign(d)*.9:0,ux=(b.x-a.x)/e.len,uz=(b.z-a.z)/e.len;
+    return[a.x+(b.x-a.x)*k+ix*p.o,a.z+(b.z-a.z)*k+iz*p.o,Math.atan2(ux+ix*w,uz+iz*w)]}
   return[a.x+(b.x-a.x)*k+e.inx*p.o,a.z+(b.z-a.z)*k+e.inz*p.o,Math.atan2(b.x-a.x,b.z-a.z)];
 }
 // whether it is safe to step out onto a crossing: no car standing on it (moving or not: traffic waiting there, your
@@ -2088,7 +2091,7 @@ function pedNext(p,node){
   else e=walk[0];
   p.e=e;p.from=node;p.s=0;
   if(e.cross){p.st="wait";p.t=0}
-  else if(pedRnd(p)<.15){p.st="idle";p.t=2+pedRnd(p)*5}
+  else if(pedRnd(p)<(e.park?.03:.15)){p.st="idle";p.t=2+pedRnd(p)*5}
   else p.st="walk";
 }
 function pedUpdate(dt){

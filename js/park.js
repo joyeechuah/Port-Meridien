@@ -167,6 +167,50 @@ function pebbleTake(){
   pebbleTick();needsAdd("fun",8);persist();toast("A PAINTED PEBBLE","“"+PEBBLE_LINES[PEBBLE.line]+"”");footPrompt();return true;
 }
 
+/* ---------- people of Old Quay out for a walk ---------- */
+// While you're at the park a few of the town's walkers (js/people.js PEDS) stroll its loop, and go back to town once you've
+// left. They're the same people, to talk to as ever, so they cost no more models; they come and go only where you can't see
+const PARK_PEOPLE={n:isTouch?2:3,near:45,gone:80,every:.5,wait:0};
+// the loop as a ring of stretches, like the pavements of js/people.js (apart from them: no one walks here from town).
+// nx, nz at each point: outwards, turning gently from one stretch to the next, so a walker to one side of the path
+// doesn't skip sideways at each bend
+const PARK_RING=/** @type {any[]} */ ([]);
+function parkRing(){
+  if(PARK_RING.length)return PARK_RING;
+  const L=QUAY.park.loop.slice(0,-1),n=L.length,b=QUAY.park.bounds,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
+  const nodes=L.map((p,i)=>{const a=L[(i+n-1)%n],c=L[(i+1)%n],l=Math.hypot(c.x-a.x,c.z-a.z)||1,x=(c.z-a.z)/l,z=-(c.x-a.x)/l,s=x*(p.x-cx)+z*(p.z-cz)<0?-1:1;
+    return{x:p.x,z:p.z,nx:x*s,nz:z*s,adj:/** @type {any[]} */ ([])}});
+  nodes.forEach((a,i)=>{const c=nodes[(i+1)%n],e={a,b:c,cross:false,park:true,len:Math.hypot(c.x-a.x,c.z-a.z),inx:(a.nx+c.nx)/2,inz:(a.nz+c.nz)/2};a.adj.push(e);c.adj.push(e);PARK_RING.push(e)});
+  return PARK_RING;
+}
+// puts someone on the loop from where they stand in the park, drifting back to the path as they walk; false anywhere else.
+// Aside turns with the bend (js/people.js pedSpot), so the stretch is the one that puts them exactly where they are, a few
+// steps closer at a time, and the nearest such: taking the nearest stretch alone moved them up to half a metre
+function parkStroll(p){
+  if(!LIFE2_PARK||!inPark(p.x,p.z,2))return false;
+  const X=p.x,Z=p.z,q={e:/** @type {any} */ (null),from:null,s:0,o:0,off:p.off};let best=null,bd=1e9;
+  for(const e of parkRing()){
+    const ux=(e.b.x-e.a.x)/e.len,uz=(e.b.z-e.a.z)/e.len;let x=0,z=0;Object.assign(q,{e,from:e.a,s:e.len/2,o:0});
+    for(let i=0;i<12;i++){[x,z]=pedSpot(q);q.s=clamp(q.s+(X-x)*ux+(Z-z)*uz,0,e.len);q.o+=(X-x)*e.inx+(Z-z)*e.inz}
+    [x,z]=pedSpot(q);const d=Math.hypot(X-x,Z-z)*50+Math.abs(q.o);if(d<bd){bd=d;best={e,from:e.a,s:q.s,o:q.o}}
+  }
+  Object.assign(p,best);return true;
+}
+function parkPeople(dt){
+  if((PARK_PEOPLE.wait-=dt)>0)return;PARK_PEOPLE.wait=PARK_PEOPLE.every;
+  const me=BOAT.on?BOAT:FOOT.on?FOOT:P,out=PEDS.filter(p=>p.e.park&&p!==RIDE.p);
+  if(!inPark(me.x,me.z,PARK_PEOPLE.gone)){for(const p of out)if(p!==TALK.p&&!pedSeen(p,me))pedRespawn(p,me);return}
+  if(!inPark(me.x,me.z,PARK_PEOPLE.near)||out.length>=PARK_PEOPLE.n)return;
+  const p=PEDS.find(p=>!p.e.park&&p!==RIDE.p&&p!==TALK.p&&!p.mad&&(p.st==="walk"||p.st==="idle")&&!pedSeen(p,me));if(!p)return;
+  const ring=parkRing();
+  for(let i=0;i<8;i++){
+    const e=ring[Math.floor(pedRnd(p)*ring.length)],from=pedRnd(p)<.5?e.a:e.b,x=from.x+from.nx*p.off,z=from.z+from.nz*p.off;
+    if(pedSeen({x,z,y:footGround(x,z)},me)||PEDS.some(q=>q.e.park&&Math.hypot(q.x-x,q.z-z)<18))continue;
+    Object.assign(p,{e,from,s:0,o:p.off,st:"walk",t:0,v:0,fall:0,out:false,downT:0,hitAt:-9});
+    [p.x,p.z]=pedSpot(p);if(p.pool)p.pool.visible=false;return;
+  }
+}
+
 /* ---------- where you stand, and who's with you ---------- */
 // what there is to do where you stand, on foot: the start line, the nearest table or bench, or the pebble on it
 function parkTarget(){
@@ -183,8 +227,11 @@ function parkTarget(){
     if(i===PEBBLE.i)see(d,2,"Look at the painted pebble",pebbleTake);else see(d,2,"Sit on the bench",()=>sitDown(b))});
   return best;
 }
-function parkTick(dt){if(!LIFE2_PARK)return;if(JOG.on)jogTick(dt);pebbleTick()}
+function parkTick(dt){if(!LIFE2_PARK)return;if(JOG.on)jogTick(dt);pebbleTick();parkPeople(dt)}
 const parkBeside=(x,z)=>LIFE2_PARK&&inPark(x,z,26);
+// asked along in the park, a friend needs no car nearby: they walk with you (js/life.js talkRide)
+const parkWalk=()=>LIFE2_PARK&&FOOT.on&&inPark(FOOT.x,FOOT.z,2);
+const PARK_YES={grumpy:"Fine. A short walk.",joker:"Only if there's cake."};
 // a friend walking with you (js/life.js rideTick) is in no hurry while you're in the park: they used to have enough of
 // waiting after a minute and a half
 function parkWait(){if(FOOT.on&&parkBeside(FOOT.x,FOOT.z))RIDE.t=Math.min(RIDE.t,RIDE_V.wait-25)}

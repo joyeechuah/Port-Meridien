@@ -296,6 +296,7 @@ function talkShow(line){
   // friends can be asked along for a ride (40 or more: Friend and up)
   const friend=f>=RIDE_AT;
   show("tkRide",friend);show("tkInvite",friend);
+  const along=typeof parkWalk==="function"&&parkWalk()?"Walk with me":"Come for a ride";if($("tkRide").firstChild.nodeValue!==along+" ")$("tkRide").firstChild.nodeValue=along+" ";
   const asked=GUEST.who===who&&!GUEST.done,inv=$("tkInvite");inv.disabled=asked;
   inv.innerHTML=asked?"Coming over to your place":"Come over to my place <kbd>8</kbd>";
   const gift=$("tkGift"),given=giftGiven(who.id),giftKey=friend?"9":"7";gift.disabled=given||GIFTS.every(g=>save.cr<g.price);
@@ -965,7 +966,7 @@ function rideWhy(who,p){
   if(who.trait==="busy"&&r.f<70)return"Sorry, I'm late as it is!";
   if(who.trait==="grumpy"&&r.f<55)return"I'll walk, thanks.";
   if(ev||testDrive)return"Not now, you're busy.";
-  if(Math.hypot(P.x-FOOT.x,P.z-FOOT.z)>40)return"Where's your car? Bring it closer and ask again.";
+  if(Math.hypot(P.x-FOOT.x,P.z-FOOT.z)>40&&!(typeof parkWalk==="function"&&parkWalk()))return"Where's your car? Bring it closer and ask again.";
   return"";
 }
 // "Come for a ride", from a conversation: yes ends the conversation and they come with you; no is just a line
@@ -978,7 +979,7 @@ function talkRide(){
   if(!TALK.social&&!(NS.social[who.id]>NS.t)){TALK.social=true;NS.social[who.id]=NS.t+30;needsAdd("social",8)}
   Object.assign(RIDE,{p,who,st:"follow",t:0,stuck:0,gain:0,soc:0,fr:0,chat:RIDE_V.chat[0],fastAt:-99,hitAt:-99,dmg:P.damage||0,dest:null,cops:false,car:null});
   talkClose();p.st="follow";p.v=0;
-  rideSay(RIDE_LINES[who.trait].yes,"smile");persist();rideHud();
+  rideSay(typeof parkWalk==="function"&&parkWalk()&&PARK_YES[who.trait]||RIDE_LINES[who.trait].yes,"smile");persist();rideHud();
   return true;
 }
 // where a follower is heading: just behind you on foot, or the passenger door of your car (its right-hand side)
@@ -1019,7 +1020,9 @@ function rideEnd(why,noSave){
   let best=null,bd=1e18;for(const e of PED_EDGES){if(e.cross)continue;const ax=e.b.x-e.a.x,az=e.b.z-e.a.z,k=clamp(((p.x-e.a.x)*ax+(p.z-e.a.z)*az)/(e.len*e.len),0,1),d=(e.a.x+ax*k-p.x)**2+(e.a.z+az*k-p.z)**2;if(d<bd){bd=d;best={e,s:k*e.len}}}
   // (left behind by map travel, "stay", they stay just where they were: put on their pavement, they were sent half a
   // kilometre along it; Codex's audit)
-  if(best){p.e=best.e;p.from=best.e.a;p.s=best.s;p.o=0;if(bd<40*40&&why!=="hurt"&&why!=="stay"){const[sx,sz]=pedSpot(p);p.x=sx;p.z=sz}}
+  // (in the park they carry on round its loop, from where they are: js/park.js)
+  const strolls=why!=="hurt"&&!riding&&typeof parkStroll==="function"&&parkStroll(p);
+  if(best&&!strolls){p.e=best.e;p.from=best.e.a;p.s=best.s;p.o=0;if(bd<40*40&&why!=="hurt"&&why!=="stay"){const[sx,sz]=pedSpot(p);p.x=sx;p.z=sz}}
   if(why!=="hurt"){p.st="idle";p.t=1.5;p.v=0}
   p.y=footGround(p.x,p.z);G.position.set(p.x,p.y,p.z);G.visible=true;
   const dest=RIDE.dest,mine=RIDE.mine;Object.assign(RIDE,{p:null,who:null,st:"",dest:null,car:null,mine:null});
