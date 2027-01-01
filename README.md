@@ -30,7 +30,7 @@ The browser remembers your graphics mode, FLASHES setting, VIOLENCE level and pi
 
 **DRIVING ASSIST** in the pause menu is on until you turn it off. It keeps the car in its lane, turns with you through bends, and, with only the throttle held, eases off and brakes before a bend or a junction the car can't take at that speed.
 
-At a T-junction you have to turn one way or the other, so it slows for the turn. From 130 km/h it brings the car to about 70 km/h by the junction, and the turn itself goes at 50 to 60 km/h if you start steering just before the zebra crossing. Start the turn on the crossing itself and it brakes harder, down to about 30 km/h, to make it. Turned off, the car never brakes or lifts by itself.
+At a T-junction you have to turn one way or the other, so it slows for the turn. From 130 km/h it brings the car to about 70 km/h by the junction, and the turn itself goes at 50 to 60 km/h if you start steering just before the zebra crossing. Start the turn on the crossing itself and it brakes harder, down to about 30 km/h, to make it. Turned off, the car never brakes or lifts by itself, and holding the gas and full steering slides it. With the assist on, the handbrake still does.
 
 ## Controls
 

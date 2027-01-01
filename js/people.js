@@ -743,7 +743,7 @@ function driveCar(id,x,z,h,damage){
   workCancel();
   FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;promptAct=null;show("prompt",false);footHud(false);
   attachCar(id,isStreet(id));
-  P.x=x;P.z=z;P.h=h;P.vx=P.vz=P.vy=0;P.r=0;P.steer=P.steerS=0;P.thr=0;P.brkHold=false;P.air=false;P.y=P.ty=surfH(x,z);
+  P.x=x;P.z=z;P.h=h;P.vx=P.vz=P.vy=0;P.r=0;P.slide=0;P.steer=P.steerS=0;P.thr=0;P.brkHold=false;P.air=false;P.y=P.ty=surfH(x,z);
   P.damage=damage||0;repairWarnLevel=damageWarnTier(P.damage);showDamageSmoke(pc,P.damage);
   autoHold=true;placeCarMesh(0);snapCam();
 }
@@ -853,7 +853,7 @@ function footExit(){
     if(Math.hypot(c[0]-x,c[1]-z)<.25&&footGround(c[0],c[1])>-.4){spot=c;break}}
   if(!spot){toast("CAN'T GET OUT","No room to open the door here","bad");return false}
   const m=footModel();
-  P.vx=P.vz=0;P.r=0;P.steer=P.steerS=0;P.thr=0;P.brkHold=false;autoHold=true;
+  P.vx=P.vz=0;P.r=0;P.slide=0;P.steer=P.steerS=0;P.thr=0;P.brkHold=false;autoHold=true;
   P.aCut=false;assistCueT=0;assistCue(false);   // (nothing updates the driving HUD on foot: ASSIST: SLOWING stayed up)
   FOOT.on=true;FOOT.x=spot[0];FOOT.z=spot[1];FOOT.y=footGround(FOOT.x,FOOT.z);FOOT.h=P.h;FOOT.v=0;FOOT.ph=0;FOOT.cy=P.h;FOOT.car=[P.x,P.z];
   if(RIDE.st==="ride")rideEnd("out");

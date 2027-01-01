@@ -290,6 +290,7 @@ test("stepPlayer() engages post-finish auto-braking when crossing the finish lin
         offDrag: 2.5, offDragV: 0.05, steerV: 35, rBack: 8, rBackHi: 5, rCounter: 10,
         rUp: 5, rUpHi: 3, steerEase: 18, expHi: 1.5, rMin0: 12, rMinV: 0.2,
         antMax: 25, antT: 0.4, yawResp: 14,
+        slGrip: 0.16, slV: 6, slHold: 1.6, slEnd: 0.4, slGas: 0.75, slGasV: 11, slGasT: 0.35, slGasUp: 1.5,
       },
       STEER_SENS: [0.8, 1, 1.2],
       curCar: () => ({ top: 200, acc: 0.6, grip: 0.7 }),
