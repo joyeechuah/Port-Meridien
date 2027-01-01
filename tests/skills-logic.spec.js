@@ -80,7 +80,7 @@ test("a race uses the pre-finish driving level; a landmark gives its photography
 test("Photography awards five successful current captures per UTC day, survives reload and rejects late callbacks",async()=>{
   const {g,run}=game();let callback;
   Object.assign(g,{PH:{on:true},prNow:1,PR_MAX:1,renderer:{render(){},domElement:{}},scene:{},camera:{},
-    applyDayNight(){},updateLampLights(){},photoFrame(){},syncRenderView(){},photoShotShow(){},phMsg(){}});
+    applyDayNight(){},updateLampLights(){},photoFrame(){},syncRenderView(){},updateSeaMirror(){},photoShotShow(){},phMsg(){}});
   g.document.createElement=()=>({getContext:()=>({drawImage(){}}),toBlob:cb=>{callback=cb}});
   run(part("media","function photoCapture(","function photoShotShow("));
   let p=run("photoCapture()");g.PH.busy=false;callback({});expect(await p).toBe(false);

@@ -185,7 +185,9 @@ test.describe("cockpit view and accelerating/braking", () => {
       T.keys.s = true;
       for (let i = 0; i < 180; i++) T.driveUpdate(1 / 60);
       const heldStopSpeed = Math.abs(fwd());
-      const brakeLightMatches = T.pc.tailM.color.getHex() === new THREE.Color(0xff3018).getHex();
+      const lit = { color: new THREE.Color() };
+      setRearLights(lit, 0, true);
+      const brakeLightMatches = T.pc.tailM.color.equals(lit.color) && lit.color.r > 1;
       T.keys.s = false;
 
       // 6. High-speed braking beats coasting even at 250 km/h (aero drag stays active)

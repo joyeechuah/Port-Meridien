@@ -132,12 +132,26 @@ function perfEnd(t0,tR,raw){if(!PERF.on)return;const now=performance.now();
   PERF.n=PERF.sim=PERF.ren=PERF.simMax=PERF.renMax=0;PERF.t0=now}
 // An immediate Photo Mode capture needs the same sky and shadow placement as a frame from the main loop.
 function syncRenderView(){
+  TYRE_FX.view();
   updateEventBeacons();
   // Photo, on-foot and other cameras can move without going through updateCam.
   if(!crownCam.value.equals(camera.position))crownCar.value.copy(crownCam.value);
   sky.position.copy(camera.position);stars.position.copy(camera.position);
   const f=state==="DEALER"?SHOW:BOAT.on?BOAT.m.position:FOOT.on?FOOT.m.G.position:pc&&state!=="GARAGE"&&state!=="LOAD"?pc.G.position:gW(0,12);
-  sun.position.copy(f).addScaledVector(MOON,220);sun.target.position.copy(f);sun.target.updateMatrixWorld();
+  placeSun(f);
+}
+// Keep the shadow grid fixed in light space as the focus moves. Snapping world X/Z
+// instead would still let building edges crawl on hills and at oblique sun angles.
+const shadowRight=new V3(),shadowUp=new V3();
+function placeSun(focus){
+  const c=sun.shadow.camera,size=sun.shadow.mapSize,target=sun.target.position;
+  const dx=(c.right-c.left)/size.x,dy=(c.top-c.bottom)/size.y;
+  shadowRight.crossVectors(c.up,MOON).normalize();
+  shadowUp.crossVectors(MOON,shadowRight).normalize();
+  const x=focus.dot(shadowRight),y=focus.dot(shadowUp);
+  target.copy(focus).addScaledVector(shadowRight,Math.round(x/dx)*dx-x).addScaledVector(shadowUp,Math.round(y/dy)*dy-y);
+  sun.position.copy(target).addScaledVector(MOON,220);sun.target.updateMatrixWorld();
+  if(sun.castShadow&&renderer.shadowMap.enabled)updateShadowTiles(target,shadowRight,shadowUp,c.right,c.top);
 }
 function frame(ts){
   requestAnimationFrame(frame);
@@ -177,7 +191,8 @@ function frame(ts){
   netTick(raw);   // playing together: send where I am, move my friends
   syncRenderView();
   const ptR=perfStart();
-  if(state!=="MAP")renderer.render(scene,camera);
+  if(state!=="MAP"){updateSeaMirror();renderer.render(scene,camera)}
+  drawSpeedBlur();
   perfEnd(pt0,ptR,raw);
 }
 
@@ -211,6 +226,7 @@ async function warmUp(){
   const glbWarm=carGlbWarm();
   scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image&&!seen.has(t)){seen.add(t);try{renderer.initTexture(t)}catch(e){WARM.failed++}}}});
   await buildPrograms();
+  try{warmSeaMirror();warmSpeedBlur()}catch(e){WARM.failed++}
   if(glbWarm){scene.remove(glbWarm);CAR_GLB.warm.tg.dispose();if(CAR_GLB.warm.lampWarmM){CAR_GLB.warm.lampWarmM.dispose();CAR_GLB.warm.lampWarmM=null}}
   WARM.textures=seen.size;WARM.ms=Math.round(performance.now()-t0);
   // a failure here is not fatal (the surface is prepared when first drawn instead) but it should not pass unseen

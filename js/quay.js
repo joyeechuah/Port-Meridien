@@ -62,7 +62,10 @@ const QUAY_FRAG=`
     float n=gN(vec2(vAt.x+vAt.z,vAt.y)*vec2(.5,.8)+id),fres=.1+.75*pow(1.-clamp(d.z,0.,1.),3.),k=gH(vec2(id,1.)),bar=0.;vec3 room;float glow=0.;
     if(part>7.5){
       room=qShop(m,z,d,id,glow);
-      vec3 inside=room*glow*mix(vec3(.82,.74,.62),vec3(1.65,1.12,.62),min(night,1.));
+      // Stable shop lighting, with a warmer display under the ceiling lights.
+      vec3 display=mix(vec3(1.55,1.04,.58),vec3(2.1,1.68,1.1),k);
+      float wash=.78+.62*smoothstep(.12,.95,m.y/max(.01,z.y));
+      vec3 inside=room*glow*mix(vec3(.82,.74,.62),display*wash,min(night,1.));
       totalEmissiveRadiance+=mix(inside,qSky(r,n)*(.1+.9*day),fres*(.25+.5*day));c=vec3(0.);
     }else{
       // an upstairs window: two casements with glazing bars, curtains drawn back by more or less, a dim room behind

@@ -104,6 +104,7 @@ function buildTerrain(){
   tm.customProgramCacheKey=()=>"terrain-detail-v2";
   const m=new THREE.Mesh(g,tm);
   m.receiveShadow=true;scene.add(m);
+  scene.add(seaTerrain(g,SEG));
   buildSea();
 }
 
@@ -741,6 +742,7 @@ function palm(x,z,y,s,out){const t=out||tileOf(x,z).solid,a=rnd(x,z)*TAU,dx=Math
   addCircle(x,z,.45*s);}
 // street lamps; their heads are kept for the light pools on the road and the lamp lights near the car
 const LAMPS=[];
+let lampHalo=null;
 function lamp(x,z,y,ax,az,r){const t=tileOf(x,z);LAMPS.push({x:x+ax*2.1,z:z+az*2.1,y:y+6.95,r:r||10});
   t.solid.push({g:GEO.pole,m:mat(x,y+3.6,z,0,1,7.2,1),c:0x5d6268});
   t.solid.push({g:GEO.box,m:mat(x+ax*1.1,y+7.1,z+az*1.1,Math.atan2(ax,az),.14,.14,2.2),c:0x5d6268});
@@ -2481,9 +2483,61 @@ function buildScenery(){
     scene.add(fallback);harbourSquareModel(fallback);
   }
 }
+// One depth-tested batch for all street lamps. Expand in view space so the
+// glow keeps its world size. Bias only enough to clear the lamp casing.
+function buildLampHalos(lamps){
+  const pos=[],uv=[],idx=[];
+  for(const l of lamps){
+    const i=pos.length/3;
+    for(let j=0;j<4;j++)pos.push(l.x,l.y,l.z);
+    uv.push(-1,-1,1,-1,1,1,-1,1);
+    idx.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  const mat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{strength:{value:0}},
+    vertexShader:`
+      varying vec2 offset;
+      varying float fade;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        float dist=length(p.xyz);
+        fade=smoothstep(.6,2.,dist)*(1.-smoothstep(65.,150.,dist));
+        p.xyz*=1.-.33/max(1.,dist);
+        p.xy+=uv*1.45;
+        offset=uv;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      uniform float strength;
+      varying vec2 offset;
+      varying float fade;
+      void main(){
+        float r2=dot(offset,offset);
+        float glow=max(0.,1.-r2)/(1.+22.*r2);
+        gl_FragColor=vec4(1.,.74,.41,strength*fade*glow);
+      }`
+  });
+  const mesh=new THREE.Mesh(g,mat);
+  mesh.visible=false;mesh.renderOrder=3;
+  return mesh;
+}
+function setLampGlow(bulb,halo,level){
+  bulb.color.setRGB(.342+2.15*level,.342+1.27*level,.296+.42*level);
+  if(halo){
+    halo.visible=level>.02;
+    halo.material.uniforms.strength.value=.66*level;
+  }
+}
 // a pool of warm light on the ground under every lamp: a soft additive patch that follows the surface,
 // faded in at dusk (applyDayNight sets its opacity)
 function buildLampPools(){
+  lampHalo=buildLampHalos(LAMPS);
+  scene.add(lampHalo);
   const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
   const gr=x.createRadialGradient(64,64,0,64,64,64);
   gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.3,"rgba(255,255,255,.62)");gr.addColorStop(.65,"rgba(255,255,255,.18)");gr.addColorStop(1,"rgba(255,255,255,0)");
@@ -2860,11 +2914,23 @@ function crownDither(shader){
 
 function grassTex(){
   const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
-  for(let i=0;i<46;i++){const bx=6+Math.random()*116,h=50+Math.random()*74,bend=(Math.random()-.5)*34,v=165+Math.random()*90|0;
-    x.strokeStyle=`rgb(${v},${v},${Math.max(0,v-18)})`;x.lineWidth=1.3+Math.random()*2.2;x.lineCap="round";
-    x.beginPath();x.moveTo(bx,128);x.quadraticCurveTo(bx+bend*.3,128-h*.6,bx+bend,128-h);x.stroke();
-    if(Math.random()<.25){x.fillStyle=`rgb(${v+10},${v},${v-30})`;x.beginPath();x.ellipse(bx+bend,128-h,2,5,0,0,TAU);x.fill()}}
-  const t=new THREE.CanvasTexture(c);return t;
+  // Keep tips inside the cutout. Shorter outer leaves fan away from a darker, denser base.
+  for(let i=0;i<46;i++){
+    const u=rnd(i,17)*2-1,bx=64+Math.round(u*6)*7+(rnd(i,43)-.5)*3,h=(51+rnd(i,31)*68)*(1-.32*Math.abs(u));
+    const tip=Math.max(4,Math.min(124,bx+u*18+(rnd(i,52)-.5)*34)),y=128-h;
+    // Slightly wider blades keep the pale grass visible as the mip chain averages in transparent gaps.
+    const w=1.38+rnd(i,71)*1.48,k=bx+(tip-bx)*.24,v=153+Math.floor(rnd(i,84)*71);
+    const g=x.createLinearGradient(0,128,0,y),mid=100+Math.round(v*.68);
+    g.addColorStop(0,"#bfba88");g.addColorStop(.54,`rgb(${mid-5},${mid},${mid-35})`);
+    g.addColorStop(1,`rgb(${v+26},${v+14},${v-21})`);
+    x.fillStyle=g;x.beginPath();x.moveTo(bx-w*.53,128);
+    x.quadraticCurveTo(k-w,128-h*.74,tip,y);x.quadraticCurveTo(k+w,128-h*.74,bx+w*.53,128);x.fill();
+    if(rnd(i,95)<.16){
+      x.fillStyle=`rgb(${v+28},${v+7},${v-45})`;x.beginPath();
+      x.ellipse(tip,y,1.45,4.7,Math.atan2(tip-k,h*.26),0,TAU);x.fill();
+    }
+  }
+  return new THREE.CanvasTexture(c);
 }
 const grassT={value:0};
 // bushes and grass the car drives into are flattened (crushed), not driven through
@@ -2922,7 +2988,7 @@ function buildVegetation(){
   // materials and instanced meshes
   const lam=()=>new THREE.MeshLambertMaterial();
   const crownM=lam(),M={trunk:lam(),crown:crownM,crownFar:crownM,shrub:lam(),rock:lam(),
-    grass:new THREE.MeshLambertMaterial({map:grassTex(),alphaTest:.5})};
+    grass:new THREE.MeshLambertMaterial({map:grassTex(),alphaTest:.36})};
   crownM.onBeforeCompile=crownDither;
   M.grass.onBeforeCompile=sh=>{sh.uniforms.gT=grassT;
     sh.vertexShader="uniform float gT;\n"+sh.vertexShader.replace("#include <begin_vertex>",
@@ -2931,15 +2997,26 @@ function buildVegetation(){
   const shadowOnly=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
   shadowOnly.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <project_vertex>","#include <project_vertex>\ngl_Position=vec4(0.,0.,2.,1.);")};
   const col=new THREE.Color();
+  const instanceBox=new THREE.Box3();
   const make=(t,layer,shadow)=>{
     const a=t.L[layer];if(!a||!a.length)return;const n=a.length/10,g=VGEO[layer].clone(),m=new THREE.InstancedMesh(g,shadow?shadowOnly:M[layer],n);
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
+    const bounds=shadow?new THREE.Box3():null;
+    if(bounds)g.computeBoundingBox();
     const crush=layer==="shrub"||layer==="grass";
-    for(let i=0;i<n;i++){const o=i*10;m.setMatrixAt(i,mat(a[o],a[o+1],a[o+2],a[o+3],a[o+4],a[o+5],a[o+6],a[o+8],a[o+9]));m.setColorAt(i,col.setHex(a[o+7]));
+    for(let i=0;i<n;i++){const o=i*10;const matrix=mat(a[o],a[o+1],a[o+2],a[o+3],a[o+4],a[o+5],a[o+6],a[o+8],a[o+9]);
+      m.setMatrixAt(i,matrix);
+      if(bounds)bounds.union(instanceBox.copy(g.boundingBox).applyMatrix4(matrix));
+      else m.setColorAt(i,col.setHex(a[o+7]));
       if(crush)crushAdd(m,i,a[o],a[o+2],Math.max(a[o+4],a[o+6])*(layer==="grass"?.4:.75),layer==="grass",shadow);
       x0=Math.min(x0,a[o]);x1=Math.max(x1,a[o]);y0=Math.min(y0,a[o+1]);y1=Math.max(y1,a[o+1]+a[o+5]);z0=Math.min(z0,a[o+2]);z1=Math.max(z1,a[o+2])}
     // skipped while out of view, by the sphere of its own tile (three.js has that switched off for instanced meshes)
-    g.boundingSphere=new THREE.Sphere(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.hypot(x1-x0,y1-y0,z1-z0)/2+8);
+    if(bounds){
+      bounds.expandByScalar(crush?1:.1);
+      const centre=bounds.getCenter(new V3()),half=bounds.getSize(new V3()).multiplyScalar(.5);
+      m.userData.shadowBounds={x:centre.x,y:centre.y,z:centre.z,hx:half.x,hy:half.y,hz:half.z};
+      g.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
+    }else g.boundingSphere=new THREE.Sphere(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.hypot(x1-x0,y1-y0,z1-z0)/2+8);
     m.frustumCulled=true;m.castShadow=!!shadow;m.receiveShadow=!shadow;m.userData.layer=shadow?"shadow":layer;scene.add(m);t.M.push(m);if(layer!=="crown"||shadow)t.L[layer]=null;
   };
   for(const t of VTL.values()){const cr=t.L.crown;for(const l of ["trunk","crown","shrub","rock"])make(t,l);
@@ -2959,7 +3036,24 @@ function updateVegetation(dt){
   const cx=camera.position.x,cz=camera.position.z;
   for(const t of VTL.values()){const d=Math.hypot(t.cx-cx,t.cz-cz)-VT*.71;for(const m of t.M){const l=m.userData.layer;m.visible=l==="crownFar"?d>=VRANGE.crown&&d<VRANGE.crownFar:d<VRANGE[l]}}
   for(const t of GTL.values()){const d=Math.hypot(t.cx-cx,t.cz-cz)-GT*.71,v=d<VRANGE.grass;for(const m of t.M)m.visible=v}
-  const me=activePlayer(),px=me.x,pz=me.z;for(const t of STL.values()){const v=Math.hypot(t.cx-px,t.cz-pz)-ST*.71<120;for(const m of t.M)m.visible=v}
+}
+// Test batches against the light. A tree behind the driver
+// can still shade the road ahead. Bounds include rotated instances and crushed shrubs.
+function shadowOverlap(b,p,axis,limit){
+  const d=(b.x-p.x)*axis.x+(b.y-p.y)*axis.y+(b.z-p.z)*axis.z;
+  return Math.abs(d)<=limit+b.hx*Math.abs(axis.x)+b.hy*Math.abs(axis.y)+b.hz*Math.abs(axis.z);
+}
+function updateShadowTiles(p,right,up,w,h){
+  const range=120+ST*.71;
+  for(const t of STL.values()){
+    const dx=t.cx-p.x,dz=t.cz-p.z,near=dx*dx+dz*dz<range*range;
+    if(!near&&!t.shadowNear)continue;
+    t.shadowNear=near;
+    for(const m of t.M){
+      const b=m.userData.shadowBounds;
+      m.visible=near&&shadowOverlap(b,p,right,w)&&shadowOverlap(b,p,up,h);
+    }
+  }
 }
 
 /* ================================================================ SEA
@@ -2982,7 +3076,116 @@ function waveNormalTex(){
   if(typeof renderer!=="undefined"&&renderer.capabilities)t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   return t;
 }
+// Only the sea-facing silhouettes and daylight enter this layer. Water, wakes,
+// HUD effects and the rest of the city stay on the main camera's layer.
+const SEA_LAYER=3;
+const seaMirror={map:{value:null},vp:{value:new THREE.Matrix4()},weight:{value:0},
+  target:null,eye:new THREE.PerspectiveCamera(),aim:new V3(),forward:new V3(),last:-Infinity,
+  clip:[new THREE.Plane(new V3(0,1,0),0)]};
+// Reuse the land surface's attributes. Only the reflected index grid is
+// coarser, so this adds no duplicate terrain vertex buffers or collision data.
+function seaTerrain(source,segments){
+  const g=new THREE.BufferGeometry(),idx=[],row=segments+1;
+  for(const key of ["position","normal","color"])g.setAttribute(key,source.attributes[key]);
+  for(let z=0;z<segments;z+=4)for(let x=0;x<segments;x+=4){
+    const a=z*row+x,b=Math.min(z+4,segments)*row+x,w=Math.min(4,segments-x);
+    idx.push(a,b,a+w,b,b+w,a+w);
+  }
+  g.setIndex(idx);
+  const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));
+  mesh.layers.set(SEA_LAYER);
+  return mesh;
+}
+function seaReflectionSize(gfx,touch,scale){
+  if(gfx===2||gfx===0&&(touch||scale<.85))return 0;
+  return touch?256:gfx===1?512:384;
+}
+function mirrorSeaCamera(src,eye,aim){
+  eye.position.copy(src.position);eye.position.y*=-1;
+  aim.set(0,0,-1).applyQuaternion(src.quaternion);aim.y*=-1;
+  eye.up.set(0,1,0).applyQuaternion(src.quaternion);eye.up.y*=-1;
+  eye.lookAt(aim.add(eye.position));
+  eye.projectionMatrix.copy(src.projectionMatrix);
+  // Overscan leaves room for ripples at the edges and for short camera turns.
+  eye.projectionMatrix.elements[0]*=.82;eye.projectionMatrix.elements[5]*=.82;
+  eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+  eye.updateMatrixWorld();
+}
+function updateSeaMirror(){
+  const r=seaMirror,p=camera.position,size=seaReflectionSize(save.gfx,isTouch,prNow/PR_MAX);
+  r.weight.value=0;
+  if(!size){
+    if(r.target){r.target.dispose();r.target=null;r.map.value=null}
+    return;
+  }
+  if(!water||!water.visible||p.y<.15||state==="GARAGE"||state==="DEALER"||state==="MAP"||state==="LOAD")return;
+  const inland=coastR(p.x,p.z)-Math.hypot(p.x,p.z);
+  if(inland>=180)return;
+  if(r.aim.set(0,0,-1).applyQuaternion(camera.quaternion).y>Math.sin(camera.fov*Math.PI/360)+.1)return;
+  const now=performance.now(),eye=r.eye;if(!r.target||r.target.width!==size)r.last=-Infinity;
+  r.weight.value=1-smooth(70,180,inland);
+  // Keep the last capture's projection between updates. Reprojecting the
+  // surface avoids sliding the image across waves as the camera moves.
+  if(now-r.last<(isTouch?125:80)&&state!=="PHOTO"&&
+    Math.hypot(p.x-eye.position.x,p.y+eye.position.y,p.z-eye.position.z)<8&&
+    r.aim.dot(r.forward)>.98)return;
+  r.forward.copy(r.aim);
+  captureSeaMirror(size);r.last=now;
+}
+function captureSeaMirror(size){
+  const r=seaMirror,eye=r.eye;
+  if(!r.target||r.target.width!==size){
+    if(r.target)r.target.dispose();
+    r.target=new THREE.WebGLRenderTarget(size,size,{depthBuffer:true,stencilBuffer:false});
+    r.map.value=r.target.texture;
+  }
+  mirrorSeaCamera(camera,eye,r.aim);
+  eye.layers.set(SEA_LAYER);
+  r.vp.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+  const old=renderer.getRenderTarget(),planes=renderer.clippingPlanes,shadows=renderer.shadowMap.enabled,tone=renderer.toneMapping;
+  try{
+    sky.position.copy(eye.position);
+    renderer.shadowMap.enabled=false;
+    renderer.toneMapping=THREE.NoToneMapping;
+    renderer.clippingPlanes=r.clip;
+    renderer.setRenderTarget(r.target);
+    renderer.render(scene,eye);
+  }finally{
+    renderer.setRenderTarget(old);
+    renderer.clippingPlanes=planes;renderer.shadowMap.enabled=shadows;renderer.toneMapping=tone;
+    sky.position.copy(camera.position);
+  }
+}
+// The picture in the water is drawn with a clipping plane and into a texture, which makes other programs of the same
+// surfaces. Left to the first sight of the sea, they were built on the road
+function warmSeaMirror(){
+  const r=seaMirror,size=seaReflectionSize(save.gfx,isTouch,1);if(!size||!water)return;
+  const all=[],boat=BOAT.warm;   // (the stand-ins for the Blender boat too: it takes over their programs, and is in the picture)
+  if(boat){boat.visible=true;for(const o of boat.children)o.layers.enable(SEA_LAYER)}
+  scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.layers.mask&1<<SEA_LAYER){o.frustumCulled=false;all.push(o)}});
+  try{captureSeaMirror(size)}finally{for(const o of all)o.frustumCulled=true;if(boat)boat.visible=false}
+  r.last=-Infinity;r.weight.value=0;
+}
+function seaReflectionShader(s){
+  Object.assign(s.uniforms,{seaImage:seaMirror.map,seaVP:seaMirror.vp,seaWeight:seaMirror.weight});
+  s.vertexShader="uniform mat4 seaVP; varying vec4 seaClip;\n"+s.vertexShader.replace("#include <project_vertex>",
+    "#include <project_vertex>\nseaClip=seaVP*modelMatrix*vec4(transformed,1.);");
+  s.fragmentShader="uniform sampler2D seaImage; uniform float seaWeight; varying vec4 seaClip;\n"+
+    s.fragmentShader.replace("#include <envmap_fragment>",`
+      #include <envmap_fragment>
+      if(seaWeight>0. && seaClip.w>.01){
+        vec2 st=seaClip.xy/seaClip.w*.5+.5;
+        st+=mapN.xy*vec2(.012,.032);
+        vec2 edge=min(st,1.-st);
+        float fade=smoothstep(0.,.06,min(edge.x,edge.y));
+        float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        float fresnel=.12+.59*grazing*grazing*grazing;
+        vec3 reflected=texture2D(seaImage,clamp(st,0.,1.)).rgb;
+        outgoingLight+=seaWeight*fade*fresnel*(reflected-reflectedLight.directDiffuse-reflectedLight.indirectDiffuse);
+      }`);
+}
 function buildSea(){
+  for(const obj of [sky,sun,hemi])obj.layers.enable(SEA_LAYER);
   const SZ=9000,SEG=180,g=new THREE.PlaneGeometry(SZ,SZ,SEG,SEG).rotateX(-Math.PI/2),p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color();
   const sh=new THREE.Color(0x4ec8c0),mid=new THREE.Color(0x1b96b2),dp=new THREE.Color(0x0d5c8b),deep=new THREE.Color(0x093e6c);
   for(let i=0;i<p.count;i++){const d=-Hf(p.getX(i),p.getZ(i));
@@ -3012,8 +3215,9 @@ function buildSea(){
        ripple.xy = mat2(0.8,-0.6,0.6,0.8) * ripple.xy;
        vec3 mapN = normalize(swell + 0.55 * ripple);`);
     s.fragmentShader="varying vec2 vSeaUv1,vSeaUv2;\n"+s.fragmentShader.replace("#include <normal_fragment_maps>",waveChunk);
+    seaReflectionShader(s);
   };
-  m.customProgramCacheKey=()=>"sea-waves-v2";
+  m.customProgramCacheKey=()=>"sea-waves-planar-v3";
   water=new THREE.Mesh(g,m);water.receiveShadow=true;scene.add(water);
   buildFoam();buildVedra();buildBoats();
 }
@@ -3079,6 +3283,7 @@ function rockIslet(cx,cz,yaw,L,Wd,H,seed){
     c.convertSRGBToLinear();col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b}
   g.setAttribute("color",new THREE.BufferAttribute(col,3));
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));m.receiveShadow=true;m.castShadow=true;scene.add(m);
+  m.layers.enable(SEA_LAYER);
 }
 function buildVedra(){
   const a=2.45,r=waterline(a)||coastR(-700,600),cx=Math.cos(a),cz=Math.sin(a);
@@ -3125,11 +3330,11 @@ function buildBoats(){
     const a=rnd(k,41)*TAU,r=waterline(a);if(r===null)continue;
     const d=r+60+rnd(k,42)*170,x=Math.cos(a)*d,z=Math.sin(a)*d;if(Hf(x,z)>-3)continue;
     if(BOATS.some(b=>Math.hypot(b.x-x,b.z-z)<60))continue;
-    const kind=rnd(k,43)<.6?"sail":"yacht",m=new THREE.Mesh(geos[kind],bm);m.castShadow=true;scene.add(m);
+    const kind=rnd(k,43)<.6?"sail":"yacht",m=new THREE.Mesh(geos[kind],bm);m.castShadow=true;m.layers.enable(SEA_LAYER);scene.add(m);
     BOATS.push({m,x,z,yaw:rnd(k,44)*TAU,ph:rnd(k,45)*TAU,move:false});placed++;
   }
   for(let k=0;k<5;k++){
-    const kind=k%2?"sail":"yacht",m=new THREE.Mesh(geos[kind],bm);m.castShadow=true;scene.add(m);
+    const kind=k%2?"sail":"yacht",m=new THREE.Mesh(geos[kind],bm);m.castShadow=true;m.layers.enable(SEA_LAYER);scene.add(m);
     const w=new THREE.Mesh(wakeG,wakeM);m.add(w);
     BOATS.push({m,a:rnd(k,51)*TAU,off:300+rnd(k,52)*200,sp:(kind==="sail"?4:8)*(k%3?1:-1),ph:rnd(k,53)*TAU,move:true,x:0,z:0,yaw:0});
   }

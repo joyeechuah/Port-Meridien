@@ -1718,7 +1718,9 @@ const sun=new THREE.DirectionalLight(0xfff2dc,2.3);
 sun.castShadow=true;sun.shadow.mapSize.set(isTouch?1024:2048,isTouch?1024:2048);
 sun.shadow.camera.near=30;sun.shadow.camera.far=440;
 sun.shadow.camera.left=-95;sun.shadow.camera.right=95;sun.shadow.camera.top=95;sun.shadow.camera.bottom=-95;
-sun.shadow.bias=-.0005;sun.shadow.normalBias=.05;
+// Express the depth offset in metres so it does not grow with the shadow camera range.
+sun.shadow.bias=-.035/(sun.shadow.camera.far-sun.shadow.camera.near);
+sun.shadow.normalBias=isTouch?.045:.028;
 scene.add(sun);scene.add(sun.target);
 
 // keyframes by sun elevation (sine of the sun's angle above the horizon)
@@ -1750,6 +1752,10 @@ function applyDayNight(){
   mixKey("cl",a,b,t,skyU.cLit.value);mixKey("cs",a,b,t,skyU.cShade.value);skyU.cT.value=skyClock;
   mixKey("lc",a,b,t,sun.color);sun.intensity=lerp(a.li,b.li,t);
   hemi.intensity=lerp(a.hi,b.hi,t);mixKey("hs",a,b,t,hemi.color);mixKey("hg",a,b,t,hemi.groundColor);
+  // Rebalance daylight towards sky fill so paint stays readable in deep shade.
+  // Follow direct light through weather changes and leave dusk and night alone.
+  const fill=sun.intensity*.17*smooth(.06,.32,e);
+  hemi.intensity+=fill;sun.intensity-=fill*.66;
   mixKey("fog",a,b,t,scene.fog.color);
   night=smooth(.04,-.12,e);
   scene.fog.near=lerp(260,140,night);scene.fog.far=lerp(1700,900,night);
@@ -1757,7 +1763,7 @@ function applyDayNight(){
   stars.material.opacity=night*.9;
   renderer.toneMappingExposure=.92+.2*night;
   if(poolMat){poolMat.opacity=night*.5;poolMat.visible=night>.02}
-  if(lampMat)lampMat.color.setRGB(lerp(.62,1,night),lerp(.62,.93,night),lerp(.58,.78,night)).convertSRGBToLinear();
+  if(lampMat)setLampGlow(lampMat,lampHalo,night);
   if(winGlowMat)winGlowMat.emissiveIntensity=night*1.15;
   if(e>-.06)MOON.copy(SUN);else MOON.copy(SUN).negate();
   if(MOON.y<.25){MOON.y=.25;MOON.normalize()}

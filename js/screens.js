@@ -63,6 +63,7 @@ function carLights(){
 const CAR_DMG=new Map();
 function attachCar(id,temp){
   const swap=id!==curId;
+  if(swap)TYRE_FX.reset();
   if(swap){if(pc)showDamageSmoke(pc,0);if(curId&&save.owned.includes(curId))CAR_DMG.set(curId,P.damage||0);P.damage=P.damageT=0;repairWarnLevel=0}
   curId=id;if(!temp&&!STREET.has(id))save.cur=id;   // a taken car is never the car the save names as yours (ending a test drive begun in one used to store its made-up id)
   pc=getCar(id);pc.G.visible=true;
@@ -83,10 +84,162 @@ function underBox(c){
   const x=Math.min(-b.min.x,b.max.x)*.97;
   return{y:b.min.y,c:[[-x,b.max.z*.97],[x,b.max.z*.97],[-x,b.min.z*.97],[x,b.min.z*.97],[-x,0],[x,0]]};
 }
+/* ---- Tyre effects. Read the rear contacts from placeCarMesh. No input, physics or scoring changes.
+   Two fixed buffers for the whole car. The tracks sit on the surface and the puffs face the current
+   camera, even when the photo camera moves around a frozen slide. */
+const TYRE_FX=(()=>{
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+  const pairs=isTouch?80:160,limit=isTouch?32:56;
+  function batch(name,count,map){
+    const geo=new THREE.BufferGeometry(),ix=new Uint16Array(count*6);
+    const pos=new THREE.BufferAttribute(new Float32Array(count*12),3).setUsage(THREE.DynamicDrawUsage);
+    const col=new THREE.BufferAttribute(new Float32Array(count*16),4).setUsage(THREE.DynamicDrawUsage);
+    const uv=new Float32Array(count*8);
+    for(let i=0;i<count;i++){
+      const k=4*i;ix.set([k,k+1,k+2,k+2,k+1,k+3],i*6);uv.set([0,0,1,0,0,1,1,1],i*8);
+    }
+    geo.setAttribute("position",pos);geo.setAttribute("color",col);geo.setAttribute("uv",new THREE.BufferAttribute(uv,2));
+    geo.setIndex(new THREE.BufferAttribute(ix,1));geo.setDrawRange(0,0);
+    const mat=new THREE.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+    const mesh=new THREE.Mesh(geo,mat);mesh.name=name;mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
+    function finish(n){
+      mesh.visible=n>0;geo.setDrawRange(0,n*6);
+      if(n){pos.needsUpdate=true;col.needsUpdate=true}
+    }
+    return {mesh,pos,col,finish};
+  }
+  // A feathered strip for rubber, a soft disc for smoke and dust. No image downloads.
+  function mask(round){
+    const n=32,rgba=new Uint8Array(n*n*4);
+    for(let i=0;i<n*n;i++){
+      const x=(i%n+.5)*2/n-1,y=(Math.floor(i/n)+.5)*2/n-1;
+      const grain=.88+.06*Math.sin(13*x+4*y)+.06*Math.cos(7*y-9*x*x);
+      const a=round?Math.max(0,1-x*x-y*y)**1.6*grain:1-smooth(.68,1,Math.abs(x));
+      rgba.set([255,255,255,Math.round(255*a)],4*i);
+    }
+    const tex=new THREE.DataTexture(rgba,n,n,THREE.RGBAFormat);
+    tex.magFilter=tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
+  }
+  const tracks=batch("Tyre marks",pairs*2,mask(false)),mist=batch("Tyre mist",limit,mask(true));
+  // the road and its paint are pulled towards the camera (up to -2 and -24), and would hide marks that are not
+  Object.assign(tracks.mesh.material,{polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-30});
+  tracks.mesh.renderOrder=1;mist.mesh.renderOrder=2;
+  const strips=Array.from({length:pairs},()=>({age:5,alpha:0,points:new Float32Array(24)}));
+  const puffs=Array.from({length:limit},()=>({age:1,life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,g:0,size:0,alpha:0,tint:0,dx:0,dz:0,stretch:0,field:false}));
+  const prev=new Float32Array(12),right=new V3(),up=new V3();
+  const colours=[[.69,.72,.75],[.96,.72,.42]];
+  let head=0,next=0,carry=0,link=false,lastX=0,lastZ=0,placed=false,seed=0,live=false;
+  function reset(){
+    for(const s of strips)s.age=5;
+    for(const p of puffs)p.life=0;
+    head=next=carry=0;link=placed=live=false;tracks.finish(0);mist.finish(0);
+  }
+  function step(dt,tr,wb,ch,sh,y0,y1){
+    const x=P.x-wb*sh,z=P.z-wb*ch;
+    if(placed&&Math.hypot(x-lastX,z-lastZ)>6)reset();
+    placed=true;lastX=x;lastZ=z;
+    if(live){
+      live=false;
+      for(const s of strips)if(s.age<5){s.age+=dt;live=true}
+      for(const p of puffs)if(p.age<p.life){
+        p.age+=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=(p.vy-.5*p.g*dt)*dt;p.vy-=p.g*dt;live=true;
+      }
+    }
+    const speed=Math.hypot(P.vx,P.vz);
+    if(P.air||P.water||speed<5||P.hitT>0||("knocked" in P&&P.knocked)){link=false;carry=0;return}
+    const slip=Math.atan2(Math.abs(P.vz*sh-P.vx*ch),Math.abs(speedF()))*57.3;
+    const low=isTouch||save.gfx===2;
+    const drift=P.onRoad?smooth(12,26,slip)*smooth(40,65,speed*3.6):0;
+    // Keep adjacent endpoints identical, including on hills. Break both strips at a gap.
+    if(drift>.015){
+      if(!link||Math.hypot(x-(prev[0]+prev[9])*.5,z-(prev[2]+prev[11])*.5)>(low?1:.55)){
+        const s=strips[head];
+        // Each wheel uses two old vertices followed by the two new ones.
+        for(let i=0;i<4;i++){
+          const k=i*3,j=k+(i<2?0:6),off=(i<2?-tr:tr)+(i%2?.105:-.105);
+          if(link){s.points[j]=prev[k];s.points[j+1]=prev[k+1];s.points[j+2]=prev[k+2]}
+          prev[k]=x+off*ch;prev[k+1]=(i<2?y0:y1)+.014;prev[k+2]=z-off*sh;
+          if(link){s.points[j+6]=prev[k];s.points[j+7]=prev[k+1];s.points[j+8]=prev[k+2]}
+        }
+        if(link){s.age=0;s.alpha=.54*Math.sqrt(drift);head=(head+1)%pairs;live=true}
+        link=true;
+      }
+    }else link=false;
+    if(reduce.matches){carry=0;return}
+    const verge=P.nr&&P.nr.e.type==="town"&&P.nr.d<=P.nr.e.half+WALK_W;
+    const dust=P.onRoad||verge||inTown(P.x,P.z)?0:smooth(5,17,speed);
+    const strength=Math.max(drift,dust);
+    if(strength<.02){carry=0;return}
+    const tint=dust>0?1:0;
+    // Space puffs by travel. Interpolate their birth positions when the frame spans two emissions.
+    const rate=Math.min(low?28:36,8+speed*.85)*(.65+.35*strength);
+    carry=Math.min(2,carry+dt*rate);
+    while(carry>=1){
+      carry-=1;
+      const age=carry/rate,behind=.46/rate+age*.86;
+      for(let i=0;i<2;i++){
+        const p=puffs[next],side=i?1:-1,spread=side*(.35+rnd(++seed,1));
+        next=(next+1)%limit;p.age=age;p.life=low?.54:tint===1?.64:.75;
+        p.x=x+side*tr*ch-P.vx*behind;p.z=z-side*tr*sh-P.vz*behind;
+        p.vx=P.vx*.14+spread*ch;p.vz=P.vz*.14-spread*sh;
+        p.vy=.56+rnd(seed,2)*.46;p.g=tint===1?1.6:.35;
+        // Height above the surface. Away from roads the terrain grid is the surface.
+        p.field=!P.onRoad&&P.nr===null;
+        p.y=.12+(p.vy-.5*p.g*age)*age;p.vy-=p.g*age;
+        p.size=.62+rnd(seed,3)*.23;p.alpha=strength*(tint===1?.56:.32);p.tint=tint;live=true;
+        p.dx=P.vx/speed;p.dz=P.vz/speed;p.stretch=Math.min(3,1.25*speed/rate);
+      }
+    }
+  }
+  function view(){
+    // The parked car is still placed every frame on foot. Never replay a trail after boarding.
+    if(placed&&(FOOT.on||BOAT.on||state==="GARAGE"||state==="DEALER"))reset();
+    if(!live||(state!=="DRIVE"&&state!=="PAUSE"&&state!=="PHOTO")){
+      tracks.finish(0);mist.finish(0);return;
+    }
+    let n=0;
+    for(let i=0;i<pairs;i++){
+      const s=strips[(head+i)%pairs];if(s.age>=5)continue;
+      tracks.pos.array.set(s.points,n*12);
+      // If a long slide fills the pool, soften the oldest end before overwriting it.
+      const alpha=s.alpha*(1-smooth(2,5,s.age))*smooth(0,8,i+1);
+      for(let k=0;k<8;k++)tracks.col.setXYZW(n*4+k,.012,.011,.01,alpha);
+      n+=2;
+    }
+    tracks.finish(n);n=0;
+    right.set(1,0,0).applyQuaternion(camera.quaternion);up.set(0,1,0).applyQuaternion(camera.quaternion);
+    // a puff knows its height above the ground, so the camera's is needed too: on a hill smoke at the lens would not fade
+    const light=1-.82*night,lensY=camera.position.y-surfH(camera.position.x,camera.position.z);
+    for(const p of puffs)if(p.age<p.life&&!reduce.matches){
+      const d=Math.hypot(camera.position.x-p.x,lensY-p.y,camera.position.z-p.z);
+      if(d<1)continue;
+      const t=p.age/p.life,size=.18+p.size*Math.sqrt(t),c=colours[p.tint],a=p.alpha*(1-t)*smooth(1,2.4,d);
+      // Stretch along the motion projected into the camera plane, never towards the lens.
+      const dx=p.dx*right.x+p.dz*right.z,dy=p.dx*up.x+p.dz*up.z;
+      // Bound the full vertical span after stretch and camera roll. Compress both
+      // sides together so the soft edge survives instead of flattening two corners.
+      const sy=p.stretch*(dx*right.y+dy*up.y);
+      const span=Math.abs(size*right.y+dx*sy)+Math.abs(size*up.y+dy*sy);
+      const height=Math.max(p.y,.55*size),scale=Math.min(1,(height-.012)/Math.max(span,.001));
+      for(let k=0;k<4;k++){
+        const x=k%2?1:-1,y=k<2?-1:1,ext=p.stretch*(x*dx+y*dy);
+        const u=x*size+dx*ext,v=y*size+dy*ext;
+        const wx=p.x+u*right.x+v*up.x,wz=p.z+u*right.z+v*up.z;
+        const floor=p.field?meshH(wx,wz):surfH(wx,wz);
+        mist.pos.setXYZ(n*4+k,wx,floor+height+scale*(u*right.y+v*up.y),wz);
+        mist.col.setXYZW(n*4+k,c[0]*light,c[1]*light,c[2]*light,a);
+      }
+      n++;
+    }
+    mist.finish(n);
+  }
+  return {step,view,reset};
+})();
 function placeCarMesh(dt){
   const G=pc.G,vF=speedF(),ch=Math.cos(P.h),sh=Math.sin(P.h),wb=pc.wb||1.45,tr=pc.tr||.92;
   // the ground under each wheel, in the order the wheels were built: (-tr,+wb) (+tr,+wb) (-tr,-wb) (+tr,-wb)
   const W=[[-tr,wb],[tr,wb],[-tr,-wb],[tr,-wb]],h=W.map(([lx,lz])=>surfH(P.x+lx*ch+lz*sh,P.z-lx*sh+lz*ch));
+  if(dt>0&&state==="DRIVE"&&!FOOT.on&&!BOAT.on)TYRE_FX.step(dt,tr,wb,ch,sh,h[2],h[3]);
   const front=(h[0]+h[1])/2,rear=(h[2]+h[3])/2,left=(h[1]+h[3])/2,right=(h[0]+h[2])/2;
   // tilt follows the ground but within what a car body would plausibly do
   const slopeF=clamp((front-rear)/(2*wb),-.2,.2),slopeL=clamp((left-right)/(2*tr),-.13,.13);
@@ -118,8 +271,13 @@ function placeCarMesh(dt){
   });
   const d=-P.steer*lerp(.62,.085,Math.pow(clamp(Math.abs(vF)/70,0,1),.6));pc.front.forEach(f=>f.rotation.y=d);
   pc.steerWheel.rotation.z=P.steer*2.2;
-  pc.tailM.color.setHex((kB()&&(vF>.5||P.brkHold))||(P.aBrk&&vF>.5)?0xff3018:night>.3?0xd01800:0x9a0e00);
+  setRearLights(pc.tailM,night,(kB()&&(vF>.5||P.brkHold))||(P.aBrk&&vF>.5));
   headLight.intensity=night*4.6;fillLight.intensity=night*.9;
+}
+// The lens map is already red. Clipping its red channel alone hides braking.
+function setRearLights(material,level,braking){
+  if(braking)material.color.setRGB(3.8,.068,.014);
+  else material.color.setRGB(.19+.36*level,.004+.012*level,0);
 }
 function updateLampLights(){
   const on=night>.02&&pc&&state!=="GARAGE"&&state!=="LOAD"&&state!=="DEALER"&&state!=="EXIT";
@@ -130,9 +288,10 @@ function updateLampLights(){
   [[a,da],[b,db]].forEach(([L,d2],i)=>{const l=LAMP_LIGHTS[i];
     if(!(on||gym)||!L){l.intensity=0;return}
     // fades out before the next lamp takes over, so the light never jumps between poles
-    l.position.set(L.x,L.y-.4,L.z);l.intensity=(gym?1.15:night*1.9)*(1-smooth(9,21,Math.sqrt(d2)))});
+    l.position.set(L.x,L.y-.4,L.z);l.intensity=(gym?1.15:night*.46)*(1-smooth(9,21,Math.sqrt(d2)))});
 }
 function placeOnRoad(nr,dirSign){
+  TYRE_FX.reset();
   const ux=nr.dx*dirSign,uz=nr.dz*dirSign,off=RT[nr.e.type].lanes[0]*SIDE();
   P.x=nr.x-uz*off;P.z=nr.z+ux*off;P.h=Math.atan2(ux,uz);P.vx=P.vz=P.vy=0;P.r=0;P.steer=0;P.steerS=0;P.thr=0;P.brkT=0;P.brkHold=false;P.aBrk=false;P.aCut=false;P.air=false;
   P.ty=surfH(P.x,P.z);P.y=P.ty;P.pitch=0;P.roll=0;streakReset();autoHold=true;
@@ -1234,7 +1393,115 @@ $("models").addEventListener("keyup",e=>{
     };
   });
 }
-function syncPause(){$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pSpeed").textContent="SPEED ASSIST: "+(save.assist&&save.speedAssist!==false?"ON":"OFF");$("pSpeed").disabled=!save.assist;$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[MODEL_STATE.mode].short+(MODEL_STATE.source==="url"?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
+// Single-frame shutter along the projected travel direction. No history to
+// smear across camera cuts, and the DOM instruments stay outside the pass.
+const blurPreference=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):null;
+const blurKey=SAVE_KEY+":speed-blur";
+let blurEnabled=!isTouch;
+try{const setting=localStorage.getItem(blurKey);if(setting==="on"||setting==="off")blurEnabled=setting==="on"}catch{}
+let blurPass=null;
+function blurAllowed(){
+  return save.gfx!==2&&!(blurPreference&&blurPreference.matches);
+}
+function syncBlurButton(){
+  const button=$("pBlur");
+  button.disabled=!blurAllowed();
+  button.textContent="MOTION BLUR: "+(button.disabled?"OFF ("+(save.gfx===2?"SMOOTH":"REDUCED MOTION")+")":blurEnabled?"ON":"OFF");
+  button.setAttribute("aria-pressed",String(!button.disabled&&blurEnabled));
+}
+$("pBlur").onclick=()=>{
+  blurEnabled=!blurEnabled;
+  try{localStorage.setItem(blurKey,blurEnabled?"on":"off")}catch{}
+  syncBlurButton();
+};
+if(blurPreference&&blurPreference.addEventListener)blurPreference.addEventListener("change",syncBlurButton);
+function speedBlurStrength(speed){
+  const t=Math.min(1,Math.max(0,(speed-22)/36));
+  return t*t*(3-2*t);
+}
+function createSpeedBlur(){
+  const uniforms={frameMap:{value:null},focus:{value:new THREE.Vector2()},guard:{value:new THREE.Vector4()},amount:{value:0}};
+  const material=new THREE.ShaderMaterial({
+    uniforms,depthTest:false,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      varying vec2 st;
+      void main(){
+        st=uv;
+        gl_Position=vec4(position.xy,0.,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D frameMap;
+      uniform vec2 focus;
+      uniform vec4 guard;
+      uniform float amount;
+      varying vec2 st;
+      void main(){
+        vec2 ray=st-focus;
+        vec2 edge=abs(st-.5)*2.;
+        float weight=smoothstep(.38,1.,max(edge.x,edge.y));
+        vec2 outside=max(guard.xy-st,st-guard.zw);
+        weight*=smoothstep(.005,.075,max(outside.x,outside.y));
+        if(weight<.01)discard;
+        vec2 stepUV=ray*min(.8,length(ray))*amount*weight*.012;
+        vec3 colour=texture2D(frameMap,st).rgb*2.;
+        for(int i=1;i<=3;i++){
+          colour+=texture2D(frameMap,st+float(i)*stepUV).rgb;
+          colour+=texture2D(frameMap,st-float(i)*stepUV).rgb;
+        }
+        gl_FragColor=vec4(colour*.125,1.);
+      }`
+  });
+  const screen=new THREE.Scene(),quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),material);
+  quad.frustumCulled=false;screen.add(quad);
+  return {screen,quad,eye:new THREE.Camera(),uniforms,origin:new THREE.Vector2(),point:new V3()};
+}
+function warmSpeedBlur(){if(!blurEnabled||!blurAllowed())return;blurPass=blurPass||createSpeedBlur();renderer.render(blurPass.screen,blurPass.eye)}   // (behind the loading screen)
+function drawSpeedBlur(){
+  if(!blurEnabled||!blurAllowed()){
+    if(blurPass){
+      if(blurPass.uniforms.frameMap.value)blurPass.uniforms.frameMap.value.dispose();
+      blurPass.quad.geometry.dispose();blurPass.quad.material.dispose();blurPass=null;
+    }
+    return;
+  }
+  if(state!=="DRIVE"||!pc||lookingBehind||camMode===3||P.water||FOOT.on||BOAT.on||
+    (save.gfx===0&&prNow<PR_MAX*.9))return;
+  const strength=speedBlurStrength(speedF());
+  if(!strength)return;
+  const {width:w,height:h}=renderer.domElement;
+  if(!w||!h||w*h>4194304)return;
+  const pass=blurPass||(blurPass=createSpeedBlur()),u=pass.uniforms,v=pass.point;
+  let tex=u.frameMap.value;
+  if(!tex||tex.image.width!==w||tex.image.height!==h){
+    if(tex)tex.dispose();
+    tex=u.frameMap.value=new THREE.DataTexture(null,w,h,THREE.RGBFormat);   // the canvas has no alpha: copied as RGBA the copy failed, and the edges were black
+    tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;
+  }
+  v.set(P.vx,0,P.vz).add(camera.position).project(camera);
+  u.focus.value.set(clamp(.5+.5*v.x,.25,.75),clamp(.5+.5*v.y,.32,.68));
+  // Limit sample spacing on high-density displays.
+  u.amount.value=strength*Math.min(1,1152/Math.max(w,h));
+  // Protect the car even on a narrow portrait screen or while drifting.
+  const box=u.guard.value;
+  box.set(2,2,-1,-1);
+  if(camMode<2){
+    const corners=pc.under&&pc.under.c;
+    if(!corners)return;
+    for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+      v.set(corners[i][0]*1.15,j*2.35-.08,corners[i][1]*1.06).applyMatrix4(pc.G.matrixWorld).project(camera);
+      const x=v.x*.5+.5,y=v.y*.5+.5;
+      box.x=Math.min(box.x,x);box.y=Math.min(box.y,y);
+      box.z=Math.max(box.z,x);box.w=Math.max(box.w,y);
+    }
+  }
+  renderer.copyFramebufferToTexture(pass.origin,tex);
+  const clear=renderer.autoClear,reset=renderer.info.autoReset;
+  try{
+    renderer.autoClear=false;renderer.info.autoReset=false;
+    renderer.render(pass.screen,pass.eye);
+  }finally{renderer.autoClear=clear;renderer.info.autoReset=reset}
+}
+function syncPause(){syncBlurButton();$("pViol").textContent="VIOLENCE: "+VIOL[save.violence];$("pFlash").textContent="FLASHES: "+(save.flash?"ON":"OFF");$("pAssist").textContent="DRIVING ASSIST: "+(save.assist?"ON":"OFF");$("pSpeed").textContent="SPEED ASSIST: "+(save.assist&&save.speedAssist!==false?"ON":"OFF");$("pSpeed").disabled=!save.assist;$("pTime").textContent="TIME OF DAY: "+TODS[save.todMode][0];$("pAuto").textContent="AUTO GAS: "+(save.auto?"ON":"OFF");$("pSnd").textContent="SOUND FX: "+(save.sound?"ON":"OFF");$("pMus").textContent=$("gMus").textContent="MUSIC: "+(save.music?"ON":"OFF");$("pGfx").textContent="GRAPHICS: "+["AUTO","SHARP","SMOOTH"][save.gfx];$("pModels").textContent="MODEL DETAIL: "+MODEL_MODES[MODEL_STATE.mode].short+(MODEL_STATE.source==="url"?" (URL)":"");$("pGhost").textContent="GHOST CAR: "+(save.ghostOn?"ON":"OFF");$("pSteer").textContent="STEERING: "+["LOW","NORMAL","HIGH"][save.steer];$("pTilt").textContent="TILT STEERING: "+(save.tilt?"ON":"OFF");show("pTilt",isTouch);$("pSide").textContent="DRIVE ON: "+(save.side==="R"?"RIGHT":"LEFT")}
 $("pRes").onclick=pauseOff;
 $("pMap").onclick=()=>{show("pause",false);setState("DRIVE");openMap()};
 $("pQuit").onclick=()=>{if(testDrive){endTestDrive();return}if(ev&&ev.fin){pauseOff();showResult();return}endEvent();pauseOff();toast("EVENT CANCELLED","Back to free ride")};

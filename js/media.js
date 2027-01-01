@@ -444,7 +444,7 @@ function photoFrame(dt){
   }else camera.position.set(x,y,z);
   camera.lookAt(t);camera.fov=PH.fov;camera.updateProjectionMatrix();
   // lights that normally follow the drive: on for a night look, as they would be
-  if(headLight){headLight.intensity=night*4.6;fillLight.intensity=night*.9}pc.tailM.color.setHex(night>.3?0xd01800:0x9a0e00);
+  if(headLight){headLight.intensity=night*4.6;fillLight.intensity=night*.9}setRearLights(pc.tailM,night,false);
 }
 // ---- pointer: drag orbits, two fingers or the wheel move closer or further away
 const phPad=$("phPad");
@@ -481,7 +481,7 @@ function photoCapture(){
       if(raise){renderer.setPixelRatio(PR_MAX);renderer.setSize(W,H,false)}
       try{
         // (the postcard markers shown from this camera, not the last frame's: Codex's review)
-        applyDayNight();updateLampLights();photoFrame(0);if(typeof postcardTick==="function"&&POSTCARD_MARKS.size)postcardTick(0);syncRenderView();renderer.render(scene,camera);
+        applyDayNight();updateLampLights();photoFrame(0);if(typeof postcardTick==="function"&&POSTCARD_MARKS.size)postcardTick(0);syncRenderView();updateSeaMirror();renderer.render(scene,camera);
         const src=renderer.domElement;c=document.createElement("canvas");c.width=src.width;c.height=src.height;
         const x=c.getContext("2d");if(!x)throw new Error("no 2D canvas");x.drawImage(src,0,0);
       }finally{if(raise){renderer.setPixelRatio(live);renderer.setSize(W,H,false);renderer.render(scene,camera)}}
