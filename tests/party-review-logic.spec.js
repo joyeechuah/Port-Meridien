@@ -116,7 +116,7 @@ test("photo capture culls postcard markers from the camera used for the still",a
     FOOT:{on:false},P:{x:0,z:0},POSTCARD_MARKS:new Map([["summit",marker]]),
     document:{hidden:false,createElement:()=>({getContext:()=>({drawImage(){}}),toBlob:fn=>fn({})})},
     W:640,H:480,prNow:1,PR_MAX:1,scene:{},renderer:{domElement:{width:640,height:480},render(){rendered.push(marker.G.visible)}},
-    applyDayNight(){},updateLampLights(){},photoFrame(){position.x=10},syncRenderView(){},
+    applyDayNight(){},updateLampLights(){},photoFrame(){position.x=10},syncRenderView(){},updateSeaMirror(){},
     photoShotShow(){},skillPhoto(){},hint(){throw Error("A photo must not show a postcard hint")}});
   run("let postcardT=0,postcardCalm=true;"+part("progress","function postcardTick(","// Postcard collection")+
     part("media","function photoCapture(","function photoShotShow("));

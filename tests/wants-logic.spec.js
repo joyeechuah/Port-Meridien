@@ -41,7 +41,7 @@ for(const [id,file,start,end,globals,reward] of hooks)test(id+" completion throu
 test("only a successful current photo completes the want, including after daily skill XP is exhausted",async()=>{
   const {run,g}=game("photo");let cb;
   Object.assign(g,{PH:{on:true},prNow:1,PR_MAX:1,renderer:{render(){},domElement:{}},scene:{},camera:{},
-    applyDayNight(){},updateLampLights(){},photoFrame(){},syncRenderView(){},photoShotShow(){},phMsg(){},skillPhoto(){}});
+    applyDayNight(){},updateLampLights(){},photoFrame(){},syncRenderView(){},updateSeaMirror(){},photoShotShow(){},phMsg(){},skillPhoto(){}});
   g.document.createElement=()=>({getContext:()=>({drawImage(){}}),toBlob:f=>{cb=f}});
   run(source("media","function photoCapture(","function photoShotShow("));
   let p=run("photoCapture()");g.PH.busy=false;cb({});await p;

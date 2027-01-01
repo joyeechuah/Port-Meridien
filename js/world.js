@@ -3160,8 +3160,10 @@ function captureSeaMirror(size){
 // surfaces. Left to the first sight of the sea, they were built on the road
 function warmSeaMirror(){
   const r=seaMirror,size=seaReflectionSize(save.gfx,isTouch,1);if(!size||!water)return;
-  const all=[];scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.layers.mask&1<<SEA_LAYER){o.frustumCulled=false;all.push(o)}});
-  try{captureSeaMirror(size)}finally{for(const o of all)o.frustumCulled=true}
+  const all=[],boat=BOAT.warm;   // (the stand-ins for the Blender boat too: it takes over their programs, and is in the picture)
+  if(boat){boat.visible=true;for(const o of boat.children)o.layers.enable(SEA_LAYER)}
+  scene.traverse(o=>{if(o.isMesh&&o.frustumCulled&&o.layers.mask&1<<SEA_LAYER){o.frustumCulled=false;all.push(o)}});
+  try{captureSeaMirror(size)}finally{for(const o of all)o.frustumCulled=true;if(boat)boat.visible=false}
   r.last=-Infinity;r.weight.value=0;
 }
 function seaReflectionShader(s){

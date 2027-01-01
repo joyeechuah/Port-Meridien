@@ -146,14 +146,16 @@ test.describe("the Blender boat drawn @webgl", () => {
       }, which);
       const all = () => game.eval(() => __T.renderer.info.programs.map((p) => p.id));
       const built = await ids("stand-ins");
-      expect(built.map((p) => p.length)).toEqual([1, 1]);
+      // (on a computer each has a second one: for its picture in the sea)
+      expect(Math.min(...built.map((p) => p.length))).toBeGreaterThan(0);
       await harbour(game);
       // with nothing drawn meanwhile, any new program would be the swap's doing: there is none, of any kind
       await game.noRender();
       const before = await all();
       release();
       await ready(game);
-      expect(await all()).toEqual(before);
+      // (the shapes built in code may take theirs with them)
+      expect((await all()).filter((id) => !before.includes(id))).toEqual([]);
       expect(await ids("model")).toEqual(built);
       const ms = await game.eval(() => __T.BOAT.skin.ms);
       test.info().annotations.push({ type: "swap (SwiftShader, ms)", description: String(ms) });
