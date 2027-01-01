@@ -288,7 +288,7 @@ test("stepPlayer() engages post-finish auto-braking when crossing the finish lin
         csBrake: 12, csGrip: 0.85, csTurn: 16, csBand: 4, jIn: 2, jMin: 8, jR: 16,
         satLift: 2, thrUp0: 10, thrUp: 3, brk0: 6, brk1: 13, brkUp: 1, revMax: 12,
         offDrag: 2.5, offDragV: 0.05, steerV: 35, rBack: 8, rBackHi: 5, rCounter: 10,
-        rUp: 5, rUpHi: 3, steerEase: 18, expHi: 1.5, rMin0: 12, rMinV: 0.2,
+        rUp: 5, rUpHi: 3, rUpTop: 5, topV: 70, steerEase: 18, expHi: 1.5, rMin0: 12, rMinV: 0.2,
         antMax: 25, antT: 0.4, yawResp: 14,
       },
       STEER_SENS: [0.8, 1, 1.2],
@@ -301,6 +301,7 @@ test("stepPlayer() engages post-finish auto-braking when crossing the finish lin
       kG: () => false,
       kH: () => false,
       slidingAcross: () => false,
+      downforce: () => 1, // at 36 km/h there is none
       brakeUp: () => { if (!ctx.kB()) ctx.P.brkHold = false; },
       gasAmt: () => 0,
       gasAnalog: () => false,
