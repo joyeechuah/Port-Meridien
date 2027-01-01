@@ -98,3 +98,44 @@ test("starting an event keeps the car's damage, and the intro says so", async ({
   await game.eval((id) => __T.startEvent(__T.EVENTS.find((e) => e.id === id)), E);
   expect(await game.eval(() => Math.round(__T.P.damage))).toBe(40);
 });
+
+// the car's damage was still on the list of cars left damaged at the Auto Gallery, so going home repaired it once more and gave
+// the Handiness XP again (source audit, 31 Dec 2026)
+test("a car swapped at the Auto Gallery and back, then repaired at the roadside, isn't repaired again at home", async ({ game, page }) => {
+  await damagedDrive(game, 40);
+  const [mine, other] = await game.eval(() => [curId, save.owned.find((id) => id !== curId)]);
+  const xp = () => game.eval(() => save.skills.handiness);
+  await game.eval(([mine, other]) => {
+    attachCar(other);
+    attachCar(mine);
+  }, [mine, other]);
+  expect(await game.eval(() => P.damage), "still damaged after the swap").toBe(40);
+  const before = await xp();
+  await page.locator("#damageHud").click();
+  const pay = page.locator("#repairNow");
+  await pay.click();
+  await page.waitForTimeout(650);
+  await pay.click();
+  await expect(page.locator("#repair")).toBeHidden();
+  const once = await xp();
+  expect(once, "Handiness XP for the repair").toBeGreaterThan(before);
+  await game.eval(() => goGarage(true));
+  await game.waitState("GARAGE");
+  expect(await xp(), "Handiness XP after going home").toBe(once);
+});
+
+test("a car left damaged at the Auto Gallery is still repaired by going home", async ({ game }) => {
+  await damagedDrive(game, 40);
+  const r = await game.eval(() => {
+    const mine = curId,
+      other = save.owned.find((id) => id !== mine),
+      before = save.skills.handiness;
+    attachCar(other);
+    const driven = P.damage;
+    goGarage(true);
+    const xp = save.skills.handiness - before;
+    attachCar(mine);
+    return { driven, damage: P.damage, xp: xp > 0 };
+  });
+  expect(r).toEqual({ driven: 0, damage: 0, xp: true });
+});
