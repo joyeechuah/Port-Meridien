@@ -159,6 +159,60 @@ test("adaptRes() clamps tab-return dt for backoff timers and frame() skips adapt
   assert.deepEqual(calls.map((c) => c.state), ["DRIVE"]);
 });
 
+test("outdoor reflections follow the district and light while reusing the probe", () => {
+  const src = read("js/cars.js");
+  const three = require("../vendor/three.min.js");
+  const targets = [];
+  class Probe {
+    fromScene(scene) {
+      assert.equal(scene.children.length, 2);
+      const target = { texture: {}, dispose() { this.disposed = true; } };
+      targets.push(target);
+      return target;
+    }
+  }
+  let now = 0;
+  const colour = () => ({ value: new three.Color() });
+  const paint = {}, player = { x: 0, z: 0 };
+  const ctx = {
+    THREE: { ...three, PMREMGenerator: Probe }, renderer: {}, performance: { now: () => now },
+    CAR_ENV: { mats: new Set([paint]) }, STUDIO_ENV: { on: false },
+    activePlayer: () => player, inTown: (x, z) => x === 620 && z === -32,
+    night: 0, sky: { material: new three.MeshBasicMaterial() },
+    skyU: { top: colour(), hor: colour(), sunCol: colour(), sunVis: { value: 1 },
+      sunDir: { value: new three.Vector3(0, 1, 0) } },
+    hemi: { groundColor: new three.Color() }, scene: { fog: { color: new three.Color() } },
+  };
+  const update = vm.runInNewContext(
+    extractFunction(src, "function carEnvScene(") + "\n" +
+    extractFunction(src, "function updateCarEnv(") + "\nupdateCarEnv", ctx);
+  update(true);
+  const shell = ctx.CAR_ENV.ground.material;
+  assert.equal(shell.uniforms.urban.value, 0);
+  assert.equal(shell.uniforms.sunDir, ctx.skyU.sunDir);
+  assert.match(shell.fragmentShader, /#include <encodings_fragment>/);
+  Object.assign(player, { x: 620, z: -32 });
+  now = 3999;
+  update(false);
+  assert.equal(targets.length, 1);
+  now = 4000;
+  update(false);
+  assert.equal(shell.uniforms.urban.value, 1);
+  assert.equal(paint.envMap, targets[1].texture);
+  assert.equal(targets[0].disposed, true);
+  now += 5000;
+  update(false);
+  assert.equal(targets.length, 2);
+  ctx.STUDIO_ENV.on = true;
+  const studio = paint.envMap = {};
+  ctx.night = 1;
+  update(false);
+  assert.equal(shell.uniforms.dusk.value, 1);
+  assert.equal(targets.length, 3);
+  assert.equal(targets[1].disposed, true);
+  assert.equal(paint.envMap, studio);
+});
+
 test("ghostModel() disposes unique contact-shadow geometry without disposing shared geometry", () => {
   const src = read("js/play.js");
   const ghostFn = extractFunction(src, "function ghostModel(id)");
