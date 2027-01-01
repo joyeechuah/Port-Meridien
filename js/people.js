@@ -801,6 +801,8 @@ function footTarget(){
   if(LIFE2_CAREERS)for(const id of Object.keys(CAREERS)){const at=careerAt(id);if(at)see(at.x,at.z,WANTED.lvl?{t:"Lose the police first",a:wantedBlock}:{t:careerText(id),a:()=>careerOpen(id)})}
   // the gym: its desk, and the machine beside you (js/life.js)
   if(gym&&(!best||gym.d<bd)){bd=gym.d;best=gym}
+  // Olive Terrace Park: the jog's start, the picnic tables and the benches (js/park.js)
+  const park=typeof parkTarget==="function"?parkTarget():null;if(park&&(!best||park.d<bd)){bd=park.d;best=park}
   // in the room upstairs: what your furniture is for, within a metre of it, and a friend you've asked over
   if(typeof homeOnFoot==="function"&&homeOnFoot()&&FOOT.y-gY>2.6){
     const l=houseLocal(FOOT.x,FOOT.z),before=best;
@@ -857,7 +859,7 @@ function footExit(){
   P.vx=P.vz=0;P.r=0;P.steer=P.steerS=0;P.thr=0;P.brkHold=false;autoHold=true;
   P.aCut=false;assistCueT=0;assistCue(false);   // (nothing updates the driving HUD on foot: ASSIST: SLOWING stayed up)
   FOOT.on=true;FOOT.x=spot[0];FOOT.z=spot[1];FOOT.y=footGround(FOOT.x,FOOT.z);FOOT.h=P.h;FOOT.v=0;FOOT.ph=0;FOOT.cy=P.h;FOOT.car=[P.x,P.z];
-  if(RIDE.st==="ride")rideEnd("out");
+  if(RIDE.st==="ride"&&!(typeof parkAlong==="function"&&parkAlong()))rideEnd("out");   // (beside the park they come too, js/park.js)
   m.G.visible=true;footPlace(0);
   if(GUN.m&&(GUN.hand||(typeof CHAR_GLB!=="undefined"&&CHAR_GLB.handSocket))){GUN.m.visible=!!save.armed;if(save.armed){const h=(typeof CHAR_GLB!=="undefined"&&CHAR_GLB.ready&&CHAR_GLB.handSocket)?CHAR_GLB.handSocket:GUN.hand;m.G.updateMatrixWorld(true);h.matrixWorld.decompose(GUN.m.position,GUN.m.quaternion,GUN.m.scale)}}
   pc.inside.visible=false;pc.glass.visible=pc.shell.visible=true;
@@ -1115,8 +1117,9 @@ function footCam(dt,snap){
     // A held stick keeps the view for half a second, so the first steps go the way the stick points on screen.
     // Then the camera swings round behind the walk. The walk itself stays on the heading latched at the press.
     const {latch,stick}=FOOT_TOUCH;
-    const walk=latch===null||!stick?FOOT.h:wrapA(latch-stick.angle);
-    const target=latch===null||!stick||FOOT_TOUCH.holdTime<FOOT_SWING_DELAY? (latch===null||!stick?FOOT.h:latch) : walk;
+    const behind=FOOT.h+(typeof picnicView==="function"?picnicView():0);   // (or to the side, at a picnic: js/park.js)
+    const walk=latch===null||!stick?behind:wrapA(latch-stick.angle);
+    const target=latch===null||!stick||FOOT_TOUCH.holdTime<FOOT_SWING_DELAY? (latch===null||!stick?behind:latch) : walk;
     const r=FOOT_CAM.maxRate*dt;
     FOOT.cy+=clamp(wrapA(target-FOOT.cy)*(1-Math.exp(-dt/FOOT_CAM.settle)),-r,r);
   }
@@ -1198,7 +1201,7 @@ function footUpdate(dt){
   if(gymBusy()&&!panel&&(go||Math.abs(steerHeld())>.3))gymStop();
   if(gymBusy()&&!document.hidden)gymTick(dt);
   if(SIT.on&&!document.hidden)sitTick(dt);   // movement and danger interrupt the final fraction of a rest interval too
-  const still=TALK.p||SIT.on||gymBusy()||panel,want=still?0:go>0?(run?footRun():FOOT_V.walk):go<0?-FOOT_V.back:0;
+  const still=TALK.p||SIT.on||gymBusy()||panel||typeof jogSet==="function"&&jogSet(),want=still?0:go>0?(run?footRun():FOOT_V.walk):go<0?-FOOT_V.back:0;
   // After looking around, steer against the visible view during its bounded
   // return. Keep the camera target independent of that changing reference.
   if(!stick){

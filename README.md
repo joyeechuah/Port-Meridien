@@ -82,8 +82,8 @@ Energy, hunger, fun and social each run from 0 to 100 and fall slowly while you 
 
 | Need | What puts it back |
 | --- | --- |
-| Energy | **REST** in your garage (+40, or +60 with a bed, which also leaves you Energised), or sit on a bench by the fountain in Old Quay's civic square (+3 every 5 seconds, up to +15) |
-| Hunger | A free meal at the Market Kitchen, the yellow and white stall in Old Quay's market (+35) |
+| Energy | **REST** in your garage (+40, or +60 with a bed, which also leaves you Energised), or sit on a bench by Old Quay's fountain or in Olive Terrace Park (+3 every 5 seconds, up to +15) |
+| Hunger | A free meal at the Market Kitchen, the yellow and white stall in Old Quay's market (+35), or a picnic in the park (+45) |
 | Fun | Finishing a race or time trial (+15), driving at 80 km/h or more (or 3 m/s on the boat), and a friend over or a party at home |
 | Social | A friendly word with someone in Old Quay (+8 a conversation), a friend over (+30) or a party at home |
 
@@ -91,7 +91,15 @@ In your garage, a bed unlocks **SLEEP** from 20:00 until 05:00 with **TIME OF DA
 
 At the Harbour Iron Gym in Old Quay, buy a day pass at the desk (60 CR for 12 minutes of play), then stand at a machine and select its prompt. A workout takes five seconds, a minute apart. It trains Fitness by 10 to 14, costs 14 to 20 energy and 6 hunger, and leaves you Pumped: you run 20% faster for five minutes. The boxing ring and the heavy bag are fun too. Walking off early costs nothing. The pass isn't saved, so reloading the page ends it.
 
-The map shows the Market Kitchen, the benches, the gym and both daytime jobs. Nothing can be done about your needs while the police are after you.
+Olive Terrace Park, east of Old Quay, has three things to do. Walk up to one and select its prompt:
+
+- **Jog a lap.** The start is between two posts by the way in from the avenue. Go once round the gravel loop (283 m), either way. A lap costs 8 energy and gives 10 fun, with 6 Fitness, or 10 for a lap of 65 seconds or less. Two laps a day train Fitness; after that it's for the time. The gold dot on the small map shows the way.
+- **Have a picnic** at any of the six tables: 45 CR for 45 hunger, 20 energy and 15 fun in fifteen seconds. Pack up from five seconds on and you still get all of it. With a friend it's 80 CR, and also lifts Social by 35. Talk to a friend, ask them for a ride and park beside the park: they get out with you.
+- **Sit on a bench.** Rest for ten seconds between 18:30 and 19:30 for 15 more energy and fun, once a day. From 14:00 to 17:00, look for a painted pebble on one of them.
+
+A day is 12 minutes of play. Lap times last until you reload the page.
+
+The map shows the Market Kitchen, the benches, the gym, the park and both daytime jobs. Nothing can be done about your needs while the police are after you.
 
 ## Jobs
 
@@ -209,6 +217,7 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 - **Life:** the sixteen people of Old Quay, each with a name and a personality, to talk to and make friends with (they take turns to be out, so you meet everyone on a phone too); friends who come for a ride, ask for lifts and come over to your place ([docs/FRIENDS_OVER.md](docs/FRIENDS_OVER.md)); a gift for anyone, once a day each ([docs/GIFTS.md](docs/GIFTS.md)); and four needs of your own with a mood (see [Needs](#needs)). The mood speeds up or slows down your skills, and a feeling from something that has just happened (a race won, a landmark found, a friend over, a rest in your bed) lifts it for a few minutes ([docs/MOODS.md](docs/MOODS.md)).
 - **Home:** **DESIGN HOME** in the garage furnishes the mezzanine: 25 pieces to buy, place on a half-metre grid, move, turn and sell, and wall and floor finishes. A fridge brings SNACK and a TV or computer PLAY. A friend can be asked over to hang out ([docs/FRIENDS_OVER.md](docs/FRIENDS_OVER.md)). **THROW A PARTY** has up to three friends over at once ([docs/PARTIES.md](docs/PARTIES.md)). In DESIGN HOME a chosen piece shows where it would stand; click or tap the floor, or move it with the arrow keys or the left stick, and press **BUY**. **GO UPSTAIRS** on the garage screen takes you straight into the room on foot, with the car you chose waiting out on the drive. On foot you can also walk into the house: the garage door opens as you come near, and the stairs beside the aquarium go up to the room you've furnished. Inside, **E** opens the garage screen. Upstairs, walk up to a piece of furniture and press **E**: the bed rests you (and at night sleeps you till 07:00), the fridge gives you a snack, the TV or computer plays, and a seat sits you down. A friend you've asked over waits in the room: walk up to them to hang out. A friend following you comes up the stairs with you.
 - **The gym:** a day pass and six machines at the Harbour Iron Gym. A workout trains Fitness and leaves you running faster for a while (see [Needs](#needs)).
+- **The park:** a timed jog, picnics on your own or with a friend, and benches in Olive Terrace Park (see [Needs](#needs)).
 - **Getting better at things:** six skills that grow as you drive, cook, talk, walk, take photos and repair, each with a bonus ([docs/SKILLS.md](docs/SKILLS.md)); careers at the Market Kitchen, the boatyard and the beach (see [Jobs](#jobs)), and one in the driving contracts from Trainee to Master driver ([docs/CONTRACT_CAREER.md](docs/CONTRACT_CAREER.md)); three wants at a time that pay credits ([docs/WANTS.md](docs/WANTS.md)); eight aspirations of three steps each ([docs/ASPIRATIONS.md](docs/ASPIRATIONS.md)); and up to two traits of eight, each speeding up a skill or changing how a need or your wants work ([docs/TRAITS.md](docs/TRAITS.md)). Skills, traits and aspirations are under **SKILLS** in the pause menu, wants under **NEEDS**.
 - **Playing together:** **PLAY TOGETHER** in the pause menu starts a room with a four-letter code. Up to three friends join with it from their own phones or computers, and everyone sees each other drive, walk and take the boat, with a name above each player. Traffic, the police, races and the time of day stay each player's own.
 - **Saves** in the browser, with an optional cloud backup through Google sign-in on the game's own site (see [CLOUD_SETUP.md](CLOUD_SETUP.md)).
@@ -220,7 +229,7 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 | Put up walls and doors at home, and add a bathroom and exercise equipment | Built, not switched on yet |
 | Keep clean: hygiene as a fifth need | Built, not switched on yet |
 | Keep the looks you make in Wardrobe 2.0 | Built, not switched on yet |
-| Jog and have picnics in Olive Terrace Park, visit a café, and buy another home | Planned |
+| Visit a café, and buy another home | Planned |
 | Visit more districts, with people on their pavements | Country-road walkers done; districts not started |
 | Carry more weapons, shoot from the boat, pick up health | Not decided yet |
 | Drive the full city as its own world, with the island kept as a second place to drive | Planned |

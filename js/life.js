@@ -561,7 +561,7 @@ function traitLoss(k){
 }
 function needsTick(dt){
   if(state!=="DRIVE"||document.hidden||!(dt>0))return;
-  workTick(dt);if(typeof careerTick==="function")careerTick(dt);NS.t+=dt;
+  workTick(dt);if(typeof careerTick==="function")careerTick(dt);if(typeof parkTick==="function")parkTick(dt);NS.t+=dt;
   for(const k of NEED_ORDER)NEEDS[k]=Math.max(0,NEEDS[k]-NEED_LOSS[k]*traitLoss(k)*dt/NEED_HOUR*(k==="energy"&&FOOT.on&&!BOAT.on?skillFactor("fitness"):1));
   // a point of fun for every 5 s on end at 80 km/h or more in a car, or 3 m/s on the boat; slowing down, or getting
   // out or aboard, starts the 5 s again
@@ -722,7 +722,9 @@ function sitDown(b){
 // up, a step towards the fountain, clear of the bench
 function sitEnd(){
   if(!SIT.on)return;const b=SIT.b;SIT.on=false;SIT.b=null;
-  const c=footClear(b.x-Math.sin(b.a)*.9,b.z-Math.cos(b.a)*.9,FOOT.y);FOOT.x=c[0];FOOT.z=c[1];FOOT.v=0;
+  // (from a picnic, js/park.js: backwards, away from the table)
+  const k=typeof picnicLeave==="function"&&picnicLeave()?-1:.9;
+  const c=footClear(b.x-Math.sin(b.a)*k,b.z-Math.cos(b.a)*k,FOOT.y);FOOT.x=c[0];FOOT.z=c[1];FOOT.v=0;
   if(FOOT.on&&FOOT.m)footPlace(0);
   if(FOOT.on&&state==="DRIVE")footPrompt();
 }
@@ -730,9 +732,10 @@ function sitTick(dt){
   if(!SIT.on)return;
   if(!FOOT.on||WANTED.lvl||HEALTH.hp<SIT.hp){sitEnd();return}
   SIT.hp=HEALTH.hp;
+  if(typeof parkSit==="function"&&parkSit(dt))return;
   if((SIT.t+=dt)>=5){SIT.t-=5;if(VISIT.got<15)VISIT.got+=needsAdd("energy",Math.min(3,15-VISIT.got))}
 }
-const sitText=()=>"Stand up · energy "+needOf("energy")+(VISIT.got>=15?" · rested":"");
+const sitText=()=>typeof PICNIC!=="undefined"&&PICNIC.on?picnicText():"Stand up · energy "+needOf("energy")+(VISIT.got>=15?" · rested":"");
 // sitting: natural relaxed seated posture with thighs along the bench, slight asymmetry & hands resting in lap
 function sitPose(dt=0){
   const m=FOOT.m;if(!m)return;
@@ -992,7 +995,8 @@ function rideSeat(){
 function rideBoard(){
   RIDE.st="ride";RIDE.car=curId;RIDE.t=0;RIDE.p.st="ride";rideSeat();
   // sometimes they'd like a lift somewhere: a landmark, the pier or the Auto Gallery, a good drive away
-  if(!job&&!ev&&Math.random()<RIDE_V.lift){
+  // (not if they're back in the car with a lift still to come)
+  if(!RIDE.dest&&!job&&!ev&&Math.random()<RIDE_V.lift){
     const all=[...LANDMARKS.map(L=>({name:L.name,x:L.x,z:L.z})),{name:"the harbour pier",x:PIER.x0-14,z:0},{name:"the Auto Gallery",x:DEALER_MARK.x,z:DEALER_MARK.z}],
       far=all.filter(d=>{const k=Math.hypot(d.x-P.x,d.z-P.z);return k>RIDE_V.near[0]&&k<RIDE_V.near[1]});
     if(far.length){const d=far[Math.floor(Math.random()*far.length)],nr=nearestRoadGlobal(d.x,d.z,true)||d;
@@ -1034,6 +1038,8 @@ function rideEnd(why,noSave){
 function rideTick(dt){
   if(!RIDE.p||state!=="DRIVE"||!(dt>0))return;
   const p=RIDE.p,who=RIDE.who,r=()=>rel(who.id);RIDE.t+=dt;
+  // with you in the park, or at a picnic there (js/park.js)
+  if(typeof picnicSeat==="function"){parkWait();if(picnicSeat(p,dt))return}
   if(RIDE.st==="follow"){
     if(BOAT.on){rideSay("I'll wait on dry land.","meh");rideEnd("left");return}
     if(RIDE.t>RIDE_V.wait){rideEnd("drop");return}
@@ -1090,7 +1096,7 @@ function emoteTick(p,dt){const s=p.emo;if(!s||!s.sp.visible)return;s.t+=dt;const
   const pop=Math.min(1,s.t/.18)*.44;s.sp.scale.set(pop,pop,1);s.sp.position.y=(p.st==="ride"?2.3:2.08)+Math.min(.12,s.t*.1);s.sp.material.opacity=k>.8?(1-k)/.2:1}
 // the HUD's line under the place and the clock: who's with you, and where they're going
 function rideHud(){const on=!!RIDE.p;show("ride",on);if(!on)return;$("rideWho").textContent=RIDE.who.name;
-  $("rideTo").textContent=RIDE.st==="follow"?"· to your car":RIDE.dest?"· to "+RIDE.dest.name:""}
+  $("rideTo").textContent=RIDE.st==="follow"?typeof parkBeside==="function"&&parkBeside(P.x,P.z)?"· with you":"· to your car":RIDE.dest?"· to "+RIDE.dest.name:""}
 // the drive prompt, stopped with a friend aboard (updatePrompt): let them out here
 // (not in the first seconds after they get in: it read as being told to put them straight out again)
 // (still means still, sideways too, and on the ground out of the water: a 72 km/h slide or a fall offered it; Codex's
