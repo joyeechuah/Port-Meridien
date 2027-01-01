@@ -1053,6 +1053,7 @@ function lifeComparison(sv) {
   const h = copy.home;
   if (h) {
     if (h.homeId === "mezzanine") delete h.homeId;
+    if (h.kit === 1) delete h.kit;   // the marker of new furniture (js/home.js): the pieces themselves are compared
     for (const key of ["walls","stored","items"]) {
       if (!Array.isArray(h[key])) continue;
       if (h[key].length) h[key].sort((a,b) => {
