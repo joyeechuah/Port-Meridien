@@ -709,7 +709,7 @@ class MeshBuilder:
             half += [d1] if at is None else [at, d1]
         angles = [-d for d in half[:0:-1]] + half
         rings = []
-        splitter = max(o for _, o in levels) > 0.02
+        splitter, shelf = max(o for _, o in levels) > 0.02, []
         for deg in angles:
             x, z, nx, nz = plan(deg)
             # a splitter runs back into the car before the wheel, and a shelf closes its top where the nose falls away
@@ -717,14 +717,15 @@ class MeshBuilder:
             flush = 1.0 - smoothstep(52, 84, abs(deg))
             ring = [(x + nx * o, y, z + nz * o) for y, o in ((y, min(o + 0.004 * (k == 0), 0.010) + max(0.0, o - 0.010) * flush) for k, (y, o) in enumerate(levels))]
             if splitter:
-                ring.insert(0, (x - nx * 0.11, levels[0][0] - 0.006, z - nz * 0.11))
+                shelf.append([(x - nx * 0.11, levels[0][0] - 0.006, z - nz * 0.11), ring[0]])
             ring.append((x - nx * 0.16, levels[-1][0] + 0.004, z - nz * 0.16))
             rings.append(ring)
         mid = len(half) - 1
-        top = 1 if splitter else 0
-        a, b, d = Vector(rings[mid][top]), Vector(rings[mid][top + 1]), Vector(rings[mid + 1][top])
+        a, b, d = Vector(rings[mid][0]), Vector(rings[mid][1]), Vector(rings[mid + 1][0])
         flip = (b - a).cross(d - a).dot(Vector((0, 0, sign))) < 0
         self.add_open_loft(rings[::-1] if flip else rings, u_slot, color_hex, ao, smooth=False)
+        if splitter:   # matt as well: where it lies on the paint, its thin edge glittered
+            self._faced_loft(shelf, (0, 1, 0), SLOT_RUBBER, 0x0C0E10, 0.7, smooth=False)
         # close the two ends, inside the wheel openings
         for ring in (rings[0], rings[-1]):
             self._cap(ring, (0, 0, -sign), SLOT_RUBBER, 0x0C0E10, 0.7)   # matt: a glossy end caught the sky as a white corner
