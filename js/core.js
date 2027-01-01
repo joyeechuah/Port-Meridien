@@ -1137,6 +1137,7 @@ function lifeFinish(owner, m, accept) {
   if (committed) localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify({v:1,owner,committed,pending:null}));
   else localStorage.removeItem(LIFE_PREFIX + owner);
 }
+const lifeOnlyHygiene = extra => Object.keys(extra).join() === "needs" && Object.keys(extra.needs).join() === "hygiene";
 function lifeRecover(raw, extra) {
   const owner = lifeOwner(raw), receipt = raw?.lifeReceipt;
   lifeDiskOwner = owner;
@@ -1163,6 +1164,9 @@ function lifeRecover(raw, extra) {
     lifeRequire(!extra && !receipt);
     return null;
   }
+  // Hygiene alone is a need, not progress. A tab from before Life 2 saves (18 Dec 2026), still open, drops it and plays on:
+  // keep what it earned and the last Hygiene known, where refusing left the player unable to save for good
+  if (raw && !receipt && !extra && lifeOnlyHygiene(entry.extra)) return entry.extra;
   lifeRequire(raw && (raw.gen || 0) >= entry.gen && (!receipt || receipt.id === entry.id));
   lifeRequire(entry.base === lifeBase(raw));
   if (extra) lifeRequire(JSON.stringify(extra) === JSON.stringify(entry.extra));

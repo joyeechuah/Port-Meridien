@@ -120,6 +120,21 @@ test("REST in the garage, and the bed when you walk up to it, name whichever it 
   expect(game.errors).toEqual([]);
 });
 
+test("a tab from before Life 2 saves plays on over a save with Hygiene: what it earned is kept, and saving goes on", async ({ game, page }) => {
+  await game.open();
+  await game.eval(() => { NEEDS.hygiene = 50; save.cr = 5000; persist(); });
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k)); delete s.lifeReceipt; delete s.needs.hygiene; s.cr += 900; s.gen += 2;
+    const old = JSON.stringify(s); addEventListener("pagehide", () => localStorage.setItem(k, old));
+  }, SAVE_KEY);
+  await game.reload();
+  expect(await game.eval(() => { const was = [lifeBlocked, save.cr, Math.round(NEEDS.hygiene)]; save.cr += 7; persist(); return [...was, SAVE.ok]; })).toEqual([false, 5900, 50, true]);
+  await expect(page.locator("#gSave")).toBeHidden();
+  const s = await disk(page);
+  expect([s.cr, s.needs.hygiene]).toEqual([5907, 50]);
+  expect(game.errors).toEqual([]);
+});
+
 // a fifth bar pushed CLOSE off the bottom of a small phone, upright and sideways
 for (const [name, width, height] of [["a small phone", 360, 640], ["a phone held sideways", 844, 390], ["a small phone held sideways", 640, 360], ["the smallest phone", 320, 568]])
   test.describe(name, () => {

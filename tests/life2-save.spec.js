@@ -156,6 +156,34 @@ test("a changed baseline or untrusted mirror blocks replacement", () => {
   b.disk.set(mirror("guest"), '{"v":9}');
   expect(boot(null, b.disk).run("persistFull()")).toBe(0);
 });
+// With Hygiene on, nearly every save has Life 2 data. A tab still open from before such saves (18 Dec 2026) drops it and goes
+// on earning; the next visit then refused to save at all, for good, over one need
+test("progress from a tab that knows no Life 2 data is kept when Hygiene is all it dropped", () => {
+  const start = { v: 3, gen: 4, owned: ["golf"], cr: 260000, needs: { v: 1, energy: 70, hygiene: 41 } };
+  const b = boot(start);
+  expect(b.run("persistFull()")).toBe(2);
+  const stale = b.read();
+  delete stale.needs.hygiene;
+  delete stale.lifeReceipt;
+  Object.assign(stale, { cr: 260900, owned: ["golf", "mx5"], gen: stale.gen + 3 });
+  const next = boot(stale, b.disk);
+  expect(next.run("[lifeBlocked, save.cr, save.owned.length, lifeExtra.needs.hygiene]")).toEqual([false, 260900, 2, 41]);
+  next.run("save.cr += 5");
+  expect(next.run("persistFull()")).toBe(2);
+  expect(next.read()).toMatchObject({ cr: 260905, owned: ["golf", "mx5"], needs: { hygiene: 41 } });
+  expect(boot(null, b.disk).run("[lifeBlocked, save.cr]")).toEqual([false, 260905]);
+});
+test("any other Life 2 data dropped with it still stops saving", () => {
+  for (const more of [{ careers: extra.careers }, { needs: { v: 1, energy: 70, hygiene: 41, future: 1 } }, { skills: { v: 1, cooking: 12, creativity: 9 } }]) {
+    const b = boot({ v: 3, gen: 4, owned: ["golf"], cr: 260000, needs: { v: 1, energy: 70, hygiene: 41 }, ...more });
+    expect(b.run("persistFull()")).toBe(2);
+    const stale = b.read(), prior = { ...stale, cr: 260900, needs: { v: 1, energy: 70 }, skills: { v: 1, cooking: 12 } };
+    delete prior.careers; delete prior.lifeReceipt;
+    const next = boot(prior, b.disk);
+    expect(next.run("lifeBlocked")).toBe(true);
+    expect(next.run("persistFull()")).toBe(0);
+  }
+});
 test("quota failure before main preserves its bytes, a crash after main promotes by receipt", () => {
   const b = boot(sample);
   const old = b.disk.get(MAIN);
