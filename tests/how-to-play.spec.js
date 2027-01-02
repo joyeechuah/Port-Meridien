@@ -141,7 +141,7 @@ for (const [device, userAgent, head] of [["an Android phone", PIXEL, "Touch cont
       expect(m.gridScroll, `all touch instructions fit at ${size.width}×${size.height}`).toBeLessThanOrEqual(1);
       await page.locator("#howTabs").getByText("What to do").tap();
       await expect(page.locator("#howSave")).toBeVisible();
-      await expect(page.locator("#howSea")).toContainText("Fish from the end of the pier");
+      await expect(page.locator("#howSea")).toHaveText("At the pier you can fish or race the buoys.");
       await expect(page.locator("#howto .tc:visible")).toHaveCount(1);
       expect((await layout(page)).gridScroll, `What to do fits at ${size.width}×${size.height}`).toBeLessThanOrEqual(1);
       await page.locator("#howTabs").getByText("Controls").tap();
