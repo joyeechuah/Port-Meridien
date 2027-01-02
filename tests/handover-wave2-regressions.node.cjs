@@ -469,7 +469,7 @@ test("braking stands out at night and releasing restores the running lights", ()
 });
 
 // the game's own rule for how far the picture has had to step down
-const pictureScale = () => read("js/main.js").match(/const resLow=.*\n/)[0];
+const pictureScale = () => read("js/main.js").match(/const resLow=.*\r?\n/)[0];
 
 function seaFixture() {
   const THREE = require("../vendor/three.min.js");
