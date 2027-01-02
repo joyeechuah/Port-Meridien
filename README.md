@@ -42,6 +42,7 @@ At a T-junction you have to turn one way or the other, so it slows for the turn.
 | Handbrake | `Space` | HANDBRAKE pad | `A` |
 | Get out | `F` | GET OUT | `B` |
 | Use the nearby interaction prompt | `E` or `Enter` (also `F` on foot or aboard) | Tap the prompt | `X` |
+| Fish: cast, strike, then hold to reel in and let go to ease the line | `E`, `Enter` or `Space` | The button on the fishing panel | `A` or `X` |
 | Map and GPS | `M` | MAP | View / Back |
 | Camera | `C` | CAM | `Y` |
 | Look behind | Hold `B` | REAR | Hold left shoulder |
