@@ -4,6 +4,12 @@
 
 **[Play Port Meridien in your browser](https://joyeechuah.github.io/Port-Meridien/)**
 
+<a href="https://makakami.com.my/app/port-meridien">
+  <img src="https://makakami.com.my/badge/port-meridien.svg"
+    alt="Listed on MakaKami"
+    width="150" height="40">
+</a>
+
 Race the coastal roads, explore Old Quay on foot, or take a boat across the harbour. Port Meridien is a 3D open-world game that runs in the browser, on a computer, a phone or a tablet, with a keyboard, touch or a controller. It's made with Three.js and grew out of [White Isle Drive](https://github.com/joyeechuah/white-isle-drive), with a new city, characters and things to do.
 
 ## Play
@@ -42,6 +48,7 @@ At a T-junction you have to turn one way or the other, so it slows for the turn.
 | Handbrake | `Space` | HANDBRAKE pad | `A` |
 | Get out | `F` | GET OUT | `B` |
 | Use the nearby interaction prompt | `E` or `Enter` (also `F` on foot or aboard) | Tap the prompt | `X` |
+| Fish: cast, strike, then hold to reel in and let go to ease the line | `E`, `Enter` or `Space` | The button on the fishing panel | `A` or `X` |
 | Map and GPS | `M` | MAP | View / Back |
 | Camera | `C` | CAM | `Y` |
 | Look behind | Hold `B` | REAR | Hold left shoulder |
@@ -84,7 +91,7 @@ Energy, hunger, fun, social and hygiene each run from 0 to 100 and fall slowly w
 | --- | --- |
 | Energy | **REST** in your garage (+40, or +60 with a bed, which also leaves you Energised), or sit on a bench by Old Quay's fountain or in Olive Terrace Park (+3 every 5 seconds, up to +15) |
 | Hunger | A free meal at the Market Kitchen, the yellow and white stall in Old Quay's market (+35), or a picnic in the park (+45) |
-| Fun | Finishing a race or time trial (+15) or a buoy run (+10), driving at 80 km/h or more (or 3 m/s on the boat), and a friend over or a party at home |
+| Fun | Finishing a race or time trial (+15) or a buoy run (+10), landing a fish (+4), driving at 80 km/h or more (or 3 m/s on the boat), and a friend over or a party at home |
 | Social | A friendly word with someone in Old Quay (+8 a conversation), a drive or a boat trip with a friend, a friend over (+30) or a party at home |
 | Hygiene | **REST** in your garage or a night's sleep: you wash as you rest. Workouts, a jog and a shift at the boatyard use it up faster |
 
@@ -131,6 +138,8 @@ Walk along the pier to the motorboat and board it. The driving controls sail it:
   | North Bay Run | 670 m | 0:43.50 · 5,500 CR | 0:49 · 3,000 CR | 0:59 · 1,700 CR |
   | Cape Run | 1,380 m | 1:27 · 11,000 CR | 1:39 · 6,200 CR | 1:58 · 3,500 CR |
 
+- **Fish from the pier or the boat.** Stand at the end of the pier, or stop the boat in open water, and take the prompt. Cast, wait for the float to go under, strike, then hold to reel in and let go when the line turns red. What bites depends on the water and the time of day. Keep a fish, eat it for Hunger or let it go: the bucket holds six, and the crate on the pier buys them. Each cast costs 3 energy. The bucket is emptied if you reload the page.
+- **Look out for dolphins.** Well out from the pier, mostly of a morning or evening, they may swim beside you for a while (Fun +15 the first time). A photo with one in it trains Photography.
 - **Take a friend out.** A friend who's walking with you boards when you do. Park by the pier with one in the car and they get out with you. They're as good company as on a drive: Social and, slowly, your friendship go up.
 
 ### Experimental 3D models (`MODEL DETAIL` & URL debug switches)
@@ -219,7 +228,7 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 
 - **Driving:** 24 cars with made-up names, paint and customisation; collision damage and roadside repairs; keyboard, touch pads, tilt and game controllers.
 - **On foot:** walking and running, getting in and out, taking stopped traffic cars, and going back to cars you left.
-- **The boat:** a motorboat from the pier, with its own sound, two timed buoy runs, and room for a friend (see [The harbour and the boat](#the-harbour-and-the-boat)).
+- **The boat:** a motorboat from the pier, with its own sound, two timed buoy runs, fishing, dolphins, and room for a friend (see [The harbour and the boat](#the-harbour-and-the-boat)).
 - **The world:** an island with roads, traffic, day and night, a map with GPS, Photo Mode, the Old Quay district with people walking its streets, the Harbour Iron Gym and a park, and walkers on the country roads.
 - **The police:** patrols, a wanted level of one to five stars, chases by car and on foot, fines, and losing them.
 - **The pistol:** lock-on aiming, health, being knocked out, arrest, and settings for violence and flashes.

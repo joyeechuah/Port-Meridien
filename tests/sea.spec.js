@@ -86,7 +86,8 @@ test("slow down between a run's first two buoys and you're offered it; it counts
   });
   expect(r.pier).toBe("Step onto the pier");
   expect(r.prompts).toEqual(["Start the North Bay Run", "Start the Cape Run"]);
-  expect(r).toMatchObject({ fast: "", far: "", on: true, label: "GET SET", hud: true, prompt: "", held: true, t0: 0, off: true });
+  // (stopped away from the buoys, the boat offers fishing instead of a run: js/fish.js)
+  expect(r).toMatchObject({ fast: "", far: "Fish here", on: true, label: "GET SET", hud: true, prompt: "", held: true, t0: 0, off: true });
   expect(r.t).toBeGreaterThan(0.9);
   expect(r.gate).toMatch(/^BUOYS 1\/\d+$/);
   expect(game.errors).toEqual([]);
