@@ -763,6 +763,8 @@ function icon(c,kind,x,z,scale,big){
   // the park: a tree
   else if(kind==="park"){c.fillStyle="#4f9a5f";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#fff";c.beginPath();c.arc(0,-1.6,3.5,0,TAU);c.fill();c.fillRect(-.8,1,1.6,3.8)}
   else if(kind==="pier"){c.fillStyle="#46c4b8";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.beginPath();c.moveTo(-4.8,1);c.lineTo(4.8,1);c.lineTo(3,4.2);c.lineTo(-3,4.2);c.closePath();c.fill();c.beginPath();c.moveTo(0,-4.8);c.lineTo(3.4,.2);c.lineTo(0,.2);c.closePath();c.fill()}
+  // a buoy run: a buoy
+  else if(kind==="run"){c.fillStyle="#e8846b";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fillStyle="#f4f1ea";c.fill();c.fillStyle="#d23a31";c.beginPath();c.moveTo(0,-5);c.lineTo(3,2);c.lineTo(-3,2);c.closePath();c.fill();c.fillStyle="#0d1a22";c.fillRect(-4.4,2,8.8,1.8)}
   else if(kind==="flag"){c.fillStyle="#f2b33d";c.beginPath();c.moveTo(0,0);c.lineTo(0,-14);c.lineTo(9,-10);c.lineTo(0,-6);c.stroke();c.fill();c.fillRect(-1,-14,2,14)}
   c.restore();
 }
@@ -797,6 +799,7 @@ function drawMini(){
   const up=(fn,x,z)=>{c.save();c.translate(x,z);c.rotate(-rot);fn();c.restore()};
   up(()=>icon(c,"home",0,0,sc),hm.x,hm.z);up(()=>icon(c,"dealer",0,0,sc),DEALER_MARK.x,DEALER_MARK.z);
   if(!ev)for(const E of EVENTS)up(()=>icon(c,"event",0,0,sc),E.x,E.z);
+  if(typeof seaMini==="function")seaMini(c,sc,up);   // the buoy runs, out in the boat (js/sea.js)
   if(gps.t&&!ev)up(()=>icon(c,"flag",0,0,sc),gps.t.x,gps.t.z);
   c.restore();c.setTransform(mmD,0,0,mmD,0,0);
   // destination beyond the edge: a marker on the rim pointing at it
@@ -839,6 +842,7 @@ function mapMarkers(){
   if(typeof PIER!=="undefined")list.push({x:PIER.x0+20,z:0,name:"Harbour Pier",desc:"Walk onto the pier to board the harbour boat",kind:"pier"});
   if(typeof parkMark==="function")list.push(...parkMark());   // Olive Terrace Park (js/park.js)
   if(typeof careerMarks==="function")list.push(...careerMarks());   // the jobs with working hours (js/careers.js)
+  if(typeof seaMarks==="function")list.push(...seaMarks());   // the buoy runs (js/sea.js)
   // landmarks show once found (the passport keeps the rest a secret)
   for(const L of LANDMARKS)if(save.found[L.id])list.push({x:L.x,z:L.z,name:L.name,desc:"Landmark · found",kind:"landmark"});
   return list;

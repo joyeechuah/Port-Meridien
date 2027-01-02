@@ -2368,7 +2368,7 @@ function boatPlace(dt){
   // the wake lies flat on the water whatever the hull does: tilted with the bow up, its far end was 2 m under the sea
   BOAT.wake.rotation.set(pitch,0,roll,"ZXY");
   BOAT.wake.material.opacity=Math.min(.22,sp*.016);BOAT.wake.visible=sp>.6&&BOAT.v>0;
-  boatSeatPose(dt);
+  boatSeatPose(dt);if(typeof seaSeat==="function")seaSeat();
 }
 // what keeps the boat from floating with its middle at (x,z) facing h, or "" if nothing: "edge" (out past the edge of
 // the map), "pier", "shallow" (not deep enough somewhere from bow to stern) or "boat" (within 9 m of another, and nearer
@@ -2431,12 +2431,14 @@ function boatLand(){
   BOAT.on=false;BOAT.v=0;BOAT.steer=0;boatPlace(0);
   const m=footModel();m.G.rotation.set(0,0,0);FOOT.on=true;FOOT.x=sp[0];FOOT.z=sp[1];FOOT.y=PIER.y;FOOT.h=BOAT.z<0?0:Math.PI;FOOT.v=0;FOOT.ph=0;FOOT.cy=FOOT.h;FOOT.car=[P.x,P.z];
   m.G.visible=true;footPlace(0);footHud(true);footCam(0,true);footPrompt();
+  if(typeof runStop==="function"){runStop();seaAshore()}   // a friend aboard steps off too (js/sea.js)
   return true;
 }
 // back in the driving seat without stepping off (the car was moved from under you, or you went home): the boat goes
 // back to its mooring
 function boatEnd(){
   if(!BOAT.on)return;BOAT.on=false;BOAT.v=0;BOAT.steer=0;[BOAT.x,BOAT.z,BOAT.h]=BOAT.home;boatPlace(0);
+  if(typeof runStop==="function"){runStop();if(RIDE.st==="boat")rideEnd("home")}
   if(FOOT.m){FOOT.m.G.visible=false;FOOT.m.G.rotation.set(0,0,0)}
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
@@ -2450,7 +2452,8 @@ function boatUpdate(dt){
   if(Math.hypot(P.x-BOAT.car[0],P.z-BOAT.car[1])>.5){boatEnd();return}
   updateTraffic(dt);jobTick(dt);
   if(state!=="DRIVE")return;
-  const go=gasIn(),bk=brakeIn(),want=go>0?BOAT_V.top*go:bk>0?-BOAT_V.rev*bk:0;
+  // (held at the line while a buoy run counts you in, js/sea.js)
+  const set=typeof runSet==="function"&&runSet(),go=set?0:gasIn(),bk=set?0:brakeIn(),want=go>0?BOAT_V.top*go:bk>0?-BOAT_V.rev*bk:0;
   // power builds the speed up; with the throttle shut the water slows it
   BOAT.v+=clamp(want-BOAT.v,-(want===0?2.2:6)*dt,BOAT_V.acc*dt);
   BOAT.steer+=clamp(steerIn()-BOAT.steer,-3*dt,3*dt);
@@ -2462,7 +2465,8 @@ function boatUpdate(dt){
   else if(boatFree(BOAT.x,BOAT.z,nh)){BOAT.h=nh;if(Math.abs(BOAT.v)>3)toastOnce("boat",BOAT_SAY[why]);BOAT.v*=-.2}
   else BOAT.v*=-.2;
   boatPlace(dt);
-  const sp=boatLandSpot();promptAct=sp?boatLand:null;show("prompt",!!sp);if(sp)$("promptTxt").textContent="Step onto the pier";
+  if(typeof runTick==="function")runTick(dt);
+  const tg=boatLandSpot()?{t:"Step onto the pier",a:boatLand}:typeof seaTarget==="function"?seaTarget():null;promptAct=tg?tg.a:null;show("prompt",!!tg);if(tg)$("promptTxt").textContent=tg.t;
   BOAT.hudT-=dt;if(BOAT.hudT<=0){BOAT.hudT=.25;$("zone").textContent="AT SEA · "+Math.round(Math.abs(BOAT.v)*1.944)+" KN";hudClock()}
   // the outboard: it idles at the mooring, rises with speed and throttle, and the hull washes through the water
   {const sp=Math.abs(BOAT.v);audioUpd(.1+sp/BOAT_V.top*.5,1,Math.max(go,bk*.5),0,0,0,0,.8,sp)}
