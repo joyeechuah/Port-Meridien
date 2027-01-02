@@ -211,6 +211,14 @@ test("outdoor reflections follow the district and light while reusing the probe"
   assert.equal(targets.length, 3);
   assert.equal(targets[1].disposed, true);
   assert.equal(paint.envMap, studio);
+  const initialKey = ctx.CAR_ENV.key;
+  for (let i = 0; i < 2; i++) {
+    now += 4100;
+    ctx.skyU.top.value.r += .035;
+    update(false);
+    assert.equal(targets.length, 3 + i);
+  }
+  assert.equal(ctx.CAR_ENV.pending, initialKey);
 });
 
 test("ghostModel() disposes unique contact-shadow geometry without disposing shared geometry", () => {
@@ -466,6 +474,59 @@ test("braking stands out at night and releasing restores the running lights", ()
   assert.ok(tail.color.equals(running));
 });
 
+test("the combined view renders reflections first and never blurs a photo export", () => {
+  const calls = [];
+  const ctx = {
+    state: "DRIVE", scene: {}, camera: {},
+    updateSeaMirror: force => calls.push(force ? "fresh" : "mirror"),
+    renderer: { render: () => calls.push("world") },
+    drawSpeedBlur: () => calls.push("blur"),
+  };
+  const render = vm.runInNewContext(
+    extractFunction(read("js/main.js"), "function renderGameView(") + "\nrenderGameView", ctx);
+  render();
+  assert.deepEqual(calls.splice(0), ["mirror", "world", "blur"]);
+  ctx.state = "PHOTO";
+  render(true);
+  assert.deepEqual(calls.splice(0), ["fresh", "world"]);
+  ctx.state = "MAP";
+  render();
+  assert.deepEqual(calls, []);
+});
+
+test("paused reflections stay cached until the camera, lighting or export changes", () => {
+  const c = seaFixture();
+  let count = 0, now = 10;
+  c.performance.now = () => now;
+  c.renderer.render = () => count++;
+  c.updateSeaMirror();
+  c.state = "PAUSE";
+  for (let i = 0; i < 60; i++) {
+    now += 100;
+    c.updateSeaMirror();
+  }
+  assert.equal(count, 1);
+  assert.ok(c.seaMirror.weight.value > 0);
+  c.CAR_ENV.t++;
+  c.updateSeaMirror();
+  c.camera.rotateZ(.2);
+  c.updateSeaMirror();
+  c.camera.fov += 10;
+  c.camera.updateProjectionMatrix();
+  c.updateSeaMirror();
+  assert.equal(count, 4);
+  c.state = "PHOTO";
+  c.camera.fov += .01;
+  c.camera.updateProjectionMatrix();
+  c.updateSeaMirror();
+  assert.equal(count, 4);
+  c.updateSeaMirror(true);
+  assert.equal(count, 5);
+  now += 100;
+  c.updateSeaMirror();
+  assert.equal(count, 6);
+});
+
 function seaFixture() {
   const THREE = require("../vendor/three.min.js");
   const src = read("js/world.js");
@@ -475,7 +536,7 @@ function seaFixture() {
   camera.rotateZ(.25);
   const ctx = {
     THREE, V3: THREE.Vector3, camera, sky: { position: camera.position.clone() },
-    water: { visible: true }, scene: {}, state: "DRIVE", save: { gfx: 0 },
+    CAR_ENV: { t: 0 }, water: { visible: true }, scene: {}, state: "DRIVE", save: { gfx: 0 },
     isTouch: false, prNow: 1, PR_MAX: 1, coastR: () => 1050, smooth: () => 0,
     performance: { now: () => 100 }, renderer: {
       shadowMap: { enabled: true }, toneMapping: THREE.ACESFilmicToneMapping,

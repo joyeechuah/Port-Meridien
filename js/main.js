@@ -153,6 +153,14 @@ function placeSun(focus){
   sun.position.copy(target).addScaledVector(MOON,220);sun.target.updateMatrixWorld();
   if(sun.castShadow&&renderer.shadowMap.enabled)updateShadowTiles(target,shadowRight,shadowUp,c.right,c.top);
 }
+// The mirror samples the environment. Only the completed world frame
+// feeds the driving shutter, never a photo export or the map.
+function renderGameView(capture=false){
+  if(state==="MAP")return;
+  updateSeaMirror(capture);
+  renderer.render(scene,camera);
+  if(!capture)drawSpeedBlur();
+}
 function frame(ts){
   requestAnimationFrame(frame);
   if(tabIdle){prevTs=ts;return}
@@ -191,8 +199,7 @@ function frame(ts){
   netTick(raw);   // playing together: send where I am, move my friends
   syncRenderView();
   const ptR=perfStart();
-  if(state!=="MAP"){updateSeaMirror();renderer.render(scene,camera)}
-  drawSpeedBlur();
+  renderGameView();
   perfEnd(pt0,ptR,raw);
 }
 

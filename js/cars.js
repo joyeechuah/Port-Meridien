@@ -80,7 +80,7 @@ function disposeHeroCar(c){
 
 /* ---------- what the cars reflect: the sky (the same shader as the real one, clouds and sun included) over the
    land, rendered into an environment map. It's redrawn when the sky changes enough to see ---------- */
-const CAR_ENV={tex:null,mats:new Set(),t:-1e9,key:null,pm:null,scene:null,ground:null,dirty:false};
+const CAR_ENV={tex:null,mats:new Set(),t:-1e9,key:null,pm:null,scene:null,ground:null,dirty:false,pending:[]};
 function carEnvScene(){
   const s=new THREE.Scene(),m=new THREE.Mesh(new THREE.SphereGeometry(90,32,16),sky.material);m.frustumCulled=false;s.add(m);
   // A single shell in the cached reflection probe. Leave the live sky visible
@@ -134,22 +134,30 @@ function carEnvScene(){
   CAR_ENV.ground=g;return s}
 function carEnvTex(){if(!CAR_ENV.tex)updateCarEnv(true);return curCarEnv()}
 function updateCarEnv(force){
-  const k=[skyU.top.value,skyU.hor.value,skyU.sunCol.value].map(c=>c.r+c.g+c.b).concat([skyU.sunDir.value.x,skyU.sunDir.value.y]);
+  // Swap two buffers only on capture. Small changes must accumulate
+  // relative to the last rendered sky, not the previous frame.
+  const k=CAR_ENV.pending||(CAR_ENV.pending=[]);
+  const top=skyU.top.value,hor=skyU.hor.value,col=skyU.sunCol.value,dir=skyU.sunDir.value;
+  k[0]=top.r+top.g+top.b;k[1]=hor.r+hor.g+hor.b;k[2]=col.r+col.g+col.b;
+  k[3]=dir.x;k[4]=dir.y;k[5]=night;k[6]=skyU.sunVis.value;
   const focus=activePlayer(),urban=inTown(focus.x,focus.z);
-  k.push(night,skyU.sunVis.value);
   const old=CAR_ENV.key,now=performance.now();
   // redrawn at most every 4 s as the sky changes slowly with the hour, but at once when it changes a lot: the first map
   // is drawn while the game loads, before the hour's sky is set, and for up to 4 s after START the cars reflected
   // that grey sky (lighter paint, grey windows) and then changed colour
-  const big=old&&k.some((v,i)=>Math.abs(v-old[i])>.25);
-  if(!force&&old&&!big&&((now-CAR_ENV.t<4000&&!CAR_ENV.dirty)||(urban===CAR_ENV.urban&&k.every((v,i)=>Math.abs(v-old[i])<.06)))){CAR_ENV.dirty=false;return}CAR_ENV.dirty=false;
+  const dirty=CAR_ENV.dirty;CAR_ENV.dirty=false;
+  if(!force&&old){
+    let delta=0;
+    for(let i=0;i<k.length;i++)delta=Math.max(delta,Math.abs(k[i]-old[i]));
+    if(delta<=.25&&((now-CAR_ENV.t<4000&&!dirty)||(urban===CAR_ENV.urban&&delta<.06)))return;
+  }
   if(!CAR_ENV.pm){CAR_ENV.pm=new THREE.PMREMGenerator(renderer);CAR_ENV.scene=carEnvScene()}
   const u=CAR_ENV.ground.material.uniforms;
   u.urban.value=urban?1:0;u.dusk.value=night;
   u.ground.value.copy(hemi.groundColor).lerp(scene.fog.color,.35).multiplyScalar(.55);
   const rt=CAR_ENV.pm.fromScene(CAR_ENV.scene,.02,.1,200),old2=CAR_ENV.rt;CAR_ENV.rt=rt;CAR_ENV.tex=rt.texture;
   if(!STUDIO_ENV.on)for(const m of CAR_ENV.mats){m.envMap=rt.texture;m.needsUpdate=true}
-  if(old2)old2.dispose();CAR_ENV.key=k;CAR_ENV.urban=urban;CAR_ENV.t=now;
+  if(old2)old2.dispose();CAR_ENV.pending=old||[];CAR_ENV.key=k;CAR_ENV.urban=urban;CAR_ENV.t=now;
 }
 const envMat=m=>{CAR_ENV.mats.add(m);return m};
 // Indoors (the garage and the showroom) the cars reflect a studio, a grey room with long light panels overhead and

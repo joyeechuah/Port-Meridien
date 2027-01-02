@@ -3094,7 +3094,8 @@ function waveNormalTex(){
 // HUD effects and the rest of the city stay on the main camera's layer.
 const SEA_LAYER=3;
 const seaMirror={map:{value:null},vp:{value:new THREE.Matrix4()},weight:{value:0},
-  target:null,eye:new THREE.PerspectiveCamera(),aim:new V3(),forward:new V3(),last:-Infinity,
+  target:null,eye:new THREE.PerspectiveCamera(),aim:new V3(),rotation:new THREE.Quaternion(),
+  projection:new THREE.Matrix4(),last:-Infinity,light:-Infinity,
   clip:[new THREE.Plane(new V3(0,1,0),0)]};
 // Reuse the land surface's attributes. Only the reflected index grid is
 // coarser, so this adds no duplicate terrain vertex buffers or collision data.
@@ -3125,7 +3126,7 @@ function mirrorSeaCamera(src,eye,aim){
   eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
   eye.updateMatrixWorld();
 }
-function updateSeaMirror(){
+function updateSeaMirror(force=false){
   const r=seaMirror,p=camera.position,size=seaReflectionSize(save.gfx,isTouch,prNow/PR_MAX);
   r.weight.value=0;
   if(!size){
@@ -3138,13 +3139,23 @@ function updateSeaMirror(){
   if(r.aim.set(0,0,-1).applyQuaternion(camera.quaternion).y>Math.sin(camera.fov*Math.PI/360)+.1)return;
   const now=performance.now(),eye=r.eye;if(!r.target||r.target.width!==size)r.last=-Infinity;
   r.weight.value=1-smooth(70,180,inland);
-  // Keep the last capture's projection between updates. Reprojecting the
-  // surface avoids sliding the image across waves as the camera moves.
-  if(now-r.last<(isTouch?125:80)&&state!=="PHOTO"&&
-    Math.hypot(p.x-eye.position.x,p.y+eye.position.y,p.z-eye.position.z)<8&&
-    r.aim.dot(r.forward)>.98)return;
-  r.forward.copy(r.aim);
-  captureSeaMirror(size);r.last=now;
+  // Reproject the last capture as the view moves. During a pause the
+  // scene is static, but a changed view or light still needs one refresh.
+  if(!force&&Number.isFinite(r.last)&&r.light===CAR_ENV.t){
+    const distance=Math.hypot(p.x-eye.position.x,p.y+eye.position.y,p.z-eye.position.z);
+    const alignment=Math.abs(camera.quaternion.dot(r.rotation));
+    if(state==="PAUSE"){
+      if(distance<.001&&alignment>.999999&&r.projection.equals(camera.projectionMatrix))return;
+    }else if(now-r.last<(isTouch?125:80)&&distance<8&&alignment>.995){
+      // The chase camera eases its FOV every frame. Ignore tiny changes
+      // during the refresh interval without missing a large zoom or rotation.
+      const a=camera.projectionMatrix.elements,b=r.projection.elements;
+      if(Math.abs(a[0]-b[0])<.05*b[0]&&Math.abs(a[5]-b[5])<.05*b[5])return;
+    }
+  }
+  captureSeaMirror(size);
+  r.last=now;r.light=CAR_ENV.t;
+  r.rotation.copy(camera.quaternion);r.projection.copy(camera.projectionMatrix);
 }
 function captureSeaMirror(size){
   const r=seaMirror,eye=r.eye;
