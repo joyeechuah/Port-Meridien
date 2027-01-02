@@ -4,6 +4,12 @@
 
 **[Play Port Meridien in your browser](https://joyeechuah.github.io/Port-Meridien/)**
 
+<a href="https://makakami.com.my/app/port-meridien">
+  <img src="https://makakami.com.my/badge/port-meridien.svg"
+    alt="Listed on MakaKami"
+    width="150" height="40">
+</a>
+
 Race the coastal roads, explore Old Quay on foot, or take a boat across the harbour. Port Meridien is a 3D open-world game that runs in the browser, on a computer, a phone or a tablet, with a keyboard, touch or a controller. It's made with Three.js and grew out of [White Isle Drive](https://github.com/joyeechuah/white-isle-drive), with a new city, characters and things to do.
 
 ## Play
