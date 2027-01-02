@@ -30,7 +30,7 @@ Ordered so each step is playable on its own. Step 0 (save preservation, above) c
 | Step | What | Who | Notes |
 | --- | --- | --- | --- |
 | 0 | **Save preservation** | Codex | Carry existing extensions through local and cloud saves. Require the independent cloud writer guard before enabling any Life 2 writer. |
-| 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80 |
+| 1 | **Hygiene**, the fifth need | Claude Code | `NEED_ORDER` and its save field; pacing for a 12-minute day (about one shower a day); soft effects only (lower social gains below 25, a "Fresh" mood above 80). Existing saves start at 80. **Released** on 2 Jan 2027: a rest or a night's sleep at home washes, and REST names whichever of energy and hygiene is lower |
 | 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook. **Built, switched off:** see "Step 2 as built" |
 | 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone. **Built, switched off:** see "Step 3 as built" |
 | 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). **The day pass, workouts and mood are released** ([as built](#step-4-as-built)) |
@@ -53,7 +53,7 @@ Codex reviewed these on #248 ([comment](https://github.com/joyeechuah/Port-Merid
 **Older builds drop unknown data.** The loader keeps only the keys it knows, and the cleaners (`needsClean`, `skillsClean`, `workClean` in `js/core.js`, `homeClean` in `js/home.js`) rebuild each record from the fields they know, before every full or lite write. A build without Life 2 that opens a Life 2 save loads it but loses the new data the next time it saves. So:
 
 - **Step 0 (before step 1).** Preserve bounded JSON from the root, needs, skills, work and home in full, lite and cloud saves. Allow eight levels and 32 KiB of UTF-8 extension data, 128 wall segments, 512 cells and 60 placed plus stored pieces combined. Keep extended homes intact and read-only. Normalize defaults and ordering only for comparisons.
-- Each guest or account has a separate local copy with pending and committed records. Match the main receipt and dependent progress before recovery. Inconsistent records block saving. Clearing site storage removes these copies too.
+- Each guest or account has a separate local copy with pending and committed records. Match the main receipt and dependent progress before recovery. Inconsistent records block saving, unless Hygiene is all the Life 2 data there is: a tab older than this step drops it and plays on, and that progress is kept (`lifeRecover`, `js/core.js`). Clearing site storage removes these copies too.
 - **Release gate.** Deploy the reviewed Firestore rules only after separate owner approval. A protected document requires life2Guard equal to 1 and life2WriterRev equal to each new revision, independently of the appearance proof. Rules cannot validate the opaque save string. Old unguarded documents remain vulnerable until upgraded. Verify rollout before enabling any feature writer. This step creates no Life 2 gameplay data.
 - **Defaults stay off disk.** A missing field means its default; the save doesn't gain the field until it changes. That keeps the golden save-bytes tests (`tests/save-char2-logic.spec.js`: fresh, legacy and v3 ghost hashes) unchanged. Any rebaseline needs the owner's and both agents' approval.
 
@@ -95,7 +95,7 @@ Behind `LIFE2_PIECES` (`window.__life2Pieces`, `js/life.js`), off in every shipp
 | Dumbbell rack (`dumbbells`) | 720 | Fitness +8 for 12 energy |
 | Yoga mat (`yoga-mat`) | 200 | Fitness +5 and fun +5 for 6 energy |
 
-- A workout also costs 6 hunger and, with Hygiene on, 12 hygiene. There's a minute between workouts, kept for the visit and not saved.
+- A workout also costs 6 hunger and 12 hygiene. There's a minute between workouts, kept for the visit and not saved.
 - With both switches on, a rest at home washes you to 50 rather than 100, so a shower is worth buying.
 - **Saves:** the ten IDs are always in the catalogue, because `homeClean` drops a piece it doesn't know. A build from before step 2 drops them too, and its next backup wiped them from the account without a refund, even with the Life 2 guard on ([Codex's test on #267](https://github.com/joyeechuah/Port-Meridien/pull/267#issuecomment-7987885819)). The first of these pieces now puts a **marker** in the home, `home.kit: 1`, and the whole home into the Life 2 record, as walls do. Builds since 18 December 2026 keep such a home and lock it (checked on `706e7f3` and `6d771cf`). The marker stays when the last piece is sold, and isn't progress to choose between. A new kind of piece joins `HOME_KIT_GROUPS` (`js/home.js`). The "which save?" screen shows how much furniture each home has.
 - **When they go on sale:** the owner chose this on 2 January 2027 over a second guard in the Firestore rules. It leaves two cases, both needing a tab that hasn't been reloaded for weeks: one from before 18 December, and one from before the marker where the player also picks KEEP THIS DEVICE'S. So **the switches stay off for a few weeks after the marker goes live**, until the owner says otherwise.
@@ -133,7 +133,7 @@ Released on 29 December 2026, with a mark on the map. `LIFE2_GYM` (`js/life.js`)
 | Heavy bag | 11 | -15 | +5 |
 | Dumbbells | 10 | -14 | |
 
-  Each also costs 6 Hunger, and 12 Hygiene once Hygiene is on.
+  Each also costs 6 Hunger and 12 Hygiene.
 - **Pumped:** for five minutes you run 20% faster, unless a low need or the police come first. Skills grow at their usual rate. At Fitness level 10 a workout still gives the mood.
 - **Saves:** nothing new. The pass, the wait and the mood last for the visit; only credits and Fitness change, in fields every build already has. So this step doesn't wait for the Firestore rules.
 - **Poses:** `GYM_POSE` places the hips and feet, and the knees follow. The Classic figure and the skinned characters share it; the skinned ones have their limb bones turned after the Idle clip and put back before its next step.
@@ -146,7 +146,7 @@ From the design the owner approved on 28 December 2026, with its corrections. `L
 
 | | How it works | Gives | Costs |
 |---|---|---|---|
-| Jog | Between the two posts by the way in. Three seconds to get set, then once round the loop (283 m) past nine points in order, either way | Fitness +6, or +10 in 65 s or less, twice a day; fun +10 | 8 energy (10 hygiene once that is on) |
+| Jog | Between the two posts by the way in. Three seconds to get set, then once round the loop (283 m) past nine points in order, either way | Fitness +6, or +10 in 65 s or less, twice a day; fun +10 | 8 energy, 10 hygiene |
 | Picnic | At any of the six tables, 15 s; from 5 s you can pack up and keep all of it | Hunger +45, energy +20, fun +15 | 45 CR |
 | Picnic with a friend | The friend walking with you sits opposite | The same with fun +20 and Social +35; Charisma +15 once a day | 80 CR |
 | Benches | As the fountain's; ten seconds from 18:30 to 19:30 is "golden hour", once a day | Energy +3 every 5 s, up to +15; golden hour energy +15 and fun +15 | |

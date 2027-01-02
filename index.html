@@ -903,10 +903,15 @@ body.touch #keys,body.touch #prompt kbd,body.touch #mapClose kbd{display:none}
 @media (orientation:landscape) and (max-height:520px){@container needs (min-width:560px){
   #needs .ndc{width:min(680px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:18px}
   #needs .ndc>h3,#ndTitle,#needs .ndMood,#ndTip,#ndClose{grid-column:1/-1}
+  /* five bars: without the line over the title, and a little closer together, CLOSE still fits */
+  #needs .ndc>h3{display:none}#ndList .ndr{padding:2px 0}#needs .ndMood{margin-bottom:4px}#needs .ndc{padding:10px 20px}
 }}
 /* narrow (a small phone, or large text): the name, the word and the number on one line, the bar under them */
 @media (max-width:380px){.ndc{padding:20px 18px}.ndr{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"l w n" "b b b";gap:6px 8px}
   .ndl{grid-area:l}.ndr em{grid-area:w;text-align:right}.ndr b{grid-area:n}.ndb{grid-area:b}}
+/* the five needs go back to one line each while the panel itself has room, which twice the text doesn't leave it */
+@media (max-width:380px){@container needs (min-width:270px){#ndList .ndr{grid-template:"l b n w" auto/4.9em minmax(0,1fr) 1.9em 4.4em;gap:8px;padding:5px 0}#ndList em{text-align:left}
+  #needs .ndc{padding:14px 18px}#needs .ndc>h3{display:none}#needs .ndc h2{margin-bottom:8px}#ndTip{line-height:1.35;margin:6px 0 0;padding:6px 10px}}}
 @media (max-height:520px){.ndc{padding:14px 20px}.ndc h2{font-size:22px;margin-bottom:6px}.ndMood b{font-size:22px}.ndr{padding:5px 0}#ndTip{margin:8px 0 2px;padding:6px 10px}}
 .jbc{width:min(560px,100%);max-height:calc(100% - 8px);display:flex;flex-direction:column}
 /* Play together */
@@ -1059,10 +1064,10 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
         <div class="pc"><dt><span class="cb">RB</span></dt><dd>Fire the pistol, if you brought it from the garage</dd></div>
       </dl></section>
       <section id="howNew" class="p1"><h3>What’s new</h3><ul>
+        <li><time>2 Jan</time>Keep clean: rest or sleep at home to wash</li>
         <li><time>3 Jan</time>Fish off the pier and look out for dolphins</li>
         <li><time>2 Jan</time>Race the buoys or take a friend out to sea</li>
         <li><time>2 Jan</time>Jog or have a picnic in Olive Terrace Park</li>
-        <li><time>2 Jan</time>Steering that works at top speed</li>
       </ul></section>
       <section class="p2"><h3>Around town</h3>
         <p>Pull up at a race, a time trial, your house or the Auto Gallery, then <span class="kb">press <kbd>E</kbd></span><span class="tc">tap the prompt</span><span class="pc">press <span class="cb r x">X</span></span>.</p>
@@ -1072,7 +1077,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
       </section>
       <section class="p2"><h3>Living here</h3>
         <p>Talk to people in Old Quay. Once you’re friends, they’ll ride along or come over.</p>
-        <p>You get hungry, tired, bored and lonely, but it only affects your mood. Look under <b>NEEDS</b> in the pause menu.</p>
+        <p>You get hungry, tired, bored, lonely and grubby. It changes your mood but never stops you. Look under <b>NEEDS</b> in the pause menu.</p>
         <p>Buy furniture with <b>DESIGN HOME</b> in the garage, then <b>GO UPSTAIRS</b> to use it.</p>
         <p><b>PLAY TOGETHER</b> in the pause menu gives you a code for up to three friends.</p>
       </section>

@@ -1,15 +1,16 @@
-// Life 2 step 1 (docs/LIFE_2_PLAN.md): Hygiene, the fifth need. It stays off (window.__life2Hygiene) until the cloud's
-// Life 2 guard is live. Off, nothing changes. On, it falls 3 an hour, a rest at home washes, below 25 company lifts
-// Social half as much, above 80 with every need good the mood is Fresh, and it reaches the save only through the
-// Life 2 extension record, once it has moved off the starting 80.
+// Life 2 step 1 (docs/LIFE_2_PLAN.md): Hygiene, the fifth need, released. It falls 3 an hour, a rest or a night's sleep at
+// home washes, below 25 company lifts Social half as much, above 80 with every need good the mood is Fresh, and it
+// reaches the save only through the Life 2 extension record, once it has moved off the starting 80. Switched off
+// (window.__life2Hygiene=false), nothing of it shows and a save that has it keeps it.
 const { test, expect, SAVE_KEY } = require("./support/game");
 
-const on = (page) => page.addInitScript(() => { window.__life2Hygiene = true; });
+const off = (page) => page.addInitScript(() => { window.__life2Hygiene = false; });
 const disk = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), SAVE_KEY);
 const mirror = (page) => page.evaluate(() => localStorage.getItem("port-meridien-life2:guest"));
 const load = (game, n) => game.eval((n) => __T.needsLoad(Object.assign({ v: 1 }, __T.NEEDS_START, n)), n);
 
-test("off: no Hygiene row, mood or Social cost, and nothing new in the save", async ({ game, page }) => {
+test("switched off: no Hygiene row, mood or Social cost, and nothing new in the save", async ({ game, page }) => {
+  await off(page);
   await game.open();
   expect(await game.eval(() => [__T.LIFE2_HYGIENE, __T.NEED_ORDER.join(","), !!document.getElementById("nd_hygiene")]))
     .toEqual([false, "energy,hunger,fun,social", false]);
@@ -24,8 +25,7 @@ test("off: no Hygiene row, mood or Social cost, and nothing new in the save", as
   expect(game.errors).toEqual([]);
 });
 
-test("on: starts at 80 off the disk, falls 3 an hour, then saves through the Life 2 record and survives a reload", async ({ game, page }) => {
-  await on(page);
+test("starts at 80 off the disk, falls 3 an hour, then saves through the Life 2 record and survives a reload", async ({ game, page }) => {
   await game.open();
   expect(await game.eval(() => [__T.NEED_ORDER.join(","), Math.round(__T.NEEDS.hygiene), !!document.getElementById("nd_hygiene")]))
     .toEqual(["energy,hunger,fun,social,hygiene", 80, true]);
@@ -54,8 +54,7 @@ test("on: starts at 80 off the disk, falls 3 an hour, then saves through the Lif
   expect(game.errors).toEqual([]);
 });
 
-test("on: a rest at home washes, even with full energy, and the button says so", async ({ game, page }) => {
-  await on(page);
+test("a rest at home washes, even with full energy, and the button says so", async ({ game, page }) => {
   await game.open();
   await load(game, { energy: 100, hygiene: 40 });
   await game.eval(() => __T.restSync());
@@ -66,11 +65,12 @@ test("on: a rest at home washes, even with full energy, and the button says so",
   expect(game.errors).toEqual([]);
 });
 
-test("on: grubby below 25 halves Social from company; Fresh above 80 grows skills like Content", async ({ game, page }) => {
-  await on(page);
+test("grubby below 25 halves Social from company; Fresh above 80 grows skills like Content", async ({ game, page }) => {
   await game.open();
   await load(game, { energy: 90, hunger: 90, fun: 90, social: 50, hygiene: 20 });
   expect(await game.eval(() => [__T.needsMood(), __T.needsAdd("social", 8)])).toEqual(["Grubby", 4]);
+  // and skills grow more slowly, as with any other low need, which the Needs screen says
+  expect(await game.eval(() => [__T.moodPercent("Grubby", "fitness"), __T.moodEffect("Grubby")])).toEqual([85, "Skills grow 15% slower"]);
   await load(game, { social: 10, hygiene: 30 });
   expect(await game.eval(() => __T.needsAdd("social", 8))).toBe(8);
   await load(game, { energy: 90, hunger: 90, fun: 90, social: 90, hygiene: 90 });
@@ -81,8 +81,89 @@ test("on: grubby below 25 halves Social from company; Fresh above 80 grows skill
   expect(game.errors).toEqual([]);
 });
 
+test("switched off after it was on, a save keeps the Hygiene it has and goes on saving", async ({ game, page }) => {
+  await game.open();
+  await load(game, { hygiene: 40 });
+  await game.eval(() => { __T.needsCommit(); __T.persist(); });
+  await off(page);
+  await game.reload();
+  expect(await game.eval(() => [__T.LIFE2_HYGIENE, !!document.getElementById("nd_hygiene"), __T.needsMood()])).toEqual([false, false, "Okay"]);
+  expect(await game.eval(() => { __T.save.cr += 7; __T.needsCommit(); __T.persist(); return [__T.SAVE.ok, __T.lifeBlocked]; })).toEqual([true, false]);
+  expect((await disk(page)).needs.hygiene).toBe(40);
+  expect(game.errors).toEqual([]);
+});
+
+test("a night's sleep washes as well as a rest does", async ({ game }) => {
+  await game.open();
+  const r = await game.eval(() => {
+    save.home.items = [{ id: "single", x: 2, z: 2, r: 0 }]; save.todMode = 0; save.tod = 22;
+    needsLoad({ v: 1, energy: 20, hunger: 80, fun: 60, social: 60, hygiene: 15 });
+    const mood = needsMood(), why = sleepReason(), ok = needsSleep();
+    return { mood, why, ok, hygiene: Math.round(NEEDS.hygiene), energy: Math.round(NEEDS.energy), after: needsMood() };
+  });
+  expect(r).toMatchObject({ mood: "Grubby", why: "", ok: true, hygiene: 100, energy: 100 });
+  expect(r.after).not.toBe("Grubby");
+  expect(game.errors).toEqual([]);
+});
+
+test("REST in the garage, and the bed when you walk up to it, name whichever it would help more", async ({ game, page }) => {
+  await game.open();
+  const look = (n) => game.eval((n) => {
+    save.tod = 12; NS.restAt = 0; needsLoad({ v: 1, hunger: 80, fun: 60, social: 60, ...n }); restSync();
+    const b = $("gRest"); return [b.textContent, b.disabled, houseUse({ id: "single" }, { effect: "rest" }).t];
+  }, n);
+  expect(await look({ energy: 30, hygiene: 80 })).toEqual(["REST · ENERGY 30", false, "Rest · energy 30"]);
+  expect(await look({ energy: 60, hygiene: 20 })).toEqual(["REST · HYGIENE 20", false, "Rest · hygiene 20"]);
+  // full energy used to read "Energy full" on the bed, and REST · ENERGY 100 in the garage, while a rest still washed you
+  expect(await look({ energy: 100, hygiene: 40 })).toEqual(["REST · HYGIENE 40", false, "Rest · hygiene 40"]);
+  expect(await look({ energy: 100, hygiene: 100 })).toEqual(["ENERGY FULL", true, "Energy full"]);
+  await look({ energy: 60, hygiene: 20 });
+  await expect(page.locator("#gRest")).toHaveAttribute("aria-label", "Rest: energy +40, and a wash. Energy 60, hygiene 20 of 100");
+  expect(game.errors).toEqual([]);
+});
+
+test("a tab from before Life 2 saves plays on over a save with Hygiene: what it earned is kept, and saving goes on", async ({ game, page }) => {
+  await game.open();
+  await game.eval(() => { NEEDS.hygiene = 50; save.cr = 5000; persist(); });
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k)); delete s.lifeReceipt; delete s.needs.hygiene; s.cr += 900; s.gen += 2;
+    const old = JSON.stringify(s); addEventListener("pagehide", () => localStorage.setItem(k, old));
+  }, SAVE_KEY);
+  await game.reload();
+  expect(await game.eval(() => { const was = [lifeBlocked, save.cr, Math.round(NEEDS.hygiene)]; save.cr += 7; persist(); return [...was, SAVE.ok]; })).toEqual([false, 5900, 50, true]);
+  await expect(page.locator("#gSave")).toBeHidden();
+  const s = await disk(page);
+  expect([s.cr, s.needs.hygiene]).toEqual([5907, 50]);
+  expect(game.errors).toEqual([]);
+});
+
+// a fifth bar pushed CLOSE off the bottom of a small phone, upright and sideways
+for (const [name, width, height] of [["a small phone", 360, 640], ["a phone held sideways", 844, 390], ["a small phone held sideways", 640, 360], ["the smallest phone", 320, 568]])
+  test.describe(name, () => {
+    test.use({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    test(`all five needs, the longest suggestion and CLOSE fit at once on ${name}`, async ({ game, page }) => {
+      await game.open({ realFonts: true });
+      await page.evaluate(() => document.fonts.ready);
+      await game.driveOut();
+      await load(game, { energy: 60, hunger: 80, fun: 60, social: 60, hygiene: 20 });
+      await game.eval(() => pauseOn());
+      await page.locator("#pNeeds").tap();
+      const r = await game.eval(() => {
+        const c = document.querySelector("#needs .card"), b = (e) => e.getBoundingClientRect();
+        return { mood: $("ndMood").textContent, over: c.scrollHeight - c.clientHeight, wide: c.scrollWidth - c.clientWidth, close: b($("ndClose")).bottom <= innerHeight, tall: b($("ndClose")).height,
+          bars: Math.min(...[...document.querySelectorAll("#ndList .ndb")].map((e) => b(e).width)),
+          cut: [...document.querySelectorAll("#ndList .ndl, #ndList em")].filter((e) => e.scrollWidth > e.clientWidth + 1).length };
+      });
+      expect(r).toMatchObject({ mood: "Grubby", close: true, cut: 0 });
+      expect(r.over).toBeLessThanOrEqual(1);
+      expect(r.wide).toBeLessThanOrEqual(1);
+      expect(r.tall).toBeGreaterThanOrEqual(44);
+      expect(r.bars).toBeGreaterThan(55);
+      expect(game.errors).toEqual([]);
+    });
+  });
+
 test("the cloud's needs key keeps its old form until hygiene moves off 80", async ({ game, page }) => {
-  await on(page);
   await game.open();
   const key = (needs) => game.eval((needs) => __T.needsKey({ needs, homeWait: {} }), needs);
   const base = { v: 1, energy: 80, hunger: 75, fun: 65, social: 65 };
@@ -127,7 +208,6 @@ async function signIn(page, game) {
 }
 
 test("a guest who signs in can change Hygiene straight away: saved, bound to the account, guarded upstream", async ({ game, page }) => {
-  await on(page);
   await page.addInitScript(FAKE_CLOUD);
   await game.open({ save: { v: 3, cr: 333333, owned: ["golf"] } });
   await signIn(page, game);
@@ -149,7 +229,6 @@ test("a guest who signs in can change Hygiene straight away: saved, bound to the
 
 // a guest with Hygiene signs in to an account without a save, and the answer to the first backup is held back
 async function firstBackupHeld(page, game, refused = false) {
-  await on(page);
   await page.addInitScript(FAKE_CLOUD);
   await game.open({ save: { v: 3, cr: 223344, owned: ["golf"] } });
   await load(game, { hygiene: 55 });
@@ -215,7 +294,6 @@ for (const [name, start, local, edit, guard, want] of [
   ["a newer cloud copy without the field keeps this device's Hygiene", null, 50, "sv.needs.fun=32", false, { hygiene: 50 }],
 ]) {
   test(name, async ({ game, page }) => {
-    await on(page);
     await page.addInitScript(FAKE_CLOUD);
     await game.open();
     await signIn(page, game);
@@ -244,7 +322,7 @@ for (const [name, remote, fun, sw, want] of [
   ["the starting 80, with Hygiene switched off here", 80, null, false, 80],
 ]) {
   test(`a device with no stored Hygiene still backs up to an account holding ${name}`, async ({ game, page }) => {
-    if (sw) await on(page);
+    if (!sw) await off(page);
     await page.addInitScript(FAKE_CLOUD);
     await game.open();
     await signIn(page, game);
@@ -283,7 +361,6 @@ test("a device whose home never had a wall still backs up to an account whose ho
 });
 
 test("genuinely unknown data from the cloud is still protected, not merged away", async ({ game, page }) => {
-  await on(page);
   await page.addInitScript(FAKE_CLOUD);
   await game.open();
   await signIn(page, game);
@@ -318,7 +395,7 @@ for (const [name, sw, local, edit, kept] of [
   ["only a Hygiene this device doesn't store, beside a field both have", true, { future: "both" }, 'sv.needs.hygiene=42;sv.future="both"', false],
 ]) {
   test(`keeping this device's progress over an account that holds ${name} ${kept ? "leaves the account alone" : "fills it in and backs up"}`, async ({ game, page }) => {
-    if (sw) await on(page);
+    if (!sw) await off(page);
     await page.addInitScript(FAKE_CLOUD);
     await game.open();
     await signIn(page, game);
@@ -415,7 +492,6 @@ for (const [name, seed, to] of [
   ["growing from 99 to 100 at the limit says NOT SAVED and keeps 99", { future: "x".repeat(FULL), hygiene: 99 }, 100],
 ]) {
   test(name, async ({ game, page }) => {
-    await on(page);
     const needs = { v: 1, energy: 80, hunger: 75, fun: 65, social: 65, ...(seed.hygiene ? { hygiene: seed.hygiene } : {}) };
     await game.open({ save: { v: 3, cr: 150000, owned: ["golf"], needs, future: seed.future } });
     expect(await game.eval(() => [__T.SAVE.ok, __T.lifeBlocked])).toEqual([true, false]);

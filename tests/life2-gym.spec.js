@@ -141,11 +141,13 @@ test("Pumped: you run a fifth faster for five minutes, unless a low need or the 
 });
 
 test("the pass lasts a day of play, and neither it nor a workout adds anything new to the save", async ({ game, page }) => {
-  await inside(game);
+  // (a workout makes you less clean. Hygiene is in the save from its first change, so it's there before this begins)
+  await inside(game, { hygiene: 70 });
   const shape = (o) => Object.keys(o).sort().flatMap((k) => (o[k] && typeof o[k] === "object" && !Array.isArray(o[k]) ? [k, ...shape(o[k]).map((s) => k + "." + s)] : [k]));
   const disk = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), SAVE_KEY);
   await game.eval(() => persist());
   const before = shape(await disk());
+  expect(before).toContain("needs.hygiene");
   const r = await game.eval(() => {
     window.__press("desk"); window.__press("rack"); window.__play(6.5); persist();
     const has = window.__stand("desk"); NS.t += 720;

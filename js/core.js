@@ -1147,6 +1147,7 @@ function lifeFinish(owner, m, accept) {
   if (committed) localStorage.setItem(LIFE_PREFIX + owner, JSON.stringify({v:1,owner,committed,pending:null}));
   else localStorage.removeItem(LIFE_PREFIX + owner);
 }
+const lifeOnlyHygiene = extra => Object.keys(extra).join() === "needs" && Object.keys(extra.needs).join() === "hygiene";
 function lifeRecover(raw, extra) {
   const owner = lifeOwner(raw), receipt = raw?.lifeReceipt;
   lifeDiskOwner = owner;
@@ -1172,6 +1173,16 @@ function lifeRecover(raw, extra) {
   if (entry.extra === null) {
     lifeRequire(!extra && !receipt);
     return null;
+  }
+  // Hygiene alone is a need, not progress. A tab from before Life 2 saves (18 Dec 2026), still open, drops it and plays on:
+  // keep what it earned and the last Hygiene known, where refusing left the player unable to save for good
+  if (raw && !("lifeReceipt" in raw) && !extra && lifeOnlyHygiene(entry.extra)) {
+    // Only a later write can explain changed progress. A surviving appearance receipt
+    // must also agree with the owner whose Hygiene we would restore.
+    lifeRequire(Number.isSafeInteger(raw.gen) && raw.gen >= entry.gen &&
+      (raw.gen > entry.gen || entry.base === lifeBase(raw)));
+    lifeRequire(!("char2Receipt" in raw) || (char2ReceiptOk(raw.char2Receipt) && raw.char2Receipt.owner === owner));
+    return entry.extra;
   }
   lifeRequire(raw && (raw.gen || 0) >= entry.gen && (!receipt || receipt.id === entry.id));
   lifeRequire(entry.base === lifeBase(raw));

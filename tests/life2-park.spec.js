@@ -82,7 +82,8 @@ test("a slower lap counts, either way round; two a day train you, and the rest a
   const r = await game.eval(() => {
     const out = [];
     for (const [v, dir] of [[3, -1], [5.4, 1], [5.2, -1]]) { Object.assign(NEEDS, { energy: 60, hunger: 50, fun: 40, social: 50 }); window.__start(); out.push({ ...window.__lap(v, dir), said: window.__said() }); }
-    const best = JOG.best; NS.t += 721; Object.assign(NEEDS, { energy: 60, hunger: 50, fun: 40, social: 50 });
+    // washed for the next day too: three laps leave you close to grubby, and then a skill grows more slowly
+    const best = JOG.best; NS.t += 721; Object.assign(NEEDS, { energy: 60, hunger: 50, fun: 40, social: 50, hygiene: 80 });
     window.__start(); const nextDay = window.__lap(5.4); return { out, best, nextDay };
   });
   expect(r.out.map((o) => o.xp)).toEqual([6, 10, 0]);
