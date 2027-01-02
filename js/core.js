@@ -1008,6 +1008,13 @@ function lifeCheck(extra) {
   }
   return extra;
 }
+// The save reader runs before the furniture catalogue loads. Freeze the IDs that
+// shipped without a marker so an unfamiliar layout never reaches the legacy cleaner.
+const lifeUnmarkedPieces = new Set([
+  "single","double","daybed","canopy","stool","armchair","sofa","bench","side","coffee","dining","desk","fridge","icebox",
+  "counter","pantry","tv","computer","records","books","palm","lamp","vase","screen","postcard-board",
+  "shower","tub","washbasin","toilet","towels","treadmill","bike","weights","dumbbells","yoga-mat",
+]);
 function lifeRead(raw) {
   const extra = Object.create(null);
   for (const key of Object.keys(raw)) if (!lifeKnown.has(key)) extra[key] = raw[key];
@@ -1023,7 +1030,9 @@ function lifeRead(raw) {
     }
   }
   // Keep the complete layout together. Old geometry cannot safely validate it.
-  if (extra.home) extra.home = raw.home;
+  const h = raw.home;
+  if (extra.home || (h?.v === 1 && Array.isArray(h.items) && h.items.length <= 60 &&
+      h.items.some(p => typeof p?.id === "string" && /^[a-z0-9_-]{1,48}$/.test(p.id) && !lifeUnmarkedPieces.has(p.id)))) extra.home = h;
   return Object.keys(extra).length ? lifeCheck(extra) : null;
 }
 function lifePack(snapshot, extra = lifeExtra) {
