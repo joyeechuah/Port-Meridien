@@ -784,6 +784,7 @@ function streetReset(){
 function footTarget(){
   // sat on a bench (js/life.js): the one thing to do is get up
   if(SIT.on)return{t:sitText(),a:sitEnd};
+  if(typeof FISH!=="undefined"&&FISH.on)return null;   // fishing off the pier (js/fish.js): its panel says what's next
   const gym=gymTarget();if(gymBusy())return gym;
   let best=null,bd=FOOT_V.reach;
   const see=(x,z,o)=>{const d=Math.hypot(FOOT.x-x,FOOT.z-z);if(d<=bd){bd=d;best=o}};
@@ -803,6 +804,8 @@ function footTarget(){
   if(gym&&(!best||gym.d<bd)){bd=gym.d;best=gym}
   // Olive Terrace Park: the jog's start, the picnic tables and the benches (js/park.js)
   const park=typeof parkTarget==="function"?parkTarget():null;if(park&&(!best||park.d<bd)){bd=park.d;best=park}
+  // the end of the pier, and the crate that buys the catch (js/fish.js)
+  const fish=typeof fishTarget==="function"?fishTarget():null;if(fish&&(!best||fish.d<bd)){bd=fish.d;best=fish}
   // in the room upstairs: what your furniture is for, within a metre of it, and a friend you've asked over
   if(typeof homeOnFoot==="function"&&homeOnFoot()&&FOOT.y-gY>2.6){
     const l=houseLocal(FOOT.x,FOOT.z),before=best;
@@ -874,7 +877,7 @@ function footEnter(){
 }
 // back in the driving seat (also when the car is moved from under you: map travel, back to road, the garage)
 function footEnd(){
-  if(!FOOT.on)return;workCancel();talkClose();sitEnd();gymStop();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;
+  if(!FOOT.on)return;workCancel();talkClose();sitEnd();gymStop();if(typeof fishStop==="function")fishStop();FOOT.on=false;if(FOOT.m)FOOT.m.G.visible=false;if(GUN.m)GUN.m.visible=false;
   if(FOOT_DEBUG.el)FOOT_DEBUG.el.style.display="none";
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
@@ -1199,6 +1202,7 @@ function footUpdate(dt){
   // (steering by hand: with TILT STEERING on, a phone held a little askew ended the rest or the workout by itself)
   if(SIT.on&&!panel&&(go||Math.abs(steerHeld())>.3))sitEnd();
   if(gymBusy()&&!panel&&(go||Math.abs(steerHeld())>.3))gymStop();
+  const fishing=typeof FISH!=="undefined"&&FISH.on;if(fishing&&!panel&&(go||Math.abs(steerHeld())>.3))fishStop();
   if(gymBusy()&&!document.hidden)gymTick(dt);
   if(SIT.on&&!document.hidden)sitTick(dt);   // movement and danger interrupt the final fraction of a rest interval too
   const still=TALK.p||SIT.on||gymBusy()||panel||typeof jogSet==="function"&&jogSet(),want=still?0:go>0?(run?footRun():FOOT_V.walk):go<0?-FOOT_V.back:0;
@@ -1251,6 +1255,7 @@ function footUpdate(dt){
   FOOT.y=Math.max(g,FOOT.y+(g-FOOT.y)*Math.min(1,dt*14));
   FOOT.ph+=strideSpeed*dt*Math.PI/footStep(strideSpeed);if(strideSpeed<.05)FOOT.ph+=(Math.round(FOOT.ph/Math.PI)*Math.PI-FOOT.ph)*Math.min(1,dt*10);
   if(SIT.on)sitPose(dt);else if(gymBusy())gymPose(dt);else footPlace(dt,strideSpeed);
+  if(fishing&&FISH.on){fishTick(dt);fishPose(dt)}
   gunFoot(dt,stickHeading!==null);
   footPrompt();
   // the car you left is switched off: its engine and tyres are silent (they used to hum on at whatever they were
@@ -2368,7 +2373,7 @@ function boatPlace(dt){
   // the wake lies flat on the water whatever the hull does: tilted with the bow up, its far end was 2 m under the sea
   BOAT.wake.rotation.set(pitch,0,roll,"ZXY");
   BOAT.wake.material.opacity=Math.min(.22,sp*.016);BOAT.wake.visible=sp>.6&&BOAT.v>0;
-  boatSeatPose(dt);if(typeof seaSeat==="function")seaSeat();
+  boatSeatPose(dt);if(typeof fishPose==="function"&&BOAT.on)fishPose(dt);if(typeof seaSeat==="function")seaSeat();
 }
 // what keeps the boat from floating with its middle at (x,z) facing h, or "" if nothing: "edge" (out past the edge of
 // the map), "pier", "shallow" (not deep enough somewhere from bow to stern) or "boat" (within 9 m of another, and nearer
@@ -2428,7 +2433,7 @@ function boatBoard(){
 // stepping off: the boat stays where you leave it, and you stand on the deck
 function boatLand(){
   const sp=BOAT.on?boatLandSpot():null;if(!sp)return false;
-  BOAT.on=false;BOAT.v=0;BOAT.steer=0;boatPlace(0);
+  BOAT.on=false;BOAT.v=0;BOAT.steer=0;boatPlace(0);if(typeof podLeft==="function")podLeft();
   const m=footModel();m.G.rotation.set(0,0,0);FOOT.on=true;FOOT.x=sp[0];FOOT.z=sp[1];FOOT.y=PIER.y;FOOT.h=BOAT.z<0?0:Math.PI;FOOT.v=0;FOOT.ph=0;FOOT.cy=FOOT.h;FOOT.car=[P.x,P.z];
   m.G.visible=true;footPlace(0);footHud(true);footCam(0,true);footPrompt();
   if(typeof runStop==="function"){runStop();seaAshore()}   // a friend aboard steps off too (js/sea.js)
@@ -2439,6 +2444,7 @@ function boatLand(){
 function boatEnd(){
   if(!BOAT.on)return;BOAT.on=false;BOAT.v=0;BOAT.steer=0;[BOAT.x,BOAT.z,BOAT.h]=BOAT.home;boatPlace(0);
   if(typeof runStop==="function"){runStop();if(RIDE.st==="boat")rideEnd("home")}
+  if(typeof fishStop==="function"){fishStop();podLeft()}
   if(FOOT.m){FOOT.m.G.visible=false;FOOT.m.G.rotation.set(0,0,0)}
   promptAct=null;show("prompt",false);footHud(false);autoHold=true;if(pc)snapCam();
 }
@@ -2453,6 +2459,7 @@ function boatUpdate(dt){
   updateTraffic(dt);jobTick(dt);
   if(state!=="DRIVE")return;
   // (held at the line while a buoy run counts you in, js/sea.js)
+  if(typeof FISH!=="undefined"&&FISH.on&&(gasIn()>0||brakeIn()>0||Math.abs(steerHeld())>.3))fishStop();
   const set=typeof runSet==="function"&&runSet(),go=set?0:gasIn(),bk=set?0:brakeIn(),want=go>0?BOAT_V.top*go:bk>0?-BOAT_V.rev*bk:0;
   // power builds the speed up; with the throttle shut the water slows it
   BOAT.v+=clamp(want-BOAT.v,-(want===0?2.2:6)*dt,BOAT_V.acc*dt);
@@ -2466,7 +2473,8 @@ function boatUpdate(dt){
   else BOAT.v*=-.2;
   boatPlace(dt);
   if(typeof runTick==="function")runTick(dt);
-  const tg=boatLandSpot()?{t:"Step onto the pier",a:boatLand}:typeof seaTarget==="function"?seaTarget():null;promptAct=tg?tg.a:null;show("prompt",!!tg);if(tg)$("promptTxt").textContent=tg.t;
+  if(typeof fishTick==="function"){fishTick(dt);podTick(dt)}
+  const tg=boatLandSpot()?{t:"Step onto the pier",a:boatLand}:(typeof seaTarget==="function"?seaTarget():null)||(typeof fishTarget==="function"?fishTarget():null);promptAct=tg?tg.a:null;show("prompt",!!tg);if(tg)$("promptTxt").textContent=tg.t;
   BOAT.hudT-=dt;if(BOAT.hudT<=0){BOAT.hudT=.25;$("zone").textContent="AT SEA · "+Math.round(Math.abs(BOAT.v)*1.944)+" KN";hudClock()}
   // the outboard: it idles at the mooring, rises with speed and throttle, and the hull washes through the water
   {const sp=Math.abs(BOAT.v);audioUpd(.1+sp/BOAT_V.top*.5,1,Math.max(go,bk*.5),0,0,0,0,.8,sp)}

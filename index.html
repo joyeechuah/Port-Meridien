@@ -364,7 +364,25 @@ body:has(#pause:not(.hide)) #toasts{visibility:hidden}
 body.touch #tkActs kbd{display:none}
 /* at the bottom of the screen, so the person you're talking to stays in view; the touch pads and key hints do nothing
    while you talk, so they make way */
-body.talking #pads,body.talking #keys{visibility:hidden}
+body.talking #pads,body.talking #keys,body.fishing #pads,body.fishing #keys{visibility:hidden}
+/* fishing (js/fish.js): what the float's doing, and one big button for it all. While a fish is on, the line has to be kept
+   in the green part of its bar */
+#fish{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);width:min(440px,calc(100% - 28px));box-sizing:border-box;background:var(--panel2);border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:12px 14px 14px;pointer-events:auto}
+#fish .fiHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+#fishName{font-size:17px;font-weight:800;letter-spacing:.02em}#fishBucket{font-size:12px;font-weight:700;opacity:.8;white-space:nowrap;font-variant-numeric:tabular-nums}
+#fishMsg{min-height:18px;font-size:13px;line-height:1.35;margin:5px 0 10px}
+#fish.bite{border-color:#f2b33d}#fish.bite #fishName{color:#f2b33d}#fish.reel.tight #fishName{color:#ff8f7a}
+#fishBars{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 10px;margin:0 0 12px;font-size:12px;font-weight:700}#fishBars.hide{display:none}
+#fishLine{position:relative;height:16px;border-radius:4px;background:linear-gradient(90deg,#3c4a52 70%,#a8392d 88%)}
+#fishOk{position:absolute;top:0;bottom:0;background:#47c27a;border-radius:3px}
+#fishPull{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0b141b}
+#fishIn{height:8px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}#fishLand{display:block;height:100%;width:0;background:#f2b33d}
+#fish .fiActs{display:flex;gap:6px}
+#fish .btn{flex:1 1 0;min-width:0;min-height:48px;padding:8px 10px;font-size:13px;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#fish .btn.hide{display:none}#fish #fishGo{flex-grow:1.9;touch-action:none}#fish.reel #fishGo{min-height:60px;font-size:15px}#fish.bite #fishGo{background:#f2b33d;color:#1a1206}#fish.held #fishGo{background:#47c27a;color:#06160d}
+#fish .btn:disabled{opacity:.45}#fish kbd{opacity:.78;font-size:10.5px}body.touch #fish kbd{display:none}
+@media (max-width:400px){#fish{padding:10px 10px 12px}#fish .btn{padding:8px 5px;font-size:12.5px}}
+@media (max-height:500px){#fish{bottom:calc(8px + var(--sb));padding:8px 12px 10px}#fishMsg{margin:3px 0 7px}#fishBars{margin-bottom:8px}#fish.reel #fishGo{min-height:52px}}
 #keys{position:absolute;left:50%;bottom:calc(16px + var(--sb));transform:translateX(-50%);font-size:11px;color:rgba(244,246,248,.94);white-space:nowrap;transition:opacity 1s;text-shadow:0 1px 2px #000;background:rgba(8,14,20,.78);border:1px solid rgba(176,210,214,.2);padding:5px 14px;border-radius:999px;backdrop-filter:blur(8px)}
 #chips{position:fixed;top:calc(14px + var(--st));right:calc(14px + var(--sr));z-index:26;display:flex;gap:6px}
 .chip{background:var(--panel);border:1px solid var(--line);padding:8px 12px;font-size:10px;letter-spacing:.18em;border-radius:var(--r-sm);cursor:pointer;font-weight:700;backdrop-filter:blur(8px)}
@@ -1041,14 +1059,14 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
         <div class="pc"><dt><span class="cb">RB</span></dt><dd>Fire the pistol, if you brought it from the garage</dd></div>
       </dl></section>
       <section id="howNew" class="p1"><h3>What’s new</h3><ul>
+        <li><time>3 Jan</time>Fish off the pier and look out for dolphins</li>
         <li><time>2 Jan</time>Race the buoys or take a friend out to sea</li>
         <li><time>2 Jan</time>Jog or have a picnic in Olive Terrace Park</li>
         <li><time>2 Jan</time>Steering that works at top speed</li>
-        <li><time>29 Dec</time>Work at the boatyard or as a lifeguard</li>
       </ul></section>
       <section class="p2"><h3>Around town</h3>
         <p>Pull up at a race, a time trial, your house or the Auto Gallery, then <span class="kb">press <kbd>E</kbd></span><span class="tc">tap the prompt</span><span class="pc">press <span class="cb r x">X</span></span>.</p>
-        <p>The map shows them all, with food, benches, the gym, the park and the pier, where you’ll find a boat. Pick a place for directions or fast travel.</p>
+        <p>The map shows them all, with food, benches, the gym and the park. Pick a place for directions or fast travel. <span id="howSea">At the pier you can fish or race the buoys.</span></p>
         <p>Races, contracts and jobs pay credits. Find contracts in the pause menu and jobs on the map.</p>
         <p>The police will chase you if they see you crash, speed or fight. Lose them, or pay the fine.</p>
       </section>
@@ -1154,6 +1172,12 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
   <canvas id="speedo"></canvas>
   <div id="assistCue" class="hide">ASSIST: SLOWING</div>
   <button id="prompt" class="hide"><kbd>E</kbd> <span id="promptTxt"></span></button>
+  <div id="fish" class="hide" role="group" aria-label="Fishing">
+    <div class="fiHead"><b id="fishName"></b><span id="fishBucket"></span></div>
+    <p id="fishMsg" role="status"></p>
+    <div id="fishBars" class="hide" aria-hidden="true"><span>Line</span><div id="fishLine"><i id="fishOk"></i><b id="fishPull"></b></div><span>Catch</span><div id="fishIn"><i id="fishLand"></i></div></div>
+    <div class="fiActs"><button class="btn" id="fishGo"><span id="fishGoTxt">Cast line</span><kbd>E</kbd></button><button class="btn hide" id="fishEat">Eat it<kbd>2</kbd></button><button class="btn hide" id="fishFree">Let it go<kbd>3</kbd></button><button class="btn" id="fishEnd">Pack up<kbd>ESC</kbd></button></div>
+  </div>
   <div id="talk" class="hide" role="dialog" aria-label="Talking to someone">
     <div class="tkHead"><span id="tkName"></span><span id="tkTrait"></span><span id="tkBday" class="hide">BIRTHDAY TODAY</span></div>
     <div class="tkRel"><span id="tkRelLbl"></span><div class="tkBar"><i id="tkBarFill"></i></div></div>
@@ -1511,6 +1535,7 @@ if(location.hostname==="joyeechuah.github.io"&&!navigator.globalPrivacyControl&&
 <!-- Olive Terrace Park: the timed jog, picnics and benches -->
 <script src="js/park.js?v=dev"></script>
 <script src="js/sea.js?v=dev"></script>
+<script src="js/fish.js?v=dev"></script>
 <!-- Playing together: rooms with a code, friends drawn where they are, the Play together panel -->
 <script src="js/net.js?v=dev"></script>
 <!-- Wardrobe 2.0 fitting-room preview -->

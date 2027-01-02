@@ -45,6 +45,9 @@ function playBrush(v){if(!AU||!save.sound||state!=="DRIVE")return;const s=AC.cre
   g.gain.setValueAtTime(.05+.08*v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.28);s.connect(f);f.connect(g);g.connect(AU.master);s.start(0,Math.random()*.5);s.stop(AC.currentTime+.3)}
 function playThump(v){if(!AU||!save.sound)return;const s=AC.createBufferSource();s.buffer=AU.buf;const f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=320;const g=AC.createGain();
   g.gain.setValueAtTime(Math.min(.6,v*.03),AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.35);s.connect(f);f.connect(g);g.connect(AU.master);s.start();s.stop(AC.currentTime+.4)}
+// water: a soft wash of noise, for a float, a fish or a dolphin (js/fish.js)
+function playSplash(v){if(!AU||!save.sound||state!=="DRIVE")return;const s=AC.createBufferSource();s.buffer=AU.buf;const f=AC.createBiquadFilter();f.type="bandpass";f.frequency.setValueAtTime(1500,AC.currentTime);f.frequency.exponentialRampToValueAtTime(420,AC.currentTime+.4);f.Q.value=.8;const g=AC.createGain();
+  g.gain.setValueAtTime(.001,AC.currentTime);g.gain.linearRampToValueAtTime(.16*v,AC.currentTime+.03);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.5);s.connect(f);f.connect(g);g.connect(AU.master);s.start(0,Math.random()*.5);s.stop(AC.currentTime+.55)}
 function beep(fq){if(!AU||!save.sound)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=fq;o.type="triangle";g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.25);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.3)}
 
 /* ================================================================ MUSIC
@@ -477,15 +480,16 @@ function photoCapture(){
     try{
       // a photo is a still, so it is drawn at the quality setting's full resolution even while Auto has lowered the
       // live picture for speed (photos then came out at three-quarter size); the live picture is put back as it was
-      const live=prNow,raise=PR_MAX>live;let c;
+      const live=prNow,raise=PR_MAX>live;let c,pod=false;
       if(raise){renderer.setPixelRatio(PR_MAX);renderer.setSize(W,H,false)}
       try{
         // (the postcard markers shown from this camera, not the last frame's: Codex's review)
         applyDayNight();updateLampLights();photoFrame(0);if(typeof postcardTick==="function"&&POSTCARD_MARKS.size)postcardTick(0);syncRenderView();updateSeaMirror();renderer.render(scene,camera);
         const src=renderer.domElement;c=document.createElement("canvas");c.width=src.width;c.height=src.height;
         const x=c.getContext("2d");if(!x)throw new Error("no 2D canvas");x.drawImage(src,0,0);
+        pod=typeof podSeen==="function"&&podSeen();
       }finally{if(raise){renderer.setPixelRatio(live);renderer.setSize(W,H,false);renderer.render(scene,camera)}}
-      c.toBlob(b=>{if(PH.busy!==capture){res(false);return}if(!b){fail(new Error("the browser returned no image"));return}PH.busy=false;photoShotShow(b);if(!tabIdle){const paid=wantEvent("photo");
+      c.toBlob(b=>{if(PH.busy!==capture){res(false);return}if(!b){fail(new Error("the browser returned no image"));return}PH.busy=false;photoShotShow(b);if(!tabIdle){const paid=[wantEvent("photo"),pod&&podPhoto(true)].some(Boolean);
         // one write for the photo: Photography's (with the want in it), or the want's when the day's XP is used up (it wrote
         // twice; Codex's audit)
         if(!skillPhoto()&&paid)persist()}res(true)},"image/png");
