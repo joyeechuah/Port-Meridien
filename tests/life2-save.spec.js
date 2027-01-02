@@ -44,11 +44,11 @@ function boot(data = initial, disk = new Map(), uid = null) {
   });
   const run = code => vm.runInContext(code, ctx);
   run(core.slice(0, core.indexOf("/* " + "================================================================ RENDERER")));
-  run(home.slice(0, home.indexOf("function homePlace")));
   run([part("const CL_PREFS", "function clSummary"), part("const CL_PROTECTED_PUBLISH", "function clAdapter"),
     part("function clLoadMeta(", "CL={meta:"), part("const clOwn=", "// the appearance this owner"),
     part("function clForUser(", "function clConnect("), part("function clReconcile(", "// With the same completed"),
     part("function clApply(", "// a backup after")].join("\n"));
+  run(home.slice(0, home.indexOf("function homePlace")));
   ctx.uid = uid;
   run("CL={session:{},user:uid?{uid}:null,meta:clLoadMeta(),observed:null,ad}");
   return { disk, run, ctx, sent, read: () => JSON.parse(disk.get(MAIN)) };
@@ -420,5 +420,30 @@ test("Hygiene recovery refuses rollbacks and another owner's appearance receipt"
     const next = boot({ ...stale, cr: 50000, ...change }, new Map(b.disk));
     expect(next.run("lifeBlocked"), JSON.stringify(change)).toBe(true);
     expect(next.run("persistFull()")).toBe(0);
+  }
+});
+test("a marked device cannot overwrite unfamiliar furniture or a later marker in the account", async () => {
+  const home = { v: 1, wall: "plaster", floor: "oak", items: [], kit: 1 };
+  for (const remote of [{ ...home, kit: 2 }, { ...home, items: [{ id: "future-chair", x: 5, z: 5, r: 0 }] }]) {
+    const b = boot({ v: 3, cr: 50000, owned: ["golf"], home }, new Map([[META, JSON.stringify({ owner: "u1", uid: "u1" })]]), "u1");
+    expect(b.run("persistFull()")).toBe(2);
+    b.ctx.doc = { rev: 2, life2Guard: 1, life2WriterRev: 2, save: JSON.stringify({ ...b.read(), home: remote }) };
+    await b.run("CL.observed=doc;clUpload(2)");
+    expect(b.sent, JSON.stringify(remote)).toHaveLength(0);
+    expect(b.run("CL.mustRead")).toBe(true);
+  }
+});
+test("an unmarked unfamiliar piece survives reload and an ordinary home keeps its bytes", () => {
+  for (const id of ["future-chair", "sofa"]) {
+    const home = { v: 1, wall: "plaster", floor: "oak", items: [{ id, x: 5, z: 5, r: 0 }] };
+    const b = boot({ v: 3, cr: 50000, owned: ["golf"], home });
+    expect(b.run("homeLocked()")).toBe(id === "future-chair");
+    expect(b.run("save.cr++;persistFull()")).toBe(2);
+    expect(JSON.stringify(b.read().home)).toBe(JSON.stringify(home));
+    const next = boot(null, b.disk);
+    expect(next.run("homeLocked()")).toBe(id === "future-chair");
+    expect(next.run("persistFull()")).toBe(2);
+    expect(JSON.stringify(next.read().home)).toBe(JSON.stringify(home));
+    if (id === "sofa") expect(next.read()).not.toHaveProperty("lifeReceipt");
   }
 });
