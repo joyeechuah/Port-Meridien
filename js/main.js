@@ -36,13 +36,18 @@ let prevTs=0,fishT=0,doorOpen=1;
 // again, step back up. Steps are small and spaced out so the picture never pumps.
 // A level that turned out too slow right after stepping up to it is not retried for 30 s, so a phone on the
 // edge doesn't flip back and forth.
-const RES={frames:[],elapsed:0,baseline:0,previous:0,retry:0,raiseWait:0,sinceRaise:Infinity,held:false,drive:0};
+const RES={frames:[],elapsed:0,baseline:0,previous:0,retry:0,raiseWait:0,sinceRaise:Infinity,held:false,drive:0,low:1,was:1};
+// The sea's reflection and the motion blur are left out of a picture that had to step down. They went by the scale of the
+// moment, so on a computer at the edge of its speed, where the scale is tried higher for 3 s in every 33, the sea changed
+// colour each time. Now they go by the lowest scale it needed since GRAPHICS or the window last changed (a step down that
+// turned out not to help doesn't count)
+const resLow=()=>Math.min(prNow/PR_MAX,RES.low);
 // The garage and the dealer's showroom are stills to look at closely, not a road to react on: there AUTO holds the
 // picture at full sharpness (a heavy room on a phone used to run its frames slow enough to step the picture down to
 // three quarters, which looked blurred). Back out, the picture returns to where driving had it and adapts again
 function resStill(on){
   if(on===RES.held)return;RES.held=on;
-  if(on){RES.drive=prNow;if(RES.baseline)RES.drive=RES.previous}
+  if(on){RES.drive=prNow;if(RES.baseline){RES.drive=RES.previous;RES.low=RES.was}}
   const next=on?PR_MAX:Math.min(PR_MAX,Math.max(PR_MIN,RES.drive||PR_MAX));
   // the frames timed in the other scene go, and a trial of a lower scale with them; the waits before trying a scale
   // again carry on where they were (cleared, a lower scale that had just been tried and given up was tried again
@@ -51,7 +56,7 @@ function resStill(on){
   if(next!==prNow){prNow=next;renderer.setPixelRatio(next);renderer.setSize(W,H,false)}
 }
 function resetResolutionSample(){
-  RES.frames.length=0;RES.elapsed=0;RES.baseline=0;RES.retry=0;RES.raiseWait=0;RES.sinceRaise=Infinity;
+  RES.frames.length=0;RES.elapsed=0;RES.baseline=0;RES.retry=0;RES.raiseWait=0;RES.sinceRaise=Infinity;RES.low=1;
 }
 function adaptRes(dt){
   if(document.hidden||PR_MIN>=PR_MAX||!(dt>0))return;
@@ -64,12 +69,13 @@ function adaptRes(dt){
   let next=prNow;
   if(RES.baseline){
     // A cheaper picture should earn its loss of detail. Roll back a fruitless trial.
-    if(median>RES.baseline*.95){next=RES.previous;RES.retry=60}
+    if(median>RES.baseline*.95){next=RES.previous;RES.retry=60;RES.low=RES.was}
     RES.baseline=0;
   }
   if(next===prNow){
     if(median>1/36&&prNow>PR_MIN&&RES.retry===0){
       RES.previous=prNow;RES.baseline=median;next=Math.max(PR_MIN,prNow-.25);
+      RES.was=RES.low;RES.low=Math.min(RES.low,next/PR_MAX);
       RES.raiseWait=RES.sinceRaise<8?30:6;
     }else if(median<1/50&&prNow<PR_MAX&&RES.raiseWait===0){
       next=Math.min(PR_MAX,prNow+.25);RES.sinceRaise=0;
@@ -155,7 +161,7 @@ function placeSun(focus){
 }
 function frame(ts){
   requestAnimationFrame(frame);
-  if(tabIdle){prevTs=ts;return}
+  if(tabIdle||glLost){prevTs=ts;return}
   pollPad();
   const raw=(ts-prevTs)/1000||.016,dt=Math.min(.05,raw);prevTs=ts;if(state==="WARDROBE"&&fittingScene){drawFitting(dt);return}resStill(state==="GARAGE"||state==="DEALER");if(!RES.held&&state!=="MAP"&&state!=="PAUSE"&&state!=="PHOTO")adaptRes(raw);const pt0=perfStart();
   // automatic time: an hour every 30 s by day, and the night passes about twice as fast
