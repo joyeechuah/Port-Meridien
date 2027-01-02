@@ -1011,6 +1011,7 @@ function rideBoard(){
 // the ride is over: they get out (on the pavement in Old Quay, or off on their own business anywhere else)
 function rideEnd(why,noSave){
   const p=RIDE.p,who=RIDE.who;if(!p)return;
+  if(RIDE.st==="boat")seaAshore();   // aboard with you: onto the pier first (js/sea.js)
   const G=p.m.G,riding=RIDE.st==="ride";
   if(G.parent!==scene){if(G.parent)G.parent.remove(G);scene.add(G)}G.userData.rider=false;G.rotation.set(0,p.h,0);
   for(const l of p.m.legs)l.rotation.x=0;for(const a of p.m.arms)a.rotation.x=0;
@@ -1037,12 +1038,20 @@ function rideEnd(why,noSave){
   else if(why==="out")say(riding?"Thanks for the ride!":"Another time, then.");
   else if(why==="home"&&riding)say("See you around!");
 }
+// company, on the road or at sea: Social now and then, and the friendship a little, up to a point each ride
+function rideCompany(dt){
+  const id=RIDE.who.id;
+  if((RIDE.soc+=dt)>=RIDE_V.social){RIDE.soc-=RIDE_V.social;needsAdd("social",1)}
+  if((RIDE.fr+=dt)>=RIDE_V.friend&&RIDE.gain<RIDE_V.friendMax){RIDE.fr-=RIDE_V.friend;RIDE.gain++;relSet(id,rel(id).f+1,rel(id).n)}
+}
 // each frame of play (driveUpdate): following you, getting in, the ride itself
 function rideTick(dt){
   if(!RIDE.p||state!=="DRIVE"||!(dt>0))return;
   const p=RIDE.p,who=RIDE.who,r=()=>rel(who.id);RIDE.t+=dt;
   // with you in the park, or at a picnic there (js/park.js)
   if(typeof picnicSeat==="function"){parkWait();if(picnicSeat(p,dt))return}
+  // out in the boat with you (js/sea.js)
+  if(typeof seaRide==="function"&&seaRide(p,dt))return;
   if(RIDE.st==="follow"){
     if(BOAT.on){rideSay("I'll wait on dry land.","meh");rideEnd("left");return}
     if(RIDE.t>RIDE_V.wait){rideEnd("drop");return}
@@ -1075,9 +1084,7 @@ function rideTick(dt){
   if(RIDE.car!==curId||FOOT.on||BOAT.on){rideEnd("out");return}
   if(p.m.G.parent!==pc.G)rideSeat();
   p.x=P.x;p.z=P.z;faceBlink(p.m.face,dt);emoteTick(p,dt);
-  // company: Social now and then, and the friendship a little, up to a point each ride
-  if((RIDE.soc+=dt)>=RIDE_V.social){RIDE.soc-=RIDE_V.social;needsAdd("social",1)}
-  if((RIDE.fr+=dt)>=RIDE_V.friend&&RIDE.gain<RIDE_V.friendMax){RIDE.fr-=RIDE_V.friend;RIDE.gain++;relSet(who.id,r().f+1,r().n)}
+  rideCompany(dt);
   const L=RIDE_LINES[who.trait],kph=Math.hypot(P.vx,P.vz)*3.6;
   // the police: once a chase, a word and a dent in the friendship
   if(WANTED.lvl&&!RIDE.cops){RIDE.cops=true;relSet(who.id,r().f-8,r().n);rideSay(L.cops,"frown");persist()}
@@ -1099,7 +1106,7 @@ function emoteTick(p,dt){const s=p.emo;if(!s||!s.sp.visible)return;s.t+=dt;const
   const pop=Math.min(1,s.t/.18)*.44;s.sp.scale.set(pop,pop,1);s.sp.position.y=(p.st==="ride"?2.3:2.08)+Math.min(.12,s.t*.1);s.sp.material.opacity=k>.8?(1-k)/.2:1}
 // the HUD's line under the place and the clock: who's with you, and where they're going
 function rideHud(){const on=!!RIDE.p;show("ride",on);if(!on)return;$("rideWho").textContent=RIDE.who.name;
-  $("rideTo").textContent=RIDE.st==="follow"?typeof parkBeside==="function"&&parkBeside(P.x,P.z)?"· with you":"· to your car":RIDE.dest?"· to "+RIDE.dest.name:""}
+  $("rideTo").textContent=RIDE.st==="boat"?"· aboard":RIDE.st==="follow"?typeof alongAt==="function"&&alongAt(P.x,P.z)?"· with you":"· to your car":RIDE.dest?"· to "+RIDE.dest.name:""}
 // the drive prompt, stopped with a friend aboard (updatePrompt): let them out here
 // (not in the first seconds after they get in: it read as being told to put them straight out again)
 // (still means still, sideways too, and on the ground out of the water: a 72 km/h slide or a fall offered it; Codex's

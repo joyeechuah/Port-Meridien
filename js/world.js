@@ -3357,7 +3357,7 @@ function buildBoats(){
 const VEDRA_A=2.5;
 function cruisePos(a,off){const k=smooth(.5,.22,Math.abs(wrapA(a-VEDRA_A))),r=coastR(Math.cos(a)*1000,Math.sin(a)*1000)+off+k*(680-off);return[Math.cos(a)*r,Math.sin(a)*r]}
 function updateSea(dt){
-  seaT+=dt;if(BOAT.m&&!BOAT.on)boatPlace(0);
+  seaT+=dt;if(BOAT.m&&!BOAT.on)boatPlace(0);if(typeof buoyDraw==="function")buoyDraw();
   seaU.wO1.value.set((seaT*.011)%1,(seaT*.006)%1);seaU.wO2.value.set(((-seaT*.008)%1+1)%1,(seaT*.013)%1);
   if(foam){foam.material.opacity=.62+.22*Math.sin(seaT*1.1);foam.material.map.offset.x=(seaT*.01)%1;foam.material.map.offset.y=Math.sin(seaT*.55)*.08}
   const cx=camera.position.x,cz=camera.position.z;

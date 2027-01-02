@@ -21,6 +21,7 @@ Port Meridien is still a static page with no build step: `index.html` holds the 
 | `js/work.js` | Market Kitchen shifts, order timing, input and payment |
 | `js/careers.js` | Careers with working hours: the Boatyard (Dock Check) and the Lifeguard (Tide Watch), their ranks and pay, and the shift panel |
 | `js/park.js` | What there is to do in Olive Terrace Park: the timed jog, picnics (a friend can join), benches at golden hour, the painted pebble, and the townspeople who walk the loop. Nothing is saved |
+| `js/sea.js` | What there is to do at sea: two timed runs between buoys from the harbour pier, and a friend who comes aboard. The boat itself is in `js/people.js`. Nothing is saved |
 | `js/net.js` | Playing together: rooms on Firebase's Realtime Database (or, with `?mp=local`, the test server's relay), friends drawn where they are, and the PLAY TOGETHER panel |
 | `js/wardrobe.js` | The fitting room's Wardrobe 2.0 controls, detached draft, and lazy preview using the shared appearance builder |
 | `js/main.js` | Each frame: the drive update, adaptive resolution, the `?perf` panel and the main loop, and `boot()`, which builds the world behind the loading screen |
