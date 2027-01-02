@@ -64,7 +64,7 @@ test("from the end of the pier: cast, wait for the dip, strike, land it and keep
     out.wait = __until(() => FISH.st === "bite", 30); out.bite = $("fishGoTxt").textContent;
     fishPress(); out.hooked = FISH.st; out.hold = $("fishGoTxt").textContent;
     out.land = __land(); out.name = $("fishName").textContent;
-    fishPress(); out.bucket = FISH.bucket.map((f) => f.id); out.after = FISH.st; out.fun = +(NEEDS.fun - fun).toFixed(1);
+    fishPress(); out.bucket = FISH.bucket.map((f) => f.id); out.after = FISH.st; out.fun = NEEDS.fun - fun + (out.wait + out.land.t) * NEED_LOSS.fun / NEED_HOUR;
     persist(); out.same = [Object.keys(save).sort().join() === keys0, JSON.stringify(lifeExtra) === extra0]; return out;
   });
   expect(r).toMatchObject({ prompt: "Fish from the pier", on: true, st: "ready", facing: true, panel: true, hidden: "", go: "Cast line", cast: "wait", wet: true, bite: "Strike!", hooked: "reel", hold: "Hold to reel", name: "Spotted Plaice", bucket: ["plaice"], after: "ready", same: [true, true] });
@@ -74,7 +74,7 @@ test("from the end of the pier: cast, wait for the dip, strike, land it and keep
   expect(r.land.st).toBe("caught");
   expect(r.land.t).toBeLessThan(16);
   expect(r.energy, "what a cast costs").toBe(3);
-  expect(r.fun).toBeGreaterThan(3);
+  expect(r.fun, "what landing one gives, with the ordinary boredom of the wait added back").toBeCloseTo(4, 0);
 });
 
 test("from the boat: only once it's stopped and clear of the pier and the runs, and the power packs the rod away", async ({ game }) => {
