@@ -410,3 +410,15 @@ test("a locked home with an unfamiliar piece is still progress after removing de
   expect(b.run("clProg(save) === clProg(clPayload(save))")).toBe(true);
   expect(b.run("clProg(save) === clProg({...clPayload(save),home:save.home})")).toBe(false);
 });
+test("Hygiene recovery refuses rollbacks and another owner's appearance receipt", () => {
+  const b = boot({ v: 3, gen: 4, owned: ["golf"], cr: 260000, needs: { v: 1, hygiene: 41 } });
+  expect(b.run("persistFull()")).toBe(2);
+  const stale = b.read();
+  delete stale.needs.hygiene;
+  delete stale.lifeReceipt;
+  for (const change of [{ gen: 4 }, { gen: 5 }, { gen: "6" }, { gen: 6, char2Receipt: { owner: "u2", rev: 1, id: "different" } }]) {
+    const next = boot({ ...stale, cr: 50000, ...change }, new Map(b.disk));
+    expect(next.run("lifeBlocked"), JSON.stringify(change)).toBe(true);
+    expect(next.run("persistFull()")).toBe(0);
+  }
+});
