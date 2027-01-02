@@ -124,14 +124,14 @@ A pier stands on the east coast, straight out from the town past the end of its 
 Walk along the pier to the motorboat and board it. The driving controls sail it: gas for power, brake for reverse, steering to turn (a boat only turns while it's moving). You hear its motor and the water along the hull. It stays in deep water and turns back at the open sea. To get off, come back beside the pier, slow to a stop, and step off. The boat stays where you leave it.
 
 - **Race the buoys.** Two timed runs start off the end of the pier. Slow down between the first red and green buoys and take the prompt: you get three seconds, then go through each lit pair in turn. Miss one and you have to go back for it. A best time lasts until you reload the page.
-- **Fish from the pier or the boat.** Stand at the end of the pier, or stop the boat in open water, and take the prompt. Cast, wait for the float to go under, strike, then hold to reel in and let go when the line turns red. What bites depends on the water and the time of day. Keep a fish, eat it for Hunger or let it go: the bucket holds six, and the crate on the pier buys them. Each cast costs 3 energy. The bucket is emptied if you reload the page.
-- **Look out for dolphins.** Well out from the pier, mostly of a morning or evening, they may swim beside you for a while (Fun +15 the first time). A photo with one in it trains Photography.
 
   | Run | Length | Gold | Silver | Bronze |
   |---|---|---|---|---|
   | North Bay Run | 670 m | 0:43.50 · 5,500 CR | 0:49 · 3,000 CR | 0:59 · 1,700 CR |
   | Cape Run | 1,380 m | 1:27 · 11,000 CR | 1:39 · 6,200 CR | 1:58 · 3,500 CR |
 
+- **Fish from the pier or the boat.** Stand at the end of the pier, or stop the boat in open water, and take the prompt. Cast, wait for the float to go under, strike, then hold to reel in and let go when the line turns red. What bites depends on the water and the time of day. Keep a fish, eat it for Hunger or let it go: the bucket holds six, and the crate on the pier buys them. Each cast costs 3 energy. The bucket is emptied if you reload the page.
+- **Look out for dolphins.** Well out from the pier, mostly of a morning or evening, they may swim beside you for a while (Fun +15 the first time). A photo with one in it trains Photography.
 - **Take a friend out.** A friend who's walking with you boards when you do. Park by the pier with one in the car and they get out with you. They're as good company as on a drive: Social and, slowly, your friendship go up.
 
 ### Experimental 3D models (`MODEL DETAIL` & URL debug switches)

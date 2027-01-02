@@ -298,7 +298,7 @@ function buildPod(){
     {g:fin(.2,.42,.22).rotateX(-.55),m:mat(0,.36,-.16),c:top},{g:fin(.14,.5,.3).rotateZ(2.1).rotateX(-.35),m:mat(.34,-.17,.28),c:top},{g:fin(.14,.5,.3).rotateZ(-2.1).rotateX(-.35),m:mat(-.34,-.17,.28),c:top},
     {g:new THREE.ConeGeometry(.17,.5,4).scale(1,1,.24).rotateX(Math.PI/2).rotateY(2.2),m:mat(.2,0,-1.24),c:top},{g:new THREE.ConeGeometry(.17,.5,4).scale(1,1,.24).rotateX(Math.PI/2).rotateY(-2.2),m:mat(-.2,0,-1.24),c:top},
     ball(.15,.05,.82,.025,.03,.03,0x14181b),ball(-.15,.05,.82,.025,.03,.03,0x14181b)]);
-  POD.mesh=new THREE.InstancedMesh(geo,new THREE.MeshPhongMaterial({vertexColors:true,shininess:70,specular:0x556068}),3);
+  POD.mesh=new THREE.InstancedMesh(geo,new THREE.MeshPhongMaterial({vertexColors:true,shininess:70,specular:0x556068,emissive:0x6b8088,emissiveIntensity:0}),3);
   // foam where each goes in and comes out: a ring on the water and a ragged crown of spray, added to the sea and faded out
   const P=[],I=[],C=[],pt=(x,y,z,a)=>{P.push(x,y,z);C.push(a,a,a);return P.length/3-1};
   for(let i=0;i<20;i++){const a=i/20*Math.PI*2,b=(i+1)/20*Math.PI*2,r=(q,y,w,c)=>pt(Math.sin(q)*w,y,Math.cos(q)*w,c);
@@ -311,10 +311,11 @@ function buildPod(){
 }
 function podDraw(){
   const o=SEA.o,c=new THREE.Color();POD.mesh.visible=POD.foam.visible=true;
+  POD.mesh.material.emissiveIntensity=night*.42;   // they come mostly at dawn and dusk, and were lost against the dark sea
   POD.at.forEach((d,i)=>{
     o.scale.setScalar(1);o.position.set(d.x,d.y,d.z);o.rotation.set(-d.p,d.h,0,"YXZ");o.updateMatrix();POD.mesh.setMatrixAt(i,o.matrix);
     const s=Math.min(1,POD.splash[i]/1.1),w=.5+s*1.5;o.position.set(d.x-Math.sin(d.h)*BOAT.v*Math.min(1.1,POD.splash[i]),0,d.z-Math.cos(d.h)*BOAT.v*Math.min(1.1,POD.splash[i]));o.rotation.set(0,i*2,0);o.scale.set(w,Math.max(.05,Math.sin(Math.min(1,s*1.6)*Math.PI)*1.1),w);o.updateMatrix();POD.foam.setMatrixAt(i,o.matrix);
-    POD.foam.setColorAt(i,c.setScalar((1-s)*(1-s)*(1-night*.75)));
+    POD.foam.setColorAt(i,c.setScalar((1-s)*(1-s)*(1-night*.45)));
   });
   o.scale.setScalar(1);POD.mesh.instanceMatrix.needsUpdate=POD.foam.instanceMatrix.needsUpdate=POD.foam.instanceColor.needsUpdate=true;
 }

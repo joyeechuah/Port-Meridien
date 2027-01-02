@@ -59,12 +59,12 @@ test("from the end of the pier: cast, wait for the dip, strike, land it and keep
     const keys0 = Object.keys(save).sort().join(), extra0 = JSON.stringify(lifeExtra), prompt = __end();
     promptAct(); const out = { prompt, on: FISH.on, st: FISH.st, facing: Math.abs(wrapA(FOOT.h - Math.PI / 2)) < 0.01, panel: getComputedStyle($("fish")).display !== "none", hidden: __prompt(), go: $("fishGoTxt").textContent };
     const energy = NEEDS.energy, fun = NEEDS.fun;
-    fishPress(); out.cast = FISH.st; out.float = Math.hypot(FISH.fx - FOOT.x, FISH.fz - FOOT.z); out.wet = meshH(FISH.fx, FISH.fz) < -1;
+    fishPress(); out.cast = FISH.st; out.energy = +(energy - NEEDS.energy).toFixed(3); out.float = Math.hypot(FISH.fx - FOOT.x, FISH.fz - FOOT.z); out.wet = meshH(FISH.fx, FISH.fz) < -1;
     FISH.fish = FISH_KINDS.find((f) => f.id === "plaice");
     out.wait = __until(() => FISH.st === "bite", 30); out.bite = $("fishGoTxt").textContent;
     fishPress(); out.hooked = FISH.st; out.hold = $("fishGoTxt").textContent;
     out.land = __land(); out.name = $("fishName").textContent;
-    fishPress(); out.bucket = FISH.bucket.map((f) => f.id); out.after = FISH.st; out.energy = +(energy - NEEDS.energy).toFixed(1); out.fun = +(NEEDS.fun - fun).toFixed(1);
+    fishPress(); out.bucket = FISH.bucket.map((f) => f.id); out.after = FISH.st; out.fun = +(NEEDS.fun - fun).toFixed(1);
     persist(); out.same = [Object.keys(save).sort().join() === keys0, JSON.stringify(lifeExtra) === extra0]; return out;
   });
   expect(r).toMatchObject({ prompt: "Fish from the pier", on: true, st: "ready", facing: true, panel: true, hidden: "", go: "Cast line", cast: "wait", wet: true, bite: "Strike!", hooked: "reel", hold: "Hold to reel", name: "Spotted Plaice", bucket: ["plaice"], after: "ready", same: [true, true] });
@@ -73,8 +73,7 @@ test("from the end of the pier: cast, wait for the dip, strike, land it and keep
   expect(r.wait).toBeLessThan(18);
   expect(r.land.st).toBe("caught");
   expect(r.land.t).toBeLessThan(16);
-  expect(r.energy).toBeGreaterThanOrEqual(3);
-  expect(r.energy).toBeLessThan(4);
+  expect(r.energy, "what a cast costs").toBe(3);
   expect(r.fun).toBeGreaterThan(3);
 });
 
@@ -263,15 +262,15 @@ test("a photo with a dolphin in it trains Photography once a visit; one that mis
 
 test("the rod, line, float, crate and dolphins cost at most three draw calls at a time @webgl", async ({ game }) => {
   test.setTimeout(300000);
-  await pier(game);
+  await pier(game, { render: true });
   const r = await game.eval(() => {
     const calls = () => { applyDayNight(); renderer.info.autoReset = true; renderer.render(scene, camera); return renderer.info.render.calls; }, without = (list, f) => { const on = list.filter((o) => o && o.visible); for (const o of on) o.visible = false; const n = f(); for (const o of on) o.visible = true; return n; }, out = {};
     __end(); promptAct(); fishPress(); __play(0.5); footCam(0, true); const a = calls(); out.pier = a - without([FISH.rod, FISH.float, FISH.crate], calls); fishStop();
     save.tod = 7; __sail(1600, 60, 0); BOAT.v = 12; GP.gas = 0.7; podCome(); __play(4); boatCam(0, true); const b = calls(); out.sea = b - without([POD.mesh, POD.foam], calls); GP.gas = 0; return out;
   });
-  expect(r.pier).toBeGreaterThan(0);
+  expect(r.pier, "at the pier").toBeGreaterThan(0);
   expect(r.pier).toBeLessThanOrEqual(3);
-  expect(r.sea).toBeGreaterThan(0);
+  expect(r.sea, "with the dolphins").toBeGreaterThan(0);
   expect(r.sea).toBeLessThanOrEqual(3);
 });
 
