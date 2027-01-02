@@ -2443,7 +2443,14 @@ function clLifeLost(theirs,mine,at=""){
 // The Life 2 data an account's save holds and this device's doesn't. An upload would wipe it
 function clLifeMissing(doc){
   if(doc?.life2Guard!==1||typeof lifeRead!=="function")return [];
-  try{return clLifeLost(lifeRead(JSON.parse(doc.save))||{},lifeExtra||{})}catch(e){return ["unreadable"]}
+  try{
+    const theirs=lifeRead(JSON.parse(doc.save))||{},home=theirs.home;
+    // Matching field names cannot prove that this build understands a later kit or its pieces.
+    // A locked copy can still be backed up unchanged while other progress advances.
+    if(home&&("kit" in home&&home.kit!==HOME_KIT||home.items?.some(p=>!homeById.has(p.id)))&&
+        clCanon(home)!==clCanon(lifeExtra?.home))return ["unfamiliar furniture"];
+    return clLifeLost(theirs,lifeExtra||{});
+  }catch(e){return ["unreadable"]}
 }
 // Once the account holds Life 2 data every upload must carry it too. A device that never moved Hygiene off its
 // starting 80 doesn't store it, so its uploads were refused for good. When Hygiene is all that's missing here,
