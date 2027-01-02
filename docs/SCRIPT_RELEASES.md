@@ -3,7 +3,7 @@
 **Decided by Jo Yee, 24 Nov 2026: A**, in two steps.
 
 1. **Publish from a workflow (done).** `.github/workflows/pages.yml` stages the site with `tests/support/stage-site.js`: index.html, 404.html, js/, audio/, fonts/, vendor/, assets/, the parts of tools/character-preview/ the Wardrobe loads and the picture for shared links, with each script tag stamped from the copied file's bytes. Today that copy is byte for byte what the branch publishes. The workflow runs by hand until Settings → Pages → Source is **GitHub Actions**.
-2. **Unstamped source (done).** index.html in the repository keeps fixed `?v=dev` tags: lint fails on a stamped one, `npm run stamp` puts them back to `?v=dev`, and the Pages workflow runs on every push to main.
+2. **Unstamped source (done).** index.html in the repository keeps fixed `?v=dev` tags: lint fails on a stamped one, `npm run stamp` puts them back to `?v=dev`. The Pages workflow publishes a push to main only after the Tests workflow finishes successfully for that commit, and it publishes that tested commit. A failed, cancelled or skipped run, a pull-request run, or a commit that is no longer the tip of main is not published. Actions → Pages → Run workflow still publishes by hand, for an urgent fix.
 
 ### Wardrobe runtime stamps
 

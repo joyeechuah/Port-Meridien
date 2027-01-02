@@ -1,5 +1,6 @@
 # Runs the browser and Firebase emulator tests on every push to main and on every pull request.
 # The game itself needs no build; Node and Playwright are only used here, for testing.
+# Pages publishes a push to main only after this workflow finishes successfully for that commit.
 name: Tests
 
 on:
