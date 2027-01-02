@@ -177,3 +177,29 @@ test("smoke beside the camera fades the same on a hill as at sea level",()=>{
   };
   assert.deepEqual(strongest(60),strongest(0));
 });
+
+test("tyre uploads cover exactly the drawn quads as pools grow, fade and restart",()=>{
+  for(const touch of [false,true]){
+    const g=game(touch);
+    for(let i=0;i<480;i++){
+      if(i===120)g.P.vx=0;
+      if(i===450)g.P.vx=12;
+      const batches=[g.marks,g.mist];
+      const versions=batches.map(m=>m.geometry.attributes.position.version);
+      g.run(1);
+      batches.forEach((m,j)=>{
+        const n=count(m);
+        for(const name of ["position","color"]){
+          const a=m.geometry.attributes[name];
+          if(!n){assert.equal(a.version,versions[j]);continue}
+          assert.equal(a.updateRange.offset,0);
+          assert.equal(a.updateRange.count,n*4*a.itemSize);
+          assert.ok(a.updateRange.count<=a.array.length);
+          a.updateRange.count=-1; // r128 resets the range after a partial upload
+        }
+      });
+      if(i===440)empty(g);
+    }
+    assert.ok(count(g.marks)>0&&count(g.mist)>0);
+  }
+});

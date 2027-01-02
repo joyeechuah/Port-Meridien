@@ -106,7 +106,12 @@ const TYRE_FX=(()=>{
     const mesh=new THREE.Mesh(geo,mat);mesh.name=name;mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
     function finish(n){
       mesh.visible=n>0;geo.setDrawRange(0,n*6);
-      if(n){pos.needsUpdate=true;col.needsUpdate=true}
+      if(n){
+        // Live quads are packed from zero. r128 resets the range after each upload.
+        pos.updateRange.count=n*4*pos.itemSize;
+        col.updateRange.count=n*4*col.itemSize;
+        pos.needsUpdate=true;col.needsUpdate=true;
+      }
     }
     return {mesh,pos,col,finish};
   }
