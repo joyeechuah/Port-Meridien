@@ -850,9 +850,10 @@ function gymAim(bone,next,dir){
   const turn=GYM_Q[0].setFromUnitVectors(now,dir),up=bone.parent.getWorldQuaternion(GYM_Q[1]);
   bone.quaternion.premultiply(up).premultiply(turn).premultiply(up.invert());bone.updateMatrixWorld(true);
 }
+function gymTools(){if(!GYM_V){GYM_V=[0,1,2,3].map(()=>new THREE.Vector3());GYM_Q=[0,1].map(()=>new THREE.Quaternion());GYM_X=new THREE.Vector3(1,0,0);GYM_Z=new THREE.Vector3(0,0,1)}}
 function gymPose(dt=0){
   const m=FOOT.m,p=GYM.id&&GYM_POSE[GYM.id](GYM.t);if(!m||!p)return;
-  if(!GYM_V){GYM_V=[0,1,2,3].map(()=>new THREE.Vector3());GYM_Q=[0,1].map(()=>new THREE.Quaternion());GYM_X=new THREE.Vector3(1,0,0);GYM_Z=new THREE.Vector3(0,0,1)}
+  gymTools();
   const G=m.G,hip=gymAt(p.at),glb=typeof CHAR_GLB!=="undefined"&&CHAR_GLB.ready,hands=[GYM_V[2],GYM_V[3]];
   charLookTick();
   G.position.set(0,0,0);G.rotation.set(p.lean,p.h,0,"YXZ");

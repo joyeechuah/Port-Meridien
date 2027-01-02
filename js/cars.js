@@ -1279,6 +1279,7 @@ function pollPad(){
   if(clOverlayOpen()){if(hit(1))clEscape();else if(typeof padIn==="function")padIn($($("cloudPick").classList.contains("hide")?"cloud":"cloudPick"),hit);return}
   if(WORK.panel){GP.steer=GP.gas=GP.brake=0;GP.fire=GP.hb=false;workPad(hit);return}
   if(typeof SHIFT!=="undefined"&&SHIFT.panel){GP.steer=GP.gas=GP.brake=0;GP.fire=GP.hb=false;careerPad(hit,!!now[0]);return}
+  if(state==="DRIVE"&&typeof FISH!=="undefined"&&FISH.on){GP.steer=GP.gas=GP.brake=0;GP.fire=GP.hb=false;fishPad(hit,!!now[0]||!!now[2]);return}
   // the party's invitations, opened on foot in the house: B closes them, and the walker stays put behind
   if(state==="DRIVE"&&typeof partyOpen==="function"&&partyOpen()){GP.steer=GP.gas=GP.brake=0;GP.fire=GP.hb=false;if(hit(1))partyPanelClose();else padIn($("party"),hit);return}
   const inputState=state;

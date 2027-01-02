@@ -213,7 +213,8 @@ const STEPS=[
   ["Building walls and signs",buildRoadside],
   ["Opening your house",()=>{buildHouse();homeBuild()}],
   ["Stocking the dealership",buildDealer],
-  ["Building the harbour",buildHarbour],
+  // (the buoys too, out of sight: made when first seen, their shader was built on that frame; tests/sea-and-blur.spec.js)
+  ["Building the harbour",()=>{buildHarbour();if(LIFE2_SEA)buildBuoys();buildFishing()}],
   ["Waking the town",()=>{buildPeds();initGun();initKits()}],
   ["Setting up events",()=>{buildEvents();buildGates();buildRadars();buildLandmarks();buildPostcards();buildJobs();
     // a want the save can no longer have (a landmark with the passport complete): only now are the landmarks known
