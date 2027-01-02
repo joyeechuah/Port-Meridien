@@ -22,6 +22,7 @@ const { ROOT, readPage, scriptFiles } = require("./source");
 const NAMES = (
   "tkButtons " +
   "copBlocked COP_OFF " +
+  "seaReflectionSize resLow " +
   "PARTY " +
   "PARTY_M PARTY_SEL partySync partyOpen partyPanelClose partyFriends homeUntil " +
   "partyInvite " +

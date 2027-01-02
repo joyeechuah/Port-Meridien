@@ -1526,6 +1526,7 @@ function gfxLimits(){const g=save.gfx;PR_MAX=g===2?Math.min(PR_DEV,1):PR_DEV;PR_
   if(DIAG.scale)PR_MAX=PR_MIN=Math.min(PR_DEV,DIAG.scale)}
 gfxLimits();
 let prNow=PR_MAX;
+let glLost=false;   // the browser has taken the graphics away for now (js/screens.js, "the picture has stopped")
 const renderer=new THREE.WebGLRenderer({canvas:$("c"),antialias:true,powerPreference:"high-performance"});
 renderer.setPixelRatio(prNow);
 renderer.setSize(W,H,false);
