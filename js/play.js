@@ -833,10 +833,10 @@ function mapMarkers(){
   for(const E of EVENTS)list.push({x:E.x,z:E.z,name:E.name,desc:(E.type==="tt"?"Time trial":"Race")+" · "+(E.route.len/1000).toFixed(1)+" km"+(save.rec[E.id]?" · best "+fmtT(save.rec[E.id]):""),kind:"event",act:"event",E});
   for(const r of RADARS)list.push({x:r.x,z:r.z,name:"Speed radar",desc:save.radar[r.id]?"Record "+save.radar[r.id]+" km/h":"No record yet",kind:"radar"});
   // where your needs are seen to (js/life.js)
-  if(QUAY.kitchen)list.push({x:QUAY.kitchen.sx,z:QUAY.kitchen.sz,name:"Market Kitchen",desc:"A free meal · hunger +35",kind:"kitchen"});
-  list.push({x:QUAY.fountain[0],z:QUAY.fountain[1],name:"Benches by the fountain",desc:"Sit down to rest · energy up to +15",kind:"rest"});
+  if(QUAY.kitchen)list.push({x:QUAY.kitchen.sx,z:QUAY.kitchen.sz,name:"Market Kitchen",desc:"A free meal · hunger +35",kind:"kitchen",act:"place"});
+  list.push({x:QUAY.fountain[0],z:QUAY.fountain[1],name:"Benches by the fountain",desc:"Sit down to rest · energy up to +15",kind:"rest",act:"place"});
   if(typeof LIFE2_GYM!=="undefined"&&LIFE2_GYM&&QUAY.gym)list.push({x:QUAY.gym.door.x-3,z:QUAY.gym.door.z,name:"Harbour Iron Gym",desc:"Work out · Fitness, and a faster run",kind:"gym",act:"place"});
-  if(typeof PIER!=="undefined")list.push({x:PIER.x0+20,z:0,name:"Harbour Pier",desc:"Walk onto the pier to board the harbour boat",kind:"pier"});
+  if(typeof PIER!=="undefined")list.push({x:PIER.x0+20,z:0,name:"Harbour Pier",desc:"Walk onto the pier to board the harbour boat",kind:"pier",act:"place"});
   if(typeof parkMark==="function")list.push(...parkMark());   // Olive Terrace Park (js/park.js)
   if(typeof careerMarks==="function")list.push(...careerMarks());   // the jobs with working hours (js/careers.js)
   // landmarks show once found (the passport keeps the rest a secret)

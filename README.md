@@ -103,7 +103,7 @@ The map shows the Market Kitchen, the benches, the gym, the park and both daytim
 
 ## Jobs
 
-You hold one job at a time, and keep your rank in any you leave. Take one by walking up to it and selecting its prompt. The two daytime jobs are on the map, where **TRAVEL THERE** takes you close by.
+You hold one job at a time, and keep your rank in any you leave. Take one by walking up to it and selecting its prompt. The Market Kitchen, the benches by the fountain, the Harbour Pier, the gym, the park and both daytime jobs are on the map, where **TRAVEL THERE** takes you close by.
 
 | Job | Where | Open | A shift |
 | --- | --- | --- | --- |
