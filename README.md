@@ -84,8 +84,8 @@ Energy, hunger, fun and social each run from 0 to 100 and fall slowly while you 
 | --- | --- |
 | Energy | **REST** in your garage (+40, or +60 with a bed, which also leaves you Energised), or sit on a bench by Old Quay's fountain or in Olive Terrace Park (+3 every 5 seconds, up to +15) |
 | Hunger | A free meal at the Market Kitchen, the yellow and white stall in Old Quay's market (+35), or a picnic in the park (+45) |
-| Fun | Finishing a race or time trial (+15), driving at 80 km/h or more (or 3 m/s on the boat), and a friend over or a party at home |
-| Social | A friendly word with someone in Old Quay (+8 a conversation), a friend over (+30) or a party at home |
+| Fun | Finishing a race or time trial (+15) or a buoy run (+10), driving at 80 km/h or more (or 3 m/s on the boat), and a friend over or a party at home |
+| Social | A friendly word with someone in Old Quay (+8 a conversation), a drive or a boat trip with a friend, a friend over (+30) or a party at home |
 
 In your garage, a bed unlocks **SLEEP** from 20:00 until 05:00 with **TIME OF DAY** on **AUTO**. Press **N**, press **RB** on a controller, or select **SLEEP** beside **REST**. You wake at 07:00 with 100 energy, 15 less hunger and the Energised feeling. Rest is available again after 30 seconds of play. Sleeping leaves other players’ clocks and your snack and party waits alone.
 
@@ -122,6 +122,15 @@ Once someone in Old Quay is your friend, the conversation offers **Come for a ri
 A pier stands on the east coast, straight out from the town past the end of its main avenue: look for the mast with a red marker. A lane runs down to the shore from where the avenue meets the coast road: park at its end and walk on (cars don't fit between the bollards).
 
 Walk along the pier to the motorboat and board it. The driving controls sail it: gas for power, brake for reverse, steering to turn (a boat only turns while it's moving). You hear its motor and the water along the hull. It stays in deep water and turns back at the open sea. To get off, come back beside the pier, slow to a stop, and step off. The boat stays where you leave it.
+
+- **Race the buoys.** Two timed runs start off the end of the pier. Slow down between the first red and green buoys and take the prompt: you get three seconds, then go through each lit pair in turn. Miss one and you have to go back for it. A best time lasts until you reload the page.
+
+  | Run | Length | Gold | Silver | Bronze |
+  |---|---|---|---|---|
+  | North Bay Run | 670 m | 0:43.50 · 5,500 CR | 0:49 · 3,000 CR | 0:59 · 1,700 CR |
+  | Cape Run | 1,380 m | 1:27 · 11,000 CR | 1:39 · 6,200 CR | 1:58 · 3,500 CR |
+
+- **Take a friend out.** A friend who's walking with you boards when you do. Park by the pier with one in the car and they get out with you. They're as good company as on a drive: Social and, slowly, your friendship go up.
 
 ### Experimental 3D models (`MODEL DETAIL` & URL debug switches)
 
@@ -209,7 +218,7 @@ These rules are working decisions, recorded in [docs/STEP4_DECISIONS.md](docs/ST
 
 - **Driving:** 24 cars with made-up names, paint and customisation; collision damage and roadside repairs; keyboard, touch pads, tilt and game controllers.
 - **On foot:** walking and running, getting in and out, taking stopped traffic cars, and going back to cars you left.
-- **The boat:** a motorboat from the pier, with its own sound.
+- **The boat:** a motorboat from the pier, with its own sound, two timed buoy runs, and room for a friend (see [The harbour and the boat](#the-harbour-and-the-boat)).
 - **The world:** an island with roads, traffic, day and night, a map with GPS, Photo Mode, the Old Quay district with people walking its streets, the Harbour Iron Gym and a park, and walkers on the country roads.
 - **The police:** patrols, a wanted level of one to five stars, chases by car and on foot, fines, and losing them.
 - **The pistol:** lock-on aiming, health, being knocked out, arrest, and settings for violence and flashes.

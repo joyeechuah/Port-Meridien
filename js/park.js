@@ -234,11 +234,13 @@ const parkWalk=()=>LIFE2_PARK&&FOOT.on&&inPark(FOOT.x,FOOT.z,2);
 const PARK_YES={grumpy:"Fine. A short walk.",joker:"Only if there's cake."};
 // a friend walking with you (js/life.js rideTick) is in no hurry while you're in the park: they used to have enough of
 // waiting after a minute and a half
-function parkWait(){if(FOOT.on&&parkBeside(FOOT.x,FOOT.z))RIDE.t=Math.min(RIDE.t,RIDE_V.wait-25)}
-// getting out of the car beside the park (js/people.js footExit), the friend with you gets out too and comes along; a lift
+// (on the pier as well: they're coming out in the boat, js/sea.js)
+const alongAt=(x,z)=>parkBeside(x,z)||typeof seaBeside==="function"&&seaBeside(x,z);
+function parkWait(){if(FOOT.on&&alongAt(FOOT.x,FOOT.z))RIDE.t=Math.min(RIDE.t,RIDE_V.wait-25)}
+// getting out of the car beside the park, or by the pier (js/people.js footExit), the friend with you gets out too and comes along; a lift
 // you were giving them waits until you're both back in the car. False anywhere else: there they go their own way
 function parkAlong(){
-  const p=RIDE.p;if(!p||RIDE.st!=="ride"||!parkBeside(P.x,P.z))return false;
+  const p=RIDE.p;if(!p||RIDE.st!=="ride"||!alongAt(P.x,P.z))return false;
   const G=p.m.G;if(G.parent!==scene){if(G.parent)G.parent.remove(G);scene.add(G)}
   G.userData.rider=false;for(const l of p.m.legs)l.rotation.x=0;for(const a of p.m.arms)a.rotation.x=0;
   p.h=P.h;[p.x,p.z]=footClear(P.x-Math.cos(P.h)*RIDE_V.door,P.z+Math.sin(P.h)*RIDE_V.door);p.y=footGround(p.x,p.z);
