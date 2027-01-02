@@ -8,7 +8,7 @@ if(window.__gameOff)throw window.__gameOff;
 // page is loaded again
 const LIFE2_SEA=window.__life2Sea!==false;
 // (on the pier's line of the map's key: a line more didn't fit a phone held sideways)
-show("lgRun",LIFE2_SEA);if(LIFE2_SEA)$("lgPier").textContent="Harbour Pier: boat, buoy runs";
+show("lgRun",LIFE2_SEA);if(LIFE2_SEA)$("lgPier").textContent="Pier: boat and buoy runs";
 
 /* ---------- the two courses ---------- */
 // Each is a line of points in deep water, clear of the moored boats and inside the lanes the others sail. Every point has a
