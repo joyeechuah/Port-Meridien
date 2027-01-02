@@ -819,9 +819,9 @@ const PARASOL_GEO=new THREE.ConeGeometry(.5,1,8);
 // (benches: where you can sit, round the fountain; kitchen: the market stall that serves a meal, and the spot in the
 // aisle in front of it where you ask for one. Both are for js/life.js's needs)
 /** @typedef {{x:number,z:number}} ParkPoint */
-/** @typedef {{x:number,z:number,h:number}} ParkBench */
+/** @typedef {{x:number,z:number,h:number,a:number,y:number,park:boolean}} ParkBench */
 /** @typedef {{x0:number,x1:number,z0:number,z1:number,pts:ParkPoint[]}} ParkBounds */
-/** @typedef {{loop:ParkPoint[],benches:ParkBench[],picnic:ParkPoint[],bounds:ParkBounds}} QuayPark */
+/** @typedef {{loop:ParkPoint[],benches:ParkBench[],picnic:{x:number,z:number,y:number}[],bounds:ParkBounds}} QuayPark */
 const QUAY={kit:[],outskirts:/** @type {{x:number,z:number,hx:number,hz:number,kind?:string}[]} */ ([]),pools:[],floors:[],gym:/** @type {any} */ (null),boatyard:/** @type {{x:number,z:number}|null} */ (null),lifeguard:/** @type {{x:number,z:number}|null} */ (null),houses:0,lights:/** @type {{x0:number,z0:number,x1:number,z1:number,low:number}[]} */ ([]),tower:[655,-41],fountain:[655,135],hall:[655,70,20,12],market:[639,671,-101,18],plaza:[629,681,90,181],
   gaps:[["w",629,-41],["e",681,-41],["s",655,29]],sheds:[],benches:[],kitchen:null,
   park:/** @type {QuayPark} */ ({loop:[],benches:[],picnic:[],bounds:{x0:0,x1:0,z0:0,z1:0,pts:[]}})};
@@ -1923,6 +1923,15 @@ function gymInside(cx,cz,w,h,rh,y,add,quad){
     spots:{desk:spot(2.3,3.6,Math.PI/2),ring:spot(8.1,1.1,Math.PI/2),rack:spot(9.65,-9.6,Math.PI),bench:spot(12.6,7.6,0),bag:spot(20.7,-1.1,Math.PI/2),dumbbells:spot(14.6,12.1,0),rower:spot(21.8,9.2,Math.PI/2)}};
   return gymFloorLight(lamps,shade);
 }
+// s metres along the park's loop from where it begins: the point, the way it runs there (h) and the whole length (len)
+const JOG_AT=9;
+function parkLoopAt(s){
+  const L=QUAY.park.loop;let len=0;for(let i=1;i<L.length;i++)len+=Math.hypot(L[i].x-L[i-1].x,L[i].z-L[i-1].z);
+  s=(s%len+len)%len;let i=1,d=0;
+  for(;i<L.length-1;i++){d=Math.hypot(L[i].x-L[i-1].x,L[i].z-L[i-1].z);if(s<=d)break;s-=d}
+  const a=L[i-1],b=L[i],k=s/(Math.hypot(b.x-a.x,b.z-a.z)||1);
+  return{x:lerp(a.x,b.x,k),z:lerp(a.z,b.z,k),h:Math.atan2(b.x-a.x,b.z-a.z),len};
+}
 function buildOliveTerracePark(box,board,solid,glow){
   const {x0,x1,z0,z1}=PARK_GRASS,cx=852,cz=76,py=meshH(cx,cz)+.08,K=parkBuilder(py),L=parkPlanter(),less=isTouch?.6:1;
   QUAY.park.bounds={x0,x1,z0,z1,pts:[{x:x0,z:z0},{x:x1,z:z0},{x:x1,z:z1},{x:x0,z:z1}]};
@@ -2023,7 +2032,8 @@ function buildOliveTerracePark(box,board,solid,glow){
     for(let i=0;i<4;i++)put(0,.58+i*.115,-.262-i*.024,1.86,.088,.034,OAK,"wood",-.2);
     const b=addBox(x,z,.98,.34,h);b.kind="parkBench";
     QUAY.kit.push({x,z,hx:Math.abs(cs)*.98+Math.abs(sn)*.34,hz:Math.abs(sn)*.98+Math.abs(cs)*.34,kind:"parkBench"});
-    QUAY.park.benches.push({x,z,h:+h.toFixed(4)});
+    // (h: the way it faces; a and y as the fountain's benches have them, js/life.js sitDown)
+    QUAY.park.benches.push({x,z,h:+h.toFixed(4),a:+wrapA(h+Math.PI).toFixed(4),y:py+.49,park:true});
   };
   // four facing the basin, two at the lookout to the sea, and along the loop where there's shade or a view in
   for(const a of [.25,.75,1.25,1.75]){const t=a*Math.PI;bench(+(cx+Math.sin(t)*8.8).toFixed(2),+(cz+Math.cos(t)*8.8).toFixed(2),t+Math.PI>TAU?t-Math.PI:t+Math.PI)}
@@ -2034,8 +2044,12 @@ function buildOliveTerracePark(box,board,solid,glow){
     for(const s of [-1,1]){
       for(let i=0;i<2;i++)K.box(x,py+.45,z+s*(.67+i*.14),1.9,.045,.125,OAK,"wood");
       const e=x+s*.66;K.box(e,py+.69,z,.09,.07,.74,OAK,"wood");K.box(e,py+.4,z,.09,.08,1.62,OAK,"wood");for(const q of [-1,1])K.box(e+.05,py+.36,z+q*.4,.07,.86,.1,OAK,"wood",0,-q*.52)}
-    solid(x,z,1,.86,"parkTable");QUAY.park.picnic.push({x,z});
+    solid(x,z,1,.86,"parkTable");QUAY.park.picnic.push({x,z,y:py+.47});
   };
+  // the jog's start: an oak sleeper across the loop between two posts (js/park.js)
+  {const s=parkLoopAt(JOG_AT),cs=Math.cos(s.h),sn=Math.sin(s.h);
+    K.box(s.x,py+.012,s.z,3.7,.05,.2,OAK,"wood",s.h);
+    for(const k of [-1.95,1.95]){const x=s.x+k*cs,z=s.z-k*sn;K.box(x,py+.45,z,.13,.9,.13,OAK,"wood",s.h);K.box(x,py+.74,z,.138,.1,.138,0xe9e2d0,"plain",s.h);K.box(x,py+.915,z,.17,.03,.17,IRON,"plain",s.h);addCircle(x,z,.12);QUAY.kit.push({x,z,hx:.1,hz:.1,kind:"parkPost"})}}
   for(const x of [842.75,846.45,857.55,861.25])table(x,92.1);
   table(886.2,64.4);table(882,85.6);
 

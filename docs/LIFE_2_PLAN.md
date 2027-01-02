@@ -1,6 +1,6 @@
 # Milestone 6: Life 2 plan
 
-**Status: approved by the owner, and being built. Save changes agreed with Codex (with changes, below).** Step 4, the gym's workouts, and steps 6 and 7, the Boatyard and Lifeguard careers, are released. Steps 1 to 3 are built and switched off, and the park can be visited; what each switch waits for is in [RULES_RELEASE.md](RULES_RELEASE.md#what-this-release-allows); the [roadmap](../ROADMAP.md) has the current state of each step. On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps.
+**Status: approved by the owner, and being built. Save changes agreed with Codex (with changes, below).** Step 4, the gym's workouts, step 5, the park, and steps 6 and 7, the Boatyard and Lifeguard careers, are released. Steps 1 to 3 are built and switched off; what each switch waits for is in [RULES_RELEASE.md](RULES_RELEASE.md#what-this-release-allows); the [roadmap](../ROADMAP.md) has the current state of each step. On 17 December 2026 the owner chose Life 2 as Milestone 6, ahead of the second district (roadmap step 2), and approved eight design answers (below). The design draft came from Gemini Web; this plan checks it against the code and turns it into steps.
 
 ## Decisions already made (owner, 17 Dec 2026)
 
@@ -34,7 +34,7 @@ Ordered so each step is playable on its own. Step 0 (save preservation, above) c
 | 2 | **Bathroom and fitness pieces**, about 10 | Claude Code (rules), Antigravity (models) | Shower, sink, toilet, bath; treadmill, weight bench, yoga mat; each with an action. Reuse `homeItem` and its effect hook. **Built, switched off:** see "Step 2 as built" |
 | 3 | **Rooms**: interior walls and doors in DESIGN HOME | Claude Code | Tap two grid points for a straight wall along the 0.5 m grid; tap a wall to make it a door or archway; erase and undo. Walls are one shared module, merged by finish (budget: **+2 draw calls** for any layout). Per-room finishes come after the first version works on a phone. **Built, switched off:** see "Step 3 as built" |
 | 4 | **Harbour Iron Gym** in a harbour warehouse | Antigravity (place and look), Claude Code (actions) | Day pass; fitness XP, energy and hygiene cost, a "Pumped" mood (faster sprint). The owner chose Concept A (boxing ring in the middle) in DOCK NINE on 22 Dec 2026. **The place is built**, outside and in, by Claude Code (`buildIronGym` and `gymInside`, `js/world.js`; tests in `tests/iron-gym.spec.js`). **The day pass, workouts and mood are released** ([as built](#step-4-as-built)) |
-| 5 | **Olive Terrace Park** | Antigravity, Claude Code | A jogging loop, benches, picnics, residents passing through. It must not overlap #243's villas and gardens or the country walkers' verges; the clearance test in `tests/old-quay-look.spec.js` covers it. **The place is built** (look and layout, `buildOliveTerracePark`, `js/world.js`; pictures in `docs/images/olive-terrace-park/`): `QUAY.park` holds the loop, benches and picnic tables for the actions, which are still to come |
+| 5 | **Olive Terrace Park** | Antigravity, Claude Code | A jogging loop, benches, picnics, residents passing through. It must not overlap #243's villas and gardens or the country walkers' verges; the clearance test in `tests/old-quay-look.spec.js` covers it. **The place is built** (look and layout, `buildOliveTerracePark`, `js/world.js`; pictures in `docs/images/olive-terrace-park/`): `QUAY.park` holds the loop, benches and picnic tables. **The jog, picnics, benches and residents out for a walk are released** ([as built](#step-5-as-built)) |
 | 6 | **Boatyard career** | Claude Code, Codex (tests) | Five ranks; the "Dock Check" mini-game; a daily window (07:00–16:00). **Released** on 29 Dec 2026 ([docs/CAREERS.md](CAREERS.md#the-boatyard)) |
 | 7 | **Lifeguard career** | Claude Code, Codex (tests) | Four ranks; "Tide Watch" (renamed by the owner, 28 Dec 2026, from "Bay Watch"); 08:00–18:00. **Released** on 29 Dec 2026 ([docs/CAREERS.md](CAREERS.md#the-lifeguard)) |
 | 8 | **Quay Loft**, the first home to buy | Claude Code, Antigravity | One storey; trade-in of the mezzanine; furniture kept in storage when it doesn't fit |
@@ -139,3 +139,21 @@ Released on 29 December 2026, with a mark on the map. `LIFE2_GYM` (`js/life.js`)
 - **Poses:** `GYM_POSE` places the hips and feet, and the knees follow. The Classic figure and the skinned characters share it; the skinned ones have their limb bones turned after the Idle clip and put back before its next step.
 
 Tests: `tests/life2-gym.spec.js`.
+
+## Step 5 as built
+
+From the design the owner approved on 28 December 2026, with its corrections. `LIFE2_PARK` (`js/park.js`) can turn it off, and tests do so with `window.__life2Park = false`. Off, the park is a place to walk round. Nothing is saved: lap times and what has paid out today last for the visit, on the needs' clock (a day is 720 s).
+
+| | How it works | Gives | Costs |
+|---|---|---|---|
+| Jog | Between the two posts by the way in. Three seconds to get set, then once round the loop (283 m) past nine points in order, either way | Fitness +6, or +10 in 65 s or less, twice a day; fun +10 | 8 energy (10 hygiene once that is on) |
+| Picnic | At any of the six tables, 15 s; from 5 s you can pack up and keep all of it | Hunger +45, energy +20, fun +15 | 45 CR |
+| Picnic with a friend | The friend walking with you sits opposite | The same with fun +20 and Social +35; Charisma +15 once a day | 80 CR |
+| Benches | As the fountain's; ten seconds from 18:30 to 19:30 is "golden hour", once a day | Energy +3 every 5 s, up to +15; golden hour energy +15 and fun +15 | |
+| Painted pebble | On one bench, from 14:00 to 17:00, once a day | Fun +8 and a line from someone in town | |
+
+- **Ending early:** leaving the park, a car, a seat, the police or getting hurt ends a jog, and so do three minutes. The police or getting hurt end a picnic. Neither costs anything.
+- **Meals:** a picnic and the Market Kitchen's meal share one 30 s wait.
+- **Residents:** while you're there, three of Old Quay's walkers (two on a phone) stroll the loop, and go back to town once you've left. They're the town's own, so there are no extra models, and they come and go only out of your sight.
+- **Friends:** ask one you meet there to "Walk with me", wherever your car is, or ask for a ride elsewhere: if you get out beside the park they come along. There they have no 90 s limit, a lift they wanted waits for you both, and when you part they stroll on from where they stand. Getting out anywhere else, they still go their own way.
+- **Changes from the draft:** the start is by the way in, not by the olive court, so you meet it first. Nine points replace four, which let you cut the corners. Golden hour uses the park's own lanterns, with no extra lights or chimes.

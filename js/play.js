@@ -760,6 +760,8 @@ function icon(c,kind,x,z,scale,big){
   // the gym: a dumbbell; a job: a briefcase
   else if(kind==="gym"){c.fillStyle="#a9d25f";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.fillRect(-3,-.8,6,1.6);for(const x of [-4.8,2.9])c.fillRect(x,-2.9,1.9,5.8)}
   else if(kind==="job"){c.fillStyle="#b9a3e3";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.fillRect(-5.2,-2.2,10.4,6.2);c.lineWidth=1.2;c.strokeRect(-1.9,-3.7,3.8,1.6);c.fillStyle="#b9a3e3";c.fillRect(-5.2,.3,3.9,.9);c.fillRect(1.3,.3,3.9,.9)}
+  // the park: a tree
+  else if(kind==="park"){c.fillStyle="#4f9a5f";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#fff";c.beginPath();c.arc(0,-1.6,3.5,0,TAU);c.fill();c.fillRect(-.8,1,1.6,3.8)}
   else if(kind==="pier"){c.fillStyle="#46c4b8";c.beginPath();c.arc(0,0,7.5,0,TAU);c.stroke();c.fill();c.fillStyle="#0d1a22";c.beginPath();c.moveTo(-4.8,1);c.lineTo(4.8,1);c.lineTo(3,4.2);c.lineTo(-3,4.2);c.closePath();c.fill();c.beginPath();c.moveTo(0,-4.8);c.lineTo(3.4,.2);c.lineTo(0,.2);c.closePath();c.fill()}
   else if(kind==="flag"){c.fillStyle="#f2b33d";c.beginPath();c.moveTo(0,0);c.lineTo(0,-14);c.lineTo(9,-10);c.lineTo(0,-6);c.stroke();c.fill();c.fillRect(-1,-14,2,14)}
   c.restore();
@@ -786,6 +788,7 @@ function drawMini(){
   // the police, on top: blue on patrol, flashing red and blue when they're after you
   for(const t of TRAFFIC)if(t.cop&&t.e&&(t.c.G.visible||t.chase))dotAt(c,t.wx,t.wz,3.4,t.chase?(copClock%.5<.25?"#e2483d":"#3d7bf2"):"#3d7bf2",sc,true);
   if(ev)for(const a of ev.ai)dotAt(c,a.x,a.z,3.6,"#e2483d",sc,true);
+  if(typeof JOG!=="undefined"&&JOG.on){const g=jogPoint();drawRoute(c,{pts:QUAY.park.loop},sc,"#f2b33d",2);dotAt(c,g.x,g.z,3.4,"#fff",sc,true)}   // the way round on a jog (js/park.js)
   if(NET.room)netMini(c,sc);   // friends, when playing together
   // first-aid kits within 150 m, as a small green cross
   for(const k of KITS)if(k.back<=0&&Math.hypot(k.x-P.x,k.z-P.z)<150){c.fillStyle="#3fbf6a";const u=3/sc;c.fillRect(k.x-u,k.z-u*3,u*2,u*6);c.fillRect(k.x-u*3,k.z-u,u*6,u*2)}
@@ -834,6 +837,7 @@ function mapMarkers(){
   list.push({x:QUAY.fountain[0],z:QUAY.fountain[1],name:"Benches by the fountain",desc:"Sit down to rest · energy up to +15",kind:"rest"});
   if(typeof LIFE2_GYM!=="undefined"&&LIFE2_GYM&&QUAY.gym)list.push({x:QUAY.gym.door.x-3,z:QUAY.gym.door.z,name:"Harbour Iron Gym",desc:"Work out · Fitness, and a faster run",kind:"gym",act:"place"});
   if(typeof PIER!=="undefined")list.push({x:PIER.x0+20,z:0,name:"Harbour Pier",desc:"Walk onto the pier to board the harbour boat",kind:"pier"});
+  if(typeof parkMark==="function")list.push(...parkMark());   // Olive Terrace Park (js/park.js)
   if(typeof careerMarks==="function")list.push(...careerMarks());   // the jobs with working hours (js/careers.js)
   // landmarks show once found (the passport keeps the rest a secret)
   for(const L of LANDMARKS)if(save.found[L.id])list.push({x:L.x,z:L.z,name:L.name,desc:"Landmark · found",kind:"landmark"});

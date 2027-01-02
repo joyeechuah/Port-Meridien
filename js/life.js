@@ -296,6 +296,7 @@ function talkShow(line){
   // friends can be asked along for a ride (40 or more: Friend and up)
   const friend=f>=RIDE_AT;
   show("tkRide",friend);show("tkInvite",friend);
+  const along=typeof parkWalk==="function"&&parkWalk()?"Walk with me":"Come for a ride";if($("tkRide").firstChild.nodeValue!==along+" ")$("tkRide").firstChild.nodeValue=along+" ";
   const asked=GUEST.who===who&&!GUEST.done,inv=$("tkInvite");inv.disabled=asked;
   inv.innerHTML=asked?"Coming over to your place":"Come over to my place <kbd>8</kbd>";
   const gift=$("tkGift"),given=giftGiven(who.id),giftKey=friend?"9":"7";gift.disabled=given||GIFTS.every(g=>save.cr<g.price);
@@ -561,7 +562,7 @@ function traitLoss(k){
 }
 function needsTick(dt){
   if(state!=="DRIVE"||document.hidden||!(dt>0))return;
-  workTick(dt);if(typeof careerTick==="function")careerTick(dt);NS.t+=dt;
+  workTick(dt);if(typeof careerTick==="function")careerTick(dt);if(typeof parkTick==="function")parkTick(dt);NS.t+=dt;
   for(const k of NEED_ORDER)NEEDS[k]=Math.max(0,NEEDS[k]-NEED_LOSS[k]*traitLoss(k)*dt/NEED_HOUR*(k==="energy"&&FOOT.on&&!BOAT.on?skillFactor("fitness"):1));
   // a point of fun for every 5 s on end at 80 km/h or more in a car, or 3 m/s on the boat; slowing down, or getting
   // out or aboard, starts the 5 s again
@@ -722,7 +723,9 @@ function sitDown(b){
 // up, a step towards the fountain, clear of the bench
 function sitEnd(){
   if(!SIT.on)return;const b=SIT.b;SIT.on=false;SIT.b=null;
-  const c=footClear(b.x-Math.sin(b.a)*.9,b.z-Math.cos(b.a)*.9,FOOT.y);FOOT.x=c[0];FOOT.z=c[1];FOOT.v=0;
+  // (from a picnic, js/park.js: backwards, away from the table)
+  const k=typeof picnicLeave==="function"&&picnicLeave()?-1:.9;
+  const c=footClear(b.x-Math.sin(b.a)*k,b.z-Math.cos(b.a)*k,FOOT.y);FOOT.x=c[0];FOOT.z=c[1];FOOT.v=0;
   if(FOOT.on&&FOOT.m)footPlace(0);
   if(FOOT.on&&state==="DRIVE")footPrompt();
 }
@@ -730,9 +733,10 @@ function sitTick(dt){
   if(!SIT.on)return;
   if(!FOOT.on||WANTED.lvl||HEALTH.hp<SIT.hp){sitEnd();return}
   SIT.hp=HEALTH.hp;
+  if(typeof parkSit==="function"&&parkSit(dt))return;
   if((SIT.t+=dt)>=5){SIT.t-=5;if(VISIT.got<15)VISIT.got+=needsAdd("energy",Math.min(3,15-VISIT.got))}
 }
-const sitText=()=>"Stand up · energy "+needOf("energy")+(VISIT.got>=15?" · rested":"");
+const sitText=()=>typeof PICNIC!=="undefined"&&PICNIC.on?picnicText():"Stand up · energy "+needOf("energy")+(VISIT.got>=15?" · rested":"");
 // sitting: natural relaxed seated posture with thighs along the bench, slight asymmetry & hands resting in lap
 function sitPose(dt=0){
   const m=FOOT.m;if(!m)return;
@@ -962,7 +966,7 @@ function rideWhy(who,p){
   if(who.trait==="busy"&&r.f<70)return"Sorry, I'm late as it is!";
   if(who.trait==="grumpy"&&r.f<55)return"I'll walk, thanks.";
   if(ev||testDrive)return"Not now, you're busy.";
-  if(Math.hypot(P.x-FOOT.x,P.z-FOOT.z)>40)return"Where's your car? Bring it closer and ask again.";
+  if(Math.hypot(P.x-FOOT.x,P.z-FOOT.z)>40&&!(typeof parkWalk==="function"&&parkWalk()))return"Where's your car? Bring it closer and ask again.";
   return"";
 }
 // "Come for a ride", from a conversation: yes ends the conversation and they come with you; no is just a line
@@ -975,7 +979,7 @@ function talkRide(){
   if(!TALK.social&&!(NS.social[who.id]>NS.t)){TALK.social=true;NS.social[who.id]=NS.t+30;needsAdd("social",8)}
   Object.assign(RIDE,{p,who,st:"follow",t:0,stuck:0,gain:0,soc:0,fr:0,chat:RIDE_V.chat[0],fastAt:-99,hitAt:-99,dmg:P.damage||0,dest:null,cops:false,car:null});
   talkClose();p.st="follow";p.v=0;
-  rideSay(RIDE_LINES[who.trait].yes,"smile");persist();rideHud();
+  rideSay(typeof parkWalk==="function"&&parkWalk()&&PARK_YES[who.trait]||RIDE_LINES[who.trait].yes,"smile");persist();rideHud();
   return true;
 }
 // where a follower is heading: just behind you on foot, or the passenger door of your car (its right-hand side)
@@ -992,7 +996,8 @@ function rideSeat(){
 function rideBoard(){
   RIDE.st="ride";RIDE.car=curId;RIDE.t=0;RIDE.p.st="ride";rideSeat();
   // sometimes they'd like a lift somewhere: a landmark, the pier or the Auto Gallery, a good drive away
-  if(!job&&!ev&&Math.random()<RIDE_V.lift){
+  // (not if they're back in the car with a lift still to come)
+  if(!RIDE.dest&&!job&&!ev&&Math.random()<RIDE_V.lift){
     const all=[...LANDMARKS.map(L=>({name:L.name,x:L.x,z:L.z})),{name:"the harbour pier",x:PIER.x0-14,z:0},{name:"the Auto Gallery",x:DEALER_MARK.x,z:DEALER_MARK.z}],
       far=all.filter(d=>{const k=Math.hypot(d.x-P.x,d.z-P.z);return k>RIDE_V.near[0]&&k<RIDE_V.near[1]});
     if(far.length){const d=far[Math.floor(Math.random()*far.length)],nr=nearestRoadGlobal(d.x,d.z,true)||d;
@@ -1015,7 +1020,9 @@ function rideEnd(why,noSave){
   let best=null,bd=1e18;for(const e of PED_EDGES){if(e.cross)continue;const ax=e.b.x-e.a.x,az=e.b.z-e.a.z,k=clamp(((p.x-e.a.x)*ax+(p.z-e.a.z)*az)/(e.len*e.len),0,1),d=(e.a.x+ax*k-p.x)**2+(e.a.z+az*k-p.z)**2;if(d<bd){bd=d;best={e,s:k*e.len}}}
   // (left behind by map travel, "stay", they stay just where they were: put on their pavement, they were sent half a
   // kilometre along it; Codex's audit)
-  if(best){p.e=best.e;p.from=best.e.a;p.s=best.s;p.o=0;if(bd<40*40&&why!=="hurt"&&why!=="stay"){const[sx,sz]=pedSpot(p);p.x=sx;p.z=sz}}
+  // (in the park they carry on round its loop, from where they are: js/park.js)
+  const strolls=why!=="hurt"&&!riding&&typeof parkStroll==="function"&&parkStroll(p);
+  if(best&&!strolls){p.e=best.e;p.from=best.e.a;p.s=best.s;p.o=0;if(bd<40*40&&why!=="hurt"&&why!=="stay"){const[sx,sz]=pedSpot(p);p.x=sx;p.z=sz}}
   if(why!=="hurt"){p.st="idle";p.t=1.5;p.v=0}
   p.y=footGround(p.x,p.z);G.position.set(p.x,p.y,p.z);G.visible=true;
   const dest=RIDE.dest,mine=RIDE.mine;Object.assign(RIDE,{p:null,who:null,st:"",dest:null,car:null,mine:null});
@@ -1034,6 +1041,8 @@ function rideEnd(why,noSave){
 function rideTick(dt){
   if(!RIDE.p||state!=="DRIVE"||!(dt>0))return;
   const p=RIDE.p,who=RIDE.who,r=()=>rel(who.id);RIDE.t+=dt;
+  // with you in the park, or at a picnic there (js/park.js)
+  if(typeof picnicSeat==="function"){parkWait();if(picnicSeat(p,dt))return}
   if(RIDE.st==="follow"){
     if(BOAT.on){rideSay("I'll wait on dry land.","meh");rideEnd("left");return}
     if(RIDE.t>RIDE_V.wait){rideEnd("drop");return}
@@ -1090,7 +1099,7 @@ function emoteTick(p,dt){const s=p.emo;if(!s||!s.sp.visible)return;s.t+=dt;const
   const pop=Math.min(1,s.t/.18)*.44;s.sp.scale.set(pop,pop,1);s.sp.position.y=(p.st==="ride"?2.3:2.08)+Math.min(.12,s.t*.1);s.sp.material.opacity=k>.8?(1-k)/.2:1}
 // the HUD's line under the place and the clock: who's with you, and where they're going
 function rideHud(){const on=!!RIDE.p;show("ride",on);if(!on)return;$("rideWho").textContent=RIDE.who.name;
-  $("rideTo").textContent=RIDE.st==="follow"?"· to your car":RIDE.dest?"· to "+RIDE.dest.name:""}
+  $("rideTo").textContent=RIDE.st==="follow"?typeof parkBeside==="function"&&parkBeside(P.x,P.z)?"· with you":"· to your car":RIDE.dest?"· to "+RIDE.dest.name:""}
 // the drive prompt, stopped with a friend aboard (updatePrompt): let them out here
 // (not in the first seconds after they get in: it read as being told to put them straight out again)
 // (still means still, sideways too, and on the ground out of the water: a 72 km/h slide or a fall offered it; Codex's
